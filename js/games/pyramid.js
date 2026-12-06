@@ -89,6 +89,7 @@ export function replay(S, moves) {
   for (const m of moves) {
     if (m.turn) { if (!turn(S)) return false; continue; }
     const piles = m.remove;
+    if (!Array.isArray(piles) || !piles.length || piles.length > 2) return false;
     if (piles.length === 2 && piles[0] === piles[1]) return false;
     if (!piles.every(p => available(P, p))) return false;
     if (piles.reduce((sum, p) => sum + topRank(P, p), 0) !== 13) return false;
@@ -97,11 +98,33 @@ export function replay(S, moves) {
   return left(P) === 0;
 }
 
+// A move that can be made: a king, a pair, or the next stock card.
+export function anyMove(S) {
+  const P = S.piles, free = freePiles(P);
+  for (const a of free) if (topRank(P, a) === 13) return { remove: [a] };
+  for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+    if (topRank(P, free[i]) + topRank(P, free[j]) === 13) return { remove: [free[i], free[j]] };
+  }
+  if (P.stock.length || (S.passes < REDEALS && (P.draw.length || P.waste.length))) return { turn: true };
+  return null;
+}
+
+// What to suggest from here: see hintFor in klondike.js for the kinds.
+export function hintFor(S, plan = null) {
+  if (left(S.piles) === 0) return { kind: 'none' };
+  for (const line of [plan, plan && plan.slice(1)]) {
+    if (line && line.length && replay(JSON.parse(JSON.stringify(S)), line)) return { kind: 'win', move: line[0], line };
+  }
+  const r = solvePyramid(S, { nodes: 80000, redeals: REDEALS });
+  if (r.moves && r.moves.length) return { kind: 'win', move: r.moves[0], line: r.moves };
+  return { kind: r.gaveUp ? 'any' : 'lost', move: anyMove(S) };
+}
+
 const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.6 3.2v4.4h-4.4M6.4 20.8v-4.4h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export default class Pyramid extends CardGame {
   get rules() {
-    return 'Clear the pyramid by removing pairs of cards that add up to 13. Aces count 1, jacks 11, queens 12; kings count 13 and go on their own. A pyramid card is free once both cards resting on it are gone. Tap two free cards to pair them. Tap the stock to turn the next card; the turned card and the top of the waste pile can both be used. You get two redeals. Every deal can be cleared.';
+    return 'Clear the pyramid by removing pairs of cards that add up to 13. Aces count 1, jacks 11, queens 12; kings count 13 and go on their own. A pyramid card is free once both cards resting on it are gone. Tap two free cards to pair them. Tap the stock to turn the next card; the turned card and the top of the waste pile can both be used. You get two redeals. Every deal can be cleared. Hint shows a move on a winning line.';
   }
 
   deal(opts) { return dealPyramid(opts.seed || winnableSeed({ ...winnable(), avoid: this.state ? this.state.seed : 0 })); }
@@ -181,6 +204,16 @@ export default class Pyramid extends CardGame {
   }
 
   isWon() { return left(this.state.piles) === 0; }
+
+  hint() {
+    const P = this.state.piles, h = hintFor(this.state, this.plan), m = h.move;
+    this.plan = h.line || null;
+    const say = h.kind === 'lost' ? 'The pyramid cannot be cleared from here. Undo to go back.'
+      : h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '';
+    if (!m) return say ? { say } : null;
+    if (m.turn) return { aim: ['stock'], say };
+    return { lift: m.remove.map(p => [p, P[p].length - 1]), say };
+  }
 
   async afterMove() {
     const S = this.state, P = S.piles;

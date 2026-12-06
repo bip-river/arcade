@@ -93,6 +93,50 @@ export function hasMoves(P) {
 
 export const isWon = P => F.every(f => P[f].length === 13);
 
+// A move that can be made, the more useful kinds first: a card home, a card out of a
+// cell, a run that empties a column or frees a card to go home, any run onto another
+// card, then an empty column, then a cell. Returns { from, i, to } or null.
+// There is no solver behind this: it is a legal move, not necessarily a good one.
+export function hintMove(P) {
+  for (const from of [...C, ...T]) {
+    const p = P[from];
+    if (!p.length) continue;
+    const f = F.find(x => toFoundation(P, top(p), x));
+    if (f) return { from, i: p.length - 1, to: f };
+  }
+  for (const from of C) {
+    if (!P[from].length) continue;
+    const to = T.find(t => P[t].length && canMove(P, from, 0, t));
+    if (to) return { from, i: 0, to };
+  }
+  const runs = [];
+  for (const from of T) {
+    const p = P[from];
+    for (let i = 0; i < p.length; i++) {
+      if (!isRun(p, i)) continue;
+      const to = T.find(t => t !== from && P[t].length && canMove(P, from, i, t));
+      if (to) {
+        const frees = i > 0 && F.some(f => toFoundation(P, p[i - 1], f));
+        runs.push({ from, i, to, worth: i === 0 ? 2 : frees ? 1 : 0 });
+        break;                     // the longest run this column can send is enough
+      }
+    }
+  }
+  runs.sort((a, b) => b.worth - a.worth);
+  if (runs.length) return { from: runs[0].from, i: runs[0].i, to: runs[0].to };
+  const column = T.find(t => !P[t].length);
+  if (column) {
+    const cell = C.find(c => P[c].length);
+    if (cell) return { from: cell, i: 0, to: column };
+    const from = T.find(t => P[t].length > 1);
+    if (from) return { from, i: P[from].length - 1, to: column };
+  }
+  const cell = C.find(c => !P[c].length);
+  const from = T.find(t => P[t].length);
+  if (cell && from) return { from, i: P[from].length - 1, to: cell };
+  return null;
+}
+
 const ACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[3]}"/></svg>`;
 
 // Of the first million numbered games, these eight have no solution. They are never dealt.
@@ -108,7 +152,7 @@ export function randomGame(rnd = Math.random) {
 
 export default class FreeCell extends CardGame {
   get rules() {
-    return 'Move every card to the four foundations, building each suit up from the ace. On the table, build down in alternating colors. The four cells at top left each hold one card. You can move a run of cards when there are enough empty cells and columns to carry it. Tap a card to send it to the best place, or drag it. Cards that are no longer needed go up on their own. Every game dealt can be won.';
+    return 'Move every card to the four foundations, building each suit up from the ace. On the table, build down in alternating colors. The four cells at top left each hold one card. You can move a run of cards when there are enough empty cells and columns to carry it. Tap a card to send it to the best place, or drag it. Cards that are no longer needed go up on their own. Every game dealt can be won. Hint shows a move you can make; it does not judge whether it is the best one.';
   }
 
   dealFrom() { return '@top'; }
@@ -202,6 +246,11 @@ export default class FreeCell extends CardGame {
   }
 
   isWon() { return isWon(this.state.piles); }
+
+  hint() {
+    const m = hintMove(this.state.piles);
+    return m ? { lift: [[m.from, m.i]], aim: [m.to], say: 'One move you can make.' } : null;
+  }
 
   winOrder() {
     const P = this.state.piles, order = [];

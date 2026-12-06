@@ -42,7 +42,10 @@
 .card.no-anim .card-in { transition: none; }
 .card.down .card-in { transform: rotateY(180deg); }
 .card.drag:not(.down) .card-in { transform: translateY(-3%) scale(1.045); box-shadow: 0 0 0 .5px #0000008c, 0 14px 22px -8px #000000c4; }
-.card.sel:not(.down) .card-in { transform: translateY(-7%); box-shadow: 0 0 0 2.5px var(--brass), 0 9px 16px -5px #000000b0; }
+.card.sel:not(.down) .card-in, .card.hint:not(.down) .card-in { transform: translateY(-7%); box-shadow: 0 0 0 2.5px var(--brass), 0 9px 16px -5px #000000b0; }
+/* A suggested move: the cards to move are raised like a picked card; where they go is ringed. */
+.card.aim .card-in { box-shadow: 0 0 0 2.5px var(--brass), 0 1px 2px #00000052; }
+.slot.aim { border-color: var(--brass); box-shadow: 0 0 0 1.5px var(--brass), inset 0 1px 3px #00000030; }
 
 .card-in > .face, .card-in > .back {
   position: absolute; inset: 0; border-radius: inherit;

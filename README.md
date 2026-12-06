@@ -8,7 +8,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 - **On iPhone:** open that address in Safari, tap **Share**, then **Add to Home Screen**. It then opens full screen from its own icon and works with no signal.
 - Every game saves after each move, so closing the app never loses your place. Saves and statistics live on the device; the home-screen app and Safari keep separate copies.
 
-## Games in this release (0.5.0)
+## Games in this release (0.6.0)
 
 | Game | What is in it |
 | --- | --- |
@@ -32,6 +32,23 @@ No deal is hopeless. Every deal is checked before it is dealt.
 - **FreeCell.** Of the first million numbered games, eight cannot be won (11982, 146692, 186216, 455889, 495505, 512118, 517776, 781948). They are never dealt, and are refused if chosen by number.
 
 The solvers are in `js/solve/`; `js/core/deals.js` finds a deal. `tools/deals/make-spare.mjs` rebuilds the short list of pre-checked deals the app falls back on if a search ever runs long.
+
+## Hints
+
+Every game has a **Hint** button (and the H key on a desktop).
+
+| Game | What a hint shows | What stands behind it |
+| --- | --- | --- |
+| Klondike, Pyramid, Golf | The card to move, raised, and where it goes, ringed. For a card still in the stock: "Turn the stock until the 7 of hearts shows." | A solver: the move is the first step of a line that wins. It is worked out knowing every card, including hidden ones. |
+| FreeCell | A move you can make | No solver. It prefers a card home, a card out of a cell, and a run that empties a column, but does not judge whether the move is good. |
+| Mines | A square that is safe, the number that proves it, and any square that number already proves to be a mine | The same reasoning the boards are built to need |
+| 2048 | A direction to slide | A rule of thumb: keep the board open and the biggest tile in a corner |
+
+- When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
+- When every line has been tried and none wins, the hint says the deal cannot be won from here.
+- **Klondike announces a dead end** ("No winning moves left") as soon as it is certain: after a move, if every legal line from there has been tried and none wins. Only small dead ends are settled this way; a lost position with many moves left is not announced.
+- Undoing out of a dead end keeps a winning streak. The deal counts as lost when it is given up.
+- Hints cost nothing in score or statistics.
 
 ## Sound
 
@@ -67,9 +84,9 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 
 | | Touch | Mouse and keyboard |
 | --- | --- | --- |
-| Card games | Tap a card to send it to the best legal place, or drag it | Click or drag. `U` or Ctrl/Cmd+Z undoes, `N` deals |
-| Mines | Tap digs. Press and hold flags. Or switch the toolbar to Flag. Tap a satisfied number to open around it | Left click digs, right click flags, `F` switches mode |
-| 2048 | Swipe | Arrow keys or W A S D |
+| Card games | Tap a card to send it to the best legal place, or drag it | Click or drag. `U` or Ctrl/Cmd+Z undoes, `N` deals, `H` hints |
+| Mines | Tap digs. Press and hold flags. Or switch the toolbar to Flag. Tap a satisfied number to open around it | Left click digs, right click flags, `F` switches mode, `H` hints |
+| 2048 | Swipe | Arrow keys or W A S D, `H` hints |
 
 ## Publish with GitHub Pages
 

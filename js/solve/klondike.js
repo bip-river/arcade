@@ -15,9 +15,15 @@ const rank = c => (c >> 2) + 1;
 const red = c => { const s = c & 3; return s === 1 || s === 2; };
 
 // result: { moves } when a win was found, otherwise { moves: null, gaveUp }
-// A move is { from, count, to } for table cards ('f' means a foundation), or
-// { talon: cardId, to } for a card from the stock or waste.
-export function solveKlondike(S, { nodes = 150000 } = {}) {
+// A move is { from, count, to } for table cards ('f' means a foundation),
+// { talon: cardId, to } for a card from the stock or waste, or
+// { back: cardId, to } for a card taken back off a foundation.
+//
+// Normally only moves worth making are tried, which is fast. With `all` set, every
+// legal move is tried (bar ones that change nothing). That is slower, but then
+// "searched everything and found no win" (moves null, gaveUp false) is a proof
+// that the position cannot be won.
+export function solveKlondike(S, { nodes = 150000, all = false } = {}) {
   const P = S.piles, draw = S.draw;
   const tab = T.map(t => P[t].map(idOf));
   const down = T.map(t => P[t].reduce((n, v) => n + (isUp(v) ? 0 : 1), 0));
@@ -71,6 +77,7 @@ export function solveKlondike(S, { nodes = 150000 } = {}) {
 
   // moves: [kind, a, b, c]   0: table top home (col)   1: talon home (index)
   //                          2: table run to table (from, start, to)   3: talon to table (index, to)
+  //                          4: foundation top back to table (suit, to)
   function generate() {
     const reach = reachable();
     // Forced: a card that can go home for good.
@@ -96,9 +103,9 @@ export function solveKlondike(S, { nodes = 150000 } = {}) {
       }
       const top = col[col.length - 1];
       if (canHome(top)) second.push([0, c]);
-      // Part of a run, only when that lets the card beneath go home.
+      // Part of a run: normally only when that lets the card beneath go home.
       for (let i = start + 1; i < col.length; i++) {
-        if (!canHome(col[i - 1])) continue;
+        if (!all && !canHome(col[i - 1])) continue;
         for (let t = 0; t < 7; t++) {
           if (t === c || !tab[t].length) continue;
           if (stacks(col[i], tab[t][tab[t].length - 1])) fourth.push([2, c, i, t]);
@@ -114,6 +121,15 @@ export function solveKlondike(S, { nodes = 150000 } = {}) {
       for (let t = 0; t < 7; t++) {
         if (!tab[t].length) continue;
         if (stacks(card, tab[t][tab[t].length - 1])) third.push([3, i, t]);
+      }
+    }
+    // A card back off a foundation: legal, rarely useful, so only when every move is wanted.
+    if (all) for (let s = 0; s < 4; s++) {
+      if (!fnd[s]) continue;
+      const card = (fnd[s] - 1) * 4 + s;
+      if (fnd[s] === 13) { if (empty >= 0) fourth.push([4, s, empty]); continue; }
+      for (let t = 0; t < 7; t++) {
+        if (tab[t].length && stacks(card, tab[t][tab[t].length - 1])) fourth.push([4, s, t]);
       }
     }
     return first.concat(second, third, fourth);
@@ -149,17 +165,21 @@ export function solveKlondike(S, { nodes = 150000 } = {}) {
         oldDown = down[m[1]];
         if (down[m[1]] === col.length && col.length) down[m[1]]--;
         path.push({ from: T[m[1]], count: moved.length, to: T[m[3]] });
-      } else {
+      } else if (kind === 3) {
         card = tal[m[1]]; tal.splice(m[1], 1); tab[m[2]].push(card);
         oldPos = pos; pos = m[1];
         path.push({ talon: card, to: T[m[2]] });
+      } else {
+        fnd[m[1]]--; card = fnd[m[1]] * 4 + m[1]; tab[m[2]].push(card);
+        path.push({ back: card, to: T[m[2]] });
       }
       if (search()) return true;
       path.pop();
       if (kind === 0) { down[m[1]] = oldDown; fnd[card & 3]--; tab[m[1]].push(card); }
       else if (kind === 1) { pos = oldPos; fnd[card & 3]--; tal.splice(m[1], 0, card); }
       else if (kind === 2) { down[m[1]] = oldDown; tab[m[3]].length -= moved.length; for (const c of moved) tab[m[1]].push(c); }
-      else { pos = oldPos; tab[m[2]].pop(); tal.splice(m[1], 0, card); }
+      else if (kind === 3) { pos = oldPos; tab[m[2]].pop(); tal.splice(m[1], 0, card); }
+      else { tab[m[2]].pop(); fnd[m[1]]++; }
       if (gaveUp) return false;
     }
     return false;

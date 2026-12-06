@@ -80,6 +80,8 @@ export class CardGame {
     this.dead = true;
     clearInterval(this.ticker);
     this.stopFx();
+    this.table.hint(null);
+    if (this.state && this.state.over) this.closeOut();     // left at a dead end: the deal is lost
     if (this.state && !this.state.won && !this.state.over) this.save();
     this.table.destroy();
   }
@@ -88,6 +90,7 @@ export class CardGame {
     if (this.table.busy) return;
     this.closeOut();
     this.stopFx();
+    this.table.hint(null);
     this.state = this.deal(opts);
     this.undoStack = [];
     this.snap = null;
@@ -127,6 +130,7 @@ export class CardGame {
     this.running = true;
     this.sel = null;
     this.table.select(null);
+    this.table.hint(null);
     this.table.render();
     this.refresh();
     await this.afterMove();
@@ -144,6 +148,7 @@ export class CardGame {
     this.state.counted = true;
     this.sel = null;
     this.table.select(null);
+    this.table.hint(null);
     this.table.render();
     sound.play('undo');
     this.save();
@@ -199,18 +204,20 @@ export class CardGame {
 
   scoreOrder() { return {}; }
 
-  // Out of moves without winning.
+  // Out of moves without winning. While a move can still be taken back the deal is
+  // not counted as lost: that happens when it is given up (closeOut), so undoing out
+  // of a dead end does not break a winning streak.
   gameOver(title, rows = []) {
     const S = this.state;
     if (S.over) return;
     S.over = true;
-    S.closed = true;
     this.running = false;
-    stats.lost(this.statsKey());
+    const canUndo = this.undoStack.length > 0;
+    if (!canUndo) { S.closed = true; stats.lost(this.statsKey()); }
     store.del('save:' + this.id);
+    this.table.hint(null);
     this.refresh();
     sound.play('over');
-    const canUndo = this.undoStack.length > 0;
     this.shell.dialog({
       title,
       rows,
@@ -233,9 +240,26 @@ export class CardGame {
     this.shell.tools([
       { id: 'new', label: 'New', onTap: () => this.askNew() },
       { id: 'undo', label: 'Undo', onTap: () => this.undo() },
+      { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
       ...this.extraTools(),
     ]);
   }
+
+  // Shows a suggestion: the cards to move are raised and where they go is ringed.
+  // Each game says what to suggest in hint(), which returns { lift, aim, say } or null.
+  showHint() {
+    const S = this.state;
+    if (this.table.busy || !S || S.won || S.over) return;
+    const h = this.hint();
+    this.sel = null;
+    this.table.select(null);
+    this.table.hint(h);
+    if (!h) { this.shell.toast('Nothing to suggest'); return; }
+    if ((h.lift && h.lift.length) || (h.aim && h.aim.length)) sound.play('select');
+    if (h.say) this.shell.toast(h.say);
+  }
+
+  hint() { return null; }
 
   askNew() {
     const S = this.state;
@@ -253,6 +277,7 @@ export class CardGame {
     this.refreshStatus();
     const S = this.state;
     this.shell.tool('undo', { disabled: !this.undoStack.length || S.won });
+    this.shell.tool('hint', { disabled: !!(S.won || S.over) });
     this.refreshTools();
   }
 
@@ -294,6 +319,7 @@ export class CardGame {
     const k = e.key.toLowerCase();
     if ((k === 'z' && (e.ctrlKey || e.metaKey)) || k === 'u' || k === 'backspace') { e.preventDefault(); this.undo(); }
     else if (k === 'n' && !e.ctrlKey && !e.metaKey) this.askNew();
+    else if (k === 'h' && !e.ctrlKey && !e.metaKey) this.showHint();
   }
 }
 

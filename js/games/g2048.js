@@ -72,6 +72,51 @@ export function slide(S, dir) {
   return { moved, gained, ghosts };
 }
 
+// A suggestion by rule of thumb, not a solver: for each way the board can slide, look
+// at where the new tile might land and the best reply, and prefer boards that stay
+// open, with neighbouring tiles close in size and the biggest tile in a corner.
+// Returns 'left', 'right', 'up', 'down', or null when nothing can move.
+export function suggest(S) {
+  const copy = X => JSON.parse(JSON.stringify(X));
+  const worth = X => {
+    const g = gridOf(X), lg = t => (t ? Math.log2(t.v) : 0);
+    let empty = 0, rough = 0, top = 0, corner = false;
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+      const t = g[r][c];
+      if (!t) { empty++; continue; }
+      if (t.v > top) { top = t.v; corner = (r === 0 || r === SIZE - 1) && (c === 0 || c === SIZE - 1); }
+      else if (t.v === top && (r === 0 || r === SIZE - 1) && (c === 0 || c === SIZE - 1)) corner = true;
+      if (c + 1 < SIZE && g[r][c + 1]) rough += Math.abs(lg(t) - lg(g[r][c + 1]));
+      if (r + 1 < SIZE && g[r + 1][c]) rough += Math.abs(lg(t) - lg(g[r + 1][c]));
+    }
+    return empty * 12 - rough * 2 + (corner ? 3 * Math.log2(top || 2) : 0);
+  };
+  let best = null, bestScore = -Infinity;
+  for (const dir of Object.keys(VEC)) {
+    const A = copy(S), first = slide(A, dir);
+    if (!first.moved) continue;
+    const taken = new Set(A.tiles.map(t => t.r * SIZE + t.c));
+    let total = 0, spots = 0;
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      if (taken.has(i)) continue;
+      spots++;
+      for (const [v, chance] of [[2, 0.9], [4, 0.1]]) {
+        const B = copy(A);
+        B.tiles.push({ id: B.nextId++, v, r: (i / SIZE) | 0, c: i % SIZE });
+        let reply = -200;                         // no reply at all: the game would be over
+        for (const d of Object.keys(VEC)) {
+          const C = copy(B), next = slide(C, d);
+          if (next.moved) reply = Math.max(reply, Math.log2(next.gained + 1) * 2 + worth(C));
+        }
+        total += chance * reply;
+      }
+    }
+    const score = Math.log2(first.gained + 1) * 2 + (spots ? total / spots : worth(A));
+    if (score > bestScore) { bestScore = score; best = dir; }
+  }
+  return best;
+}
+
 export function canMove(S) {
   if (S.tiles.length < SIZE * SIZE) return true;
   const g = gridOf(S);
@@ -129,13 +174,14 @@ export default class Game2048 {
   }
 
   get rules() {
-    return 'Swipe to slide every tile as far as it will go. On a keyboard, use the arrow keys. When two tiles with the same number meet they join into one tile worth double. Each move adds a new 2 or 4. Reach the 2048 tile to win; you can keep going after that. The game ends when the board is full and nothing can join. Undo takes back your last move only.';
+    return 'Swipe to slide every tile as far as it will go. On a keyboard, use the arrow keys. When two tiles with the same number meet they join into one tile worth double. Each move adds a new 2 or 4. Reach the 2048 tile to win; you can keep going after that. The game ends when the board is full and nothing can join. Undo takes back your last move only. Hint suggests a direction by rule of thumb: keep the board open and the biggest tile in a corner.';
   }
 
   start() {
     this.shell.tools([
       { id: 'new', label: 'New', onTap: () => this.askNew() },
       { id: 'undo', label: 'Undo', onTap: () => this.undo() },
+      { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
     ]);
     const saved = store.get('save:2048');
     if (saved && saved.S && Array.isArray(saved.S.tiles) && saved.S.tiles.length && !saved.S.over) {
@@ -248,6 +294,14 @@ export default class Game2048 {
     this.shell.tool('undo', { disabled: !this.prev });
   }
 
+  showHint() {
+    if (this.dead || this.S.over) return;
+    const dir = suggest(this.S);
+    if (!dir) return;
+    sound.play('select');
+    this.shell.toast(`Try sliding ${dir}.`);
+  }
+
   move(dir) {
     const S = this.S;
     if (this.dead || S.over) return;
@@ -334,5 +388,6 @@ export default class Game2048 {
     const k = e.key.toLowerCase();
     if ((k === 'z' && (e.ctrlKey || e.metaKey)) || k === 'u') { e.preventDefault(); this.undo(); }
     else if (k === 'n') this.askNew();
+    else if (k === 'h') this.showHint();
   }
 }

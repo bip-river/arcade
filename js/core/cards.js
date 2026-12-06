@@ -21,6 +21,8 @@ export const faceUp = v => v | 1;
 export const faceDown = v => v & ~1;
 export const freshDeck = () => Array.from({ length: 52 }, (_, i) => i);
 export const cardName = v => RANKS[rankOf(v)] + '♣♦♥♠'[suitOf(v)];
+// In words, for messages: "7 of hearts", "queen of spades".
+export const cardWords = v => `${{ 1: 'ace', 11: 'jack', 12: 'queen', 13: 'king' }[rankOf(v)] || rankOf(v)} of ${SUITS[suitOf(v)]}`;
 
 // Suit shapes drawn for this app, on a 100 x 100 grid.
 export const SUIT_PATHS = [
@@ -296,6 +298,25 @@ export class CardTable {
   select(ids) {
     const want = new Set(ids || []);
     for (const [id, c] of this.cards) c.el.classList.toggle('sel', want.has(id));
+  }
+
+  // Shows a suggested move for a moment, or clears it (null).
+  //   lift: [[pile, index], ...]  that card and any on top of it are raised
+  //   aim:  [pile, ...]           the pile's top card, or its empty space, is ringed
+  hint(h) {
+    clearTimeout(this.hintTimer);
+    for (const c of this.cards.values()) c.el.classList.remove('hint', 'aim');
+    for (const s of this.slots.values()) s.classList.remove('aim');
+    if (!h) return;
+    const piles = this.game.state.piles;
+    const mark = (v, cls) => { const c = this.cards.get(v >> 1); if (c) c.el.classList.add(cls); };
+    for (const [pile, index] of h.lift || []) for (let i = Math.max(0, index); i < piles[pile].length; i++) mark(piles[pile][i], 'hint');
+    for (const pile of h.aim || []) {
+      const p = piles[pile];
+      if (p && p.length) mark(p[p.length - 1], 'aim');
+      else { const s = this.slots.get(pile); if (s) s.classList.add('aim'); }
+    }
+    this.hintTimer = setTimeout(() => this.hint(null), 2800);
   }
 
   shake(pile, index) {

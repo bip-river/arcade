@@ -23,6 +23,11 @@
   cursor: pointer;
 }
 .cell.open { background: #cfc3a2; box-shadow: inset 0 0 0 .5px #9a8e70; cursor: default; }
+/* A hint: the square that can be worked out is ringed in brass; the numbers that show it, in ink;
+   a square those numbers prove to be a mine, in red. */
+.cell.hint, .cell.hint.flag { box-shadow: inset 0 0 0 3px var(--brass), inset 0 0 0 4.5px #2a1c15; }
+.cell.why { box-shadow: inset 0 0 0 2px #2a1c15a6; }
+.cell.must { box-shadow: inset 0 0 0 3px var(--red); }
 .cell.open[class*=" n"] { cursor: pointer; }
 .cell.n1 { color: #1f4fa3; }
 .cell.n2 { color: #1c743a; }

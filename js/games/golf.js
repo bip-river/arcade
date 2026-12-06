@@ -59,6 +59,25 @@ export function replay(S, moves) {
   return left(P) === 0;
 }
 
+// A move that can be made: a card that plays, or the next stock card.
+export function anyMove(S) {
+  const P = S.piles, w = P.waste[P.waste.length - 1];
+  const t = T.find(c => P[c].length && plays(P[c][P[c].length - 1], w, S.wrap));
+  if (t) return { play: t };
+  return P.stock.length ? { turn: true } : null;
+}
+
+// What to suggest from here: see hintFor in klondike.js for the kinds.
+export function hintFor(S, plan = null) {
+  if (left(S.piles) === 0) return { kind: 'none' };
+  for (const line of [plan, plan && plan.slice(1)]) {
+    if (line && line.length && replay(JSON.parse(JSON.stringify(S)), line)) return { kind: 'win', move: line[0], line };
+  }
+  const r = solveGolf(S, { nodes: 400000 });
+  if (r.moves && r.moves.length) return { kind: 'win', move: r.moves[0], line: r.moves };
+  return { kind: r.gaveUp ? 'any' : 'lost', move: anyMove(S) };
+}
+
 export default class Golf extends CardGame {
   constructor(ctx) {
     super(ctx);
@@ -66,7 +85,7 @@ export default class Golf extends CardGame {
   }
 
   get rules() {
-    return 'Clear the seven columns. Tap the bottom card of a column to play it onto the waste pile if it is one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card. By the classic rules nothing plays on a king and only a two plays on an ace; turn on "Kings and aces connect" in the options for an easier game. Your score is the number of cards left, so lower is better. Every deal can be cleared, if the right cards are played in the right order.';
+    return 'Clear the seven columns. Tap the bottom card of a column to play it onto the waste pile if it is one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card. By the classic rules nothing plays on a king and only a two plays on an ace; turn on "Kings and aces connect" in the options for an easier game. Your score is the number of cards left, so lower is better. Every deal can be cleared, if the right cards are played in the right order. Hint shows a move on a winning line; it is worked out knowing the order of the stock.';
   }
 
   statsKey() { return (this.state ? this.state.wrap : this.wrap) ? 'golf-wrap' : 'golf'; }
@@ -92,6 +111,16 @@ export default class Golf extends CardGame {
   grab(pile, i) {
     const p = this.state.piles[pile];
     return pile[0] === 't' && i === p.length - 1 ? 1 : 0;
+  }
+
+  hint() {
+    const P = this.state.piles, h = hintFor(this.state, this.plan), m = h.move;
+    this.plan = h.line || null;
+    const say = h.kind === 'lost' ? 'This cannot be cleared from here. Undo to go back, or play on for a low score.'
+      : h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '';
+    if (!m) return say ? { say } : null;
+    if (m.turn) return { aim: ['stock'], say };
+    return { lift: [[m.play, P[m.play].length - 1]], aim: ['waste'], say };
   }
 
   canDrop(from, i, to) {

@@ -7,7 +7,7 @@ import { store } from './core/store.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG } from './core/sound.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -148,7 +148,8 @@ function toast(text) {
   document.querySelectorAll('.toast').forEach(n => n.remove());
   const t = el('div', { class: 'toast', role: 'status', text });
   document.body.append(t);
-  toastTimer = setTimeout(() => t.remove(), 2200);
+  // long enough to read: a short notice for about two seconds, a sentence for longer
+  toastTimer = setTimeout(() => t.remove(), 2200 + Math.max(0, text.length - 30) * 50);
 }
 
 // ---------- status line and toolbar ----------

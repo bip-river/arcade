@@ -98,7 +98,7 @@ export const CATALOG = [
   ['Stock gathered up', 'gather'],
   ['Move not allowed', 'invalid'],
   ['Undo', 'undo'],
-  ['Pyramid: card selected', 'select'],
+  ['Card selected, or a hint shown', 'select'],
   ['Pyramid: pair removed', 'pair'],
   ['Pyramid: king removed', 'single'],
   ['Golf: a run of plays', 'chain', 'run'],

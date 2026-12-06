@@ -1,7 +1,7 @@
 // Klondike, draw one or draw three, with standard timed scoring.
 
 import { CardGame, columns } from '../core/cardgame.js';
-import { mk, isUp, rankOf, suitOf, isRed, faceUp, faceDown, freshDeck, SUIT_PATHS } from '../core/cards.js';
+import { mk, isUp, rankOf, suitOf, isRed, faceUp, faceDown, freshDeck, cardWords, SUIT_PATHS } from '../core/cards.js';
 import { shuffle, mulberry32, sleep, fmtTime, fmtNum } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
@@ -102,8 +102,9 @@ export function finishStep(S) {
 }
 
 // Plays a solver's line through the rules above, and says whether it ends in a win.
-// A move is { from, count, to } for table cards ('f' means a foundation) or
-// { talon: cardId, to } for a stock or waste card, which is turned up the way a player would.
+// A move is { from, count, to } for table cards ('f' means a foundation),
+// { talon: cardId, to } for a stock or waste card, which is turned up the way a player
+// would, or { back: cardId, to } for a card taken back off a foundation.
 export function replay(S, moves) {
   const P = S.piles;
   const place = (from, i, to) => {
@@ -117,12 +118,19 @@ export function replay(S, moves) {
     return true;
   };
   for (const m of moves) {
-    if (m.talon != null) {
+    if (m.turn) {
+      if (!drawFromStock(S, true)) return false;
+    } else if (m.back != null) {
+      const f = F.find(x => P[x].length && P[x][P[x].length - 1] >> 1 === m.back);
+      if (!f || !place(f, P[f].length - 1, m.to)) return false;
+    } else if (m.talon != null) {
       let turns = 60;
       while (turns-- > 0 && !(P.waste.length && P.waste[P.waste.length - 1] >> 1 === m.talon)) if (!drawFromStock(S, true)) return false;
       if (turns <= 0 || !place('waste', P.waste.length - 1, m.to)) return false;
     } else {
-      const p = P[m.from], i = p.length - m.count;
+      const p = P[m.from];
+      if (!p || !(m.count > 0)) return false;
+      const i = p.length - m.count;
       if (i < 0 || !isUp(p[i]) || !place(m.from, i, m.to)) return false;
     }
   }
@@ -132,6 +140,58 @@ export function replay(S, moves) {
   while (!isWon(S) && steps-- > 0) if (!finishStep(S)) return false;
   return isWon(S);
 }
+
+// A move that can be made and is usually worth making, when no winning line is known:
+// a card home, a run that turns a card over, the waste card onto the table, or the stock.
+export function anyMove(S) {
+  const P = S.piles;
+  const home = nextToFoundation(S);
+  if (home) return home[0] === 'waste' ? { talon: P.waste[P.waste.length - 1] >> 1, to: 'f' } : { from: home[0], count: 1, to: 'f' };
+  for (const t of T) {
+    const p = P[t], i = p.findIndex(isUp);
+    if (i < 0 || (i === 0 && rankOf(p[0]) === 13)) continue;
+    for (const to of T) if (to !== t && toTableau(P, p[i], to)) return { from: t, count: p.length - i, to };
+  }
+  if (P.waste.length) {
+    const v = P.waste[P.waste.length - 1];
+    for (const to of T) if (toTableau(P, v, to)) return { talon: v >> 1, to };
+  }
+  return P.stock.length || P.waste.length ? { turn: true } : null;
+}
+
+// A winning line found for an earlier hint is used again while it still holds: as it
+// stands if nothing has changed, or from its second move if the hinted move was made.
+const stillWins = (S, plan, replay) => {
+  for (const line of [plan, plan && plan.slice(1)]) {
+    if (line && line.length && replay(JSON.parse(JSON.stringify(S)), line)) return line;
+  }
+  return null;
+};
+
+// What to suggest from here. `plan` is the line from the last hint, if any.
+//   win:    `move` is the first step of a line that wins (found with every card known)
+//   finish: nothing left to work out; the Finish button will play it through
+//   lost:   every line has been tried and none wins
+//   any:    no winning line was found in the time allowed; `move` is merely a sensible one
+export function hintFor(S, plan = null) {
+  const P = S.piles;
+  if (isWon(S)) return { kind: 'none' };
+  if (allFaceUp(S) && (S.draw === 1 || (!P.stock.length && !P.waste.length))) return { kind: 'finish' };
+  const kept = stillWins(S, plan, replay);
+  if (kept) return { kind: 'win', move: kept[0], line: kept };
+  let r = solveKlondike(S, { nodes: 40000 });
+  if (!r.moves) r = solveKlondike(S, { nodes: 40000, all: true });
+  if (r.moves && r.moves.length) return { kind: 'win', move: r.moves[0], line: r.moves };
+  if (!r.moves && !r.gaveUp) return { kind: 'lost' };
+  return { kind: 'any', move: anyMove(S) };
+}
+
+// True when every legal line from here has been tried and none wins. Only small
+// dead ends are settled this way (the search is kept short so it can run after every move).
+export const deadEnd = S => {
+  const r = solveKlondike(S, { nodes: 3000, all: true });
+  return !r.moves && !r.gaveUp;
+};
 
 const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.6 3.2v4.4h-4.4M6.4 20.8v-4.4h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[3]}"/></svg>`;
@@ -143,7 +203,7 @@ export default class Klondike extends CardGame {
   }
 
   get rules() {
-    return 'Build the four foundations up from ace to king, one suit each. On the table, build down in alternating colors; only a king may fill an empty column. Tap the stock to turn cards. Tap a card to send it to the best place, or drag it yourself. Every deal can be won, though not by every line of play. Scoring is the standard timed kind: 10 for a card to a foundation, 5 for a card from the waste to the table or for turning one over, and a bonus for finishing fast.';
+    return 'Build the four foundations up from ace to king, one suit each. On the table, build down in alternating colors; only a king may fill an empty column. Tap the stock to turn cards. Tap a card to send it to the best place, or drag it yourself. Every deal can be won, though not by every line of play. Hint shows a move on a winning line; it is worked out knowing every card, including the ones face down. Scoring is the standard timed kind: 10 for a card to a foundation, 5 for a card from the waste to the table or for turning one over, and a bonus for finishing fast.';
   }
 
   statsKey() { return 'klondike-' + (this.state ? this.state.draw : this.draw); }
@@ -225,6 +285,39 @@ export default class Klondike extends CardGame {
   }
 
   isWon() { return isWon(this.state); }
+
+  hint() {
+    const S = this.state, P = S.piles, h = hintFor(S, this.plan);
+    this.plan = h.line || null;
+    if (h.kind === 'finish') return { say: 'Every card is face up. Tap Finish.' };
+    if (h.kind === 'lost') return { say: 'This deal cannot be won from here. Undo to go back.' };
+    const m = h.move;
+    if (!m) return null;
+    const say = h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '';
+    if (m.turn) return { aim: ['stock'], say };
+    const home = v => F.find(f => toFoundation(P, v, f));
+    if (m.talon != null) {
+      const w = P.waste, v = w[w.length - 1];
+      if (w.length && v >> 1 === m.talon) return { lift: [['waste', w.length - 1]], aim: [m.to === 'f' ? home(v) : m.to], say };
+      return { aim: ['stock'], say: `Turn the stock until the ${cardWords(mk(m.talon))} shows.` };
+    }
+    if (m.back != null) {
+      const f = F.find(x => P[x].length && P[x][P[x].length - 1] >> 1 === m.back);
+      return { lift: [[f, P[f].length - 1]], aim: [m.to], say };
+    }
+    const i = P[m.from].length - m.count;
+    return { lift: [[m.from, i]], aim: [m.to === 'f' ? home(P[m.from][i]) : m.to], say };
+  }
+
+  // A dead end is announced as soon as it is certain.
+  async afterMove() {
+    const S = this.state;
+    if (isWon(S) || this.canFinish() || !deadEnd(S)) return;
+    setTimeout(() => {
+      if (this.dead || this.state !== S || S.over) return;
+      this.gameOver('No winning moves left', [['Score', fmtNum(S.score)], ['Time', fmtTime(S.time)]]);
+    }, 500);
+  }
 
   canFinish() {
     const S = this.state, P = S.piles;
