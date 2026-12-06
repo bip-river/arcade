@@ -41,10 +41,14 @@ Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judge
 Jack chooses look, sound and motion from concrete options shown in chat, before anything is committed.
 
 - `tools/audition/synth.mjs`: instruments as plain arithmetic, a Freeverb-style hall, WAV writer. `demo.mjs` and `demo2.mjs` record the same 25-second "hand" on each instrument at matched loudness and encode .m4a files (ffmpeg) into `$OUT` (default `/tmp/audition`). To audition a new instrument, add it to `synth.mjs` and a line to a demo.
+- `tools/audition/synth2.mjs` and `demo3.mjs`: the second audition, nine more instruments (Sounds 9 to 17).
+- `tools/audition/music.mjs`: three ways the same stretch of play could sound (Music 1 to 3): as now, a written tune, moving harmony.
+- `tools/design/icons.mjs` and `tools/browser/soundmenu.mjs`: instrument drawings and three mock-ups of a redesigned sound menu (Menu A to C), drawn over the running app.
 - `tools/audition/port-check.mjs`: confirms `js/core/instruments.js` produces the same samples as the auditioned prototypes.
 - `tools/browser/themes.mjs`: dresses the live app in alternative CSS and makes comparison sheets (needs Python with Pillow). Holds the four looks Jack declined in December 2026.
 - `tools/browser/motion.mjs`: records short screen videos of motion styles (needs ffmpeg with libx264).
 
 ## Winnable deals (`tools/deals/`)
 
+- `deep-klondike.mjs [deals]` and `deep-pyramid.mjs [deals]`: how many more deals a search 10 and 100 times longer settles. This is the measurement behind the "deals lean easier" discussion.
 - `make-spare.mjs [how many]`: rewrites `js/solve/spare.js`, the list of pre-checked deals the app uses if its own search for a winnable deal runs long. Run it again if a deal function, a game's rules or a solver changes; `npm test` fails if any listed deal stops being winnable.
