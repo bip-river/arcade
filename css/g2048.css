@@ -2,7 +2,9 @@
 
 .g2048 {
   position: absolute; inset: 0; display: grid; place-items: center; touch-action: none;
-  background: radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
 }
 .g2048-board {
   --size: 320px; --gap: 9px; --cell: 68px;
@@ -17,7 +19,7 @@
 
 .tile {
   position: absolute; left: 0; top: 0; width: var(--cell); height: var(--cell);
-  transition: transform .11s ease-out;
+  transition: transform .13s cubic-bezier(.2, .7, .3, 1);
 }
 .g2048-tiles.no-anim .tile { transition: none; }
 .tile-in {
@@ -45,10 +47,11 @@
 .tile.v2048 .tile-in { background: #1c1917; color: var(--brass); box-shadow: inset 0 0 0 2px var(--brass); }
 .tile.vmax .tile-in { background: #000; color: var(--brass); box-shadow: inset 0 0 0 2px var(--brass); }
 
-@keyframes tile-new { from { transform: scale(.2); opacity: 0; } }
-@keyframes tile-merge { 0% { transform: scale(.6); opacity: 0; } 1% { opacity: 1; } 60% { transform: scale(1.12); } }
-.tile.fresh .tile-in { animation: tile-new .16s ease-out .09s backwards; }
-.tile.merged .tile-in { animation: tile-merge .2s ease-out .08s backwards; }
+/* New tiles ease in; joined tiles swell slightly and settle. Nothing bounces. */
+@keyframes tile-new { from { transform: scale(.6); opacity: 0; } }
+@keyframes tile-merge { 0% { transform: scale(.8); opacity: 0; } 1% { opacity: 1; } 55% { transform: scale(1.06); } }
+.tile.fresh .tile-in { animation: tile-new .2s cubic-bezier(.2, .7, .3, 1) .1s backwards; }
+.tile.merged .tile-in { animation: tile-merge .26s cubic-bezier(.2, .7, .3, 1) .08s backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   .tile { transition: none; }

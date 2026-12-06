@@ -3,15 +3,18 @@
 
 .board {
   position: absolute; inset: 0; touch-action: none; overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
 }
 
 .slot {
   position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch);
-  border-radius: var(--cr); border: 1.5px solid #ffffff30; background: #00000022;
-  display: grid; place-items: center; color: #ffffff4d;
+  border-radius: var(--cr); border: 1.5px solid #ffffff2b; background: #0000001f;
+  box-shadow: inset 0 1px 3px #00000030;
+  display: grid; place-items: center; color: #ffffff47;
 }
-.slot svg { width: 46%; height: auto; fill: currentColor; }
+.slot svg { width: 44%; height: auto; fill: currentColor; }
 .slot svg path[fill="none"] { fill: none; }
 
 .pile-count {
@@ -19,25 +22,37 @@
   font-size: 12.5px; line-height: 1; color: #d5e2d6; font-variant-numeric: lining-nums tabular-nums; pointer-events: none;
 }
 
+/* A card is two layers: the outer one moves it across the table, the inner one
+   turns it over, lifts it and nudges it. */
 .card {
   position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch);
-  transition: transform .22s cubic-bezier(.2, .8, .3, 1);
+  transition: transform .26s cubic-bezier(.22, .78, .24, 1);
   will-change: transform;
+  perspective: 700px;
   cursor: pointer;
 }
 .card.no-anim, .card.drag { transition: none; }
 
 .card-in {
   position: relative; width: 100%; height: 100%; border-radius: var(--cr);
-  box-shadow: 0 0 0 .5px #00000090, 0 1px 2px #00000059;
+  transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+  transition: transform .34s cubic-bezier(.3, .7, .25, 1), box-shadow .18s ease;
+  box-shadow: 0 0 0 .5px #0000008c, 0 1px 2px #00000052;
 }
-.card.drag .card-in { box-shadow: 0 0 0 .5px #00000090, 0 12px 20px -6px #000000c0; }
-.card.sel .card-in { box-shadow: 0 0 0 3px var(--brass), 0 8px 14px -4px #000000b0; transform: translateY(-7%); }
+.card.no-anim .card-in { transition: none; }
+.card.down .card-in { transform: rotateY(180deg); }
+.card.drag:not(.down) .card-in { transform: translateY(-3%) scale(1.045); box-shadow: 0 0 0 .5px #0000008c, 0 14px 22px -8px #000000c4; }
+.card.sel:not(.down) .card-in { transform: translateY(-7%); box-shadow: 0 0 0 2.5px var(--brass), 0 9px 16px -5px #000000b0; }
 
-.card-in > .face, .card-in > .back { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
-.card-in > .face { background: var(--ivory); }
-.card.down .face { display: none; }
-.card:not(.down) .back { display: none; }
+.card-in > .face, .card-in > .back {
+  position: absolute; inset: 0; border-radius: inherit;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.card-in > .face { background: linear-gradient(to bottom, #fbf8ec 0%, var(--ivory) 45%, #f3ecd9 100%); }
+.card-in > .back {
+  transform: rotateY(180deg);
+  background: var(--navy) url("../assets/img/card-back.svg") center / 100% 100% no-repeat;
+}
 .card.red { color: var(--red); }
 .card.black { color: var(--ink); }
 
@@ -50,38 +65,22 @@
 .pip-sm { position: absolute; right: 7%; top: 5%; width: 29%; height: auto; fill: currentColor; }
 .pip-lg { position: absolute; left: 21%; bottom: 9%; width: 58%; height: auto; fill: currentColor; }
 
-/* Court cards: a framed initial instead of a portrait. */
-.face.court .pip-lg { left: 37%; bottom: 10%; width: 26%; }
-.face.court::after {
-  content: ""; position: absolute; left: 14%; right: 14%; top: 37%; bottom: 6%;
-  border: 1px solid currentColor; border-radius: calc(var(--cr) * .6); opacity: .55;
-}
-.court-l {
-  position: absolute; left: 0; right: 0; top: 39%; text-align: center;
-  font-size: calc(var(--cw) * .46); line-height: 1; font-weight: 400; font-style: italic;
-}
-
-.card-in > .back {
-  border: calc(var(--cw) * .065) solid var(--ivory);
-  background-color: var(--navy);
-  background-image:
-    repeating-linear-gradient(45deg, #ffffff30 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-45deg, #ffffff30 0 1px, transparent 1px 5px);
-  box-shadow: inset 0 0 0 1px #ffffff40;
-}
-
-@keyframes card-flip { 50% { transform: scaleX(.04); } }
-.card.flipping .card-in { animation: card-flip .2s linear; }
+/* Court cards carry an emblem instead of a portrait: a crown for the king,
+   a coronet for the queen, a plume for the jack. Gold, edged in the suit colour. */
+.court-art { position: absolute; left: 19%; width: 62%; top: 33%; height: auto; overflow: visible; }
+.court-art .gold { fill: #d3b062; stroke: currentColor; stroke-width: 3.4; stroke-linejoin: round; stroke-linecap: round; }
+.court-art .line { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.court-art .dot { fill: currentColor; }
+.face.court .pip-lg { left: 39%; bottom: 6.5%; width: 22%; }
 
 @keyframes card-shake {
-  20% { transform: translateX(-9%); } 40% { transform: translateX(8%); }
-  60% { transform: translateX(-6%); } 80% { transform: translateX(4%); }
+  25% { transform: translateX(-6%); } 50% { transform: translateX(5%); } 75% { transform: translateX(-3%); }
 }
-.card.shake .card-in { animation: card-shake .3s ease-in-out; }
+.card.shake:not(.down) .card-in { animation: card-shake .3s ease-in-out; }
 
 .winfx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6000; }
 
 @media (prefers-reduced-motion: reduce) {
-  .card { transition: none; }
-  .card.flipping .card-in, .card.shake .card-in { animation: none; }
+  .card, .card-in { transition: none; }
+  .card.shake .card-in { animation: none; }
 }

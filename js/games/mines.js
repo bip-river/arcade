@@ -86,7 +86,12 @@ export function toggleFlag(B, i) {
 
 // ---------- screen ----------
 
-const FACE = { play: '🙂', won: '😎', lost: '😵' };
+// The face on the New button: at ease, pleased, or undone. Drawn here rather than borrowed from emoji.
+const FACE = {
+  play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><circle cx="8.9" cy="10" r=".9" fill="currentColor"/><circle cx="15.1" cy="10" r=".9" fill="currentColor"/><path d="M8.4 14.3Q12 17 15.6 14.3"/></svg>',
+  won: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><path d="M7.6 10.5Q8.9 8.9 10.2 10.5M13.8 10.5Q15.1 8.9 16.4 10.5M7.9 13.7Q12 18 16.1 13.7"/></svg>',
+  lost: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><path d="M7.8 8.9 10 11.1M10 8.9 7.8 11.1M14 8.9 16.2 11.1M16.2 8.9 14 11.1M8.8 16Q12 13.6 15.2 16"/></svg>',
+};
 
 export default class Mines {
   constructor(ctx) {

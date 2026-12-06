@@ -4,9 +4,9 @@
 import { GAMES, UPCOMING, LAST } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
-import { sound, LEVEL_NAMES } from './core/sound.js';
+import { sound, LEVEL_NAMES, VOICES, CATALOG } from './core/sound.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -63,6 +63,16 @@ function dialog(opts) {
   if (opts.rows && opts.rows.length) addRows(opts.rows);
   for (const g of opts.groups || []) { box.append(el('h3', { text: g.name })); addRows(g.rows); }
   if (opts.fine) box.append(el('p', { class: 'fine', text: opts.fine }));
+  // A list of buttons that act without closing the dialog.
+  if (opts.buttons) {
+    const list = el('div', { class: 'pick-list' });
+    for (const b of opts.buttons) {
+      const node = el('button', { class: 'pick', type: 'button', text: b.label });
+      node.addEventListener('click', () => b.onTap());
+      list.append(node);
+    }
+    box.append(list);
+  }
   // A number is typed on our own keypad rather than the phone's keyboard: on an
   // installed iOS app the system keyboard can leave the page mis-sized afterwards.
   let typed = '';
@@ -144,7 +154,7 @@ function setTools(defs) {
       }
     } else {
       node = el('button', { class: 'tool' + (d.primary ? ' primary' : ''), type: 'button' },
-        el('span', { class: 'tool-face', text: d.face || '' }), el('span', { class: 'lbl', text: d.label }));
+        el('span', { class: 'tool-face', html: d.face || '' }), el('span', { class: 'lbl', text: d.label }));
       node.firstChild.hidden = !d.face;
       node.addEventListener('click', () => d.onTap());
     }
@@ -161,7 +171,7 @@ function patchTool(id, patch) {
   if ('hidden' in patch) node.hidden = !!patch.hidden;
   if ('disabled' in patch) node.disabled = !!patch.disabled;
   if ('label' in patch) node.querySelector('.lbl').textContent = patch.label;
-  if ('face' in patch) { const f = node.querySelector('.tool-face'); f.textContent = patch.face || ''; f.hidden = !patch.face; }
+  if ('face' in patch && node._face !== patch.face) { node._face = patch.face; const f = node.querySelector('.tool-face'); f.innerHTML = patch.face || ''; f.hidden = !patch.face; }
   if ('value' in patch) for (const b of node.children) b.setAttribute('aria-pressed', String(b.dataset.value === patch.value));
 }
 
@@ -187,13 +197,32 @@ const shell = {
 
 function soundLabel() { return `Sound: ${LEVEL_NAMES[sound.level]}`; }
 
-// Steps the sound setting and plays a note at the new level, so it can be heard.
-function cycleSound() {
-  sound.cycle();
-  sound.unlock();
-  sound.play('single');
-  $('btn-sound').textContent = soundLabel();
-  return LEVEL_NAMES[sound.level];
+// Sound settings: how loud, which instrument plays the notes, and a way to hear each sound.
+function soundSheet() {
+  const set = fn => () => {
+    fn();
+    sound.unlock();
+    sound.play('single');
+    $('btn-sound').textContent = soundLabel();
+  };
+  sheet({
+    title: 'Sound',
+    items: [
+      ...Object.keys(LEVEL_NAMES).map(k => ({ label: LEVEL_NAMES[k], hint: k === 'quiet' ? 'Softer' : '', checked: sound.level === k, onTap: set(() => sound.setLevel(k)) })),
+      ...Object.keys(VOICES).map(k => ({ label: `${VOICES[k].name} notes`, hint: k === 'warm' ? 'Fuller' : 'Purer, longer ring', checked: sound.voice === k, onTap: set(() => sound.setVoice(k)) })),
+      { label: 'Listen to each sound', onTap: listen },
+    ],
+  });
+}
+
+function listen() {
+  dialog({
+    title: 'Listen',
+    text: 'Tap a name to hear it. Tell me which ones to change.',
+    center: true,
+    buttons: CATALOG.map(([label, name, kind]) => ({ label, onTap: () => { sound.unlock(); sound.demo(name, kind); } })),
+    actions: [{ label: 'Done', primary: true }],
+  });
 }
 
 // What this copy of the app can see about the device: for sorting out display problems.
@@ -246,7 +275,7 @@ function setupHome() {
   $('btn-about').textContent = `Version ${VERSION}`;
   $('btn-about').addEventListener('click', about);
   $('btn-sound').textContent = soundLabel();
-  $('btn-sound').addEventListener('click', () => { toast(`Sound ${cycleSound().toLowerCase()}`); });
+  $('btn-sound').addEventListener('click', soundSheet);
   document.documentElement.classList.toggle('standalone', standalone);
   const ua = navigator.userAgent || '';
   const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -321,7 +350,7 @@ $('btn-menu').addEventListener('click', () => {
     title: current.def.name,
     items: [
       ...current.game.menu(),
-      { label: 'Sound', hint: LEVEL_NAMES[sound.level], onTap: () => { toast(`Sound ${cycleSound().toLowerCase()}`); } },
+      { label: 'Sound', hint: LEVEL_NAMES[sound.level], onTap: soundSheet },
     ],
   });
 });
@@ -332,7 +361,7 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
 }
 // A quiet tick for menus, dialogs and the launcher. Game moves make their own sounds.
 document.addEventListener('click', e => {
-  const t = e.target instanceof Element ? e.target.closest('.sheet-item, .btn, .key, .bar-btn, .game-card, .seg button') : null;
+  const t = e.target instanceof Element ? e.target.closest('.sheet-item, .btn, .key, .bar-btn, .game-card, .seg button, .home-btn') : null;
   if (t) sound.play('tap');
 }, true);
 

@@ -5,7 +5,7 @@
 // When files are added or removed, update FILES and bump VERSION
 // (tests/shell.test.mjs fails if this list drifts from the folders).
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const CACHE = 'arcade-' + VERSION;
 const WAIT_MS = 2500;
 
@@ -34,6 +34,8 @@ const FILES = [
   'assets/fonts/libre-caslon-text-latin-400-normal.woff2',
   'assets/fonts/libre-caslon-text-latin-400-italic.woff2',
   'assets/fonts/libre-caslon-text-latin-700-normal.woff2',
+  'assets/img/card-back.svg',
+  'assets/img/felt.png',
   'assets/icons/favicon.svg',
   'assets/icons/apple-touch-icon.png',
   'assets/icons/icon-192.png',

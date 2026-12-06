@@ -8,7 +8,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 - **On iPhone:** open that address in Safari, tap **Share**, then **Add to Home Screen**. It then opens full screen from its own icon and works with no signal.
 - Every game saves after each move, so closing the app never loses your place. Saves and statistics live on the device; the home-screen app and Safari keep separate copies.
 
-## Games in this release (0.2.0)
+## Games in this release (0.3.0)
 
 | Game | What is in it |
 | --- | --- |
@@ -23,7 +23,22 @@ Still to come: Blocks, Pipes, Cat & Mouse, Walls, Mahjong, Sliding blocks, Slalo
 
 ## Sound
 
-Every sound is generated in code (`js/core/sound.js`); there are no audio files. Card and felt sounds are short bursts of filtered noise, and anything that marks progress is a marimba-like note from one five-note scale, so sounds that overlap stay in tune. On iPhone the sounds obey the silent switch and play over your own music or podcast instead of stopping it. Set **Sound** to On, Quiet or Off from the launcher or from any game's menu.
+Every sound is generated in code (`js/core/sound.js`); there are no audio files. The aim is a quiet card room, and three rules keep it soft:
+
+- **Nothing bright.** Card sounds are low, muffled pats, and notes keep their energy under about 2 kHz, below the band where harshness is heard.
+- **Nothing sudden.** Every sound eases in over a few milliseconds, so there are no clicks.
+- **A little room.** Everything passes through a short, dark reverb.
+
+Notes come from one five-note scale, so sounds that overlap stay in tune. On iPhone the sounds obey the silent switch and play over your own music or podcast instead of stopping it.
+
+**Sound** on the launcher, or in any game's menu, sets the level (On, Quiet, Off), the instrument that plays the notes (Warm or Clear), and opens **Listen to each sound**, a list that plays every sound by name.
+
+## Look and motion
+
+- Court cards carry an emblem instead of a portrait: a crown for the king, a coronet for the queen, a plume for the jack.
+- Cards turn over in three dimensions, lift slightly while dragged, and settle without bouncing.
+- The felt has a faint woven texture; the card back is a lattice with a framed diamond.
+- All artwork is drawn for this project. No emoji are used.
 
 ## iPhone Home Screen notes
 
@@ -63,6 +78,7 @@ index.html            page shell: launcher and game screen
 sw.js                 offline support (list of files to store, version)
 manifest.webmanifest  home-screen name, icon, colors
 css/                  app.css (shell), cards.css, mines.css, g2048.css
+assets/img/           card back and felt texture
 js/main.js            launcher, routing, status line, toolbar, dialogs
 js/core/cards.js      card model and the table: layout, animation, tap and drag
 js/core/cardgame.js   what all solitaires share: deal, undo, save, clock, stats, win

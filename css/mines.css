@@ -3,7 +3,9 @@
 .mines-wrap {
   position: absolute; inset: 0; display: flex; overflow: auto; padding: 12px;
   -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y;
-  background: radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
 }
 .mines-board {
   --cell: 34px;

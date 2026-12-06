@@ -1,7 +1,7 @@
 // Win celebration: cards leave the foundations one at a time and bounce
 // across the table, leaving a trail. Drawn on a canvas over the stage.
 
-import { RANKS, SUIT_PATHS } from './cards.js';
+import { RANKS, SUIT_PATHS, COURT } from './cards.js';
 import { reducedMotion } from './util.js';
 
 function sprite(id, cw, ch, dpr) {
@@ -13,16 +13,36 @@ function sprite(id, cw, ch, dpr) {
   const r = Math.max(3, cw * 0.085);
   g.beginPath();
   if (g.roundRect) g.roundRect(0.5, 0.5, cw - 1, ch - 1, r); else g.rect(0.5, 0.5, cw - 1, ch - 1);
-  g.fillStyle = '#f8f3e4'; g.fill();
+  const paper = g.createLinearGradient(0, 0, 0, ch);
+  paper.addColorStop(0, '#fbf8ec'); paper.addColorStop(0.45, '#f8f3e4'); paper.addColorStop(1, '#f3ecd9');
+  g.fillStyle = paper; g.fill();
   g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1; g.stroke();
-  g.fillStyle = suit === 1 || suit === 2 ? '#a52a21' : '#1c1917';
+  const ink = suit === 1 || suit === 2 ? '#a52a21' : '#1c1917';
+  g.fillStyle = ink;
   g.font = `700 ${cw * 0.4}px "Libre Caslon Text", Georgia, serif`;
   g.textBaseline = 'top';
   g.fillText(RANKS[rank], cw * 0.07, ch * 0.04);
   const path = new Path2D(SUIT_PATHS[suit]);
   const draw = (x, y, size) => { g.save(); g.translate(x, y); g.scale(size / 100, size / 100); g.fill(path); g.restore(); };
-  draw(cw * 0.64, ch * 0.05, cw * 0.3);
-  draw(cw * 0.21, ch * 0.91 - cw * 0.58, cw * 0.58);
+  draw(cw * 0.64, ch * 0.05, cw * 0.29);
+  const art = COURT[rank];
+  if (!art) {
+    draw(cw * 0.21, ch * 0.91 - cw * 0.58, cw * 0.58);
+    return cv;
+  }
+  // court card: the emblem, then a small pip under it
+  const k = (cw * 0.62) / 100;
+  g.save();
+  g.translate(cw * 0.19, ch * 0.33);
+  g.scale(k, k);
+  g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = ink;
+  for (const d of art.gold) { const p = new Path2D(d); g.fillStyle = '#d3b062'; g.fill(p); g.lineWidth = 3.4; g.stroke(p); }
+  for (const d of art.line) { g.lineWidth = 3.2; g.stroke(new Path2D(d)); }
+  g.fillStyle = ink;
+  for (const [x, y, r] of art.dots) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+  g.fillStyle = ink;
+  draw(cw * 0.39, ch * 0.935 - cw * 0.22, cw * 0.22);
   return cv;
 }
 

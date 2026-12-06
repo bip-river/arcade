@@ -37,7 +37,44 @@ export const SUIT_PATHS = [
 const pip = (suit, cls) =>
   `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[suit]}"/></svg>`;
 
-function makeCardEl(id) {
+// Court emblems, drawn for this app on a 100 x 100 grid: shapes filled gold and
+// edged in the suit colour, plain lines, and dots as [x, y, radius].
+export const COURT = {
+  // jack: a plume
+  11: {
+    gold: ['M25 86C22 56 42 28 82 13 82 47 62 76 33 87Z'],
+    line: ['M19 91C33 70 53 44 77 19'],
+    dots: [],
+  },
+  // queen: a coronet set with pearls
+  12: {
+    gold: [
+      'M18 74C15 58 19 46 27 39 31 50 36 56 42 58 43 46 46 35 50 28 54 35 57 46 58 58 64 56 69 50 73 39 81 46 85 58 82 74Z',
+      'M23.5 74H76.5A5.5 5.5 0 0 1 76.5 85H23.5A5.5 5.5 0 0 1 23.5 74Z',
+    ],
+    line: [],
+    dots: [[27, 33, 5.2], [50, 21, 5.8], [73, 33, 5.2]],
+  },
+  // king: a crown
+  13: {
+    gold: [
+      'M17 72 11 33 31 50 50 23 69 50 89 33 83 72Z',
+      'M19.5 72H80.5A2.5 2.5 0 0 1 83 74.5V82.5A2.5 2.5 0 0 1 80.5 85H19.5A2.5 2.5 0 0 1 17 82.5V74.5A2.5 2.5 0 0 1 19.5 72Z',
+    ],
+    line: [],
+    dots: [[11, 29, 5.5], [50, 17, 6.5], [89, 29, 5.5], [34, 78.5, 2.6], [50, 78.5, 2.6], [66, 78.5, 2.6]],
+  },
+};
+
+const courtArt = rank => {
+  const a = COURT[rank];
+  return '<svg class="court-art" viewBox="0 0 100 100" aria-hidden="true">' +
+    a.gold.map(d => `<path class="gold" d="${d}"/>`).join('') +
+    a.line.map(d => `<path class="line" d="${d}"/>`).join('') +
+    a.dots.map(([x, y, r]) => `<circle class="dot" cx="${x}" cy="${y}" r="${r}"/>`).join('') + '</svg>';
+};
+
+export function makeCardEl(id) {
   const rank = (id >> 2) + 1, suit = id & 3;
   const node = el('div', { class: 'card ' + (suit === 1 || suit === 2 ? 'red' : 'black') });
   node.dataset.id = id;
@@ -45,7 +82,7 @@ function makeCardEl(id) {
   node.innerHTML =
     `<div class="card-in"><div class="face${court ? ' court' : ''}">` +
     `<span class="idx${rank === 10 ? ' ten' : ''}">${RANKS[rank]}</span>${pip(suit, 'pip-sm')}` +
-    (court ? `<span class="court-l">${RANKS[rank]}</span>` : '') + pip(suit, 'pip-lg') +
+    (court ? courtArt(rank) : '') + pip(suit, 'pip-lg') +
     `</div><div class="back"></div></div>`;
   return node;
 }
@@ -185,14 +222,11 @@ export class CardTable {
     return out;
   }
 
-  setFace(c, up, animate) {
+  // The turn itself is a CSS transition on the card's inner layer.
+  setFace(c, up) {
     if (c.up === up) return;
-    const first = c.up === undefined;
     c.up = up;
-    if (!animate || first || reducedMotion()) { c.el.classList.toggle('down', !up); return; }
-    c.el.classList.add('flipping');
-    setTimeout(() => c.el.classList.toggle('down', !c.up), 100);
-    setTimeout(() => c.el.classList.remove('flipping'), 210);
+    c.el.classList.toggle('down', !up);
   }
 
   render({ instant = false, stagger = 0 } = {}) {

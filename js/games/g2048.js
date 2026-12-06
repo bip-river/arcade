@@ -221,7 +221,7 @@ export default class Game2048 {
       node.style.transform = this.pos(g);
       node.style.zIndex = 1;
       this.els.delete(g.id);
-      setTimeout(() => node.remove(), 130);
+      setTimeout(() => node.remove(), 150);
     }
     for (const t of this.S.tiles) {
       keep.add(t.id);
