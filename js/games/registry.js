@@ -1,0 +1,79 @@
+// The games on the launcher. Emblems are drawn here as small inline SVGs.
+
+import { store, stats } from '../core/store.js';
+import { fmtNum, fmtTime } from '../core/util.js';
+import { SUIT_PATHS } from '../core/cards.js';
+
+const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
+const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+const suit = (i, x, y, size, color) =>
+  `<path d="${SUIT_PATHS[i]}" transform="translate(${x} ${y}) scale(${size / 100})" fill="${color}" stroke="none"/>`;
+const card = (x, y, w = 22, h = 30) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${PAPER}"/>`;
+
+const wins = keys => keys.reduce((n, k) => n + stats.get(k).won, 0);
+const won = n => (n ? `Won ${fmtNum(n)}` : null);
+
+export const GAMES = [
+  {
+    id: 'klondike', name: 'Klondike', blurb: 'Draw 1 or 3',
+    load: () => import('./klondike.js'),
+    note: () => won(wins(['klondike-1', 'klondike-3'])),
+    emblem: svg(card(8, 7) + card(19, 15) + card(30, 23) + suit(3, 35, 32, 12, INK)),
+  },
+  {
+    id: 'freecell', name: 'FreeCell', blurb: 'Numbered deals',
+    load: () => import('./freecell.js'),
+    note: () => won(wins(['freecell'])),
+    emblem: svg(
+      [5, 18, 31, 44].map(x => `<rect x="${x}" y="6" width="11" height="15" rx="2" stroke-dasharray="2.2 2.2"/>`).join('') +
+      card(19, 26) + suit(2, 24, 35, 12, RED)),
+  },
+  {
+    id: 'pyramid', name: 'Pyramid', blurb: 'Pairs make 13',
+    load: () => import('./pyramid.js'),
+    note: () => won(wins(['pyramid'])),
+    emblem: svg(
+      card(23, 5, 14, 19) +
+      card(15, 18, 14, 19) + card(31, 18, 14, 19) +
+      card(7, 31, 14, 19) + card(23, 31, 14, 19) + card(39, 31, 14, 19) +
+      suit(1, 27, 37, 6, RED)),
+  },
+  {
+    id: 'golf', name: 'Golf', blurb: 'One up or down',
+    load: () => import('./golf.js'),
+    note: () => won(wins(['golf', 'golf-wrap'])),
+    emblem: svg(
+      `<path d="M8 50Q30 38 52 50"/><path d="M28 44V9"/>` +
+      `<path d="M28 9 46 15.5 28 22Z" fill="${RED}" stroke="${RED}"/>` +
+      `<circle cx="39" cy="45" r="2.6" fill="${PAPER}"/>`),
+  },
+  {
+    id: 'mines', name: 'Mines', blurb: 'Three sizes',
+    load: () => import('./mines.js'),
+    note: () => {
+      const lvl = store.get('opt:mines:level', 'beginner');
+      const t = stats.get('mines-' + lvl).bestTime;
+      return t == null ? null : `Best ${fmtTime(t)}`;
+    },
+    emblem: svg(
+      `<g stroke-width="2.4"><path d="M30 12v40M10 32h40M16 18l28 28M44 18 16 46"/></g>` +
+      `<circle cx="30" cy="32" r="12.5" fill="${INK}"/><circle cx="25.5" cy="27.5" r="3" fill="${PAPER}" stroke="none"/>`),
+  },
+  {
+    id: '2048', name: '2048', blurb: 'Slide and double',
+    load: () => import('./g2048.js'),
+    note: () => {
+      const b = store.get('2048:best', 0);
+      return b ? `Best ${fmtNum(b)}` : null;
+    },
+    emblem: svg(
+      `<rect x="8" y="8" width="20" height="20" rx="3.5" fill="#efe6cb"/>` +
+      `<rect x="32" y="8" width="20" height="20" rx="3.5" fill="#dcbb6c"/>` +
+      `<rect x="8" y="32" width="20" height="20" rx="3.5" fill="#c67a36"/>` +
+      `<rect x="32" y="32" width="20" height="20" rx="3.5" fill="${RED}"/>`),
+  },
+];
+
+// Named here so the launcher can say what is coming.
+export const UPCOMING = ['Blocks', 'Pipes', 'Cat & Mouse', 'Walls', 'Mahjong', 'Sliding blocks', 'Slalom', 'Bubbles'];
+export const LAST = ['Pinball', 'Marbles'];

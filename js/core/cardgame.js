@@ -1,0 +1,304 @@
+// What every solitaire shares: dealing, undo, saving your place, the clock,
+// statistics and the win sequence. A game subclass supplies the rules.
+
+import { CardTable } from './cards.js';
+import { store, stats } from './store.js';
+import { fmtTime, fmtNum } from './util.js';
+import { cascade } from './winfx.js';
+
+const UNDO_LIMIT = 300;
+const UNDO_SAVED = 60;
+
+export class CardGame {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.id = ctx.id;
+    this.shell = ctx.shell;
+    this.state = null;
+    this.undoStack = [];
+    this.snap = null;
+    this.sel = null;
+    this.dead = false;
+    this.running = false;
+    this.fx = null;
+    this.table = new CardTable(ctx.stage, this);
+    this.ticker = setInterval(() => this.tick(), 1000);
+  }
+
+  // ---- rules a subclass provides -------------------------------------------
+  deal() { throw new Error('deal() not implemented'); }
+  layout() { throw new Error('layout() not implemented'); }
+  grab() { return 0; }
+  canDrop() { return false; }
+  drop() {}
+  tap() {}
+  isWon() { return false; }
+  statusItems() { return []; }
+  statsKey() { return this.id; }
+  dealFrom() { return 'stock'; }
+  async afterMove() {}
+  extraTools() { return []; }
+  extraMenu() { return []; }
+  winOrder() { return []; }
+  winRows() { return []; }
+  finalScore() { return null; }
+  get rules() { return ''; }
+
+  // No moves are accepted once a deal is won or out of moves.
+  get locked() { return !this.state || !!this.state.won || !!this.state.over; }
+
+  // A saved deal is only resumed if it still holds one full deck.
+  usable(saved) {
+    const S = saved && saved.state;
+    if (!S || !S.piles || S.won || S.over) return false;
+    const ids = new Set();
+    for (const k in S.piles) { if (!Array.isArray(S.piles[k])) return false; for (const v of S.piles[k]) ids.add(v >> 1); }
+    return ids.size === 52;
+  }
+
+  // ---- lifecycle -----------------------------------------------------------
+  start() {
+    const saved = store.get('save:' + this.id);
+    if (this.usable(saved)) {
+      this.state = saved.state;
+      this.undoStack = Array.isArray(saved.undo) ? saved.undo : [];
+      this.running = !!this.state.counted;
+      this.buildTools();
+      this.table.relayout();
+      this.refresh();
+      this.resumed();
+    } else {
+      this.buildTools();
+      this.newGame();
+    }
+  }
+
+  resumed() {}
+
+  destroy() {
+    this.dead = true;
+    clearInterval(this.ticker);
+    this.stopFx();
+    if (this.state && !this.state.won && !this.state.over) this.save();
+    this.table.destroy();
+  }
+
+  newGame(opts = {}) {
+    if (this.table.busy) return;
+    this.closeOut();
+    this.stopFx();
+    this.state = this.deal(opts);
+    this.undoStack = [];
+    this.snap = null;
+    this.sel = null;
+    this.running = false;
+    this.table.select(null);
+    this.table.relayout({ deal: this.dealFrom() });
+    this.save();
+    this.refresh();
+  }
+
+  restart() { this.newGame({ seed: this.state.seed }); }
+
+  pause() { if (this.state && !this.state.won && !this.state.over) this.save(); }
+
+  // A deal that was started and then dropped ends the winning streak.
+  closeOut() {
+    const S = this.state;
+    if (S && S.counted && !S.won && !S.closed) stats.lost(this.statsKey());
+  }
+
+  stopFx() { if (this.fx) { this.fx.stop(); this.fx = null; } }
+
+  // ---- moves ---------------------------------------------------------------
+  begin() { this.snap = JSON.stringify(this.state); }
+
+  async commit({ count = true } = {}) {
+    const S = this.state;
+    if (this.snap) {
+      this.undoStack.push(this.snap);
+      if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
+      this.snap = null;
+    }
+    if (count) S.moves++;
+    if (!S.counted) { S.counted = true; stats.played(this.statsKey()); }
+    this.running = true;
+    this.sel = null;
+    this.table.select(null);
+    this.table.render();
+    this.refresh();
+    await this.afterMove();
+    if (this.dead || this.state !== S) return;
+    if (!S.won && this.isWon()) { this.win(); return; }
+    this.save();
+    this.refresh();
+  }
+
+  undo() {
+    if (this.table.busy || !this.undoStack.length || this.state.won) return;
+    const time = this.state.time;
+    this.state = JSON.parse(this.undoStack.pop());
+    this.state.time = time;
+    this.state.counted = true;
+    this.sel = null;
+    this.table.select(null);
+    this.table.render();
+    this.save();
+    this.refresh();
+  }
+
+  save() {
+    store.set('save:' + this.id, { state: this.state, undo: this.undoStack.slice(-UNDO_SAVED) });
+  }
+
+  tick() {
+    const S = this.state;
+    if (!S || !this.running || S.won || S.over || this.dead || document.hidden) return;
+    S.time++;
+    this.onTick();
+    this.refreshStatus();
+    if (S.time % 5 === 0) this.save();
+  }
+
+  onTick() {}
+
+  // ---- endings -------------------------------------------------------------
+  win() {
+    const S = this.state;
+    S.won = true;
+    this.running = false;
+    const rows = this.winRows();
+    const rec = stats.won(this.statsKey(), { time: S.time, score: this.finalScore(), ...this.scoreOrder() });
+    this.undoStack = [];
+    store.del('save:' + this.id);
+    this.refresh();
+    const order = this.winOrder();
+    if (order.length) this.fx = cascade(this.ctx.stage, this.table, order);
+    const S0 = S;
+    setTimeout(() => {
+      if (this.dead || this.state !== S0) return;
+      this.shell.dialog({
+        title: 'You won',
+        rows: [
+          ['Time', fmtTime(S.time) + (rec.newBestTime ? '  (best yet)' : '')],
+          ['Moves', fmtNum(S.moves)],
+          ...rows,
+          ['Winning streak', fmtNum(rec.stats.streak)],
+        ],
+        actions: [
+          { label: 'Close' },
+          { label: 'Deal again', primary: true, onTap: () => this.newGame() },
+        ],
+      });
+    }, order.length ? 1600 : 500);
+  }
+
+  scoreOrder() { return {}; }
+
+  // Out of moves without winning.
+  gameOver(title, rows = []) {
+    const S = this.state;
+    if (S.over) return;
+    S.over = true;
+    S.closed = true;
+    this.running = false;
+    stats.lost(this.statsKey());
+    store.del('save:' + this.id);
+    this.refresh();
+    const canUndo = this.undoStack.length > 0;
+    this.shell.dialog({
+      title,
+      rows,
+      actions: [
+        canUndo ? { label: 'Undo', onTap: () => this.undoFromOver() } : { label: 'Close' },
+        { label: 'Deal again', primary: true, onTap: () => this.newGame() },
+      ],
+    });
+  }
+
+  undoFromOver() {
+    const S = this.state;
+    S.over = false;
+    this.running = true;
+    this.undo();
+  }
+
+  // ---- chrome --------------------------------------------------------------
+  buildTools() {
+    this.shell.tools([
+      { id: 'new', label: 'New', onTap: () => this.askNew() },
+      { id: 'undo', label: 'Undo', onTap: () => this.undo() },
+      ...this.extraTools(),
+    ]);
+  }
+
+  askNew() {
+    const S = this.state;
+    if (S && S.counted && !S.won && !S.over && S.moves > 3) {
+      this.shell.dialog({
+        title: 'Deal a new game?',
+        text: 'This deal will count as a loss.',
+        center: true,
+        actions: [{ label: 'Keep playing' }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
+      });
+    } else this.newGame();
+  }
+
+  refresh() {
+    this.refreshStatus();
+    const S = this.state;
+    this.shell.tool('undo', { disabled: !this.undoStack.length || S.won });
+    this.refreshTools();
+  }
+
+  refreshTools() {}
+
+  refreshStatus() { this.shell.status(this.statusItems()); }
+
+  menu() {
+    return [
+      ...this.extraMenu(),
+      { label: 'New game', onTap: () => this.askNew() },
+      { label: 'Start this deal over', onTap: () => this.restart() },
+      { label: 'Statistics', onTap: () => this.showStats() },
+      { label: 'How to play', onTap: () => this.shell.dialog({ title: this.ctx.def.name, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+    ];
+  }
+
+  statRows(key) {
+    const s = stats.get(key);
+    const pct = s.played ? Math.round((s.won / s.played) * 100) + '%' : '–';
+    return [
+      ['Played', fmtNum(s.played)],
+      ['Won', `${fmtNum(s.won)} (${pct})`],
+      ['Streak', fmtNum(s.streak)],
+      ['Longest streak', fmtNum(s.bestStreak)],
+      ['Fastest win', s.bestTime == null ? '–' : fmtTime(s.bestTime)],
+    ];
+  }
+
+  showStats() {
+    this.shell.dialog({
+      title: 'Statistics',
+      rows: this.statRows(this.statsKey()),
+      actions: [{ label: 'Close', primary: true }],
+    });
+  }
+
+  onKey(e) {
+    const k = e.key.toLowerCase();
+    if ((k === 'z' && (e.ctrlKey || e.metaKey)) || k === 'u' || k === 'backspace') { e.preventDefault(); this.undo(); }
+    else if (k === 'n' && !e.ctrlKey && !e.metaKey) this.askNew();
+  }
+}
+
+// Geometry helper shared by the column games: a row of `cols` equal columns.
+export function columns(W, H, cols, { maxCw = 112, rowsTall = 3.4 } = {}) {
+  const gap = Math.max(3, Math.round(W * 0.011));
+  const pad = Math.max(5, Math.round(W * 0.016));
+  let cw = Math.floor((W - pad * 2 - gap * (cols - 1)) / cols);
+  cw = Math.max(24, Math.min(cw, maxCw, Math.floor((H - pad * 2) / rowsTall / 1.4)));
+  const ch = Math.round(cw * 1.4);
+  const x0 = Math.round((W - (cols * cw + (cols - 1) * gap)) / 2);
+  return { cw, ch, gap, pad, x0, col: i => Math.round(x0 + i * (cw + gap)) };
+}

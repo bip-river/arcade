@@ -1,0 +1,87 @@
+/* Card table: felt, slots, and the cards themselves. Sizes hang off --cw / --ch,
+   which the table sets from the space available. */
+
+.board {
+  position: absolute; inset: 0; touch-action: none; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+
+.slot {
+  position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch);
+  border-radius: var(--cr); border: 1.5px solid #ffffff30; background: #00000022;
+  display: grid; place-items: center; color: #ffffff4d;
+}
+.slot svg { width: 46%; height: auto; fill: currentColor; }
+.slot svg path[fill="none"] { fill: none; }
+
+.pile-count {
+  position: absolute; left: 0; top: 0; width: var(--cw); text-align: center;
+  font-size: 12.5px; line-height: 1; color: #d5e2d6; font-variant-numeric: lining-nums tabular-nums; pointer-events: none;
+}
+
+.card {
+  position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch);
+  transition: transform .22s cubic-bezier(.2, .8, .3, 1);
+  will-change: transform;
+  cursor: pointer;
+}
+.card.no-anim, .card.drag { transition: none; }
+
+.card-in {
+  position: relative; width: 100%; height: 100%; border-radius: var(--cr);
+  box-shadow: 0 0 0 .5px #00000090, 0 1px 2px #00000059;
+}
+.card.drag .card-in { box-shadow: 0 0 0 .5px #00000090, 0 12px 20px -6px #000000c0; }
+.card.sel .card-in { box-shadow: 0 0 0 3px var(--brass), 0 8px 14px -4px #000000b0; transform: translateY(-7%); }
+
+.card-in > .face, .card-in > .back { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.card-in > .face { background: var(--ivory); }
+.card.down .face { display: none; }
+.card:not(.down) .back { display: none; }
+.card.red { color: var(--red); }
+.card.black { color: var(--ink); }
+
+.idx {
+  position: absolute; left: 7%; top: 3%;
+  font-weight: 700; font-size: calc(var(--cw) * .4); line-height: 1; letter-spacing: -.03em;
+  font-variant-numeric: lining-nums;
+}
+.idx.ten { left: 3%; letter-spacing: -.1em; }
+.pip-sm { position: absolute; right: 7%; top: 5%; width: 29%; height: auto; fill: currentColor; }
+.pip-lg { position: absolute; left: 21%; bottom: 9%; width: 58%; height: auto; fill: currentColor; }
+
+/* Court cards: a framed initial instead of a portrait. */
+.face.court .pip-lg { left: 37%; bottom: 10%; width: 26%; }
+.face.court::after {
+  content: ""; position: absolute; left: 14%; right: 14%; top: 37%; bottom: 6%;
+  border: 1px solid currentColor; border-radius: calc(var(--cr) * .6); opacity: .55;
+}
+.court-l {
+  position: absolute; left: 0; right: 0; top: 39%; text-align: center;
+  font-size: calc(var(--cw) * .46); line-height: 1; font-weight: 400; font-style: italic;
+}
+
+.card-in > .back {
+  border: calc(var(--cw) * .065) solid var(--ivory);
+  background-color: var(--navy);
+  background-image:
+    repeating-linear-gradient(45deg, #ffffff30 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(-45deg, #ffffff30 0 1px, transparent 1px 5px);
+  box-shadow: inset 0 0 0 1px #ffffff40;
+}
+
+@keyframes card-flip { 50% { transform: scaleX(.04); } }
+.card.flipping .card-in { animation: card-flip .2s linear; }
+
+@keyframes card-shake {
+  20% { transform: translateX(-9%); } 40% { transform: translateX(8%); }
+  60% { transform: translateX(-6%); } 80% { transform: translateX(4%); }
+}
+.card.shake .card-in { animation: card-shake .3s ease-in-out; }
+
+.winfx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6000; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+  .card.flipping .card-in, .card.shake .card-in { animation: none; }
+}

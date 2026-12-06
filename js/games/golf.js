@@ -1,0 +1,149 @@
+// Golf: clear seven columns by playing cards one rank up or down from the waste.
+
+import { CardGame, columns } from '../core/cardgame.js';
+import { mk, rankOf, faceUp, freshDeck } from '../core/cards.js';
+import { shuffle, mulberry32, randomSeed, fmtTime } from '../core/util.js';
+import { store, stats } from '../core/store.js';
+
+export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
+
+export function dealGolf(seed, wrap = false) {
+  const deck = shuffle(freshDeck(), mulberry32(seed));
+  const piles = { stock: [], waste: [] };
+  for (const t of T) piles[t] = [];
+  for (let row = 0; row < 5; row++) for (const t of T) piles[t].push(mk(deck.pop(), true));
+  while (deck.length) piles.stock.push(mk(deck.pop(), false));
+  piles.waste.push(faceUp(piles.stock.pop()));
+  return { piles, seed, wrap, moves: 0, time: 0, won: false, counted: false };
+}
+
+// Classic rule: nothing plays on a king, and an ace takes only a two.
+// With wrap on, kings and aces connect.
+export function plays(v, onto, wrap) {
+  const a = rankOf(v), b = rankOf(onto);
+  if (wrap) return Math.abs(a - b) === 1 || Math.abs(a - b) === 12;
+  if (b === 13) return false;
+  return Math.abs(a - b) === 1;
+}
+
+export const left = P => T.reduce((n, t) => n + P[t].length, 0);
+
+export function hasPlay(S) {
+  const P = S.piles, w = P.waste[P.waste.length - 1];
+  return T.some(t => P[t].length && plays(P[t][P[t].length - 1], w, S.wrap));
+}
+
+export default class Golf extends CardGame {
+  constructor(ctx) {
+    super(ctx);
+    this.wrap = !!store.get('opt:golf:wrap', false);
+  }
+
+  get rules() {
+    return 'Clear the seven columns. Tap the bottom card of a column to play it onto the waste pile if it is one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card. By the classic rules nothing plays on a king and only a two plays on an ace; turn on "Kings and aces connect" in the options for an easier game. Your score is the number of cards left, so lower is better.';
+  }
+
+  statsKey() { return (this.state ? this.state.wrap : this.wrap) ? 'golf-wrap' : 'golf'; }
+
+  deal(opts) { return dealGolf(opts.seed || randomSeed(), this.wrap); }
+
+  layout(W, H) {
+    const g = columns(W, H, 7, { rowsTall: 4.5 });
+    const { cw, ch } = g;
+    const y0 = g.pad + 2, dy = Math.round(cw * 0.5);
+    const piles = {};
+    const yb = Math.min(Math.max(y0 + ch + dy * 4 + Math.round(ch * 0.45), Math.round(H * 0.56)), H - ch - g.pad - 18);
+    T.forEach((t, i) => { piles[t] = { x: g.col(i), y: y0, fan: 'down', dyUp: dy, dyDown: dy, maxH: yb - y0 - 6 }; });
+    const cx = W / 2;
+    piles.stock = { x: Math.round(cx - cw - g.gap * 3), y: yb, fan: 'none', slot: true, count: true };
+    piles.waste = { x: Math.round(cx + g.gap * 3), y: yb, fan: 'none', slot: true };
+    return { cw, ch, piles };
+  }
+
+  grab(pile, i) {
+    const p = this.state.piles[pile];
+    return pile[0] === 't' && i === p.length - 1 ? 1 : 0;
+  }
+
+  canDrop(from, i, to) {
+    const P = this.state.piles;
+    return to === 'waste' && from[0] === 't' && plays(P[from][i], P.waste[P.waste.length - 1], this.state.wrap);
+  }
+
+  drop(from) {
+    this.begin();
+    const P = this.state.piles;
+    P.waste.push(P[from].pop());
+    this.commit();
+  }
+
+  tap(pile, i) {
+    const P = this.state.piles;
+    if (pile === 'stock') {
+      if (!P.stock.length) return;
+      this.begin();
+      P.waste.push(faceUp(P.stock.pop()));
+      this.commit();
+      return;
+    }
+    if (pile[0] !== 't' || i < 0) return;
+    const last = P[pile].length - 1;
+    if (this.canDrop(pile, last, 'waste')) this.drop(pile);
+    else this.table.shake(pile, last);
+  }
+
+  isWon() { return left(this.state.piles) === 0; }
+
+  finalScore() { return -this.state.piles.stock.length; }
+  scoreOrder() { return { lowerIsBetter: true }; }
+  winRows() { return [['Stock cards to spare', this.state.piles.stock.length]]; }
+
+  async afterMove() {
+    const S = this.state, P = S.piles;
+    const n = left(P);
+    if (n === 0 || P.stock.length || hasPlay(S)) return;
+    const best = stats.score(this.statsKey(), n, true);
+    setTimeout(() => {
+      if (this.dead || this.state !== S || S.over) return;
+      this.gameOver('Out of cards', [['Cards left', n + (best ? '  (best yet)' : '')], ['Time', fmtTime(S.time)]]);
+    }, 400);
+  }
+
+  statusItems() {
+    const S = this.state;
+    return [['Left', left(S.piles)], ['Stock', S.piles.stock.length], ['Time', fmtTime(S.time)]];
+  }
+
+  setWrap(on) {
+    if (on === this.wrap) return;
+    this.wrap = on;
+    store.set('opt:golf:wrap', on);
+    this.newGame();
+    this.shell.toast(on ? 'Kings and aces connect' : 'Classic rules');
+  }
+
+  extraMenu() {
+    return [
+      { label: 'Classic rules', hint: 'Kings stop a run', checked: !this.wrap, onTap: () => this.setWrap(false) },
+      { label: 'Kings and aces connect', hint: 'Easier', checked: this.wrap, onTap: () => this.setWrap(true) },
+    ];
+  }
+
+  statRows(key) {
+    const rows = super.statRows(key);
+    const best = store.get('stats:' + key, {}).bestScore;
+    rows.push(['Fewest cards left', best == null ? '–' : Math.max(0, best)]);
+    return rows;
+  }
+
+  showStats() {
+    this.shell.dialog({
+      title: 'Statistics',
+      groups: [
+        { name: 'Classic rules', rows: this.statRows('golf') },
+        { name: 'Kings and aces connect', rows: this.statRows('golf-wrap') },
+      ],
+      actions: [{ label: 'Close', primary: true }],
+    });
+  }
+}

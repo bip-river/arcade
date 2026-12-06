@@ -1,0 +1,262 @@
+// Klondike, draw one or draw three, with standard timed scoring.
+
+import { CardGame, columns } from '../core/cardgame.js';
+import { mk, isUp, rankOf, suitOf, isRed, faceUp, faceDown, freshDeck, SUIT_PATHS } from '../core/cards.js';
+import { shuffle, mulberry32, randomSeed, sleep, fmtTime, fmtNum } from '../core/util.js';
+import { store } from '../core/store.js';
+
+export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
+export const F = [0, 1, 2, 3].map(i => 'f' + i);
+
+export function dealKlondike(seed, draw) {
+  const deck = shuffle(freshDeck(), mulberry32(seed));
+  const piles = { stock: [], waste: [] };
+  for (const f of F) piles[f] = [];
+  for (const t of T) piles[t] = [];
+  for (let row = 0; row < 7; row++)
+    for (let c = row; c < 7; c++) piles[T[c]].push(mk(deck.pop(), c === row));
+  while (deck.length) piles.stock.push(mk(deck.pop(), false));
+  return { piles, draw, seed, score: 0, moves: 0, time: 0, passes: 0, won: false, counted: false };
+}
+
+export function toFoundation(piles, v, f) {
+  const p = piles[f];
+  if (!p.length) return rankOf(v) === 1;
+  const top = p[p.length - 1];
+  return suitOf(top) === suitOf(v) && rankOf(v) === rankOf(top) + 1;
+}
+
+export function toTableau(piles, v, t) {
+  const p = piles[t];
+  if (!p.length) return rankOf(v) === 13;
+  const top = p[p.length - 1];
+  return isUp(top) && isRed(top) !== isRed(v) && rankOf(v) === rankOf(top) - 1;
+}
+
+// Moves cards and applies standard scoring. Returns nothing; mutates state.
+export function moveCards(S, from, i, to) {
+  const P = S.piles;
+  const moved = P[from].splice(i);
+  P[to].push(...moved);
+  if (from === 'waste' && to[0] === 't') S.score += 5;
+  else if (from === 'waste' && to[0] === 'f') S.score += 10;
+  else if (from[0] === 't' && to[0] === 'f') S.score += 10;
+  else if (from[0] === 'f' && to[0] === 't') S.score -= 15;
+  if (from[0] === 't') {
+    const p = P[from];
+    if (p.length && !isUp(p[p.length - 1])) { p[p.length - 1] = faceUp(p[p.length - 1]); S.score += 5; }
+  }
+  if (S.score < 0) S.score = 0;
+}
+
+export function drawFromStock(S, free = false) {
+  const P = S.piles;
+  if (P.stock.length) {
+    const n = Math.min(S.draw, P.stock.length);
+    for (let k = 0; k < n; k++) P.waste.push(faceUp(P.stock.pop()));
+    return true;
+  }
+  if (!P.waste.length) return false;
+  while (P.waste.length) P.stock.push(faceDown(P.waste.pop()));
+  S.passes++;
+  if (free) return true;
+  if (S.draw === 1) S.score -= 100;
+  else if (S.passes >= 3) S.score -= 20;
+  if (S.score < 0) S.score = 0;
+  return true;
+}
+
+export const allFaceUp = S => T.every(t => S.piles[t].every(isUp));
+export const isWon = S => F.every(f => S.piles[f].length === 13);
+
+// The next card that can go up to a foundation, as [from, to], or null.
+export function nextToFoundation(S) {
+  const P = S.piles;
+  for (const from of ['waste', ...T]) {
+    const p = P[from];
+    if (!p.length) continue;
+    const v = p[p.length - 1];
+    if (!isUp(v)) continue;
+    for (const f of F) if (toFoundation(P, v, f)) return [from, f];
+  }
+  return null;
+}
+
+// One step of playing out a won position: a card home if any can go, else turn the stock.
+export function finishStep(S) {
+  const m = nextToFoundation(S);
+  if (m) { moveCards(S, m[0], S.piles[m[0]].length - 1, m[1]); S.moves++; return 'move'; }
+  return drawFromStock(S, true) ? 'draw' : null;
+}
+
+const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.6 3.2v4.4h-4.4M6.4 20.8v-4.4h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[3]}"/></svg>`;
+
+export default class Klondike extends CardGame {
+  constructor(ctx) {
+    super(ctx);
+    this.draw = store.get('opt:klondike:draw', 1) === 3 ? 3 : 1;
+  }
+
+  get rules() {
+    return 'Build the four foundations up from ace to king, one suit each. On the table, build down in alternating colors; only a king may fill an empty column. Tap the stock to turn cards. Tap a card to send it to the best place, or drag it yourself. Scoring is the standard timed kind: 10 for a card to a foundation, 5 for a card from the waste to the table or for turning one over, and a bonus for finishing fast.';
+  }
+
+  statsKey() { return 'klondike-' + (this.state ? this.state.draw : this.draw); }
+
+  deal(opts) { return dealKlondike(opts.seed || randomSeed(), this.draw); }
+
+  layout(W, H) {
+    const g = columns(W, H, 7);
+    const y0 = g.pad + 2, y1 = y0 + g.ch + Math.max(8, Math.round(g.ch * 0.16));
+    const piles = {
+      stock: { x: g.col(0), y: y0, fan: 'none', slot: RECYCLE },
+      waste: { x: g.col(1), y: y0, fan: 'right', dx: Math.round(g.cw * 0.36), show: this.state.draw === 3 ? 3 : 1 },
+    };
+    F.forEach((f, i) => { piles[f] = { x: g.col(3 + i), y: y0, fan: 'none', slot: ACE }; });
+    T.forEach((t, i) => {
+      piles[t] = { x: g.col(i), y: y1, fan: 'down', dyUp: Math.round(g.cw * 0.5), dyDown: Math.round(g.cw * 0.2), maxH: H - y1 - g.pad, slot: true };
+    });
+    return { cw: g.cw, ch: g.ch, piles };
+  }
+
+  grab(pile, i) {
+    const p = this.state.piles[pile];
+    if (pile === 'stock' || !isUp(p[i])) return 0;
+    if (pile === 'waste' || pile[0] === 'f') return i === p.length - 1 ? 1 : 0;
+    return p.length - i;
+  }
+
+  canDrop(from, i, to) {
+    if (to === from) return false;
+    const P = this.state.piles, p = P[from], v = p[i];
+    if (to[0] === 'f') return i === p.length - 1 && toFoundation(P, v, to);
+    if (to[0] === 't') return toTableau(P, v, to);
+    return false;
+  }
+
+  drop(from, i, to) {
+    this.begin();
+    moveCards(this.state, from, i, to);
+    this.commit();
+  }
+
+  tap(pile, i) {
+    if (pile === 'stock') {
+      const P = this.state.piles;
+      if (!P.stock.length && !P.waste.length) return;
+      this.begin();
+      drawFromStock(this.state);
+      this.commit();
+      return;
+    }
+    if (i < 0 || !this.grab(pile, i)) return;
+    const to = this.bestTarget(pile, i);
+    if (to) this.drop(pile, i, to);
+    else this.table.shake(pile, i);
+  }
+
+  bestTarget(from, i) {
+    const P = this.state.piles, p = P[from], v = p[i];
+    if (i === p.length - 1 && from[0] !== 'f')
+      for (const f of F) if (toFoundation(P, v, f)) return f;
+    let empty = null;
+    for (const t of T) {
+      if (t === from || !toTableau(P, v, t)) continue;
+      if (P[t].length) return t;
+      if (!empty) empty = t;
+    }
+    // A king already sitting at the bottom of its column gains nothing by moving.
+    if (empty && !(from[0] === 't' && i === 0)) return empty;
+    return null;
+  }
+
+  isWon() { return isWon(this.state); }
+
+  canFinish() {
+    const S = this.state, P = S.piles;
+    if (S.won || !allFaceUp(S)) return false;
+    return S.draw === 1 || (!P.stock.length && !P.waste.length);
+  }
+
+  // Plays out a deal that can no longer be lost.
+  async finish() {
+    if (this.table.busy || !this.canFinish()) return;
+    const S = this.state;
+    this.begin();
+    this.table.busy = true;
+    let guard = 2000;
+    while (!isWon(S) && guard-- > 0 && !this.dead && this.state === S) {
+      const step = finishStep(S);
+      if (!step) break;
+      this.table.render();
+      this.refreshStatus();
+      await sleep(step === 'move' ? 75 : 40);
+    }
+    this.table.busy = false;
+    if (this.dead || this.state !== S) return;
+    this.commit({ count: false });
+  }
+
+  onTick() {
+    const S = this.state;
+    if (S.time % 10 === 0 && S.score > 0) S.score = Math.max(0, S.score - 2);
+  }
+
+  finalScore() { return this.state.score; }
+
+  winRows() {
+    const S = this.state;
+    const bonus = S.time >= 30 ? Math.floor(700000 / S.time) : 0;
+    S.score += bonus;
+    return [['Time bonus', fmtNum(bonus)], ['Score', fmtNum(S.score)]];
+  }
+
+  winOrder() {
+    const P = this.state.piles, order = [];
+    for (let r = 12; r >= 0; r--) for (const f of F) if (P[f][r] != null) order.push(P[f][r] >> 1);
+    return order;
+  }
+
+  statusItems() {
+    const S = this.state;
+    return [['Score', fmtNum(S.score)], ['Moves', fmtNum(S.moves)], ['Time', fmtTime(S.time)]];
+  }
+
+  extraTools() { return [{ id: 'finish', label: 'Finish', primary: true, hidden: true, onTap: () => this.finish() }]; }
+
+  refreshTools() { this.shell.tool('finish', { hidden: !this.canFinish() }); }
+
+  setDraw(n) {
+    if (n === this.draw) return;
+    this.draw = n;
+    store.set('opt:klondike:draw', n);
+    this.newGame();
+    this.shell.toast(n === 3 ? 'Dealing three at a time' : 'Dealing one at a time');
+  }
+
+  extraMenu() {
+    return [
+      { label: 'Draw one', hint: 'Easier', checked: this.draw === 1, onTap: () => this.setDraw(1) },
+      { label: 'Draw three', hint: 'Classic', checked: this.draw === 3, onTap: () => this.setDraw(3) },
+    ];
+  }
+
+  showStats() {
+    this.shell.dialog({
+      title: 'Statistics',
+      groups: [
+        { name: 'Draw one', rows: this.statRows('klondike-1') },
+        { name: 'Draw three', rows: this.statRows('klondike-3') },
+      ],
+      actions: [{ label: 'Close', primary: true }],
+    });
+  }
+
+  statRows(key) {
+    const rows = super.statRows(key);
+    const best = store.get('stats:' + key, {}).bestScore;
+    rows.push(['Best score', best == null ? '–' : fmtNum(best)]);
+    return rows;
+  }
+}

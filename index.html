@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Arcade</title>
+<meta name="description" content="Classic card and puzzle games. Works offline once loaded.">
+<meta name="theme-color" content="#2a1c15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/libre-caslon-text-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/libre-caslon-text-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/cards.css">
+<link rel="stylesheet" href="css/mines.css">
+<link rel="stylesheet" href="css/g2048.css">
+</head>
+<body>
+<div id="app">
+
+  <main id="home" class="home">
+    <header class="home-head">
+      <h1 class="home-title">Arcade</h1>
+      <p class="home-sub">Pick a game. Each one keeps your place.</p>
+    </header>
+    <div id="hand" class="hand"></div>
+    <section class="deck" aria-labelledby="deck-h">
+      <div class="deck-stack" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="deck-text">
+        <h2 id="deck-h">Still in the deck</h2>
+        <p id="deck-list"></p>
+      </div>
+    </section>
+    <p id="install-tip" class="home-tip" hidden>To play full screen on iPhone, tap Share, then Add to Home Screen.</p>
+    <p class="home-foot"><span id="net-state">Works offline once loaded.</span> <span id="version"></span></p>
+  </main>
+
+  <section id="play" class="play" hidden>
+    <header class="bar">
+      <button id="btn-back" class="bar-btn" aria-label="All games">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h1 id="play-title" class="bar-title"></h1>
+      <button id="btn-menu" class="bar-btn" aria-label="Game options">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>
+      </button>
+    </header>
+    <div id="status" class="status" aria-live="off"></div>
+    <div id="stage" class="stage"></div>
+    <footer id="tools" class="tools"></footer>
+  </section>
+
+</div>
+<div id="overlay"></div>
+<noscript><p style="padding:24px;color:#fff">Arcade needs JavaScript turned on.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

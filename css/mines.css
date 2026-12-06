@@ -1,0 +1,50 @@
+/* Mines: a walnut tray of raised ivory squares on the felt. */
+
+.mines-wrap {
+  position: absolute; inset: 0; display: flex; overflow: auto; padding: 12px;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y;
+  background: radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.mines-board {
+  --cell: 34px;
+  flex: none; margin: auto; display: grid; padding: 5px;
+  background: var(--walnut); border-radius: 7px;
+  box-shadow: 0 0 0 1px #c9a55b90, 0 14px 26px -12px #000c;
+}
+.cell {
+  width: var(--cell); height: var(--cell);
+  display: grid; place-items: center;
+  background: #f4edd9;
+  box-shadow: inset 2px 2px 0 #fffef6, inset -2px -2px 0 #b1a481;
+  font-weight: 700; font-size: calc(var(--cell) * .6); line-height: 1; color: var(--ink);
+  font-variant-numeric: lining-nums;
+  cursor: pointer;
+}
+.cell.open { background: #cfc3a2; box-shadow: inset 0 0 0 .5px #9a8e70; cursor: default; }
+.cell.open[class*=" n"] { cursor: pointer; }
+.cell.n1 { color: #1f4fa3; }
+.cell.n2 { color: #1c743a; }
+.cell.n3 { color: #b3261e; }
+.cell.n4 { color: #1c2b6b; }
+.cell.n5 { color: #7a1f1f; }
+.cell.n6 { color: #136f6f; }
+.cell.n7 { color: #1c1917; }
+.cell.n8 { color: #675d4f; }
+
+.cell.flag, .cell.mine { background-repeat: no-repeat; background-position: center; background-size: 72%; }
+.cell.flag {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4v16M5.5 20h7' stroke='%231c1917' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M9 4.2l9.5 3.6L9 11.4z' fill='%23a52a21'/%3E%3C/svg%3E");
+}
+.cell.mine {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4' stroke='%231c1917' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='6.2' fill='%231c1917'/%3E%3Ccircle cx='9.8' cy='9.8' r='1.7' fill='%23f8f3e4'/%3E%3C/svg%3E");
+}
+.cell.mine.hit { background-color: #c8473d; }
+.cell.flag.wrong { background-color: #e3b9b2; position: relative; }
+.cell.flag.wrong::after {
+  content: ""; position: absolute; inset: 12%;
+  background:
+    linear-gradient(45deg, transparent 46%, #7a1f1f 46% 54%, transparent 54%),
+    linear-gradient(-45deg, transparent 46%, #7a1f1f 46% 54%, transparent 54%);
+}
+
+.stage-msg { margin: 0; padding: 32px 24px; text-align: center; font-size: 16px; line-height: 1.5; color: var(--ivory); }

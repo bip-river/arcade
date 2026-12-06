@@ -1,0 +1,379 @@
+// Mines: clear the field without digging up a mine.
+// Touch: tap digs, long-press flags, or switch the toolbar to Flag. Mouse: right-click flags.
+
+import { el, shuffle, fmtTime, fmtNum, clamp } from '../core/util.js';
+import { store, stats } from '../core/store.js';
+
+export const LEVELS = {
+  beginner: { name: 'Beginner', cols: 9, rows: 9, mines: 10 },
+  intermediate: { name: 'Intermediate', cols: 16, rows: 16, mines: 40 },
+  expert: { name: 'Expert', cols: 30, rows: 16, mines: 99 },
+};
+
+// ---------- rules (no DOM) ----------
+
+export function newBoard(cols, rows, mines, level = 'custom') {
+  const n = cols * rows;
+  const zeros = () => new Array(n).fill(0);
+  return {
+    level, cols, rows, mines, placed: false,
+    mine: zeros(), adj: zeros(), open: zeros(), flag: zeros(),
+    opened: 0, flags: 0, over: false, won: false, hit: -1, time: 0, counted: false,
+  };
+}
+
+export function neighbors(B, i) {
+  const x = i % B.cols, y = (i / B.cols) | 0, out = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const nx = x + dx, ny = y + dy;
+    if (nx >= 0 && nx < B.cols && ny >= 0 && ny < B.rows) out.push(ny * B.cols + nx);
+  }
+  return out;
+}
+
+// Mines go down after the first dig, so the first dig is always safe
+// and, where there is room, opens a clearing.
+export function placeMines(B, safe, rnd = Math.random) {
+  const n = B.cols * B.rows;
+  const keep = new Set([safe, ...neighbors(B, safe)]);
+  let pool = [];
+  for (let i = 0; i < n; i++) if (!keep.has(i)) pool.push(i);
+  if (pool.length < B.mines) { pool = []; for (let i = 0; i < n; i++) if (i !== safe) pool.push(i); }
+  shuffle(pool, rnd);
+  for (let k = 0; k < B.mines; k++) B.mine[pool[k]] = 1;
+  for (let i = 0; i < n; i++) B.adj[i] = neighbors(B, i).reduce((s, j) => s + B.mine[j], 0);
+  B.placed = true;
+}
+
+// Returns the cells that changed.
+export function reveal(B, i, rnd) {
+  if (B.over || B.open[i] || B.flag[i]) return [];
+  if (!B.placed) placeMines(B, i, rnd);
+  if (B.mine[i]) { B.over = true; B.hit = i; return [i]; }
+  const out = [], stack = [i];
+  while (stack.length) {
+    const j = stack.pop();
+    if (B.open[j] || B.flag[j]) continue;
+    B.open[j] = 1; B.opened++; out.push(j);
+    if (B.adj[j] === 0) for (const k of neighbors(B, j)) if (!B.open[k] && !B.flag[k]) stack.push(k);
+  }
+  if (B.opened === B.cols * B.rows - B.mines) { B.won = true; B.over = true; }
+  return out;
+}
+
+// Tap an open number whose flags are all placed to open the rest around it.
+export function chord(B, i) {
+  if (B.over || !B.open[i] || !B.adj[i]) return [];
+  const nb = neighbors(B, i);
+  if (nb.filter(j => B.flag[j]).length !== B.adj[i]) return [];
+  let out = [];
+  for (const j of nb) {
+    if (B.open[j] || B.flag[j]) continue;
+    out = out.concat(reveal(B, j));
+    if (B.over) break;
+  }
+  return out;
+}
+
+export function toggleFlag(B, i) {
+  if (B.over || B.open[i]) return false;
+  B.flag[i] = B.flag[i] ? 0 : 1;
+  B.flags += B.flag[i] ? 1 : -1;
+  return true;
+}
+
+// ---------- screen ----------
+
+const FACE = { play: '🙂', won: '😎', lost: '😵' };
+
+export default class Mines {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.shell = ctx.shell;
+    this.stage = ctx.stage;
+    this.level = LEVELS[store.get('opt:mines:level')] ? store.get('opt:mines:level') : 'beginner';
+    this.fitScreen = !!store.get('opt:mines:fit', false);
+    this.mode = 'dig';
+    this.B = null;
+    this.cells = [];
+    this.dead = false;
+    this.press = null;
+    this.pressTimer = 0;
+    this.suppressClick = false;
+    this.lastLong = 0;
+
+    this.wrap = el('div', { class: 'mines-wrap' });
+    this.boardEl = el('div', { class: 'mines-board' });
+    this.wrap.append(this.boardEl);
+    this.stage.append(this.wrap);
+    this.bind();
+
+    this.ro = new ResizeObserver(() => this.fit());
+    this.ro.observe(this.stage);
+    this.ticker = setInterval(() => this.tick(), 1000);
+  }
+
+  get rules() {
+    return 'Open every square that does not hide a mine. A number tells you how many mines touch that square. On a phone, tap to dig and press and hold to plant a flag, or switch the toolbar to Flag and tap. With a mouse, right-click plants a flag. Tap a number that already has all its flags to open the squares around it. Your first dig is always safe.';
+  }
+
+  key(level = this.B.level) { return 'mines-' + level; }
+
+  start() {
+    this.shell.tools([
+      { id: 'new', label: 'New', face: FACE.play, onTap: () => this.newGame() },
+      { id: 'mode', label: 'Tap action', seg: [{ value: 'dig', label: 'Dig' }, { value: 'flag', label: 'Flag' }], value: 'dig', onChange: v => { this.mode = v; } },
+      { id: 'level', label: LEVELS[this.level].name, onTap: () => this.pickLevel() },
+    ]);
+    const saved = store.get('save:mines');
+    if (saved && saved.mine && !saved.over && LEVELS[saved.level] && saved.mine.length === saved.cols * saved.rows) {
+      this.B = saved;
+      this.level = saved.level;
+      this.build();
+    } else this.newGame();
+  }
+
+  destroy() {
+    this.dead = true;
+    clearInterval(this.ticker);
+    clearTimeout(this.pressTimer);
+    this.ro.disconnect();
+    this.pause();
+    this.wrap.remove();
+  }
+
+  pause() { if (this.B && this.B.placed && !this.B.over) store.set('save:mines', this.B); }
+
+  newGame() {
+    const old = this.B;
+    if (old && old.counted && !old.over) stats.lost(this.key(old.level));
+    const L = LEVELS[this.level];
+    // The wide expert board is turned on its side for an upright phone.
+    const tall = this.stage.clientHeight > this.stage.clientWidth;
+    const cols = tall ? Math.min(L.cols, L.rows) : Math.max(L.cols, L.rows);
+    const rows = tall ? Math.max(L.cols, L.rows) : Math.min(L.cols, L.rows);
+    this.B = newBoard(cols, rows, L.mines, this.level);
+    store.del('save:mines');
+    this.build();
+  }
+
+  build() {
+    const B = this.B;
+    this.boardEl.style.gridTemplateColumns = `repeat(${B.cols}, var(--cell))`;
+    const frag = document.createDocumentFragment();
+    this.cells = [];
+    for (let i = 0; i < B.cols * B.rows; i++) {
+      const c = el('div', { class: 'cell' });
+      c.dataset.i = i;
+      this.cells.push(c);
+      frag.append(c);
+    }
+    this.boardEl.replaceChildren(frag);
+    this.fit();
+    for (let i = 0; i < this.cells.length; i++) this.paint(i);
+    this.wrap.scrollTop = 0; this.wrap.scrollLeft = 0;
+    this.shell.tool('level', { label: LEVELS[B.level].name });
+    this.refresh();
+  }
+
+  fit() {
+    const B = this.B;
+    if (!B) return;
+    const W = this.stage.clientWidth - 24, H = this.stage.clientHeight - 24;
+    if (W <= 0 || H <= 0) return;
+    const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    const fitCell = Math.floor(Math.min(W / B.cols, H / B.rows));
+    const min = this.fitScreen ? 16 : coarse ? 34 : 24;
+    this.boardEl.style.setProperty('--cell', clamp(fitCell, min, coarse ? 46 : 38) + 'px');
+  }
+
+  paint(i) {
+    const B = this.B, c = this.cells[i];
+    let cls = 'cell', txt = '';
+    const lost = B.over && !B.won;
+    if (B.open[i]) {
+      cls += ' open';
+      if (B.adj[i]) { cls += ' n' + B.adj[i]; txt = String(B.adj[i]); }
+    } else if (lost && B.mine[i] && !B.flag[i]) cls += ' open mine' + (i === B.hit ? ' hit' : '');
+    else if (lost && B.flag[i] && !B.mine[i]) cls += ' flag wrong';
+    else if (B.flag[i]) cls += ' flag';
+    if (c.className !== cls) c.className = cls;
+    if (c.textContent !== txt) c.textContent = txt;
+  }
+
+  refresh() {
+    const B = this.B;
+    this.shell.status([['Mines', B.mines - B.flags], ['Time', fmtTime(B.time)]]);
+    this.shell.tool('new', { face: B.won ? FACE.won : B.over ? FACE.lost : FACE.play });
+  }
+
+  tick() {
+    const B = this.B;
+    if (!B || !B.placed || B.over || this.dead || document.hidden) return;
+    B.time++;
+    this.refresh();
+    if (B.time % 5 === 0) this.pause();
+  }
+
+  // ---- input ----
+
+  indexOf(e) {
+    const c = e.target.closest ? e.target.closest('.cell') : null;
+    return c ? +c.dataset.i : -1;
+  }
+
+  bind() {
+    const b = this.boardEl;
+    b.addEventListener('pointerdown', e => {
+      this.suppressClick = false;
+      clearTimeout(this.pressTimer);
+      const i = this.indexOf(e);
+      if (i < 0 || e.pointerType === 'mouse') { this.press = null; return; }
+      this.press = { i, x: e.clientX, y: e.clientY };
+      this.pressTimer = setTimeout(() => {
+        if (!this.press || this.press.i !== i || this.dead) return;
+        this.press = null;
+        this.suppressClick = true;
+        this.lastLong = performance.now();
+        if (this.B.open[i]) this.doChord(i); else this.doFlag(i);
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 380);
+    });
+    b.addEventListener('pointermove', e => {
+      const p = this.press;
+      if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 9) this.cancelPress();
+    });
+    b.addEventListener('pointerup', () => this.cancelPress());
+    b.addEventListener('pointercancel', () => this.cancelPress());
+    b.addEventListener('pointerleave', () => this.cancelPress());
+    b.addEventListener('click', e => {
+      if (this.suppressClick) { this.suppressClick = false; return; }
+      const i = this.indexOf(e);
+      if (i >= 0) this.act(i);
+    });
+    b.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (performance.now() - this.lastLong < 800) return;
+      const i = this.indexOf(e);
+      if (i >= 0) { if (this.B.open[i]) this.doChord(i); else this.doFlag(i); }
+    });
+    b.addEventListener('auxclick', e => {
+      if (e.button !== 1) return;
+      const i = this.indexOf(e);
+      if (i >= 0) this.doChord(i);
+    });
+  }
+
+  cancelPress() { clearTimeout(this.pressTimer); this.press = null; }
+
+  act(i) {
+    const B = this.B;
+    if (B.over) return;
+    if (B.open[i]) this.doChord(i);
+    else if (this.mode === 'flag') this.doFlag(i);
+    else if (!B.flag[i]) this.doReveal(i);
+  }
+
+  doFlag(i) {
+    if (toggleFlag(this.B, i)) { this.paint(i); this.refresh(); this.pause(); }
+  }
+
+  doReveal(i) { this.after(reveal(this.B, i)); }
+  doChord(i) { this.after(chord(this.B, i)); }
+
+  after(changed) {
+    const B = this.B;
+    if (!changed.length) return;
+    if (!B.counted) { B.counted = true; stats.played(this.key()); }
+    if (B.over) return this.finish();
+    for (const i of changed) this.paint(i);
+    this.refresh();
+    this.pause();
+  }
+
+  finish() {
+    const B = this.B;
+    store.del('save:mines');
+    if (B.won) {
+      for (let i = 0; i < B.mine.length; i++) if (B.mine[i] && !B.flag[i]) { B.flag[i] = 1; B.flags++; }
+    }
+    for (let i = 0; i < this.cells.length; i++) this.paint(i);
+    this.refresh();
+    if (!B.won) {
+      stats.lost(this.key());
+      this.shell.toast('That was a mine');
+      return;
+    }
+    const rec = stats.won(this.key(), { time: B.time });
+    setTimeout(() => {
+      if (this.dead || this.B !== B) return;
+      this.shell.dialog({
+        title: 'Field cleared',
+        rows: [
+          ['Level', LEVELS[B.level].name],
+          ['Time', fmtTime(B.time) + (rec.newBestTime ? '  (best yet)' : '')],
+          ['Best time', fmtTime(rec.stats.bestTime)],
+        ],
+        actions: [{ label: 'Close' }, { label: 'Play again', primary: true, onTap: () => this.newGame() }],
+      });
+    }, 450);
+  }
+
+  // ---- options ----
+
+  setLevel(level) {
+    if (level === this.level && !this.B.over && !this.B.placed) return;
+    this.level = level;
+    store.set('opt:mines:level', level);
+    this.newGame();
+  }
+
+  levelItems() {
+    return Object.entries(LEVELS).map(([id, L]) => ({
+      label: L.name,
+      hint: `${Math.min(L.cols, L.rows)} × ${Math.max(L.cols, L.rows)}, ${L.mines} mines`,
+      checked: id === this.level,
+      onTap: () => this.setLevel(id),
+    }));
+  }
+
+  pickLevel() { this.shell.sheet({ title: 'Level', items: this.levelItems() }); }
+
+  menu() {
+    return [
+      ...this.levelItems(),
+      {
+        label: 'Shrink the board to fit the screen', hint: this.fitScreen ? 'On' : 'Off', checked: this.fitScreen,
+        onTap: () => { this.fitScreen = !this.fitScreen; store.set('opt:mines:fit', this.fitScreen); this.fit(); },
+      },
+      { label: 'New game', onTap: () => this.newGame() },
+      { label: 'Statistics', onTap: () => this.showStats() },
+      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Mines', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+    ];
+  }
+
+  showStats() {
+    this.shell.dialog({
+      title: 'Statistics',
+      groups: Object.entries(LEVELS).map(([id, L]) => {
+        const s = stats.get('mines-' + id);
+        return {
+          name: L.name,
+          rows: [
+            ['Played', fmtNum(s.played)],
+            ['Won', `${fmtNum(s.won)} (${s.played ? Math.round((s.won / s.played) * 100) + '%' : '–'})`],
+            ['Best time', s.bestTime == null ? '–' : fmtTime(s.bestTime)],
+          ],
+        };
+      }),
+      actions: [{ label: 'Close', primary: true }],
+    });
+  }
+
+  onKey(e) {
+    const k = e.key.toLowerCase();
+    if (k === 'n') this.newGame();
+    else if (k === 'f') { this.mode = this.mode === 'flag' ? 'dig' : 'flag'; this.shell.tool('mode', { value: this.mode }); }
+  }
+}

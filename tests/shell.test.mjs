@@ -1,0 +1,52 @@
+// Keeps the offline file list and version numbers honest.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = f => readFileSync(join(root, f), 'utf8');
+const walk = dir => readdirSync(join(root, dir)).flatMap(name => {
+  const rel = dir + '/' + name;
+  return statSync(join(root, rel)).isDirectory() ? walk(rel) : [rel];
+});
+
+const sw = read('sw.js');
+const listed = [...sw.slice(sw.indexOf('const FILES'), sw.indexOf('];')).matchAll(/'([^']+)'/g)].map(m => m[1]);
+
+test('every file the app loads is stored for offline use', () => {
+  const needed = [
+    'index.html', 'manifest.webmanifest',
+    ...walk('css'), ...walk('js'),
+    ...walk('assets').filter(f => !/\/(icon\.svg|OFL\.txt)$/.test(f)),
+  ].sort();
+  const have = listed.filter(f => f !== './').sort();
+  assert.deepEqual(have, needed);
+  assert.ok(listed.includes('./'));
+});
+
+test('every listed file exists', () => {
+  for (const f of listed) if (f !== './') assert.ok(existsSync(join(root, f)), f + ' is missing');
+});
+
+test('the page and the offline cache agree on the version', () => {
+  const a = /const VERSION = '([^']+)'/.exec(sw)[1];
+  const b = /export const VERSION = '([^']+)'/.exec(read('js/main.js'))[1];
+  assert.equal(a, b);
+});
+
+test('index.html links only files that exist', () => {
+  const html = read('index.html');
+  for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
+    if (/^(https?:|data:)/.test(m[1])) continue;
+    assert.ok(existsSync(join(root, m[1])), m[1] + ' is missing');
+  }
+});
+
+test('the manifest icons exist', () => {
+  const man = JSON.parse(read('manifest.webmanifest'));
+  for (const icon of man.icons) assert.ok(existsSync(join(root, icon.src)), icon.src + ' is missing');
+  assert.equal(man.display, 'standalone');
+  assert.equal(man.start_url, './');
+});
