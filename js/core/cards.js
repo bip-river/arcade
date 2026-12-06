@@ -6,6 +6,7 @@
 // integers, so a whole game state is JSON and an undo step is just a copy of it.
 
 import { el, reducedMotion } from './util.js';
+import { sound } from './sound.js';
 
 export const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 export const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'];
@@ -258,6 +259,7 @@ export class CardTable {
   }
 
   shake(pile, index) {
+    sound.play('invalid');
     const cards = this.game.state.piles[pile] || [];
     for (let i = Math.max(0, index); i < cards.length; i++) {
       const c = this.cards.get(cards[i] >> 1);

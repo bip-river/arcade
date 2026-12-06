@@ -4,8 +4,9 @@
 import { GAMES, UPCOMING, LAST } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
+import { sound, LEVEL_NAMES } from './core/sound.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -20,6 +21,8 @@ const toolMap = new Map();
 // ---------- overlays ----------
 
 function closeNode(node) { if (node && node.parentNode) node.remove(); }
+
+const BACKSPACE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z M12 9.5l5 5M17 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function closeOverlays() { overlay.replaceChildren(); }
 function topOverlay() { return overlay.lastElementChild; }
 
@@ -59,14 +62,36 @@ function dialog(opts) {
   };
   if (opts.rows && opts.rows.length) addRows(opts.rows);
   for (const g of opts.groups || []) { box.append(el('h3', { text: g.name })); addRows(g.rows); }
-  let input = null;
-  if (opts.input) { input = el('input', opts.input); box.append(input); }
+  if (opts.fine) box.append(el('p', { class: 'fine', text: opts.fine }));
+  // A number is typed on our own keypad rather than the phone's keyboard: on an
+  // installed iOS app the system keyboard can leave the page mis-sized afterwards.
+  let typed = '';
+  let press = null;
+  if (opts.keypad) {
+    const digits = String(opts.keypad.max).length;
+    const shown = el('div', { class: 'keypad-value empty', 'aria-live': 'polite', text: opts.keypad.placeholder || '' });
+    press = k => {
+      if (k === 'del') typed = typed.slice(0, -1);
+      else if (typed.length < digits) typed = (typed + k).replace(/^0+/, '');
+      shown.textContent = typed || opts.keypad.placeholder || '';
+      shown.classList.toggle('empty', !typed);
+    };
+    const pad = el('div', { class: 'keypad' });
+    for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0']) {
+      const b = k === 'del'
+        ? el('button', { class: 'key', type: 'button', 'aria-label': 'Delete', html: BACKSPACE })
+        : el('button', { class: 'key', type: 'button', text: k });
+      b.addEventListener('click', () => press(k));
+      pad.append(b);
+    }
+    box.append(shown, pad);
+  }
   const row = el('div', { class: 'dialog-actions' });
   let primary = null;
   for (const a of opts.actions || [{ label: 'Close', primary: true }]) {
     const b = el('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });
     b.addEventListener('click', () => {
-      const keep = a.onTap ? a.onTap(input ? input.value : undefined) : undefined;
+      const keep = a.onTap ? a.onTap(opts.keypad ? typed : undefined) : undefined;
       if (keep !== false) closeNode(s);
     });
     if (a.primary) primary = b;
@@ -74,10 +99,12 @@ function dialog(opts) {
   }
   box.append(row);
   s.append(box);
-  if (input) {
-    input.addEventListener('keydown', e => { if (e.key === 'Enter' && primary) primary.click(); });
-    setTimeout(() => input.focus(), 60);
-  }
+  // Keys for a desktop keyboard while this dialog is on top.
+  s.onKey = e => {
+    if (e.key === 'Enter' && primary) { e.preventDefault(); primary.click(); }
+    else if (press && /^[0-9]$/.test(e.key)) press(e.key);
+    else if (press && e.key === 'Backspace') press('del');
+  };
   return () => closeNode(s);
 }
 
@@ -158,6 +185,46 @@ const shell = {
 
 // ---------- launcher ----------
 
+function soundLabel() { return `Sound: ${LEVEL_NAMES[sound.level]}`; }
+
+// Steps the sound setting and plays a note at the new level, so it can be heard.
+function cycleSound() {
+  sound.cycle();
+  sound.unlock();
+  sound.play('single');
+  $('btn-sound').textContent = soundLabel();
+  return LEVEL_NAMES[sound.level];
+}
+
+// What this copy of the app can see about the device: for sorting out display problems.
+function about() {
+  const probe = el('div', { style: 'position:fixed;left:0;top:0;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)' });
+  document.body.append(probe);
+  const cs = getComputedStyle(probe);
+  const edges = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(v => Math.round(parseFloat(v) || 0)).join(' / ');
+  probe.remove();
+  const d = document.documentElement, vv = window.visualViewport, box = $('app').getBoundingClientRect();
+  const size = (w, h) => `${Math.round(w)} × ${Math.round(h)}`;
+  dialog({
+    title: 'About this copy',
+    rows: [
+      ['Version', VERSION],
+      ['On the Home Screen', standalone ? 'Yes' : 'No'],
+      ['Offline copy', navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready' : 'Not yet'],
+      ['Sound', `${LEVEL_NAMES[sound.level]} (${sound.state})`],
+      ['Window', size(window.innerWidth, window.innerHeight)],
+      ['Page', size(d.clientWidth, d.clientHeight)],
+      ['App area', size(box.width, box.height)],
+      ['Visible area', vv ? size(vv.width, vv.height) : '–'],
+      ['Screen', size(screen.width, screen.height)],
+      ['Edges T / R / B / L', edges],
+      ['Pixel ratio', window.devicePixelRatio || 1],
+    ],
+    fine: navigator.userAgent,
+    actions: [{ label: 'Close', primary: true }],
+  });
+}
+
 function renderHome() {
   hand.replaceChildren(...GAMES.map((g, i) => {
     let note = null;
@@ -176,7 +243,11 @@ function renderHome() {
 
 function setupHome() {
   $('deck-list').textContent = `${UPCOMING.join(', ')}. ${LAST.join(' and ')} come last.`;
-  $('version').textContent = `Version ${VERSION}.`;
+  $('btn-about').textContent = `Version ${VERSION}`;
+  $('btn-about').addEventListener('click', about);
+  $('btn-sound').textContent = soundLabel();
+  $('btn-sound').addEventListener('click', () => { toast(`Sound ${cycleSound().toLowerCase()}`); });
+  document.documentElement.classList.toggle('standalone', standalone);
   const ua = navigator.userAgent || '';
   const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $('install-tip').hidden = !(ios && !standalone);
@@ -246,21 +317,39 @@ window.arcade = { get game() { return current ? current.game : null; }, version:
 $('btn-back').addEventListener('click', () => go(''));
 $('btn-menu').addEventListener('click', () => {
   if (!current || !current.game.menu) return;
-  sheet({ title: current.def.name, items: current.game.menu() });
+  sheet({
+    title: current.def.name,
+    items: [
+      ...current.game.menu(),
+      { label: 'Sound', hint: LEVEL_NAMES[sound.level], onTap: () => { toast(`Sound ${cycleSound().toLowerCase()}`); } },
+    ],
+  });
 });
+
+// Audio may only start from inside a touch, click or key press.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+  document.addEventListener(type, () => sound.unlock(), { capture: true, passive: true });
+}
+// A quiet tick for menus, dialogs and the launcher. Game moves make their own sounds.
+document.addEventListener('click', e => {
+  const t = e.target instanceof Element ? e.target.closest('.sheet-item, .btn, .key, .bar-btn, .game-card, .seg button') : null;
+  if (t) sound.play('tap');
+}, true);
 
 window.addEventListener('hashchange', route);
 
 window.addEventListener('keydown', e => {
-  if (topOverlay()) {
-    if (e.key === 'Escape') closeNode(topOverlay());
+  const top = topOverlay();
+  if (top) {
+    if (e.key === 'Escape') closeNode(top);
+    else if (top.onKey) top.onKey(e);
     return;
   }
-  if (e.target instanceof HTMLInputElement) return;
   if (current && current.game.onKey) current.game.onKey(e);
 });
 
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) sound.background();
   if (!current) return;
   const g = current.game;
   if (document.hidden) { if (g.pause) g.pause(); } else if (g.resume) g.resume();

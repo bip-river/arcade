@@ -8,7 +8,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 - **On iPhone:** open that address in Safari, tap **Share**, then **Add to Home Screen**. It then opens full screen from its own icon and works with no signal.
 - Every game saves after each move, so closing the app never loses your place. Saves and statistics live on the device; the home-screen app and Safari keep separate copies.
 
-## Games in this release (0.1.0)
+## Games in this release (0.2.0)
 
 | Game | What is in it |
 | --- | --- |
@@ -20,6 +20,17 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | 2048 | Swipe or arrow keys, one-step undo |
 
 Still to come: Blocks, Pipes, Cat & Mouse, Walls, Mahjong, Sliding blocks, Slalom, Bubbles, then Pinball and Marbles.
+
+## Sound
+
+Every sound is generated in code (`js/core/sound.js`); there are no audio files. Card and felt sounds are short bursts of filtered noise, and anything that marks progress is a marimba-like note from one five-note scale, so sounds that overlap stay in tune. On iPhone the sounds obey the silent switch and play over your own music or podcast instead of stopping it. Set **Sound** to On, Quiet or Off from the launcher or from any game's menu.
+
+## iPhone Home Screen notes
+
+- The app uses an opaque status bar. From iOS 26.1 on, a web app that draws under the clock gets a system blur over its top edge and a gap at the bottom, and no page setting turns that off.
+- iOS reads the status bar setting only when the icon is added. After an update that changes it, delete the icon and add it again from Safari.
+- Deleting the icon deletes that copy's saved games and statistics.
+- Tap the version number at the bottom of the launcher for a readout of what the app can see about the screen. A screenshot of it is the fastest way to sort out a display problem.
 
 ## Controls
 
@@ -56,6 +67,7 @@ js/main.js            launcher, routing, status line, toolbar, dialogs
 js/core/cards.js      card model and the table: layout, animation, tap and drag
 js/core/cardgame.js   what all solitaires share: deal, undo, save, clock, stats, win
 js/core/winfx.js      the bouncing-cards win effect
+js/core/sound.js      every sound, generated in code
 js/core/store.js      saved games, options, statistics (localStorage)
 js/games/             one file per game, plus registry.js (the launcher list)
 tests/                Node tests; no browser needed
@@ -81,4 +93,3 @@ The rules of these games are long-standing and widely implemented. The artwork h
 
 - Portrait is the designed layout on a phone. Landscape works but cards are small.
 - Klondike deals are random, so some cannot be won.
-- No sound yet.

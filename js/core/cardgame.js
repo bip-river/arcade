@@ -5,6 +5,7 @@ import { CardTable } from './cards.js';
 import { store, stats } from './store.js';
 import { fmtTime, fmtNum } from './util.js';
 import { cascade } from './winfx.js';
+import { sound } from './sound.js';
 
 const UNDO_LIMIT = 300;
 const UNDO_SAVED = 60;
@@ -94,6 +95,7 @@ export class CardGame {
     this.running = false;
     this.table.select(null);
     this.table.relayout({ deal: this.dealFrom() });
+    sound.play('deal');
     this.save();
     this.refresh();
   }
@@ -143,6 +145,7 @@ export class CardGame {
     this.sel = null;
     this.table.select(null);
     this.table.render();
+    sound.play('undo');
     this.save();
     this.refresh();
   }
@@ -173,6 +176,7 @@ export class CardGame {
     store.del('save:' + this.id);
     this.refresh();
     const order = this.winOrder();
+    sound.play('win', { delay: 0.3 });
     if (order.length) this.fx = cascade(this.ctx.stage, this.table, order);
     const S0 = S;
     setTimeout(() => {
@@ -205,6 +209,7 @@ export class CardGame {
     stats.lost(this.statsKey());
     store.del('save:' + this.id);
     this.refresh();
+    sound.play('over');
     const canUndo = this.undoStack.length > 0;
     this.shell.dialog({
       title,

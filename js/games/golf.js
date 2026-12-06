@@ -4,6 +4,7 @@ import { CardGame, columns } from '../core/cardgame.js';
 import { mk, rankOf, faceUp, freshDeck } from '../core/cards.js';
 import { shuffle, mulberry32, randomSeed, fmtTime } from '../core/util.js';
 import { store, stats } from '../core/store.js';
+import { sound } from '../core/sound.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 
@@ -72,8 +73,12 @@ export default class Golf extends CardGame {
 
   drop(from) {
     this.begin();
-    const P = this.state.piles;
+    const S = this.state, P = S.piles;
     P.waste.push(P[from].pop());
+    // Each card played without turning the stock steps a note up the scale.
+    S.run = (S.run || 0) + 1;
+    sound.play('card');
+    if (S.run > 1) sound.play('chain', { n: Math.min(12, S.run) });
     this.commit();
   }
 
@@ -83,6 +88,8 @@ export default class Golf extends CardGame {
       if (!P.stock.length) return;
       this.begin();
       P.waste.push(faceUp(P.stock.pop()));
+      this.state.run = 0;
+      sound.play('draw');
       this.commit();
       return;
     }

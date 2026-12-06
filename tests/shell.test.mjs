@@ -50,3 +50,14 @@ test('the manifest icons exist', () => {
   assert.equal(man.display, 'standalone');
   assert.equal(man.start_url, './');
 });
+
+test('every sound a game asks for exists, and every sound is used', async () => {
+  const { SOUNDS } = await import('../js/core/sound.js');
+  const used = new Set();
+  for (const f of walk('js')) for (const m of read(f).matchAll(/sound\.play\(\s*(?:[^'")]*\?\s*)?'([a-z0-9]+)'(?:\s*:\s*'([a-z0-9]+)')?/g)) {
+    used.add(m[1]);
+    if (m[2]) used.add(m[2]);
+  }
+  for (const name of used) assert.ok(SOUNDS[name], `no sound called "${name}"`);
+  for (const name of Object.keys(SOUNDS)) assert.ok(used.has(name), `sound "${name}" is never played`);
+});

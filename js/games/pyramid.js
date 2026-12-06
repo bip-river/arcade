@@ -3,6 +3,7 @@
 import { CardGame, columns } from '../core/cardgame.js';
 import { mk, rankOf, faceUp, faceDown, freshDeck } from '../core/cards.js';
 import { shuffle, mulberry32, randomSeed, fmtTime } from '../core/util.js';
+import { sound } from '../core/sound.js';
 
 export const SLOTS = 28;
 export const REDEALS = 2;
@@ -118,6 +119,7 @@ export default class Pyramid extends CardGame {
     this.begin();
     const P = this.state.piles;
     for (const p of piles) P.out.push(P[p].pop());
+    sound.play(piles.length === 2 ? 'pair' : 'single');
     this.commit();
   }
 
@@ -126,8 +128,15 @@ export default class Pyramid extends CardGame {
     if (pile === 'out') return;
     if (pile === 'stock') {
       this.begin();
-      if (turn(this.state)) this.commit();
-      else { this.snap = null; this.shell.toast('No redeals left'); }
+      const redeal = !P.stock.length;
+      if (turn(this.state)) {
+        if (redeal) sound.play('deal', { n: 5 }); else sound.play('draw');
+        this.commit();
+      } else {
+        this.snap = null;
+        sound.play('invalid');
+        this.shell.toast('No redeals left');
+      }
       return;
     }
     if (i < 0) return;
@@ -140,6 +149,7 @@ export default class Pyramid extends CardGame {
 
   setSel(pile) {
     this.sel = pile;
+    if (pile) sound.play('select');
     const P = this.state.piles;
     this.table.select(pile ? [P[pile][P[pile].length - 1] >> 1] : null);
   }

@@ -4,6 +4,7 @@
 import { CardGame, columns } from '../core/cardgame.js';
 import { mk, rankOf, suitOf, isRed, SUIT_PATHS } from '../core/cards.js';
 import { sleep, fmtTime, fmtNum } from '../core/util.js';
+import { sound } from '../core/sound.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6, 7].map(i => 't' + i);
 export const C = [0, 1, 2, 3].map(i => 'c' + i);
@@ -133,8 +134,9 @@ export default class FreeCell extends CardGame {
 
   drop(from, i, to) {
     this.begin();
-    const P = this.state.piles;
+    const P = this.state.piles, v = P[from][i];
     P[to].push(...P[from].splice(i));
+    if (to[0] === 'f') sound.play('home', { rank: rankOf(v) }); else sound.play('card');
     this.commit();
   }
 
@@ -174,7 +176,9 @@ export default class FreeCell extends CardGame {
       while (m && !this.dead && this.state === S) {
         await sleep(110);
         if (this.dead || this.state !== S) break;
-        P[m[1]].push(P[m[0]].pop());
+        const v = P[m[0]].pop();
+        P[m[1]].push(v);
+        sound.play('home', { rank: rankOf(v) });
         this.table.render();
         m = safeAuto(P);
       }
@@ -207,9 +211,9 @@ export default class FreeCell extends CardGame {
   chooseGame() {
     this.shell.dialog({
       title: 'Choose a game',
-      text: `Type a game number from 1 to ${fmtNum(MAX_GAME)}.`,
+      text: `Any number from 1 to ${fmtNum(MAX_GAME)}. You are on game ${fmtNum(this.state.game)}.`,
       center: true,
-      input: { type: 'number', min: 1, max: MAX_GAME, inputmode: 'numeric', placeholder: String(this.state.game) },
+      keypad: { max: MAX_GAME, placeholder: 'Game number' },
       actions: [
         { label: 'Cancel' },
         {

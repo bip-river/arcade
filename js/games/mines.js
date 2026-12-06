@@ -3,6 +3,7 @@
 
 import { el, shuffle, fmtTime, fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
+import { sound } from '../core/sound.js';
 
 export const LEVELS = {
   beginner: { name: 'Beginner', cols: 9, rows: 9, mines: 10 },
@@ -154,6 +155,7 @@ export default class Mines {
     const cols = tall ? Math.min(L.cols, L.rows) : Math.max(L.cols, L.rows);
     const rows = tall ? Math.max(L.cols, L.rows) : Math.min(L.cols, L.rows);
     this.B = newBoard(cols, rows, L.mines, this.level);
+    sound.play('select');
     store.del('save:mines');
     this.build();
   }
@@ -276,7 +278,10 @@ export default class Mines {
   }
 
   doFlag(i) {
-    if (toggleFlag(this.B, i)) { this.paint(i); this.refresh(); this.pause(); }
+    if (toggleFlag(this.B, i)) {
+      sound.play(this.B.flag[i] ? 'flag' : 'unflag');
+      this.paint(i); this.refresh(); this.pause();
+    }
   }
 
   doReveal(i) { this.after(reveal(this.B, i)); }
@@ -287,6 +292,7 @@ export default class Mines {
     if (!changed.length) return;
     if (!B.counted) { B.counted = true; stats.played(this.key()); }
     if (B.over) return this.finish();
+    sound.play(changed.length >= 6 ? 'clear' : 'dig');
     for (const i of changed) this.paint(i);
     this.refresh();
     this.pause();
@@ -302,9 +308,11 @@ export default class Mines {
     this.refresh();
     if (!B.won) {
       stats.lost(this.key());
+      sound.play('boom');
       this.shell.toast('That was a mine');
       return;
     }
+    sound.play('win', { delay: 0.15 });
     const rec = stats.won(this.key(), { time: B.time });
     setTimeout(() => {
       if (this.dead || this.B !== B) return;

@@ -8,7 +8,8 @@
 <meta name="theme-color" content="#2a1c15">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- An opaque status bar: on iOS 26.1 and later a translucent one blurs the top of the page and leaves a gap at the bottom. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Arcade">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
@@ -25,6 +26,8 @@
 <div id="app">
 
   <main id="home" class="home">
+    <div class="rail" aria-hidden="true"></div>
+    <div class="home-scroll">
     <header class="home-head">
       <h1 class="home-title">Arcade</h1>
       <p class="home-sub">Pick a game. Each one keeps your place.</p>
@@ -38,7 +41,9 @@
       </div>
     </section>
     <p id="install-tip" class="home-tip" hidden>To play full screen on iPhone, tap Share, then Add to Home Screen.</p>
-    <p class="home-foot"><span id="net-state">Works offline once loaded.</span> <span id="version"></span></p>
+    <p class="home-foot"><button id="btn-sound" class="home-btn" type="button"></button></p>
+    <p class="home-foot home-fine">Works offline once loaded. <button id="btn-about" class="home-btn" type="button"></button></p>
+    </div>
   </main>
 
   <section id="play" class="play" hidden>

@@ -4,6 +4,7 @@ import { CardGame, columns } from '../core/cardgame.js';
 import { mk, isUp, rankOf, suitOf, isRed, faceUp, faceDown, freshDeck, SUIT_PATHS } from '../core/cards.js';
 import { shuffle, mulberry32, randomSeed, sleep, fmtTime, fmtNum } from '../core/util.js';
 import { store } from '../core/store.js';
+import { sound } from '../core/sound.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 export const F = [0, 1, 2, 3].map(i => 'f' + i);
@@ -137,7 +138,11 @@ export default class Klondike extends CardGame {
 
   drop(from, i, to) {
     this.begin();
+    const p = this.state.piles[from], v = p[i];
+    const turnsOne = from[0] === 't' && i > 0 && !isUp(p[i - 1]);
     moveCards(this.state, from, i, to);
+    if (to[0] === 'f') sound.play('home', { rank: rankOf(v) }); else sound.play('card');
+    if (turnsOne) sound.play('flip', { delay: 0.14 });
     this.commit();
   }
 
@@ -146,7 +151,9 @@ export default class Klondike extends CardGame {
       const P = this.state.piles;
       if (!P.stock.length && !P.waste.length) return;
       this.begin();
+      const gather = !P.stock.length;
       drawFromStock(this.state);
+      if (gather) sound.play('deal', { n: 4 }); else sound.play('draw');
       this.commit();
       return;
     }
@@ -187,8 +194,11 @@ export default class Klondike extends CardGame {
     this.table.busy = true;
     let guard = 2000;
     while (!isWon(S) && guard-- > 0 && !this.dead && this.state === S) {
+      const m = nextToFoundation(S);
+      const rank = m ? rankOf(S.piles[m[0]][S.piles[m[0]].length - 1]) : 0;
       const step = finishStep(S);
       if (!step) break;
+      if (step === 'move') sound.play('home', { rank });
       this.table.render();
       this.refreshStatus();
       await sleep(step === 'move' ? 75 : 40);

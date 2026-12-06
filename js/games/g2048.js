@@ -2,6 +2,7 @@
 
 import { el, fmtNum, clamp } from '../core/util.js';
 import { store } from '../core/store.js';
+import { sound } from '../core/sound.js';
 
 const SIZE = 4;
 const VEC = { left: [0, -1], right: [0, 1], up: [-1, 0], down: [1, 0] };
@@ -171,6 +172,7 @@ export default class Game2048 {
     this.recordEnd();
     this.S = newState();
     this.prev = null;
+    sound.play('slide');
     for (const node of this.els.values()) node.remove();
     this.els.clear();
     this.render([]);
@@ -253,11 +255,15 @@ export default class Game2048 {
     const res = slide(S, dir);
     if (!res.moved) return;
     this.prev = before;
+    const made = S.tiles.filter(t => t.merged).map(t => t.v).sort((a, b) => a - b);
     addRandom(S);
     this.render(res.ghosts);
     this.refresh();
+    sound.play('slide');
+    if (made.length) sound.play('merge', { values: made });
     if (!S.won && maxTile(S) >= 2048) {
       S.won = true;
+      sound.play('win', { delay: 0.35 });
       setTimeout(() => {
         if (this.dead || this.S !== S) return;
         this.shell.dialog({
@@ -268,6 +274,7 @@ export default class Game2048 {
       }, 500);
     } else if (!canMove(S)) {
       S.over = true;
+      sound.play('over', { delay: 0.45 });
       this.recordEnd();
       store.del('save:2048');
       setTimeout(() => {
@@ -294,6 +301,7 @@ export default class Game2048 {
     this.els.clear();
     this.render([]);
     this.refresh();
+    sound.play('undo');
     this.pause();
   }
 
