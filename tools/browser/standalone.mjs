@@ -1,0 +1,25 @@
+import { launch, phone, BASE } from './lib.mjs';
+import assert from 'node:assert/strict';
+const browser = await launch();
+const { ctx, page, errors } = await phone(browser);
+await ctx.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); });
+await page.goto(BASE); await page.evaluate(() => localStorage.clear());
+await page.goto(BASE); await page.waitForSelector('.game-card');
+assert.ok(await page.locator('#install-tip').isHidden());
+const h0 = await page.evaluate(() => history.length);
+await page.locator('.game-card', { hasText: 'Golf' }).tap();
+await page.waitForFunction(() => window.arcade.game && window.arcade.game.state);
+assert.equal(await page.evaluate(() => history.length), h0); console.log('  ok  installed: opening a game adds no history entry (nothing for an edge swipe to go back to)');
+assert.equal(await page.locator('.board').count(), 1);
+await page.goto(BASE);                       // what a relaunch from the home screen does
+await page.waitForFunction(() => window.arcade.game && window.arcade.game.state);
+assert.equal(await page.evaluate(() => location.hash), '#/golf');
+await page.waitForTimeout(600);
+assert.equal(await page.locator('.board').count(), 1); console.log('  ok  installed: relaunching returns to the game that was open');
+await page.locator('#btn-back').tap();
+await page.waitForSelector('.game-card');
+assert.ok(await page.locator('#play').isHidden());
+await page.goto(BASE); await page.waitForSelector('.game-card'); await page.waitForTimeout(300);
+assert.ok(await page.locator('#play').isHidden()); console.log('  ok  installed: after going back to the launcher, a relaunch stays on the launcher');
+console.log(errors.length ? errors.join('\n') : 'no console errors');
+await browser.close();

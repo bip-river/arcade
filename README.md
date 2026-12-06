@@ -87,10 +87,12 @@ js/main.js            launcher, routing, status line, toolbar, dialogs
 js/core/cards.js      card model and the table: layout, animation, tap and drag
 js/core/cardgame.js   what all solitaires share: deal, undo, save, clock, stats, win
 js/core/winfx.js      the bouncing-cards win effect
-js/core/sound.js      every sound, generated in code
+js/core/sound.js      the notes each sound plays, and the player
+js/core/instruments.js the four instruments and the hall, as plain arithmetic
 js/core/store.js      saved games, options, statistics (localStorage)
 js/games/             one file per game, plus registry.js (the launcher list)
 tests/                Node tests; no browser needed
+tools/                browser checks and audition tools (see tools/README.md)
 ```
 
 Each game file keeps its rules as plain functions at the top (no screen code), which is what the tests exercise.
@@ -103,7 +105,9 @@ Each game file keeps its rules as plain functions at the top (no screen code), w
 
 ### Releasing a change
 
-Bump `VERSION` in both `js/main.js` and `sw.js`. `npm test` fails if the two differ or if a file is missing from the offline list.
+1. Bump `VERSION` in both `js/main.js` and `sw.js`. `npm test` fails if the two differ or if a file is missing from the offline list.
+2. Run `npm test`, then the browser checks in `tools/browser/` (see `tools/README.md`).
+3. Push to `main`. Pages publishes in about a minute; `curl -s https://bip-river.github.io/arcade/sw.js | grep VERSION` confirms it.
 
 ## Names, art and licences
 
