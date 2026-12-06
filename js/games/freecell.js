@@ -95,17 +95,25 @@ export const isWon = P => F.every(f => P[f].length === 13);
 
 const ACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[3]}"/></svg>`;
 
+// Of the first million numbered games, these eight have no solution. They are never dealt.
+export const UNWINNABLE = new Set([11982, 146692, 186216, 455889, 495505, 512118, 517776, 781948]);
+
+// A game picked at random comes from the original 32,000.
+export function randomGame(rnd = Math.random) {
+  for (;;) {
+    const n = Math.floor(rnd() * 32000) + 1;
+    if (!UNWINNABLE.has(n)) return n;
+  }
+}
+
 export default class FreeCell extends CardGame {
   get rules() {
-    return 'Move every card to the four foundations, building each suit up from the ace. On the table, build down in alternating colors. The four cells at top left each hold one card. You can move a run of cards when there are enough empty cells and columns to carry it. Tap a card to send it to the best place, or drag it. Cards that are no longer needed go up on their own.';
+    return 'Move every card to the four foundations, building each suit up from the ace. On the table, build down in alternating colors. The four cells at top left each hold one card. You can move a run of cards when there are enough empty cells and columns to carry it. Tap a card to send it to the best place, or drag it. Cards that are no longer needed go up on their own. Every game dealt can be won.';
   }
 
   dealFrom() { return '@top'; }
 
-  deal(opts) {
-    const n = opts.game || opts.seed || Math.floor(Math.random() * 32000) + 1;
-    return dealFreecell(n);
-  }
+  deal(opts) { return dealFreecell(opts.game || opts.seed || randomGame()); }
 
   resumed() { this.afterMove(); }
 
@@ -221,6 +229,7 @@ export default class FreeCell extends CardGame {
           onTap: value => {
             const n = Math.floor(Number(value));
             if (!(n >= 1 && n <= MAX_GAME)) { this.shell.toast(`Pick a number from 1 to ${fmtNum(MAX_GAME)}`); return false; }
+            if (UNWINNABLE.has(n)) { this.shell.toast(`Game ${fmtNum(n)} is one of the eight that cannot be won. Pick another.`); return false; }
             this.newGame({ game: n });
           },
         },

@@ -1,9 +1,10 @@
 // Mines: clear the field without digging up a mine.
 // Touch: tap digs, long-press flags, or switch the toolbar to Flag. Mouse: right-click flags.
 
-import { el, shuffle, fmtTime, fmtNum, clamp } from '../core/util.js';
+import { el, fmtTime, fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { layMines } from '../solve/mines.js';
 
 export const LEVELS = {
   beginner: { name: 'Beginner', cols: 9, rows: 9, mines: 10 },
@@ -33,16 +34,13 @@ export function neighbors(B, i) {
   return out;
 }
 
-// Mines go down after the first dig, so the first dig is always safe
-// and, where there is room, opens a clearing.
+// Mines go down after the first dig, so the first dig is always safe and, where
+// there is room, opens a clearing. They are laid so the board can then be
+// finished by reasoning alone: no guess is ever forced (see solve/mines.js).
 export function placeMines(B, safe, rnd = Math.random) {
   const n = B.cols * B.rows;
-  const keep = new Set([safe, ...neighbors(B, safe)]);
-  let pool = [];
-  for (let i = 0; i < n; i++) if (!keep.has(i)) pool.push(i);
-  if (pool.length < B.mines) { pool = []; for (let i = 0; i < n; i++) if (i !== safe) pool.push(i); }
-  shuffle(pool, rnd);
-  for (let k = 0; k < B.mines; k++) B.mine[pool[k]] = 1;
+  const laid = layMines(B.cols, B.rows, B.mines, safe, rnd);
+  for (let i = 0; i < n; i++) B.mine[i] = laid[i];
   for (let i = 0; i < n; i++) B.adj[i] = neighbors(B, i).reduce((s, j) => s + B.mine[j], 0);
   B.placed = true;
 }
@@ -121,7 +119,7 @@ export default class Mines {
   }
 
   get rules() {
-    return 'Open every square that does not hide a mine. A number tells you how many mines touch that square. On a phone, tap to dig and press and hold to plant a flag, or switch the toolbar to Flag and tap. With a mouse, right-click plants a flag. Tap a number that already has all its flags to open the squares around it. Your first dig is always safe.';
+    return 'Open every square that does not hide a mine. A number tells you how many mines touch that square. On a phone, tap to dig and press and hold to plant a flag, or switch the toolbar to Flag and tap. With a mouse, right-click plants a flag. Tap a number that already has all its flags to open the squares around it. Your first dig is always safe, and after it no board ever needs a guess: there is always a square you can work out.';
   }
 
   key(level = this.B.level) { return 'mines-' + level; }

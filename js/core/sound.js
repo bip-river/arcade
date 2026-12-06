@@ -10,7 +10,7 @@
 // Nothing here runs at import time, so game-rule modules stay testable in Node.
 
 import { store } from './store.js';
-import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, HALL_SEND, BOWL_ATTACK, BOWL_RELEASE, hallImpulse } from './instruments.js';
+import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, HALL_SEND, BOWL_ATTACK, BOWL_RELEASE, BOWL_STEP, hallImpulse } from './instruments.js';
 
 export { INSTRUMENTS };
 
@@ -200,7 +200,12 @@ function ring(ac, id, t, i, vel, dur) {
   for (let k = 1; k <= 6; k++) env.gain.linearRampToValueAtTime(0.5 - 0.5 * Math.cos(Math.PI * k / 6), t + BOWL_ATTACK * k / 6);
   env.gain.setValueAtTime(1, t + dur - BOWL_RELEASE);
   env.gain.linearRampToValueAtTime(0, t + dur);
-  for (const p of INSTRUMENTS[id].parts(SCALE[i], dur)) {
+  let lead = 0;
+  INSTRUMENTS[id].parts(SCALE[i], dur).forEach((p, k) => {
+    // The tones come in pairs that beat slowly against each other. Each pair starts
+    // nearly in step, at its own point in the cycle, so every note begins at full
+    // strength and no two notes beat alike.
+    lead = k % 2 ? lead + (Math.random() * 2 - 1) * BOWL_STEP : 1 + Math.random();
     const o = ac.createOscillator();
     o.frequency.value = p.hz;
     const g = ac.createGain();
@@ -208,9 +213,8 @@ function ring(ac, id, t, i, vel, dur) {
     g.gain.setValueAtTime(p.amp * vel, t);
     g.gain.setTargetAtTime(0, t, p.tau);
     o.connect(g); g.connect(env);
-    // Each tone starts at its own point in its cycle, so no two notes beat alike.
-    o.start(t + Math.random() / p.hz); o.stop(t + dur + 0.05);
-  }
+    o.start(t + lead / p.hz); o.stop(t + dur + 0.05);
+  });
   return { node: env, end: t + dur };
 }
 

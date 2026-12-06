@@ -36,6 +36,6 @@ await page.locator('#btn-back').tap();
 await page.locator('#btn-about').tap();
 await page.waitForTimeout(200);
 const about = await page.locator('.dialog dl').innerText();
-assert.match(about, /Soft piano, on \(running\)/); assert.match(about, /0\.4\.0/);
+assert.match(about, /Soft piano, on \(running\)/); assert.match(about, /\d+\.\d+\.\d+/);
 console.log(errors.length ? 'CONSOLE:\n' + errors.join('\n') : 'no console errors');
 await browser.close();

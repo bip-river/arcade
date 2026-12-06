@@ -2,9 +2,12 @@
 
 import { CardGame, columns } from '../core/cardgame.js';
 import { mk, rankOf, faceUp, freshDeck } from '../core/cards.js';
-import { shuffle, mulberry32, randomSeed, fmtTime } from '../core/util.js';
+import { shuffle, mulberry32, fmtTime } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { winnableSeed } from '../core/deals.js';
+import { solveGolf } from '../solve/golf.js';
+import { SPARE } from '../solve/spare.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 
@@ -17,6 +20,15 @@ export function dealGolf(seed, wrap = false) {
   piles.waste.push(faceUp(piles.stock.pop()));
   return { piles, seed, wrap, moves: 0, time: 0, won: false, counted: false };
 }
+
+// How a winnable deal is found (see core/deals.js). By the classic rules fewer
+// than one deal in five can be cleared at all, so more positions are searched.
+export const winnable = wrap => ({
+  deal: seed => dealGolf(seed, wrap),
+  solve: S => solveGolf(S, { nodes: wrap ? 20000 : 60000 }),
+  replay,
+  spare: SPARE[wrap ? 'golf-wrap' : 'golf'],
+});
 
 // Classic rule: nothing plays on a king, and an ace takes only a two.
 // With wrap on, kings and aces connect.
@@ -34,6 +46,19 @@ export function hasPlay(S) {
   return T.some(t => P[t].length && plays(P[t][P[t].length - 1], w, S.wrap));
 }
 
+// Plays a solver's line through the rules above, and says whether it clears the columns.
+// A move is { play: column } or { turn: true }.
+export function replay(S, moves) {
+  const P = S.piles;
+  for (const m of moves) {
+    if (m.turn) { if (!P.stock.length) return false; P.waste.push(faceUp(P.stock.pop())); continue; }
+    const p = P[m.play];
+    if (!p || !p.length || !plays(p[p.length - 1], P.waste[P.waste.length - 1], S.wrap)) return false;
+    P.waste.push(p.pop());
+  }
+  return left(P) === 0;
+}
+
 export default class Golf extends CardGame {
   constructor(ctx) {
     super(ctx);
@@ -41,12 +66,15 @@ export default class Golf extends CardGame {
   }
 
   get rules() {
-    return 'Clear the seven columns. Tap the bottom card of a column to play it onto the waste pile if it is one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card. By the classic rules nothing plays on a king and only a two plays on an ace; turn on "Kings and aces connect" in the options for an easier game. Your score is the number of cards left, so lower is better.';
+    return 'Clear the seven columns. Tap the bottom card of a column to play it onto the waste pile if it is one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card. By the classic rules nothing plays on a king and only a two plays on an ace; turn on "Kings and aces connect" in the options for an easier game. Your score is the number of cards left, so lower is better. Every deal can be cleared, if the right cards are played in the right order.';
   }
 
   statsKey() { return (this.state ? this.state.wrap : this.wrap) ? 'golf-wrap' : 'golf'; }
 
-  deal(opts) { return dealGolf(opts.seed || randomSeed(), this.wrap); }
+  deal(opts) {
+    const seed = opts.seed || winnableSeed({ ...winnable(this.wrap), avoid: this.state ? this.state.seed : 0 });
+    return dealGolf(seed, this.wrap);
+  }
 
   layout(W, H) {
     const g = columns(W, H, 7, { rowsTall: 4.5 });

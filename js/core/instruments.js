@@ -63,6 +63,10 @@ export function epiano(f, vel, dur, rate = 44100, rnd = Math.random, release = 0
 
 // Singing bowl: a few slowly beating partials, struck softly, ringing long.
 // Each part is a pure tone: its pitch, its strength, and how fast it dies away.
+// The parts come in pairs a fraction of a hertz apart, and each pair beats slowly.
+// A pair always starts nearly in step (within BOWL_STEP of a cycle), as a struck
+// bowl does: started out of step it would cancel itself, and a short note would
+// come out almost silent.
 export function bowlParts(f, dur) {
   const base = 2.6 * Math.pow(330 / f, 0.3) * (dur / 6), parts = [];
   for (const [ratio, amp, life] of [[1, 1, 1], [2.71, 0.2, 0.4], [5.15, 0.04, 0.2]]) {
@@ -72,13 +76,15 @@ export function bowlParts(f, dur) {
   }
   return parts;
 }
-export const BOWL_ATTACK = 0.03, BOWL_RELEASE = 0.2;
+export const BOWL_ATTACK = 0.03, BOWL_RELEASE = 0.2, BOWL_STEP = 1 / 6;
 
 // The app plays the bowl's parts live (see sound.js); this is the same note as samples.
 export function bowl(f, vel, dur, rate = 44100, rnd = Math.random) {
   const n = Math.floor(dur * rate), out = new Float32Array(n);
-  for (const p of bowlParts(f, dur)) {
-    const w = TAU * p.hz / rate, ph = rnd() * TAU, d = Math.exp(-1 / (p.tau * rate));
+  let ph = 0;
+  bowlParts(f, dur).forEach((p, k) => {
+    ph = k % 2 ? ph + (rnd() * 2 - 1) * BOWL_STEP * TAU : rnd() * TAU;
+    const w = TAU * p.hz / rate, d = Math.exp(-1 / (p.tau * rate));
     const cw = Math.cos(w), sw = Math.sin(w);
     let s = Math.sin(ph), c = Math.cos(ph), e = p.amp * vel;
     for (let i = 0; i < n; i++) {
@@ -86,7 +92,7 @@ export function bowl(f, vel, dur, rate = 44100, rnd = Math.random) {
       const s2 = s * cw + c * sw; c = c * cw - s * sw; s = s2;
       e *= d;
     }
-  }
+  });
   return ease(out, rate, BOWL_ATTACK, BOWL_RELEASE);
 }
 

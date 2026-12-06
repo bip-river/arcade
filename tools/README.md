@@ -30,6 +30,8 @@ Then from `tools/browser/`:
 | `fidelity.mjs` | Plays the audition hand through the app and compares with the recordings |
 | `measure.mjs` | Level, length, rise time and brightness of each sound |
 | `limiter.mjs` | Measures the safety limiter's lift (`LIMITER_LIFT` in sound.js) |
+| `deals.mjs` | Every new deal in the running app is shown winnable; time to find each; no-guess Mines; FreeCell refuses an unwinnable number |
+| `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
 
 Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judged by eye.
 
@@ -41,3 +43,7 @@ Jack chooses look, sound and motion from concrete options shown in chat, before 
 - `tools/audition/port-check.mjs`: confirms `js/core/instruments.js` produces the same samples as the auditioned prototypes.
 - `tools/browser/themes.mjs`: dresses the live app in alternative CSS and makes comparison sheets (needs Python with Pillow). Holds the four looks Jack declined in December 2026.
 - `tools/browser/motion.mjs`: records short screen videos of motion styles (needs ffmpeg with libx264).
+
+## Winnable deals (`tools/deals/`)
+
+- `make-spare.mjs [how many]`: rewrites `js/solve/spare.js`, the list of pre-checked deals the app uses if its own search for a winnable deal runs long. Run it again if a deal function, a game's rules or a solver changes; `npm test` fails if any listed deal stops being winnable.

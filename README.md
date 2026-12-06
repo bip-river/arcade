@@ -8,7 +8,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 - **On iPhone:** open that address in Safari, tap **Share**, then **Add to Home Screen**. It then opens full screen from its own icon and works with no signal.
 - Every game saves after each move, so closing the app never loses your place. Saves and statistics live on the device; the home-screen app and Safari keep separate copies.
 
-## Games in this release (0.4.0)
+## Games in this release (0.5.0)
 
 | Game | What is in it |
 | --- | --- |
@@ -16,10 +16,22 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | FreeCell | Numbered deals 1 to 1,000,000 using the long-established numbering (game 617 here is the well-known game 617), run moves, safe auto-play, "no moves left" detection |
 | Pyramid | Pairs that make 13, two redeals, tap-tap or drag to pair |
 | Golf | Classic rules, plus an easier option where kings and aces connect |
-| Mines | Beginner, Intermediate, Expert; first dig always safe; press and hold to flag |
+| Mines | Beginner, Intermediate, Expert; first dig always safe; no board needs a guess; press and hold to flag |
 | 2048 | Swipe or arrow keys, one-step undo |
 
-Still to come: Blocks, Pipes, Cat & Mouse, Walls, Mahjong, Sliding blocks, Slalom, Bubbles, then Pinball and Marbles.
+Still to come: Blocks, Pipes, Cat & Mouse, Walls, Mahjong, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
+
+## Winnable deals
+
+No deal is hopeless. Every deal is checked before it is dealt.
+
+- **Klondike, Pyramid, Golf.** A solver looks for a way to win a shuffled deal; if it finds one, that line is played through the game's own rules, and only then is the deal used. Otherwise another shuffle is tried. This takes a few thousandths of a second (Golf by the classic rules, where fewer than one deal in five can be cleared at all, takes a few hundredths).
+- **What "winnable" means.** A winning line exists. In Klondike and Golf some cards are hidden, so a deal can still be lost by a reasonable choice that turns out wrong.
+- **Easier on average.** The solvers stop after a set amount of searching and pass over deals they cannot settle quickly. The deals that remain lean towards those with more ways to win.
+- **Mines.** After the first dig, a board never needs a guess. Mines are laid so the board can be finished using what a careful player uses: a number whose mines are all found, two neighbouring numbers compared, and counting the mines left.
+- **FreeCell.** Of the first million numbered games, eight cannot be won (11982, 146692, 186216, 455889, 495505, 512118, 517776, 781948). They are never dealt, and are refused if chosen by number.
+
+The solvers are in `js/solve/`; `js/core/deals.js` finds a deal. `tools/deals/make-spare.mjs` rebuilds the short list of pre-checked deals the app falls back on if a search ever runs long.
 
 ## Sound
 
@@ -90,6 +102,9 @@ js/core/winfx.js      the bouncing-cards win effect
 js/core/sound.js      the notes each sound plays, and the player
 js/core/instruments.js the four instruments and the hall, as plain arithmetic
 js/core/store.js      saved games, options, statistics (localStorage)
+js/core/deals.js      finds a deal that is known to be winnable
+js/core/motion.js     phone tilt, for games to come; feeds the tilt test under About
+js/solve/             solvers: Klondike, Pyramid, Golf, Mines; spare.js is a list of pre-checked deals
 js/games/             one file per game, plus registry.js (the launcher list)
 tests/                Node tests; no browser needed
 tools/                browser checks and audition tools (see tools/README.md)
@@ -116,4 +131,4 @@ The rules of these games are long-standing and widely implemented. The artwork h
 ## Known limits
 
 - Portrait is the designed layout on a phone. Landscape works but cards are small.
-- Klondike deals are random, so some cannot be won.
+- "Winnable" means a winning line exists, not that every sensible line wins. See Winnable deals above.

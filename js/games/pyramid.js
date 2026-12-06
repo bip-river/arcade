@@ -2,8 +2,11 @@
 
 import { CardGame, columns } from '../core/cardgame.js';
 import { mk, rankOf, faceUp, faceDown, freshDeck } from '../core/cards.js';
-import { shuffle, mulberry32, randomSeed, fmtTime } from '../core/util.js';
+import { shuffle, mulberry32, fmtTime } from '../core/util.js';
 import { sound } from '../core/sound.js';
+import { winnableSeed } from '../core/deals.js';
+import { solvePyramid } from '../solve/pyramid.js';
+import { SPARE } from '../solve/spare.js';
 
 export const SLOTS = 28;
 export const REDEALS = 2;
@@ -18,6 +21,14 @@ export function dealPyramid(seed) {
   piles.draw.push(faceUp(piles.stock.pop()));
   return { piles, seed, passes: 0, moves: 0, time: 0, won: false, counted: false };
 }
+
+// How a winnable deal is found (see core/deals.js).
+export const winnable = () => ({
+  deal: dealPyramid,
+  solve: S => solvePyramid(S, { nodes: 15000, redeals: REDEALS }),
+  replay,
+  spare: SPARE.pyramid,
+});
 
 // A pyramid card is free when both cards resting on it are gone.
 export function exposed(P, k) {
@@ -71,14 +82,29 @@ export function turn(S) {
   return true;
 }
 
+// Plays a solver's line through the rules above, and says whether it clears the pyramid.
+// A move is { turn: true } or { remove: [pile] } for a king, { remove: [pile, pile] } for a pair.
+export function replay(S, moves) {
+  const P = S.piles;
+  for (const m of moves) {
+    if (m.turn) { if (!turn(S)) return false; continue; }
+    const piles = m.remove;
+    if (piles.length === 2 && piles[0] === piles[1]) return false;
+    if (!piles.every(p => available(P, p))) return false;
+    if (piles.reduce((sum, p) => sum + topRank(P, p), 0) !== 13) return false;
+    for (const p of piles) P.out.push(P[p].pop());
+  }
+  return left(P) === 0;
+}
+
 const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.6 3.2v4.4h-4.4M6.4 20.8v-4.4h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export default class Pyramid extends CardGame {
   get rules() {
-    return 'Clear the pyramid by removing pairs of cards that add up to 13. Aces count 1, jacks 11, queens 12; kings count 13 and go on their own. A pyramid card is free once both cards resting on it are gone. Tap two free cards to pair them. Tap the stock to turn the next card; the turned card and the top of the waste pile can both be used. You get two redeals.';
+    return 'Clear the pyramid by removing pairs of cards that add up to 13. Aces count 1, jacks 11, queens 12; kings count 13 and go on their own. A pyramid card is free once both cards resting on it are gone. Tap two free cards to pair them. Tap the stock to turn the next card; the turned card and the top of the waste pile can both be used. You get two redeals. Every deal can be cleared.';
   }
 
-  deal(opts) { return dealPyramid(opts.seed || randomSeed()); }
+  deal(opts) { return dealPyramid(opts.seed || winnableSeed({ ...winnable(), avoid: this.state ? this.state.seed : 0 })); }
 
   layout(W, H) {
     const g = columns(W, H, 7, { rowsTall: 5.6 });

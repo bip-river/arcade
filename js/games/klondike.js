@@ -2,9 +2,12 @@
 
 import { CardGame, columns } from '../core/cardgame.js';
 import { mk, isUp, rankOf, suitOf, isRed, faceUp, faceDown, freshDeck, SUIT_PATHS } from '../core/cards.js';
-import { shuffle, mulberry32, randomSeed, sleep, fmtTime, fmtNum } from '../core/util.js';
+import { shuffle, mulberry32, sleep, fmtTime, fmtNum } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { winnableSeed } from '../core/deals.js';
+import { solveKlondike } from '../solve/klondike.js';
+import { SPARE } from '../solve/spare.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 export const F = [0, 1, 2, 3].map(i => 'f' + i);
@@ -19,6 +22,14 @@ export function dealKlondike(seed, draw) {
   while (deck.length) piles.stock.push(mk(deck.pop(), false));
   return { piles, draw, seed, score: 0, moves: 0, time: 0, passes: 0, won: false, counted: false };
 }
+
+// How a winnable deal is found for each draw rule (see core/deals.js).
+export const winnable = draw => ({
+  deal: seed => dealKlondike(seed, draw),
+  solve: S => solveKlondike(S, { nodes: 30000 }),
+  replay,
+  spare: SPARE['klondike-' + draw],
+});
 
 export function toFoundation(piles, v, f) {
   const p = piles[f];
@@ -90,6 +101,38 @@ export function finishStep(S) {
   return drawFromStock(S, true) ? 'draw' : null;
 }
 
+// Plays a solver's line through the rules above, and says whether it ends in a win.
+// A move is { from, count, to } for table cards ('f' means a foundation) or
+// { talon: cardId, to } for a stock or waste card, which is turned up the way a player would.
+export function replay(S, moves) {
+  const P = S.piles;
+  const place = (from, i, to) => {
+    const v = P[from][i];
+    let dest = to;
+    if (to === 'f') {
+      dest = F.find(f => toFoundation(P, v, f));
+      if (!dest || i !== P[from].length - 1) return false;
+    } else if (!toTableau(P, v, to)) return false;
+    moveCards(S, from, i, dest);
+    return true;
+  };
+  for (const m of moves) {
+    if (m.talon != null) {
+      let turns = 60;
+      while (turns-- > 0 && !(P.waste.length && P.waste[P.waste.length - 1] >> 1 === m.talon)) if (!drawFromStock(S, true)) return false;
+      if (turns <= 0 || !place('waste', P.waste.length - 1, m.to)) return false;
+    } else {
+      const p = P[m.from], i = p.length - m.count;
+      if (i < 0 || !isUp(p[i]) || !place(m.from, i, m.to)) return false;
+    }
+  }
+  // From here the Finish button's own steps must be able to play it out.
+  if (!(allFaceUp(S) && (S.draw === 1 || (!P.stock.length && !P.waste.length)))) return isWon(S);
+  let steps = 2000;
+  while (!isWon(S) && steps-- > 0) if (!finishStep(S)) return false;
+  return isWon(S);
+}
+
 const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.6 3.2v4.4h-4.4M6.4 20.8v-4.4h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[3]}"/></svg>`;
 
@@ -100,12 +143,15 @@ export default class Klondike extends CardGame {
   }
 
   get rules() {
-    return 'Build the four foundations up from ace to king, one suit each. On the table, build down in alternating colors; only a king may fill an empty column. Tap the stock to turn cards. Tap a card to send it to the best place, or drag it yourself. Scoring is the standard timed kind: 10 for a card to a foundation, 5 for a card from the waste to the table or for turning one over, and a bonus for finishing fast.';
+    return 'Build the four foundations up from ace to king, one suit each. On the table, build down in alternating colors; only a king may fill an empty column. Tap the stock to turn cards. Tap a card to send it to the best place, or drag it yourself. Every deal can be won, though not by every line of play. Scoring is the standard timed kind: 10 for a card to a foundation, 5 for a card from the waste to the table or for turning one over, and a bonus for finishing fast.';
   }
 
   statsKey() { return 'klondike-' + (this.state ? this.state.draw : this.draw); }
 
-  deal(opts) { return dealKlondike(opts.seed || randomSeed(), this.draw); }
+  deal(opts) {
+    const seed = opts.seed || winnableSeed({ ...winnable(this.draw), avoid: this.state ? this.state.seed : 0 });
+    return dealKlondike(seed, this.draw);
+  }
 
   layout(W, H) {
     const g = columns(W, H, 7);

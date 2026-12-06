@@ -5,8 +5,9 @@ import { GAMES, UPCOMING, LAST } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG } from './core/sound.js';
+import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -278,8 +279,49 @@ function about() {
       ['Pixel ratio', window.devicePixelRatio || 1],
     ],
     fine: navigator.userAgent,
+    buttons: [{ label: 'Tilt test', onTap: tiltTest }],
     actions: [{ label: 'Close', primary: true }],
   });
+}
+
+// What this phone reports when it is tipped: a check ahead of the games steered by tilt.
+function tiltTest() {
+  const access = askMotion();            // first, while still inside the tap
+  const awake = keepAwake();
+  const lock = tryRotationLock();
+  const turned = () => {
+    const o = screen.orientation;
+    return o && o.type ? `${o.type.replace('-primary', '').replace('-secondary', ' (flipped)')}, ${o.angle}°` : String(window.orientation ?? 'unknown');
+  };
+  dialog({
+    title: 'Tilt test',
+    text: 'Tip the phone and watch the numbers move.',
+    center: true,
+    rows: [
+      ['Access', 'asking'],
+      ['Side to side', '–'],
+      ['Front to back', '–'],
+      ['Per second', '–'],
+      ['Stays awake', 'asking'],
+      ['Screen turned', turned()],
+      ['Turn lock', 'asking'],
+    ],
+    actions: [{ label: 'Done', primary: true }],
+  });
+  const box = topOverlay();
+  const cells = box.querySelectorAll('dd');
+  const deg = v => `${v > 0 ? '+' : ''}${Math.round(v)}°`;
+  let count = 0, release = null;
+  access.then(v => { cells[0].textContent = v; });
+  awake.then(r => { cells[4].textContent = r.ok ? 'yes' : `no (${r.why})`; release = r.release || null; if (!box.isConnected && release) release(); });
+  lock.then(v => { cells[6].textContent = v; });
+  const stop = watchTilt(t => { count++; cells[1].textContent = deg(t.side); cells[2].textContent = deg(t.front); });
+  const timer = setInterval(() => {
+    if (!box.isConnected) { clearInterval(timer); stop(); if (release) release(); return; }
+    cells[3].textContent = count ? String(count) : 'none yet';
+    cells[5].textContent = turned();
+    count = 0;
+  }, 1000);
 }
 
 function renderHome() {
