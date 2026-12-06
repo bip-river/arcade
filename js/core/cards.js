@@ -88,7 +88,8 @@ export function makeCardEl(id) {
 }
 
 const tr = (x, y) => `translate3d(${x}px,${y}px,0)`;
-const MOVE_MS = 220;
+const MOVE_MS = 360;      // matches the move in cards.css
+const DEAL_MS = 900;      // the longest a deal spends sending cards out
 
 export class CardTable {
   constructor(stage, game) {
@@ -152,7 +153,7 @@ export class CardTable {
       }
       void this.board.offsetWidth;
       for (const c of this.cards.values()) c.el.classList.remove('no-anim');
-      this.render({ stagger: 14 });
+      this.render({ stagger: 30 });
     } else {
       this.render({ instant: true });
     }
@@ -251,7 +252,12 @@ export class CardTable {
       if (slot) slot.classList.toggle('filled', cards.length > 0);
       pi++;
     }
-    if (stagger) jobs.sort((a, b) => a.key - b.key);
+    if (stagger) {
+      jobs.sort((a, b) => a.key - b.key);
+      // Cards leave one after another, but a full deal never takes longer than DEAL_MS to get going.
+      const moving = jobs.filter(j => j.c.x !== j.x || j.c.y !== j.y).length;
+      stagger = Math.min(stagger, DEAL_MS / Math.max(1, moving));
+    }
     let n = 0;
     for (const j of jobs) {
       const c = j.c, node = c.el;

@@ -75,10 +75,9 @@ export default class Golf extends CardGame {
     this.begin();
     const S = this.state, P = S.piles;
     P.waste.push(P[from].pop());
-    // Each card played without turning the stock steps a note up the scale.
+    // Each card played without turning the stock is a step higher up the scale.
     S.run = (S.run || 0) + 1;
-    sound.play('card');
-    if (S.run > 1) sound.play('chain', { n: Math.min(12, S.run) });
+    sound.play('chain', { n: S.run });
     this.commit();
   }
 

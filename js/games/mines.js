@@ -160,7 +160,7 @@ export default class Mines {
     const cols = tall ? Math.min(L.cols, L.rows) : Math.max(L.cols, L.rows);
     const rows = tall ? Math.max(L.cols, L.rows) : Math.min(L.cols, L.rows);
     this.B = newBoard(cols, rows, L.mines, this.level);
-    sound.play('select');
+    sound.play('deal');
     store.del('save:mines');
     this.build();
   }

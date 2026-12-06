@@ -153,7 +153,7 @@ export default class Klondike extends CardGame {
       this.begin();
       const gather = !P.stock.length;
       drawFromStock(this.state);
-      if (gather) sound.play('deal', { n: 4 }); else sound.play('draw');
+      sound.play(gather ? 'gather' : 'draw');
       this.commit();
       return;
     }
@@ -192,13 +192,14 @@ export default class Klondike extends CardGame {
     const S = this.state;
     this.begin();
     this.table.busy = true;
-    let guard = 2000;
+    let guard = 2000, heard = 0;
     while (!isWon(S) && guard-- > 0 && !this.dead && this.state === S) {
       const m = nextToFoundation(S);
       const rank = m ? rankOf(S.piles[m[0]][S.piles[m[0]].length - 1]) : 0;
       const step = finishStep(S);
       if (!step) break;
-      if (step === 'move') sound.play('home', { rank });
+      // One note per rank as the cards stream home, not four of the same in a row.
+      if (step === 'move' && rank !== heard) { heard = rank; sound.play('home', { rank }); }
       this.table.render();
       this.refreshStatus();
       await sleep(step === 'move' ? 75 : 40);

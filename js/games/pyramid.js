@@ -130,7 +130,7 @@ export default class Pyramid extends CardGame {
       this.begin();
       const redeal = !P.stock.length;
       if (turn(this.state)) {
-        if (redeal) sound.play('deal', { n: 5 }); else sound.play('draw');
+        sound.play(redeal ? 'gather' : 'draw');
         this.commit();
       } else {
         this.snap = null;

@@ -227,7 +227,11 @@ input { font: inherit; }
 .sheet-item:active { background: #1c191712; }
 .sheet-item .hint { flex: none; font-size: 13.5px; color: var(--ink-soft); }
 .sheet-item[aria-checked="true"] .hint::after { content: "✓"; margin-left: 8px; color: var(--felt); font-weight: 700; }
-.sheet-group { margin: 16px 12px 6px; font-size: 13.5px; color: var(--ink-soft); }
+/* A row of side-by-side choices inside a sheet. */
+.sheet-seg { display: flex; height: 46px; margin: 6px 12px 14px; border: 1px solid #1c191738; border-radius: 9px; overflow: hidden; }
+.sheet-seg button { flex: 1; font-size: 16px; color: var(--ink); }
+.sheet-seg button + button { border-left: 1px solid #1c191726; }
+.sheet-seg button[aria-pressed="true"] { background: var(--felt); color: var(--ivory); }
 
 .dialog {
   width: min(100%, 350px); max-height: 100%; overflow-y: auto;

@@ -1,0 +1,118 @@
+// The sounds: every one is a well-formed handful of notes, and every instrument
+// produces clean, soft samples. (How they sound is judged by ear, not here.)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, piano, epiano, bowl, flute, bowlParts, hallImpulse } from '../js/core/instruments.js';
+import { SOUNDS, CATALOG } from '../js/core/sound.js';
+
+const memory = { walk: (name, lo, hi) => (lo + hi) >> 1, turn: (name, list) => list[0], side: w => w / 2 };
+const OPTS = { home: { rank: 13 }, chain: { n: 40 }, merge: { values: [4, 64, 2048, 131072, 8] } };
+
+test('every sound is a short list of playable notes', () => {
+  for (const [name, make] of Object.entries(SOUNDS)) {
+    for (const o of [{}, OPTS[name] || {}]) {
+      const notes = make(o, memory);
+      if (name === 'merge' && !o.values) { assert.equal(notes.length, 0); continue; }
+      assert.ok(notes.length >= 1 && notes.length <= 10, `${name}: ${notes.length} notes`);
+      for (const [at, step, vel, dur, pan] of notes) {
+        assert.ok(at >= 0 && at <= 2, `${name}: starts at ${at}`);
+        assert.ok(Number.isInteger(step) && step >= 0 && step < SCALE.length, `${name}: step ${step}`);
+        assert.ok(vel > 0.1 && vel <= 0.5, `${name}: strength ${vel}`);
+        assert.ok(dur >= 1 && dur <= 6, `${name}: length ${dur}`);
+        assert.ok(pan >= -0.5 && pan <= 0.5, `${name}: placed at ${pan}`);
+      }
+    }
+  }
+});
+
+test('a card going home climbs the scale, ace to king', () => {
+  const steps = [];
+  for (let rank = 1; rank <= 13; rank++) steps.push(SOUNDS.home({ rank })[0][1]);
+  assert.deepEqual(steps, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+});
+
+test('the listen list covers every sound', () => {
+  const listed = new Set(CATALOG.map(row => row[1]));
+  for (const name of Object.keys(SOUNDS)) assert.ok(listed.has(name), `"${name}" is not in the listen list`);
+  for (const name of listed) assert.ok(SOUNDS[name], `the listen list names "${name}", which does not exist`);
+});
+
+test('each instrument has what the player needs', () => {
+  assert.ok(INSTRUMENTS[DEFAULT_INSTRUMENT]);
+  for (const [id, I] of Object.entries(INSTRUMENTS)) {
+    assert.ok(I.name && I.hint, id);
+    assert.ok(I.vel > 0 && I.len > 0 && I.gain > 0 && I.gain <= 1, id);
+    assert.ok(I.hall.room < 1 && I.hall.damp < 1 && I.hall.wet > 0, id);
+    assert.ok(I.parts || (I.make && (I.shaped || (I.layers.length && I.fade > 0))), id + ' cannot be played');
+  }
+});
+
+// share of a note's energy above 2 kHz, the band where harshness is heard
+function bright(d, rate) {
+  const N = 1 << 16, re = new Float64Array(N), im = new Float64Array(N);
+  for (let i = 0; i < Math.min(N, d.length); i++) re[i] = d[i];
+  for (let i = 1, j = 0; i < N; i++) { let bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; } }
+  for (let len = 2; len <= N; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < N; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+  let total = 0, hi = 0;
+  for (let k = 1; k < N / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; total += p; if (k * rate / N > 2000) hi += p; }
+  return hi / total;
+}
+
+const MAKERS = { piano: (f, v, d, r) => piano(f, v, d, r, Math.random, 0.05), epiano: (f, v, d, r) => epiano(f, v, d, r, Math.random, 0.05), bowls: bowl, flute };
+
+test('every note of every instrument is clean and soft', () => {
+  for (const [id, make] of Object.entries(MAKERS)) {
+    for (const rate of [44100, 48000]) {
+      for (const f of [SCALE[0], SCALE[6], SCALE[12]]) {
+        const d = make(f, 0.45, 1.5, rate);
+        assert.equal(d.length, Math.floor(1.5 * rate));
+        let peak = 0, jump = 0;
+        for (let i = 0; i < d.length; i++) {
+          assert.ok(Number.isFinite(d[i]), `${id} ${f} Hz: bad sample`);
+          peak = Math.max(peak, Math.abs(d[i]));
+          if (i) jump = Math.max(jump, Math.abs(d[i] - d[i - 1]));
+        }
+        assert.ok(peak > 0.05 && peak < 0.6, `${id} ${f} Hz: peak ${peak}`);
+        assert.ok(Math.abs(d[0]) < 1e-3 && Math.abs(d[d.length - 1]) < 2e-3, `${id} ${f} Hz: does not start and end in silence`);
+        assert.ok(jump < peak * 0.35, `${id} ${f} Hz: a click (${jump})`);
+        // The top note's own second harmonic sits just above 2 kHz, so it is allowed a little more.
+        const share = bright(d, rate), limit = f > 900 ? 0.05 : 0.02;
+        assert.ok(share < limit, `${id} ${f} Hz: ${(share * 100).toFixed(1)}% of its energy is above 2 kHz`);
+      }
+    }
+  }
+});
+
+test('the bowl is the same note live as it is in samples', () => {
+  // The app plays these parts with the browser's own tone generators.
+  for (const f of SCALE) {
+    const parts = bowlParts(f, 4);
+    assert.ok(parts.length >= 2 && parts.length % 2 === 0);
+    for (const p of parts) assert.ok(p.hz < 3001 && p.amp > 0 && p.tau > 0.05);
+  }
+});
+
+test('the hall dies away, and is the same room at either sample rate', () => {
+  for (const I of Object.values(INSTRUMENTS)) {
+    const a = hallImpulse(I.hall, 44100), b = hallImpulse(I.hall, 48000);
+    const secs = [a[0].length / 44100, b[0].length / 48000];
+    assert.ok(secs[0] > 1 && secs[0] < 4, `${I.name}: ${secs[0]} s`);
+    assert.ok(Math.abs(secs[0] - secs[1]) < 0.25, `${I.name}: ${secs}`);
+    const energy = (d, from, to) => { let e = 0; for (let i = Math.floor(from * d.length); i < Math.floor(to * d.length); i++) e += d[i] * d[i]; return e; };
+    for (const side of a) {
+      for (const v of side) assert.ok(Number.isFinite(v));
+      assert.ok(energy(side, 0.9, 1) < energy(side, 0, 0.1) * 1e-5, `${I.name}: the tail does not die away`);
+    }
+    assert.notDeepEqual(a[0].subarray(0, 4000), a[1].subarray(0, 4000));      // left and right differ
+  }
+});

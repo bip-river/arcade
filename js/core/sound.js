@@ -1,194 +1,91 @@
-// Sounds, generated in code: no audio files to download or license.
+// Sounds. Every sound in every game is a note, or a few notes, played on one
+// instrument. There are no audio files: each note is worked out in code (see
+// instruments.js), so there is nothing to download or license.
 //
-// The aim is a quiet card room. Three rules keep it soft:
-//   1. Nothing bright. Card sounds are low, muffled pats, and notes keep their
-//      energy under about 2 kHz, below the band where harshness is heard.
-//   2. Nothing sudden. Every sound eases in over a few milliseconds, so there
-//      are no clicks.
-//   3. A little room. Everything passes through a short, dark reverb, the way
-//      a real table sounds in a furnished room.
-// Notes come from one five-note scale, so whatever overlaps is in tune.
+// What keeps it calm:
+//   1. One five-note scale. Whatever overlaps is in tune.
+//   2. Soft instruments, heard in a small hall.
+//   3. No noises. A refused move is two low notes, not a buzz.
 //
 // Nothing here runs at import time, so game-rule modules stay testable in Node.
 
 import { store } from './store.js';
+import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, HALL_SEND, BOWL_ATTACK, BOWL_RELEASE, hallImpulse } from './instruments.js';
 
-// G major pentatonic from G3 to C6: thirteen steps, one per card rank.
-const SCALE = [196.0, 220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-export const pitch = i => SCALE[Math.max(0, Math.min(SCALE.length - 1, Math.round(i)))];
+export { INSTRUMENTS };
 
-// Two instruments for the notes. Each part is [harmonic, loudness, how long it rings].
-export const VOICES = {
-  warm: { name: 'Warm', attack: 0.007, ring: 1, parts: [[1, 1, 1], [2, 0.3, 0.6], [3, 0.1, 0.42], [4, 0.035, 0.3]] },
-  clear: { name: 'Clear', attack: 0.014, ring: 1.4, parts: [[1, 1, 1], [2, 0.1, 0.7]] },
-};
+const step = i => Math.max(0, Math.min(SCALE.length - 1, Math.round(i)));
+export const pitch = i => SCALE[step(i)];
 
-const buffers = new WeakMap();
-function assets(ac) {
-  let a = buffers.get(ac);
-  if (a) return a;
-  const rate = ac.sampleRate;
-  // one second of noise for the felt sounds
-  const noise = ac.createBuffer(1, rate, rate);
-  const n = noise.getChannelData(0);
-  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
-  // the room: noise that dies away over about a second and grows darker as it fades
-  const len = Math.floor(rate * 1.3), room = ac.createBuffer(2, len, rate), start = Math.floor(rate * 0.012);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = room.getChannelData(ch);
-    let low = 0;
-    for (let i = start; i < len; i++) {
-      const t = (i - start) / rate;
-      const k = 0.12 + 0.4 * Math.exp(-t / 0.12);
-      low += k * ((Math.random() * 2 - 1) * Math.exp(-t / 0.2) - low);
-      d[i] = low;
-    }
-  }
-  a = { noise, room };
-  buffers.set(ac, a);
-  return a;
+// ---------- what each sound plays ----------
+
+// Remembers where each wandering melody has got to.
+function makeMemory(rnd = Math.random) {
+  const at = {};
+  return {
+    // moves a step or two up or down the scale, staying between two steps
+    walk(name, lo, hi) {
+      let v = at[name];
+      if (v == null) v = lo + Math.floor((hi - lo) / 2);
+      else {
+        const moves = [-2, -1, 1, 2].filter(m => v + m >= lo && v + m <= hi);
+        v += moves[Math.floor(rnd() * moves.length)];
+      }
+      return (at[name] = v);
+    },
+    // takes the next of a short list, in turn
+    turn(name, list) {
+      const i = at[name] = ((at[name] == null ? -1 : at[name]) + 1) % list.length;
+      return list[i];
+    },
+    // a little to the left or right
+    side: width => (rnd() * 2 - 1) * width,
+  };
 }
 
-// Gain that rises smoothly from silence, then dies away naturally.
-function swell(ac, t, peak, attack, fade) {
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(peak, t + attack);
-  g.gain.setTargetAtTime(0, t + attack, fade);
-  return g;
-}
-
-// A note. `ring` is roughly how many seconds it sounds.
-function note(ac, out, t, f, vel, ring, voice) {
-  for (const [harmonic, amp, life] of voice.parts) {
-    const hz = f * harmonic;
-    if (hz > 2600) continue;
-    const fade = (ring * voice.ring * life) / 6;
-    const o = ac.createOscillator();
-    o.frequency.value = hz;
-    const g = swell(ac, t, vel * amp, voice.attack, fade);
-    o.connect(g); g.connect(out);
-    o.start(t); o.stop(t + voice.attack + fade * 9);
-  }
-}
-
-// A card or tile meeting felt: muffled noise with a little weight under it.
-function pat(ac, out, t, vel, { f = 650, len = 0.05, attack = 0.005 } = {}, rnd = Math.random) {
-  const src = ac.createBufferSource();
-  src.buffer = assets(ac).noise;
-  const band = ac.createBiquadFilter();
-  band.type = 'bandpass'; band.frequency.value = f * (0.88 + rnd() * 0.24); band.Q.value = 0.6;
-  const top = ac.createBiquadFilter();
-  top.type = 'lowpass'; top.frequency.value = Math.min(1500, f * 2.4); top.Q.value = 0.5;
-  const g = swell(ac, t, vel * 4.5, attack, len / 3.5);
-  src.connect(band); band.connect(top); top.connect(g); g.connect(out);
-  src.start(t, rnd() * 0.5); src.stop(t + attack + len * 2.5);
-
-  // The weight under it sits around 300 Hz: low enough to be warm, high
-  // enough for a phone's small speaker to reproduce.
-  const o = ac.createOscillator();
-  o.frequency.setValueAtTime(Math.min(340, f * 0.5), t);
-  o.frequency.exponentialRampToValueAtTime(Math.min(250, f * 0.38), t + 0.07);
-  const og = swell(ac, t, vel * 0.22, 0.005, 0.016);
-  o.connect(og); og.connect(out);
-  o.start(t); o.stop(t + 0.22);
-}
-
-// A soft brush of air, for cards sliding.
-function brush(ac, out, t, vel, { from = 600, to = 900, attack = 0.03, len = 0.08 } = {}, rnd = Math.random) {
-  const src = ac.createBufferSource();
-  src.buffer = assets(ac).noise;
-  const band = ac.createBiquadFilter();
-  band.type = 'bandpass'; band.Q.value = 0.7;
-  band.frequency.setValueAtTime(from, t);
-  band.frequency.exponentialRampToValueAtTime(to, t + attack + len);
-  const top = ac.createBiquadFilter();
-  top.type = 'lowpass'; top.frequency.value = 1300; top.Q.value = 0.5;
-  const g = swell(ac, t, vel * 1.25, attack, len / 4);
-  src.connect(band); band.connect(top); top.connect(g); g.connect(out);
-  src.start(t, rnd() * 0.5); src.stop(t + attack + len * 2.5);
-}
-
-// A small wooden piece set down.
-function tock(ac, out, t, f, vel) {
-  for (const [ratio, amp] of [[1, 1], [2.6, 0.22]]) {
-    const o = ac.createOscillator();
-    o.frequency.value = f * ratio;
-    const g = swell(ac, t, vel * amp, 0.003, 0.013);
-    o.connect(g); g.connect(out);
-    o.start(t); o.stop(t + 0.15);
-  }
-}
-
-// name -> (audio context, output, start time, options, random source, voice)
+// name -> the notes it plays. Each note is
+//   [seconds after the start, step of the scale (0 to 12), strength, length in seconds, left (-1) to right (1)]
+// Strength and length are as written for the piano; other instruments scale them.
 export const SOUNDS = {
-  tap(ac, out, t) { tock(ac, out, t, 440, 0.15); },
-  select(ac, out, t) { tock(ac, out, t, 587, 0.2); },
-  card(ac, out, t, o, rnd) { pat(ac, out, t, 0.3, { f: 650, len: 0.055 }, rnd); },
-  draw(ac, out, t, o, rnd) { pat(ac, out, t, 0.22, { f: 800, len: 0.045 }, rnd); },
-  flip(ac, out, t, o, rnd) {
-    pat(ac, out, t, 0.16, { f: 900, len: 0.035 }, rnd);
-    pat(ac, out, t + 0.05, 0.19, { f: 700, len: 0.045 }, rnd);
-  },
-  deal(ac, out, t, o, rnd) {
-    const n = Math.min(o.n || 8, 10);
-    for (let i = 0; i < n; i++) pat(ac, out, t + i * 0.062, 0.1 + rnd() * 0.04, { f: 700, len: 0.045 }, rnd);
-  },
-  // A card going home: the pat, then a note that climbs with the card's rank.
-  home(ac, out, t, o, rnd, v) {
-    pat(ac, out, t, 0.15, { f: 650, len: 0.05 }, rnd);
-    note(ac, out, t + 0.015, pitch((o.rank || 1) - 1), 0.17, 1.0, v);
-  },
-  // "Not that": two low, dull pats.
-  invalid(ac, out, t, o, rnd) {
-    pat(ac, out, t, 0.24, { f: 420, len: 0.07 }, rnd);
-    pat(ac, out, t + 0.1, 0.18, { f: 370, len: 0.07 }, rnd);
-  },
-  undo(ac, out, t, o, rnd) { brush(ac, out, t, 0.55, { from: 480, to: 950, attack: 0.045, len: 0.07 }, rnd); },
-  pair(ac, out, t, o, rnd, v) {
-    note(ac, out, t, pitch(5), 0.13, 0.9, v);
-    note(ac, out, t + 0.09, pitch(8), 0.14, 1.1, v);
-  },
-  single(ac, out, t, o, rnd, v) { note(ac, out, t, pitch(7), 0.17, 1.0, v); },
-  // A run of plays without turning the stock: each step up the scale.
-  chain(ac, out, t, o, rnd, v) { note(ac, out, t + 0.02, pitch(o.n || 0), 0.12, 0.7, v); },
-  win(ac, out, t, o, rnd, v) {
-    [2, 4, 5, 7, 9, 10].forEach((i, k) => note(ac, out, t + k * 0.11, pitch(i), 0.15, 1.4, v));
-    for (const i of [2, 5, 9]) note(ac, out, t + 0.78, pitch(i), 0.1, 2.4, v);
-  },
-  over(ac, out, t, o, rnd, v) {
-    note(ac, out, t, pitch(6), 0.14, 1.2, v);
-    note(ac, out, t + 0.24, pitch(4), 0.14, 1.6, v);
-  },
+  // Cards
+  card: (o, m) => [[0, m.walk('card', 3, 7), 0.42, 2.4, m.side(0.15)]],
+  // A card going home: one step up the scale for each rank, ace to king.
+  home: o => { const r = step((o.rank || 1) - 1); return [[0, r, 0.48, 2.8, -0.3 + r * 0.05]]; },
+  draw: (o, m) => [[0, m.turn('draw', [0, 1]), 0.26, 2.0, -0.3]],
+  flip: () => [[0, 5, 0.24, 1.6, 0.25], [0.07, 7, 0.26, 1.8, 0.25]],
+  deal: () => [2, 5, 7, 9].map((i, k) => [k * 0.085, i, 0.34, 2.6, -0.3 + k * 0.2]),
+  gather: () => [[0, 5, 0.26, 2.0, 0.2], [0.09, 2, 0.28, 2.2, -0.2]],
+  // "Not that": a soft falling pair.
+  invalid: () => [[0, 1, 0.3, 1.3, 0], [0.15, 0, 0.3, 1.5, 0]],
+  // A step back down.
+  undo: () => [[0, 4, 0.24, 1.6, 0.2], [0.08, 3, 0.24, 1.8, 0.2]],
+  select: () => [[0, 5, 0.24, 1.4, 0]],
+  pair: () => [[0, 5, 0.36, 2.2, -0.15], [0.09, 8, 0.38, 2.4, 0.15]],
+  single: () => [[0, 7, 0.42, 2.4, 0]],
+  // A run of plays without turning the stock: each one a step higher.
+  chain: o => [[0, step((o.n || 1) + 1), 0.42, 2.4, 0]],
+  win: () => [
+    ...[2, 5, 7, 9, 10, 12].map((i, k) => [k * 0.19, i, 0.42, 4.2, -0.3 + k * 0.12]),
+    ...[2, 5, 7, 9].map(i => [1.6, i, 0.3, 6, 0]),
+  ],
+  // No moves left: down a fifth, to rest on the home note.
+  over: () => [[0, 5, 0.3, 2.6, 0.1], [0.28, 2, 0.3, 3.4, -0.1]],
 
   // Mines
-  dig(ac, out, t, o, rnd) {
-    tock(ac, out, t, 520 * (0.94 + rnd() * 0.12), 0.22);
-    pat(ac, out, t, 0.1, { f: 520, len: 0.04 }, rnd);
-  },
-  clear(ac, out, t, o, rnd) {
-    [620, 550, 490, 440].forEach((f, i) => tock(ac, out, t + i * 0.038, f, 0.15));
-    brush(ac, out, t, 0.3, { from: 800, to: 500, attack: 0.02, len: 0.12 }, rnd);
-  },
-  flag(ac, out, t, o, rnd, v) { note(ac, out, t, pitch(9), 0.13, 0.5, v); },
-  unflag(ac, out, t, o, rnd, v) { note(ac, out, t, pitch(7), 0.11, 0.4, v); },
-  // A mine: a deep, muffled thud rather than a bang.
-  boom(ac, out, t, o, rnd) {
-    pat(ac, out, t, 0.36, { f: 320, len: 0.24, attack: 0.008 }, rnd);
-    const osc = ac.createOscillator();
-    osc.frequency.setValueAtTime(110, t);
-    osc.frequency.exponentialRampToValueAtTime(58, t + 0.3);
-    const g = swell(ac, t, 0.2, 0.008, 0.09);
-    osc.connect(g); g.connect(out);
-    osc.start(t); osc.stop(t + 0.9);
-  },
+  dig: (o, m) => [[0, m.walk('dig', 1, 4), 0.3, 1.8, m.side(0.15)]],
+  clear: () => [2, 4, 5, 7].map((i, k) => [k * 0.045, i, 0.26, 2.2, -0.2 + k * 0.13]),
+  flag: () => [[0, 9, 0.28, 1.6, 0.15]],
+  unflag: () => [[0, 7, 0.22, 1.4, 0.15]],
+  // A mine: three low notes falling. No bang.
+  boom: () => [[0, 3, 0.36, 3, 0], [0.16, 1, 0.34, 3, 0], [0.32, 0, 0.34, 3.4, 0]],
 
   // 2048
-  slide(ac, out, t, o, rnd) { brush(ac, out, t, 0.45, { from: 620, to: 420, attack: 0.015, len: 0.07 }, rnd); },
-  // values: the tiles made by this move, e.g. [8, 64]
-  merge(ac, out, t, o, rnd, v) {
-    (o.values || []).slice(0, 4).forEach((n, k) => note(ac, out, t + 0.05 + k * 0.045, pitch(Math.log2(n)), 0.14, 0.9, v));
-  },
+  slide: (o, m) => [[0, m.turn('slide', [0, 2, 1, 2]), 0.24, 1.6, 0]],
+  // values: the tiles made by this move, e.g. [8, 64]. Bigger tiles are higher notes.
+  merge: o => (o.values || []).slice(0, 4).map((n, k) => [k * 0.05, step(Math.log2(n)), 0.36, 2.4, -0.15 + k * 0.1]),
+
+  // Menus and buttons
+  tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
 
 // The sounds by plain name, for the "listen to each sound" list.
@@ -198,60 +95,223 @@ export const CATALOG = [
   ['Stock turned', 'draw'],
   ['Card turned over', 'flip'],
   ['New deal', 'deal'],
+  ['Stock gathered up', 'gather'],
   ['Move not allowed', 'invalid'],
   ['Undo', 'undo'],
   ['Pyramid: card selected', 'select'],
   ['Pyramid: pair removed', 'pair'],
+  ['Pyramid: king removed', 'single'],
   ['Golf: a run of plays', 'chain', 'run'],
   ['Game won', 'win'],
   ['No moves left', 'over'],
   ['Mines: dig', 'dig'],
   ['Mines: area opens', 'clear'],
   ['Mines: flag', 'flag'],
+  ['Mines: flag removed', 'unflag'],
   ['Mines: mine', 'boom'],
   ['2048: tiles slide', 'slide'],
   ['2048: tiles join', 'merge', 'joins'],
   ['Menu button', 'tap'],
 ];
 
-const LEVELS = { off: 0, quiet: 0.32, on: 0.8 };
-const ORDER = ['on', 'quiet', 'off'];
+// ---------- the player ----------
+
+const LEVELS = { off: 0, quiet: 0.4, on: 1 };
 export const LEVEL_NAMES = { on: 'On', quiet: 'Quiet', off: 'Off' };
-const ROOM = 0.3;      // how much of the room is mixed in
+
+const MAX_VOICES = 16;   // notes allowed to ring at once
+const LONGEST = 4.4;     // seconds: stored notes are cut off here, by which point they have died away
+const BUDGET = 7e6;      // samples of stored notes kept in memory (about 28 MB)
+// The safety limiter raises everything by a fixed amount; this takes it back off.
+// Measured for the settings in rig(): browsers apply it whenever those settings are used.
+export const LIMITER_LIFT = 1.1356;
+
+// Notes worked out so far, and the halls. Kept between audio contexts.
+const samples = new Map();
+const halls = new Map();
+let held = 0;
+
+function hall(ac, id) {
+  const key = id + '/' + ac.sampleRate;
+  let buf = halls.get(key);
+  if (!buf) {
+    const [l, r] = hallImpulse(INSTRUMENTS[id].hall, ac.sampleRate);
+    buf = ac.createBuffer(2, l.length, ac.sampleRate);
+    buf.getChannelData(0).set(l);
+    buf.getChannelData(1).set(r);
+    halls.set(key, buf);
+  }
+  return buf;
+}
+
+// One note of a stored instrument, worked out the first time it is needed.
+function sample(ac, id, i, vel, dur) {
+  const I = INSTRUMENTS[id], rate = ac.sampleRate;
+  let layer = 1, need, key;
+  if (I.shaped) {
+    need = Math.round(dur * 100) / 100;
+    key = `${id}/${rate}/${i}/${need}`;
+  } else {
+    // Length only cuts these notes short, so one long copy serves every length.
+    layer = I.layers.reduce((a, b) => (Math.abs(b - vel) < Math.abs(a - vel) ? b : a));
+    need = Math.min(LONGEST, Math.ceil(dur / 0.4 - 1e-6) * 0.4);
+    key = `${id}/${rate}/${i}/${layer}`;
+  }
+  let e = samples.get(key);
+  if (e && e.dur >= need - 1e-6) { samples.delete(key); samples.set(key, e); return e; }
+  if (e) { held -= e.buf.length; samples.delete(key); }
+  const data = I.make(SCALE[i], layer, need, rate);
+  const buf = ac.createBuffer(1, data.length, rate);
+  buf.getChannelData(0).set(data);
+  e = { buf, vel: layer, dur: need };
+  samples.set(key, e);
+  held += data.length;
+  for (const [k, old] of samples) {            // oldest first
+    if (held <= BUDGET) break;
+    if (k === key) continue;
+    samples.delete(k); held -= old.buf.length;
+  }
+  return e;
+}
+
+// A stored note: played back at the asked strength and cut to the asked length.
+function stored(ac, id, t, i, vel, dur) {
+  const I = INSTRUMENTS[id], e = sample(ac, id, i, vel, dur);
+  const len = Math.min(dur, e.dur), k = vel / e.vel;
+  const src = ac.createBufferSource();
+  src.buffer = e.buf;
+  const g = ac.createGain();
+  g.gain.value = k;
+  if (I.fade) {
+    const fade = dur > e.dur ? 0.3 : I.fade;
+    g.gain.setValueAtTime(k, t + len - fade);
+    g.gain.linearRampToValueAtTime(0, t + len);
+  }
+  src.connect(g);
+  src.start(t); src.stop(t + len + 0.05);
+  return { node: g, end: t + len };
+}
+
+// A note made of a few pure tones, each dying away at its own speed.
+function ring(ac, id, t, i, vel, dur) {
+  const env = ac.createGain();
+  env.gain.value = 0;
+  env.gain.setValueAtTime(0, t);
+  for (let k = 1; k <= 6; k++) env.gain.linearRampToValueAtTime(0.5 - 0.5 * Math.cos(Math.PI * k / 6), t + BOWL_ATTACK * k / 6);
+  env.gain.setValueAtTime(1, t + dur - BOWL_RELEASE);
+  env.gain.linearRampToValueAtTime(0, t + dur);
+  for (const p of INSTRUMENTS[id].parts(SCALE[i], dur)) {
+    const o = ac.createOscillator();
+    o.frequency.value = p.hz;
+    const g = ac.createGain();
+    g.gain.value = 0;
+    g.gain.setValueAtTime(p.amp * vel, t);
+    g.gain.setTargetAtTime(0, t, p.tau);
+    o.connect(g); g.connect(env);
+    // Each tone starts at its own point in its cycle, so no two notes beat alike.
+    o.start(t + Math.random() / p.hz); o.stop(t + dur + 0.05);
+  }
+  return { node: env, end: t + dur };
+}
+
+// Everything between a note and the speakers, for one instrument:
+// notes -> (as played + hall) -> volume -> safety limiter -> speakers
+function rig(ac, id, volume) {
+  const I = INSTRUMENTS[id];
+  const input = ac.createGain();
+  const out = ac.createGain();
+  out.gain.value = I.gain * volume;
+  // The hall hears left and right mixed together.
+  const send = ac.createGain();
+  send.channelCount = 1; send.channelCountMode = 'explicit'; send.channelInterpretation = 'speakers';
+  send.gain.value = HALL_SEND * 2;
+  const room = ac.createConvolver();
+  room.normalize = false;
+  room.buffer = hall(ac, id);
+  // Only acts when many notes pile up; a single note passes untouched.
+  const limit = ac.createDynamicsCompressor();
+  limit.threshold.value = -3; limit.knee.value = 3; limit.ratio.value = 12;
+  limit.attack.value = 0.003; limit.release.value = 0.25;
+  const trim = ac.createGain();
+  trim.gain.value = 1 / LIMITER_LIFT;
+  input.connect(out);
+  input.connect(send); send.connect(room); room.connect(out);
+  out.connect(limit); limit.connect(trim); trim.connect(ac.destination);
+  return { ac, id, input, out, voices: [], recent: new Map() };
+}
+
+function strike(r, t, i, vel, dur, pan) {
+  const { ac, id } = r, now = ac.currentTime;
+  i = step(i);
+  // The same note twice in the same instant only makes it louder.
+  const last = r.recent.get(i);
+  if (last != null && Math.abs(t - last) < 0.04) return;
+  r.recent.set(i, t);
+  // If too many notes would be ringing, let the oldest go, quickly but without a click.
+  r.voices = r.voices.filter(v => v.end > now);
+  let ringing = r.voices.filter(v => v.t <= t && v.end > t);
+  while (ringing.length >= MAX_VOICES) {
+    const v = ringing.reduce((a, b) => (b.t < a.t ? b : a));
+    v.gate.gain.setTargetAtTime(0, t, 0.03);
+    v.end = t;
+    ringing = ringing.filter(x => x !== v);
+  }
+  const tone = INSTRUMENTS[id].parts ? ring(ac, id, t, i, vel, dur) : stored(ac, id, t, i, vel, dur);
+  // Placed left to right at equal loudness. Without a panner the note sits in the middle.
+  const gate = ac.createGain();
+  if (ac.createStereoPanner) {
+    const p = ac.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan || 0));
+    tone.node.connect(p); p.connect(gate);
+  } else {
+    gate.gain.value = Math.SQRT1_2;
+    tone.node.connect(gate);
+  }
+  gate.connect(r.input);
+  r.voices.push({ t, end: tone.end, gate });
+}
+
+function playNotes(r, notes, t0) {
+  const I = INSTRUMENTS[r.id];
+  for (const [at, i, vel, dur, pan] of notes) strike(r, t0 + at, i, vel * I.vel, dur * I.len, pan);
+}
 
 let ctx = null;        // the live AudioContext, made on the first touch
-let bus = null;        // sounds are written here
-let master = null;
+let live = null;       // the rig notes are played through
 let stale = false;     // set when the app goes to the background
 let level = null;
-let voice = null;
+let instrument = null;
+let warming = 0;
+let trouble = '';      // the last thing that went wrong, shown under About
+const note = e => { trouble = String((e && e.message) || e); };
+const memory = makeMemory();
 
 function readLevel() {
   if (level == null) { const v = store.get('opt:sound', 'on'); level = v in LEVELS ? v : 'on'; }
   return level;
 }
-function readVoice() {
-  if (voice == null) { const v = store.get('opt:voice', 'warm'); voice = v in VOICES ? v : 'warm'; }
-  return voice;
+function readInstrument() {
+  if (instrument == null) { const v = store.get('opt:instrument', DEFAULT_INSTRUMENT); instrument = v in INSTRUMENTS ? v : DEFAULT_INSTRUMENT; }
+  return instrument;
 }
 
-// bus -> (dry + room) -> volume -> gentle limiter -> speakers
-function chain(ac, volume, roomLevel = ROOM) {
-  const input = ac.createGain();
-  const out = ac.createGain();
-  out.gain.value = volume;
-  const room = ac.createConvolver();
-  room.buffer = assets(ac).room;
-  const wet = ac.createGain();
-  wet.gain.value = roomLevel;
-  const soften = ac.createBiquadFilter();
-  soften.type = 'lowpass'; soften.frequency.value = 5200; soften.Q.value = 0.5;
-  const limit = ac.createDynamicsCompressor();
-  limit.threshold.value = -14; limit.ratio.value = 4; limit.attack.value = 0.004; limit.release.value = 0.15;
-  input.connect(out);
-  input.connect(room); room.connect(wet); wet.connect(out);
-  out.connect(soften); soften.connect(limit); limit.connect(ac.destination);
-  return { input, out };
+// Works out the commonest notes ahead of time, one at a time between frames,
+// so the first deal does not have to wait for them.
+function warm() {
+  const r = live;
+  if (!r || !INSTRUMENTS[r.id].make) return;
+  const I = INSTRUMENTS[r.id], jobs = [];
+  for (const name of ['tap', 'deal', 'flip', 'undo', 'invalid']) jobs.push(...SOUNDS[name]({}));
+  for (let i = 0; i <= 7; i++) jobs.push(...SOUNDS[i < 2 ? 'draw' : 'card']({}, { walk: () => i, turn: () => i, side: () => 0 }));
+  for (let rank = 1; rank <= 13; rank++) jobs.push(...SOUNDS.home({ rank }));
+  const job = ++warming;
+  const next = () => {
+    if (job !== warming || live !== r || !jobs.length) return;
+    const [, i, vel, dur] = jobs.shift();
+    try { sample(r.ac, r.id, step(i), vel * I.vel, dur * I.len); } catch (e) { note(e); return; }
+    setTimeout(next, 12);
+  };
+  setTimeout(next, 40);
 }
 
 function build() {
@@ -262,24 +322,28 @@ function build() {
   try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* not supported */ }
   try {
     ctx = new AC({ latencyHint: 'interactive' });
-    const c = chain(ctx, LEVELS[readLevel()]);
-    bus = c.input; master = c.out;
-  } catch { ctx = null; bus = null; master = null; }
+    live = rig(ctx, readInstrument(), LEVELS[readLevel()]);
+    warm();
+  } catch (e) { note(e); ctx = null; live = null; }
 }
 
 export const sound = {
   get level() { return readLevel(); },
-  get voice() { return readVoice(); },
+  get instrument() { return readInstrument(); },
 
   setLevel(v) {
     level = v in LEVELS ? v : 'on';
     store.set('opt:sound', level);
-    if (master) master.gain.value = LEVELS[level];
+    if (live) live.out.gain.value = INSTRUMENTS[live.id].gain * LEVELS[level];
   },
 
-  setVoice(v) {
-    voice = v in VOICES ? v : 'warm';
-    store.set('opt:voice', voice);
+  // Notes already ringing finish on the old instrument; new ones use the new.
+  setInstrument(v) {
+    instrument = v in INSTRUMENTS ? v : DEFAULT_INSTRUMENT;
+    store.set('opt:instrument', instrument);
+    if (ctx && live && live.id !== instrument) {
+      try { live = rig(ctx, instrument, LEVELS[readLevel()]); warm(); } catch (e) { note(e); /* keep the old one */ }
+    }
   },
 
   // Browsers only start audio from inside a touch, click or key press, so this is
@@ -287,7 +351,7 @@ export const sound = {
   // in the background, so a fresh one is made the first time it is touched again.
   unlock() {
     if (readLevel() === 'off') return;
-    if (ctx && stale) { try { ctx.close(); } catch { /* already closed */ } ctx = null; bus = null; master = null; }
+    if (ctx && stale) { try { ctx.close(); } catch { /* already closed */ } ctx = null; live = null; }
     stale = false;
     if (!ctx) build();
     if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* try again on the next touch */ } }
@@ -296,31 +360,37 @@ export const sound = {
   background() { if (ctx) stale = true; },
 
   play(name, opts) {
-    if (!ctx || !bus || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
     const make = SOUNDS[name];
     if (!make) return;
     try {
-      make(ctx, bus, ctx.currentTime + 0.004 + ((opts && opts.delay) || 0), opts || {}, Math.random, VOICES[readVoice()]);
-    } catch { /* a missed sound is not worth an error */ }
+      const o = opts || {};
+      playNotes(live, make(o, memory), ctx.currentTime + 0.004 + (o.delay || 0));
+    } catch (e) { note(e); /* a missed sound is not worth stopping the game for */ }
   },
 
   // Plays one catalog entry, with a short demonstration where a sound varies.
   demo(name, kind) {
     if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => this.play('home', { rank, delay: i * 0.3 }));
-    else if (kind === 'run') [2, 3, 4, 5, 6].forEach((n, i) => { this.play('card', { delay: i * 0.28 }); this.play('chain', { n, delay: i * 0.28 }); });
-    else if (kind === 'joins') [[4], [16], [64, 256], [1024]].forEach((values, i) => this.play('merge', { values, delay: i * 0.4 }));
+    else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => this.play('chain', { n, delay: i * 0.3 }));
+    else if (kind === 'joins') [[4], [16], [64, 256], [1024]].forEach((values, i) => this.play('merge', { values, delay: i * 0.45 }));
     else this.play(name);
   },
 
   get state() { return ctx ? ctx.state : 'not started'; },
+  get trouble() { return trouble; },
 };
 
-// Renders one sound to samples without playing it. Used by the sound checks.
-export async function render(name, opts = {}, seconds = 3, rate = 44100, voiceName = 'warm', roomLevel = ROOM) {
-  const ac = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate);
+// Renders notes to samples without playing them: [left, right]. Used by the sound checks.
+export async function renderNotes(notes, seconds = 6, rate = 44100, id = DEFAULT_INSTRUMENT) {
+  const ac = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
+  playNotes(rig(ac, id, 1), notes, 0.01);
+  const buf = await ac.startRendering();
+  return [buf.getChannelData(0), buf.getChannelData(1)];
+}
+
+export function render(name, opts = {}, seconds = 6, rate = 44100, id = DEFAULT_INSTRUMENT) {
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  SOUNDS[name](ac, chain(ac, 1, roomLevel).input, 0.01, opts, rnd, VOICES[voiceName]);
-  const buf = await ac.startRendering();
-  return buf.getChannelData(0);
+  return renderNotes(SOUNDS[name](opts, makeMemory(rnd)), seconds, rate, id);
 }

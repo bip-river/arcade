@@ -172,7 +172,7 @@ export default class Game2048 {
     this.recordEnd();
     this.S = newState();
     this.prev = null;
-    sound.play('slide');
+    sound.play('deal');
     for (const node of this.els.values()) node.remove();
     this.els.clear();
     this.render([]);
@@ -259,8 +259,8 @@ export default class Game2048 {
     addRandom(S);
     this.render(res.ghosts);
     this.refresh();
-    sound.play('slide');
-    if (made.length) sound.play('merge', { values: made });
+    // Tiles that join play their notes; a move that only slides plays one low note.
+    if (made.length) sound.play('merge', { values: made }); else sound.play('slide');
     if (!S.won && maxTile(S) >= 2048) {
       S.won = true;
       sound.play('win', { delay: 0.35 });

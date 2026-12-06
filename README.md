@@ -8,7 +8,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 - **On iPhone:** open that address in Safari, tap **Share**, then **Add to Home Screen**. It then opens full screen from its own icon and works with no signal.
 - Every game saves after each move, so closing the app never loses your place. Saves and statistics live on the device; the home-screen app and Safari keep separate copies.
 
-## Games in this release (0.3.0)
+## Games in this release (0.4.0)
 
 | Game | What is in it |
 | --- | --- |
@@ -23,20 +23,24 @@ Still to come: Blocks, Pipes, Cat & Mouse, Walls, Mahjong, Sliding blocks, Slalo
 
 ## Sound
 
-Every sound is generated in code (`js/core/sound.js`); there are no audio files. The aim is a quiet card room, and three rules keep it soft:
+Every sound in every game is a note, or a few notes, played on one instrument. There are no audio files: each note is worked out in code, so there is nothing to download or license.
 
-- **Nothing bright.** Card sounds are low, muffled pats, and notes keep their energy under about 2 kHz, below the band where harshness is heard.
-- **Nothing sudden.** Every sound eases in over a few milliseconds, so there are no clicks.
-- **A little room.** Everything passes through a short, dark reverb.
+- **One scale.** All notes come from a single five-note scale (D major pentatonic), so whatever overlaps is in tune. A card going to a foundation plays one step higher for each rank, ace to king.
+- **Four instruments.** Soft piano (the default), singing bowls, electric piano and flute. They were chosen by ear from recorded samples, and the app runs the same arithmetic that made those samples (`js/core/instruments.js`).
+- **A small hall.** Each instrument is heard in its own gentle reverb.
+- **No noises.** A move that is not allowed is two low notes, not a buzz. A mine is three falling notes, not a bang.
 
-Notes come from one five-note scale, so sounds that overlap stay in tune. On iPhone the sounds obey the silent switch and play over your own music or podcast instead of stopping it.
+On iPhone the sounds obey the silent switch and play over your own music or podcast instead of stopping it.
 
-**Sound** on the launcher, or in any game's menu, sets the level (On, Quiet, Off), the instrument that plays the notes (Warm or Clear), and opens **Listen to each sound**, a list that plays every sound by name.
+**Sound** on the launcher, or in any game's menu, sets the volume (On, Quiet, Off) and the instrument. The sheet stays open and plays a chord for each choice, so the instruments can be compared one after another. **Listen to each sound** plays every sound by name.
+
+For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes each sound plays. The piano, electric piano and flute are worked out as samples the first time each note is needed and kept; the bowls are a few pure tones played live. `node --test` checks that every note is clean and that almost none of its energy is above 2 kHz, the band where harshness is heard. How it sounds is still a judgement for the ear.
 
 ## Look and motion
 
 - Court cards carry an emblem instead of a portrait: a crown for the king, a coronet for the queen, a plume for the jack.
-- Cards turn over in three dimensions, lift slightly while dragged, and settle without bouncing.
+- Cards glide: a move takes about a third of a second and eases to a stop without bouncing. A card turns over in three dimensions in half a second, and lifts slightly while dragged.
+- A deal sends the cards out one after another, and never takes more than about a second to get going.
 - The felt has a faint woven texture; the card back is a lattice with a framed diamond.
 - All artwork is drawn for this project. No emoji are used.
 

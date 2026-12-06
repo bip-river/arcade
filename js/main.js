@@ -4,9 +4,9 @@
 import { GAMES, UPCOMING, LAST } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
-import { sound, LEVEL_NAMES, VOICES, CATALOG } from './core/sound.js';
+import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG } from './core/sound.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -33,17 +33,41 @@ function scrim(center, dismissable = true) {
   return s;
 }
 
+// items: { label, hint, checked, onTap } closes the sheet when tapped.
+//        { ..., stay: true } leaves it open, for trying choices one after another;
+//          its `checked` is a function so the ticks can be redrawn.
+//        { label, seg: [{ label, checked, onTap }] } is a row of side-by-side choices; it also stays open.
 function sheet({ title, items }) {
   const s = scrim(false);
   const box = el('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Options' });
   if (title) box.append(el('h2', { class: 'sheet-title', text: title }));
+  const isOn = it => String(!!(typeof it.checked === 'function' ? it.checked() : it.checked));
+  const marks = [];
+  const redraw = () => { for (const [node, attr, item] of marks) node.setAttribute(attr, isOn(item)); };
   for (const it of items) {
+    if (it.seg) {
+      const row = el('div', { class: 'sheet-seg', role: 'group', 'aria-label': it.label });
+      for (const o of it.seg) {
+        const b = el('button', { type: 'button', text: o.label, 'aria-pressed': isOn(o) });
+        marks.push([b, 'aria-pressed', o]);
+        b.addEventListener('click', () => { if (o.onTap) o.onTap(); redraw(); });
+        row.append(b);
+      }
+      box.append(row);
+      continue;
+    }
+    const radio = it.checked != null;
     const b = el('button', {
-      class: 'sheet-item', type: 'button',
-      role: it.checked != null ? 'menuitemradio' : 'menuitem',
-      'aria-checked': it.checked != null ? String(!!it.checked) : null,
+      class: 'sheet-item' + (it.stay ? ' own-sound' : ''), type: 'button',
+      role: radio ? 'menuitemradio' : 'menuitem',
+      'aria-checked': radio ? isOn(it) : null,
     }, el('span', { text: it.label }), el('span', { class: 'hint', text: it.hint || '' }));
-    b.addEventListener('click', () => { closeNode(s); if (it.onTap) it.onTap(); });
+    if (radio) marks.push([b, 'aria-checked', it]);
+    b.addEventListener('click', () => {
+      if (!it.stay) closeNode(s);
+      if (it.onTap) it.onTap();
+      if (it.stay) redraw();
+    });
     box.append(b);
   }
   s.append(box);
@@ -197,20 +221,23 @@ const shell = {
 
 function soundLabel() { return `Sound: ${LEVEL_NAMES[sound.level]}`; }
 
-// Sound settings: how loud, which instrument plays the notes, and a way to hear each sound.
+// Sound settings: how loud, which instrument, and a way to hear each sound.
+// The sheet stays open while choosing, and each choice plays a chord, so the
+// instruments can be compared one after another.
 function soundSheet() {
-  const set = fn => () => {
+  const heard = fn => () => {
     fn();
     sound.unlock();
-    sound.play('single');
+    sound.play('deal');
     $('btn-sound').textContent = soundLabel();
   };
   sheet({
     title: 'Sound',
     items: [
-      ...Object.keys(LEVEL_NAMES).map(k => ({ label: LEVEL_NAMES[k], hint: k === 'quiet' ? 'Softer' : '', checked: sound.level === k, onTap: set(() => sound.setLevel(k)) })),
-      ...Object.keys(VOICES).map(k => ({ label: `${VOICES[k].name} notes`, hint: k === 'warm' ? 'Fuller' : 'Purer, longer ring', checked: sound.voice === k, onTap: set(() => sound.setVoice(k)) })),
+      { label: 'Volume', seg: Object.keys(LEVEL_NAMES).map(k => ({ label: LEVEL_NAMES[k], checked: () => sound.level === k, onTap: heard(() => sound.setLevel(k)) })) },
+      ...Object.keys(INSTRUMENTS).map(k => ({ label: INSTRUMENTS[k].name, hint: INSTRUMENTS[k].hint, checked: () => sound.instrument === k, stay: true, onTap: heard(() => sound.setInstrument(k)) })),
       { label: 'Listen to each sound', onTap: listen },
+      { label: 'Done' },
     ],
   });
 }
@@ -218,7 +245,7 @@ function soundSheet() {
 function listen() {
   dialog({
     title: 'Listen',
-    text: 'Tap a name to hear it. Tell me which ones to change.',
+    text: `Tap a name to hear it on the ${INSTRUMENTS[sound.instrument].name.toLowerCase()}.`,
     center: true,
     buttons: CATALOG.map(([label, name, kind]) => ({ label, onTap: () => { sound.unlock(); sound.demo(name, kind); } })),
     actions: [{ label: 'Done', primary: true }],
@@ -240,7 +267,8 @@ function about() {
       ['Version', VERSION],
       ['On the Home Screen', standalone ? 'Yes' : 'No'],
       ['Offline copy', navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready' : 'Not yet'],
-      ['Sound', `${LEVEL_NAMES[sound.level]} (${sound.state})`],
+      ['Sound', `${INSTRUMENTS[sound.instrument].name}, ${LEVEL_NAMES[sound.level].toLowerCase()} (${sound.state})`],
+      ...(sound.trouble ? [['Sound problem', sound.trouble]] : []),
       ['Window', size(window.innerWidth, window.innerHeight)],
       ['Page', size(d.clientWidth, d.clientHeight)],
       ['App area', size(box.width, box.height)],
@@ -359,9 +387,10 @@ $('btn-menu').addEventListener('click', () => {
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
   document.addEventListener(type, () => sound.unlock(), { capture: true, passive: true });
 }
-// A quiet tick for menus, dialogs and the launcher. Game moves make their own sounds.
+// A quiet note for menus, dialogs and the launcher. Game moves make their own
+// sounds, and so do the choices in the sound sheet.
 document.addEventListener('click', e => {
-  const t = e.target instanceof Element ? e.target.closest('.sheet-item, .btn, .key, .bar-btn, .game-card, .seg button, .home-btn') : null;
+  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .btn, .key, .bar-btn, .game-card, .seg button, .home-btn') : null;
   if (t) sound.play('tap');
 }, true);
 
