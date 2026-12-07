@@ -16,7 +16,7 @@ const BD = {
   Em: (a, b) => ({ root: 40, fifth: 47, inner: [64, 59, 67], chop: [71, 76, 79], strum: [52, 59, 64, 67, 71], high: [71, 76, 79], phrases: [a, b] }),
 };
 export const BarnDance = {
-  id: 'barndance', name: 'Barn Dance', collection: 'Roots', players: 'banjo, fiddle, mandolin', leadName: 'Banjo', loud: 0.0989, gain: 1.45, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.2 }, most: 12,
+  id: 'barndance', name: 'Barn Dance', collection: 'Roots', players: 'banjo, fiddle, mandolin', leadName: 'Banjo', leadIcon: 'banjo', loud: 0.0989, gain: 1.45, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.2 }, most: 12,
   crown: { part: 'roll', vel: 0.2 },
   cast: { level: [1, 1.5], keys: [55, 55, 55], chord: [['strum']], rolled: 0.014, bass: [['bass', -12], ['bass2', 0]], sing: [['lead']], ring: [['bells']], hold: [['fiddle', 12, 1], ['fiddle', 19, 0.9]] },
   parts: {

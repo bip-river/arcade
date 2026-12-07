@@ -8,6 +8,7 @@ import { VOICES, LOUD } from '../js/core/voices.js';
 import { RECORDED, banksOf, bankAt } from '../js/core/recordings.js';
 import { INSTRUMENTS } from '../js/core/instruments.js';
 import { LEADS } from '../js/core/sound.js';
+import { ICONS } from '../js/core/soundart.js';
 import { readFileSync, existsSync } from 'node:fs';
 
 const MANIFEST = JSON.parse(readFileSync(new URL('../audio/manifest.json', import.meta.url), 'utf8'));
@@ -124,7 +125,7 @@ test('the eleven Scores are here, each with what the sound menu, the lead swap a
     assert.equal(S.sections.length, 3);
     for (const hook of ['intro', 'home', 'flip', 'invalid', 'win', 'over']) assert.equal(typeof S[hook], 'function', `${id} has no "${hook}"`);
     for (const sec of S.sections) for (const C of sec) { assert.ok(C.phrases.length >= 2 && C.phrases.every(p => p.length === 4) && C.high.length === 3, `${id}: a chord is not fully written`); }
-    if (S.leadIcon) assert.ok(INSTRUMENTS[S.leadIcon], `${id}: no drawing called "${S.leadIcon}"`);
+    assert.ok(ICONS[S.leadIcon], `${id}: no drawing called "${S.leadIcon}"`);
     assert.ok(S.parts.bells && S.parts.bass && S.parts.lead, `${id}: every Score needs lead, bass and bells`);
     assert.ok(S.crown && S.parts[S.crown.part], `${id}: no crown`);
     const c = S.cast;
