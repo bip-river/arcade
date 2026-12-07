@@ -142,6 +142,7 @@ export class ScorePlayer {
     const drum = typeof pitch === 'object' && pitch.which != null;
     const note = { part, t: when, f: drum ? 0 : typeof pitch === 'object' ? pitch.hz : (S.hz || hz)(pitch), vel: vel * (P.vel ?? 1) * this.swell(part, P, when), pan: P.pan ?? 0, voice: P.voice, opt: P.opt,
       len: dur ?? P.len ?? 2, soft, ev: this.ev, pulse: !!P.pulse, beat };
+    if (P.hall != null) note.hall = P.hall;
     if (drum) note.which = pitch.which;
     Object.defineProperty(note, 'dur', { get: () => note.len, set: v => { if (v < note.len) { note.len = v; out.release(note, note.t + v); } } });
     // A part can be one thing struck again and again (a gong, a deep bar): a new stroke

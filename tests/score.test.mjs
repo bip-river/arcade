@@ -325,3 +325,22 @@ test('bells that ring long are given room: Cathedral rings no bell on a move wit
   const peal = (() => { const b = notebook(), p = new ScorePlayer(S, b, { endings: ENDINGS }); b.clock += 0.4; p.event('deal'); b.clock += 4; const k = b.notes.length; p.event('home', { peal: 8 }); return b.notes.slice(k).filter(n => n.part === 'bells').length; })();
   assert.equal(peal, 4, 'a peal of eight is four on long bells');
 });
+
+// ---- the organ's recordings are evened out ----
+import { steady } from '../js/core/recordings.js';
+
+test('a held note that wavers is evened out once it has spoken; its beginning and its level are kept', () => {
+  const rate = 44100, x = new Float32Array(rate * 4);
+  // a tone that speaks at once, falls to a third between 0.15 and 0.4 s, and surges at 2 s
+  const shape = t => (t < 0.03 ? t / 0.03 : t > 0.15 && t < 0.4 ? 0.32 : t > 2 && t < 2.3 ? 2 : 1);
+  for (let i = 0; i < x.length; i++) x[i] = 0.2 * shape(i / rate) * Math.sin(2 * Math.PI * 523 * i / rate);
+  const level = (a, b) => { let s = 0; for (let i = Math.round(a * rate); i < b * rate; i++) s += x[i] * x[i]; return Math.sqrt(s / ((b - a) * rate)); };
+  const usual = level(1, 1.5), start = level(0, 0.02);
+  assert.ok(level(0.2, 0.35) < usual * 0.4, 'the made-up note has a hole in it');
+  const lifted = steady(x, rate);
+  assert.ok(lifted > 6, `it was lifted where it fell away (${lifted.toFixed(1)} dB)`);
+  assert.ok(level(0.2, 0.35) > usual * 0.8, 'the hole is filled');
+  assert.ok(level(2.05, 2.25) < usual * 1.25, 'the surge is held down');
+  assert.ok(Math.abs(level(1, 1.5) / usual - 1) < 0.05, 'what was steady is as loud as it was');
+  assert.ok(Math.abs(level(0, 0.02) / start - 1) < 0.2, 'how it begins is left alone');
+});

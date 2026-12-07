@@ -80,7 +80,7 @@ export function scoreRig(ac, S, volume) {
   trim.gain.value = 1 / LIMITER_LIFT;
   input.connect(out); input.connect(send); send.connect(room); room.connect(out);
   out.connect(limit); limit.connect(trim); trim.connect(ac.destination);
-  const r = { ac, S, input, out, voices: [], started: 0 };
+  const r = { ac, S, input, out, send, voices: [], started: 0 };
   r.speaker = speaker(r);
   r.player = new ScorePlayer(S, r.speaker, { endings: ENDINGS });          // the game's music
   r.preview = new ScorePlayer(S, r.speaker, { endings: ENDINGS });         // "hear each game sound": the same instruments, without disturbing the game's music
@@ -92,8 +92,12 @@ export function scoreRig(ac, S, volume) {
 function speaker(r) {
   const ac = r.ac;
   const place = (n, node) => {
-    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, n.pan || 0)); node.connect(p); p.connect(r.input); }
-    else node.connect(r.input);
+    let last = node;
+    if (ac.createStereoPanner) { last = ac.createStereoPanner(); last.pan.value = Math.max(-1, Math.min(1, n.pan || 0)); node.connect(last); }
+    // A part may ask for less of the hall than the rest of the band (`hall`, 0 to 1): it is
+    // heard as loud as ever, and only that share of it goes on into the hall.
+    if (n.hall != null && n.hall < 1) { const g = ac.createGain(); g.gain.value = Math.max(0, n.hall); last.connect(r.out); last.connect(g); g.connect(r.send); }
+    else last.connect(r.input);
   };
   return {
     now: () => ac.currentTime + 0.004,
