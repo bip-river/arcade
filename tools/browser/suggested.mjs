@@ -1,6 +1,6 @@
-// A suggested Score per game, at phone size: the sheet marks the open game's suggestion,
-// a choice made in a game is kept for that game only, a choice made on the launcher
-// carries into games not set, and a player from 0.10.0 keeps their Score everywhere.
+// A suggested Score per game, at phone size (PLAY_SUGGESTED 'all', Jack's choice): each
+// game plays its suggestion until a Score is chosen in it, a choice made in a game is kept
+// for that game only, and a launcher choice no longer reaches the games.
 import { launch, phone, BASE, SHOTS } from './lib.mjs';
 import assert from 'node:assert/strict';
 const browser = await launch();
@@ -15,55 +15,57 @@ await page.goto(BASE);
 await page.evaluate(() => localStorage.clear());
 await page.goto(BASE);
 
-// a new player: the game's suggestion is marked, and nothing plays until it is chosen
+// a new player: each game plays its own suggestion, and the sheet marks it
+const { SUGGESTED } = await import('../../js/scores/suggested.js');
 await goto('#/freecell');
 await sheetIn();
 const tag = await page.evaluate(() => ({ sub: document.querySelector('.sm-sub').textContent, marked: [...document.querySelectorAll('.sm-suggested p')].map(p => p.firstChild.textContent), checked: document.querySelectorAll('.sm-card[aria-checked="true"]').length }));
 assert.equal(tag.sub, 'Scores for FreeCell');
 assert.equal(tag.marked.length, 1, 'not one suggested card');
-assert.equal(tag.checked, 0, 'a Score was chosen for a new player');
-assert.equal(await score(), '');
+assert.equal(tag.checked, 1, 'the suggestion is not the Score playing');
+assert.equal(await score(), SUGGESTED.freecell);
 await page.screenshot({ path: `${SHOTS}/suggested-sheet.png` });
-log(`a new player in FreeCell sees "${tag.marked[0]}" marked as suggested, and still hears the soft piano`);
+log(`a new player in FreeCell hears "${tag.marked[0]}", marked as suggested`);
 
 // a choice in a game is kept for that game only
 await page.locator('.sm-card', { hasText: 'Neon' }).tap();
 await done();
 assert.equal(await score(), 'neon');
 await goto('#/golf');
-assert.equal(await score(), '', 'a choice in FreeCell reached Golf');
+assert.equal(await score(), SUGGESTED.golf, 'a choice in FreeCell reached Golf');
 await goto('#/freecell');
 assert.equal(await score(), 'neon', 'FreeCell forgot its Score');
 await goto('#/');
 assert.equal(await score(), '');
 log('Neon chosen in FreeCell plays in FreeCell only, and is remembered there');
 
-// a launcher choice carries into games not set; the game's own choice still wins
+// a launcher choice stays on the launcher; each game keeps its own
 await page.locator('#btn-sound').tap(); await page.waitForTimeout(300);
-assert.equal(await page.locator('.sm-sub').first().textContent(), 'Scores for every game you haven’t set');
+assert.equal(await page.locator('.sm-sub').first().textContent(), 'Scores here; each game keeps its own');
 assert.equal(await page.locator('.sm-suggested').count(), 0, 'the launcher marked a suggestion');
 await page.locator('.sm-card', { hasText: 'Sunday' }).tap();
 await done();
 await goto('#/golf');
-assert.equal(await score(), 'sunday');
+assert.equal(await score(), SUGGESTED.golf);
 await goto('#/freecell');
 assert.equal(await score(), 'neon');
-log('Sunday chosen on the launcher plays in Golf, while FreeCell keeps Neon');
+log('Sunday chosen on the launcher leaves Golf on its suggestion and FreeCell on Neon');
 
 // one instrument chosen in a game is kept for that game too
 await sheetIn();
 await page.locator('.sm-strip .sm-pick').first().tap();
 await done();
 assert.equal(await score(), '');
-await goto('#/golf'); assert.equal(await score(), 'sunday');
+await goto('#/golf'); assert.equal(await score(), SUGGESTED.golf);
 await goto('#/freecell'); assert.equal(await score(), '');
-log('one instrument chosen in FreeCell stays there, and Golf keeps Sunday');
+log('one instrument chosen in FreeCell stays there, and Golf keeps its suggestion');
 
-// a player from 0.10.0 (one Score, chosen before per-game Scores) keeps it in every game
+// a player from 0.10.0 (one Score, chosen before per-game Scores) hears each game's suggestion
 await page.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:opt:score', '"veranda"'); localStorage.setItem('arcade:opt:scored', 'true'); });
 await page.goto(BASE); await page.waitForTimeout(300);
-for (const g of ['klondike', 'freecell', 'pyramid', 'golf', 'mines', '2048']) { await goto('#/' + g); assert.equal(await score(), 'veranda', g); }
-log('a player from 0.10.0 with Veranda keeps Veranda in all six games');
+for (const g of ['klondike', 'freecell', 'pyramid', 'golf', 'mines', '2048']) { await goto('#/' + g); assert.equal(await score(), SUGGESTED[g], g); }
+await goto('#/'); assert.equal(await score(), 'veranda');
+log('a player from 0.10.0 with Veranda hears each game\'s suggestion, and Veranda on the launcher');
 
 assert.deepEqual(errors.filter(e => !/AudioContext|autoplay/i.test(e)), []);
 log('no errors');

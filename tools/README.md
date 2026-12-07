@@ -31,7 +31,7 @@ Then from `tools/browser/`:
 | `measure.mjs` | Level, length, rise time and brightness of each sound |
 | `limiter.mjs` | Measures the safety limiter's lift (`LIMITER_LIFT` in sound.js) |
 | `scores.mjs` | Scores: a new player's sound sheet (the shelf, nothing fetched), choosing a Score with and without recordings, the lead row, "Hear each game sound" and the five endings coming round, Klondike with a recorded Score on, every Score played into a recording inside the page (loudness, peak, its lost-game ending), fast play through the app's own loudspeaker, the thirteen instruments, and stocking up the recordings |
-| `suggested.mjs` | A suggested Score per game: the sheet marks the open game's suggestion (nothing plays for a new player), a choice made in a game stays with that game, a launcher choice carries into games not set, and a player from 0.10.0 keeps their Score in all six |
+| `suggested.mjs` | A suggested Score per game (played everywhere, Jack's choice): each game plays its suggestion until a Score is chosen in it, a choice in a game stays with that game, a launcher choice stays on the launcher, and a player from 0.10.0 hears the suggestions |
 | `deals.mjs` | No new deal in the running app is one the app can prove hopeless; time to deal; no-guess Mines; FreeCell refuses an unwinnable number |
 | `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
 | `hints.mjs` | The Hint button in every game; following hints alone to a win; Klondike's dead-end notice and the streak |

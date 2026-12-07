@@ -18,13 +18,13 @@ export const SUGGESTED = {
   2048: 'neon',
 };
 
-// What a game does with its suggestion when the player has picked nothing for it:
-//   'mark'  the Sound sheet marks it; nothing plays until it is tapped (0.10.0's rule
-//           that nothing chooses a Score for the player still holds)
+// What a game does with its suggestion when the player has picked nothing for it
+// (Jack chose 'all' on 2026-12-07, so the launcher choice now stays on the launcher):
+//   'mark'  the Sound sheet marks it; nothing plays until it is tapped (0.10.0's rule)
 //   'new'   it plays for a player who has never picked a Score anywhere
 //   'all'   it plays wherever the player has not picked one for that game, over their
 //           launcher choice
-export const PLAY_SUGGESTED = 'mark';
+export const PLAY_SUGGESTED = 'all';     // Jack, 2026-12-07: "Play it everywhere now"
 
 export const gameKey = game => 'opt:score:' + game;
 

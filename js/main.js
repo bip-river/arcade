@@ -7,6 +7,7 @@ import { store } from './core/store.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/sound.js';
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
+import { PLAY_SUGGESTED } from './scores/suggested.js';
 
 export const VERSION = '0.10.0';
 
@@ -267,7 +268,7 @@ function soundSheet() {
     b.addEventListener('click', hear(() => sound.setScore(S.id)));
     shelf.append(b);
   }
-  box.append(el('div', { class: 'sm-sub', text: here ? `Scores for ${here}` : 'Scores for every game you haven’t set' }), shelf);
+  box.append(el('div', { class: 'sm-sub', text: here ? `Scores for ${here}` : PLAY_SUGGESTED === 'all' ? 'Scores here; each game keeps its own' : 'Scores for every game you haven’t set' }), shelf);
 
   // The chosen Score's lead instrument, and the ones it can be swapped for. The first is
   // the one the Score was written for.
