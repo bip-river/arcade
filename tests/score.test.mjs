@@ -344,3 +344,16 @@ test('a held note that wavers is evened out once it has spoken; its beginning an
   assert.ok(Math.abs(level(1, 1.5) / usual - 1) < 0.05, 'what was steady is as loud as it was');
   assert.ok(Math.abs(level(0, 0.02) / start - 1) < 0.2, 'how it begins is left alone');
 });
+
+test('the organ evening-out changes slowly, leaves the beginning alone and eases away before the end of the body', async () => {
+  const { steadyCurve } = await import('../js/core/recordings.js');
+  const rate = 44100, x = new Float32Array(rate * 6);
+  const shape = t => (t < 0.05 ? t / 0.05 : t > 0.25 && t < 0.45 ? 0.3 : t > 2 && t < 2.2 ? 2.2 : 1);
+  for (let i = 0; i < x.length; i++) x[i] = 0.2 * shape(i / rate) * Math.sin(2 * Math.PI * 440 * i / rate);
+  const { hop, db } = steadyCurve(x, rate);
+  let fastest = 0; for (let i = 1; i < db.length; i++) fastest = Math.max(fastest, Math.abs(db[i] - db[i - 1]) / (hop / rate));
+  assert.ok(fastest < 130, `it never changes faster than a swell (${fastest.toFixed(0)} dB a second)`);
+  assert.ok(Math.max(...db.slice(0, 5).map(Math.abs)) < 0.01, 'the first tenth of a second is as recorded');
+  assert.ok(Math.abs(db[db.length - 26]) < 0.1, 'the correction has eased away by the last half second');
+  assert.ok(Math.max(...db) > 4, 'a dip a fifth of a second wide is lifted');
+});

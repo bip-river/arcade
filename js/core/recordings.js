@@ -58,31 +58,60 @@ function begins(buf) {
 // one do not: several notes speak, fall away by as much as 10 dB within a quarter of a
 // second and come back, or waver all the way through. In a held tune note that is heard as
 // the note cutting out (Jack, 2026-12-07, in Cathedral, most of all in 2048 where every
-// slide plays the tune). So the organ's notes are evened out once, as they are decoded:
-// from the moment a note has spoken, its loudness is held near what it mostly is.
-// Only what wavers is touched: how the pipe begins, its tone and its pitch stay as recorded.
+// slide plays the tune). So the organ's notes are evened out once, as they are decoded.
+//
+// The correction has to be slower than the wavering it removes. 0.13.1 followed the note's
+// loudness every fiftieth of a second, which put a flutter of its own on the sound (heard
+// as static as each note begins, and as the note being cut at the end of its body, where the
+// correction stopped at once). Now: the note's beginning is left as recorded; the correction
+// (in decibels) is smoothed over about a tenth of a second on each side, so that it changes
+// no faster than a swell; and it eases away over the last second of the body, so that it
+// never stops with a jump. A dip a quarter of a second wide is mostly filled; a narrower
+// one is only shallower. Only the organ and its pedal are touched; their pitch and tone stay.
 const STEADY = new Set(['organ', 'pedal']);
-// Evens out one channel of a held note in place. Returns the most it had to lift, in dB.
-export function steady(x, rate) {
-  const hop = Math.round(rate * 0.02), n = Math.floor(x.length / hop);
-  if (n < 30) return 0;
-  // loudness every fiftieth of a second, over a window twice that long
+const HOP = 0.02;                    // seconds between measurements of loudness
+const SOFT = 4;                      // the correction is smoothed over this many steps either side (0.1 s)
+const LIFT = 9, TRIM = 5;            // the most it will lift or lower a note, in dB
+
+// The correction for a held note, in dB for every fiftieth of a second ({ hop, db } or null).
+export function steadyCurve(x, rate) {
+  const hop = Math.round(rate * HOP), n = Math.floor(x.length / hop);
+  if (n < 30) return null;
+  // loudness over a window three steps wide
   const env = new Float32Array(n);
-  for (let i = 0; i < n; i++) { let s = 0; const a = Math.max(0, (i - 1) * hop), b = Math.min(x.length, (i + 1) * hop); for (let j = a; j < b; j++) s += x[j] * x[j]; env[i] = Math.sqrt(s / (b - a)); }
+  for (let i = 0; i < n; i++) { let s = 0; const a = Math.max(0, (i - 1) * hop), b = Math.min(x.length, (i + 2) * hop); for (let j = a; j < b; j++) s += x[j] * x[j]; env[i] = Math.sqrt(s / (b - a)); }
   // what the note mostly is: the middle value of its first three and a half seconds, which is
   // as much of a note as play ever holds
-  const tail = Math.max(10, n - Math.round(0.5 / 0.02)), body = Array.from(env.subarray(5, Math.min(tail, 180))).sort((p, q) => p - q), usual = body[body.length >> 1];
-  if (!(usual > 1e-5)) return 0;
-  // the note has spoken once it first comes near its usual loudness; nothing before that is touched
-  let from = 0; while (from < tail && env[from] < usual * 0.7) from++;
-  const gain = new Float32Array(n).fill(1);
-  let most = 1;
-  for (let i = from; i < tail; i++) { gain[i] = Math.max(0.5, Math.min(3.2, usual / Math.max(env[i], 1e-6))); if (gain[i] > most) most = gain[i]; }
-  // (the change eased over a few steps, so that evening out is not itself heard)
-  const eased = new Float32Array(n);
-  for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let k = -1; k <= 1; k++) { const j = i + k; if (j >= 0 && j < n) { s += gain[j]; c++; } } eased[i] = s / c; }
-  for (let i = 0; i < x.length; i++) { const at = i / hop - 0.5, k = Math.max(0, Math.min(n - 1, Math.floor(at))), k2 = Math.min(n - 1, k + 1), f = Math.max(0, Math.min(1, at - k)); x[i] *= eased[k] + (eased[k2] - eased[k]) * f; }
-  return 20 * Math.log10(most);
+  const body = Math.max(10, n - Math.round(0.5 / HOP)), mid = Array.from(env.subarray(5, Math.min(body, 175))).sort((p, q) => p - q), usual = mid[mid.length >> 1];
+  if (!(usual > 1e-5)) return null;
+  // the note has spoken once it first comes near its usual loudness; its first
+  // twentieth of a second after that is left as recorded
+  let from = 0; while (from < body && env[from] < usual * 0.7) from++;
+  from += 3;
+  const want = new Float32Array(n), ease = Math.round(1 / HOP);
+  for (let i = from; i < body; i++) {
+    const db = 20 * Math.log10(usual / Math.max(env[i], 1e-6));
+    want[i] = Math.max(-TRIM, Math.min(LIFT, db)) * Math.min(1, (body - i) / ease);
+  }
+  // smoothed: a bell-shaped average over SOFT steps either side
+  const w = []; for (let k = -SOFT; k <= SOFT; k++) w.push(Math.exp(-0.5 * (k / (SOFT / 2)) ** 2));
+  const tot = w.reduce((a, b) => a + b, 0), db = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let k = -SOFT; k <= SOFT; k++) { const j = i + k; if (j >= 0 && j < n) s += want[j] * w[k + SOFT]; } db[i] = s / tot; }
+  return { hop, db };
+}
+
+// Evens out one channel of a held note in place. Returns the most it lifted, in dB.
+export function steady(x, rate) {
+  const c = steadyCurve(x, rate);
+  if (!c) return 0;
+  const { hop, db } = c, n = db.length;
+  let most = 0;
+  for (const v of db) if (v > most) most = v;
+  for (let i = 0; i < x.length; i++) {
+    const at = i / hop - 0.5, k = Math.max(0, Math.min(n - 1, Math.floor(at))), k2 = Math.min(n - 1, k + 1), f = Math.max(0, Math.min(1, at - k));
+    x[i] *= Math.pow(10, (db[k] + (db[k2] - db[k]) * f) / 20);
+  }
+  return most;
 }
 
 async function fetchBank(name, ac, tick) {
