@@ -173,6 +173,8 @@ Each game file keeps its rules as plain functions at the top (no screen code), w
 
 The rules of these games are long-standing and widely implemented. The artwork here (cards, suits, icons, tiles) was drawn for this project, and games carry generic names. The typeface is Libre Caslon Text, used under the SIL Open Font License (`assets/fonts/OFL.txt`).
 
+The code, art, music and sounds of this project are copyright, all rights reserved: the repository is public to read, not to reuse. See `LICENSE`, which also lists the material by others and its licences (the typeface, and the public-domain recordings in `audio/`).
+
 ## Known limits
 
 - Portrait is the designed layout on a phone. Landscape works but cards are small.
