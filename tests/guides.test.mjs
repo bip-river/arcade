@@ -171,3 +171,72 @@ test('Mines: a hint says why its square is safe', () => {
   B.flag[15] = 1;
   assert.equal(mines.hintWords(B, h), 'Safe. The ringed 1 already touches 1 mine.');
 });
+
+// ---- figures ---------------------------------------------------------------
+
+const figures = async () => {
+  const out = [];
+  for (const id of Object.keys(GUIDES)) for (const t of (await loadGuide(id)).tips) if (t.fig) out.push([id, t.head, t.fig]);
+  return out;
+};
+
+test('figures: every one has a caption, a known kind and steps that make sense', async () => {
+  const all = await figures();
+  assert.ok(all.length >= 6);
+  for (const [id, head, f] of all) {
+    const w = id + ': ' + head;
+    assert.ok(['cards', 'mines', 'tiles'].includes(f.kind), w);
+    assert.ok(['still', 'play', 'steps'].includes(f.mode), w);
+    assert.ok(f.alt, w + ' needs a description for a screen reader');
+    assert.ok(f.steps.length && f.steps.every(s => typeof s.say === 'string' && s.say), w);
+    if (f.mode !== 'still') assert.ok(f.start, w + ' needs a line to show before the first step');
+  }
+});
+
+test('figures: card figures use real cards, each once, and only move cards that are there', async () => {
+  for (const [id, head, f] of (await figures()).filter(x => x[2].kind === 'cards')) {
+    const w = id + ': ' + head, seen = new Set(), where = new Map();
+    f.piles.forEach((p, k) => (p.cards ? p.cards.split(/\s+/) : []).forEach(c => {
+      cardId(c); assert.ok(!seen.has(c), w + ' repeats ' + c); seen.add(c); where.set(c, k);
+    }));
+    for (const s of f.steps) {
+      for (const [c, to] of s.move || []) { assert.ok(where.has(c), w + ' moves ' + c + ' before it is there'); assert.ok(to >= 0 && to < f.piles.length, w); where.set(c, to); }
+      for (const [c, to] of s.add || []) { cardId(c); assert.ok(!where.has(c), w + ' adds ' + c + ' twice'); where.set(c, to); }
+      for (const c of [...(s.ring || []), ...(s.bad || []), ...(s.ok || [])]) assert.ok(where.has(c), w + ' marks ' + c + ' which is not on the table');
+    }
+  }
+});
+
+test('figures: Mines figure agrees with every mine layout the numbers allow', async () => {
+  const f = (await figures()).find(x => x[2].kind === 'mines')[2];
+  const rows = f.board.length, cols = f.board[0].length, closed = [];
+  f.board.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') closed.push(y * cols + x); }));
+  const layouts = [];
+  for (let m = 0; m < 1 << closed.length; m++) {
+    const mine = new Set(closed.filter((_, i) => m >> i & 1));
+    let ok = true;
+    f.board.forEach((r, y) => [...r].forEach((ch, x) => {
+      if (ch === '#') return;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const yy = y + dy, xx = x + dx;
+        if ((dy || dx) && yy >= 0 && yy < rows && xx >= 0 && xx < cols && mine.has(yy * cols + xx)) n++;
+      }
+      if (n !== (ch === '.' ? 0 : +ch)) ok = false;
+    }));
+    if (ok) layouts.push(mine);
+  }
+  assert.equal(layouts.length, 1, 'the numbers should allow exactly one layout');
+  const mine = layouts[0];
+  for (const s of f.steps) {
+    for (const i of [...(s.flag || []), ...(s.must || [])]) assert.ok(mine.has(i), i + ' is shown as a mine');
+    for (const i of s.safe || []) assert.ok(closed.includes(i) && !mine.has(i), i + ' is shown as safe');
+  }
+});
+
+test('figures: 2048 figure is a chain that halves at every step', async () => {
+  const f = (await figures()).find(x => x[2].kind === 'tiles')[2];
+  const num = f.steps[0].num, order = Object.entries(num).sort((a, b) => a[1] - b[1]).map(e => f.board[e[0]]);
+  assert.equal(order.length, 9);
+  for (let i = 1; i < order.length; i++) assert.equal(order[i], order[i - 1] / 2);
+});
