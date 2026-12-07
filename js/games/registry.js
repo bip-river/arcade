@@ -82,12 +82,22 @@ export const GAMES = [
       `<circle cx="22" cy="23" r="6.2" stroke="#213a5c" stroke-width="3"/><circle cx="22" cy="23" r="1.9" fill="#213a5c" stroke="none"/>` +
       `<g stroke="#1e6b4a" stroke-width="2.6"><path d="M39 43.500v-5M43 43.500v-5"/></g></g>`),
   },
+  {
+    id: 'slide', name: 'Sliding blocks', blurb: 'Free the red block',
+    load: () => import('./slide.js'),
+    note: () => { const n = Object.keys(store.get('slide:best', {})).length; return n ? `Solved ${fmtNum(n)}` : null; },
+    emblem: svg(
+      `<rect x="5" y="5" width="50" height="50" rx="5" fill="#33241a" stroke="none"/><rect x="52" y="24" width="6" height="12" fill="#33241a" stroke="none"/>` +
+      `<g stroke="none"><rect x="9" y="9" width="12" height="26" rx="2.5" fill="#c79a63"/><rect x="24" y="9" width="27" height="12" rx="2.5" fill="#c79a63"/>` +
+      `<rect x="9" y="38" width="27" height="12" rx="2.5" fill="#c79a63"/><rect x="39" y="24" width="12" height="26" rx="2.5" fill="#c79a63"/>` +
+      `<rect x="24" y="24" width="12" height="11" rx="2.5" fill="${RED}"/></g>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', ['Blocks', 'Pipes', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
+  ['Solo', ['Blocks', 'Pipes', 'Cat & Mouse', 'Walls', 'Slalom', 'Bubbles']],
   ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],

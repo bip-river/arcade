@@ -37,6 +37,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pyramid   the move that clears a row of the pyramid rings the bells (seven in a game)
 //   Mahjong   every pair is the tune; a pair of flowers or seasons adds a bell; the pair that
 //             clears a whole layer away is a landmark (two or three in a game)
+//   Sliding blocks  every slide is the tune; the red block moving adds a bell; the red block
+//             getting nearer the gap than ever before on the level is a landmark
 const WAYS = {
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
@@ -44,6 +46,7 @@ const WAYS = {
   card: o => [o.cell ? 'stock' : 'place', o],
   pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
+  shift: o => (o.reach ? ['home', { ...o, rank: o.reach * 3 }] : ['place', o.red ? { ...o, ring: 1 } : o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
@@ -122,6 +125,9 @@ export const SOUNDS = {
   // Mahjong: a pair taken, two notes a little apart; the pair that clears a layer reaches higher.
   match: (o, m) => { const a = m.walk('match', 2, 6), up = o.layer ? 5 : 3; return [[0, a, 0.36, 2.2, -0.15], [0.09, step(a + up), 0.38, 2.4, 0.15]]; },
 
+  // Sliding blocks: a block slid, a low woody note; the red block answers a little higher.
+  shift: (o, m) => { const a = m.walk('shift', 1, 5); return o.reach || o.red ? [[0, a, 0.34, 1.8, -0.1], [0.08, step(a + (o.reach ? 4 : 2)), 0.34, 2.2, 0.1]] : [[0, a, 0.32, 1.7, m.side(0.15)]]; },
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -150,6 +156,7 @@ export const CATALOG = [
   ['2048: tiles slide', 'slide'],
   ['2048: tiles join', 'merge', 'joins'],
   ['Mahjong: pair removed', 'match'],
+  ['Sliding blocks: block slid', 'shift'],
   ['Menu button', 'tap'],
 ];
 
