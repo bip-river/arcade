@@ -96,7 +96,7 @@ export const GAMES = [
       `<circle cx="11" cy="20" r="7" fill="#c9a55b" stroke="#5c3d1c" stroke-width="2"/><circle cx="11" cy="20" r="4.2" fill="#2f6fae" stroke="none"/>`),
   },
   {
-    id: 'catmouse', name: 'Cat & Mouse', blurb: 'Push blocks, catch cats',
+    id: 'catmouse', name: 'Cat & Mouse', blurb: 'Box in the cats',
     load: () => import('./catmouse.js'),
     note: () => { const n = store.get('catmouse:top', 0); return n ? `Cleared ${fmtNum(n)}` : null; },
     emblem: svg(
