@@ -1,0 +1,94 @@
+// Plays recordings of real instruments at any pitch, for the Score auditions.
+// The recordings come from two public-domain (CC0) libraries; fetch-samples.sh gets them
+// into $SAMPLES/<instrument>/<note>.wav. Each file's real pitch is measured here, so the
+// libraries' differing ways of numbering octaves do not matter.
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { SR } from './synth.mjs';
+
+export const SAMPLES = process.env.SAMPLES || '/tmp/arcade-samples';
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const hz = midi => 440 * Math.pow(2, (midi - 69) / 12);
+
+function readWav(path) {
+  const b = readFileSync(path);
+  let at = 12, fmt = null, data = null;
+  while (at + 8 <= b.length) {
+    const id = b.toString('ascii', at, at + 4), size = b.readUInt32LE(at + 4);
+    if (id === 'fmt ') fmt = { ch: b.readUInt16LE(at + 10), rate: b.readUInt32LE(at + 12), bits: b.readUInt16LE(at + 22) };
+    if (id === 'data') { data = b.subarray(at + 8, Math.min(b.length, at + 8 + size)); break; }
+    at += 8 + size + (size & 1);
+  }
+  if (!fmt || !data) throw new Error('not a PCM wav: ' + path);
+  const bytes = fmt.bits / 8, frames = Math.floor(data.length / (bytes * fmt.ch)), out = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) {
+    let v = 0;
+    for (let c = 0; c < fmt.ch; c++) {
+      const o = (i * fmt.ch + c) * bytes;
+      v += bytes === 2 ? data.readInt16LE(o) / 32768 : bytes === 3 ? data.readIntLE(o, 3) / 8388608 : data.readInt32LE(o) / 2147483648;
+    }
+    out[i] = v / fmt.ch;
+  }
+  if (fmt.rate !== SR) throw new Error(`${path}: ${fmt.rate} Hz, expected ${SR}`);
+  return out;
+}
+
+// The pitch, by finding the delay at which the sound best matches itself. The file's
+// name gives the note; every octave of it is tried. A sound always matches itself at
+// very short delays, so only delays past the first point of clear mismatch count, and
+// of those the shortest that matches about as well as the best is the period.
+function pitch(x, pc) {
+  const start = Math.min(x.length >> 2, Math.floor(0.25 * SR)), N = Math.min(16384, x.length - start - 2800);
+  const match = (lag, n = N) => { let s = 0, a = 0, b = 0; for (let i = 0; i < n; i++) { const u = x[start + i], v = x[start + i + lag]; s += u * v; a += u * u; b += v * v; } return s / Math.sqrt(a * b + 1e-12); };
+  let dip = 8;
+  while (dip < 1400 && match(dip, 4096) > 0.3) dip++;
+  const found = [];
+  for (let oct = 0; oct <= 7; oct++) {
+    const lag0 = SR / hz(12 * (oct + 1) + pc);
+    if (lag0 < dip || lag0 > 1650) continue;
+    let top = -2, lagTop = 0;
+    for (let lag = Math.floor(lag0 * 0.96); lag <= Math.ceil(lag0 * 1.04); lag++) { const m = match(lag); if (m > top) { top = m; lagTop = lag; } }
+    found.push({ m: top, lag: lagTop });
+  }
+  if (!found.length) throw new Error('no pitch found');
+  const most = Math.max(...found.map(c => c.m));
+  const best = found.filter(c => c.m >= most - 0.1).reduce((a, c) => (c.lag < a.lag ? c : a));
+  const a = match(best.lag - 1), c = match(best.lag + 1), d = (a - c) / (2 * (a - 2 * best.m + c) || 1);
+  return SR / (best.lag + Math.max(-1, Math.min(1, d)));
+}
+
+const banks = new Map();
+export function bank(name) {
+  if (banks.has(name)) return banks.get(name);
+  const dir = `${SAMPLES}/${name}`;
+  if (!existsSync(dir)) throw new Error(`no recordings for "${name}" in ${SAMPLES}: run tools/audition/fetch-samples.sh`);
+  const notes = [];
+  for (const file of readdirSync(dir).filter(f => f.endsWith('.wav'))) {
+    let x = readWav(`${dir}/${file}`);
+    let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
+    let first = 0; while (first < x.length && Math.abs(x[first]) < peak * 0.02) first++;
+    x = x.subarray(Math.max(0, first - 64));
+    const m = /^([A-G])(#?)/.exec(file), f = pitch(x, NOTE[m[1]] + (m[2] ? 1 : 0));
+    let sum = 0; const n = Math.min(x.length, SR); for (let i = 0; i < n; i++) sum += x[i] * x[i];
+    notes.push({ file, f, x, rms: Math.sqrt(sum / n), seconds: x.length / SR });
+  }
+  notes.sort((a, b) => a.f - b.f);
+  banks.set(name, notes);
+  return notes;
+}
+
+// An instrument made from a bank of recordings: instrument(f, strength, seconds).
+//   attack, release  fades at the two ends, in seconds
+//   level            every note is first brought to the same loudness, then scaled by this
+export function recorded(name, { attack = 0.002, release = 0.12, level = 1 } = {}) {
+  return (f, vel = 0.5, dur = 2) => {
+    const notes = bank(name);
+    const src = notes.reduce((a, b) => (Math.abs(Math.log(b.f / f)) < Math.abs(Math.log(a.f / f)) ? b : a));
+    const step = f / src.f, n = Math.min(Math.floor(dur * SR), Math.floor((src.x.length - 2) / step));
+    const out = new Float32Array(n), g = level * vel * 0.1 / src.rms;
+    for (let i = 0; i < n; i++) { const p = i * step, k = p | 0, fr = p - k; out[i] = g * (src.x[k] + fr * (src.x[k + 1] - src.x[k])); }
+    const a = Math.floor(attack * SR), r = Math.min(n, Math.floor(release * SR));
+    for (let i = 0; i < a && i < n; i++) out[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / a);
+    for (let i = 0; i < r; i++) out[n - 1 - i] *= i / r;
+    return out;
+  };
+}

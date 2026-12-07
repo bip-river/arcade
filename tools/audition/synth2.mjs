@@ -11,7 +11,7 @@ const TAU = 2 * Math.PI;
 let seed = 4242;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-function ease(out, attack, release = 0.05) {
+export function ease(out, attack, release = 0.05) {
   const a = Math.floor(attack * SR), r = Math.floor(release * SR), n = out.length;
   for (let i = 0; i < a && i < n; i++) out[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / a);
   for (let i = 0; i < r && i < n; i++) out[n - 1 - i] *= i / r;
@@ -19,7 +19,7 @@ function ease(out, attack, release = 0.05) {
 }
 
 // A short soft knock: hiss with its top taken off, dying away in a few thousandths of a second.
-function knock(out, level, hz, ms) {
+export function knock(out, level, hz, ms) {
   const k = 1 - Math.exp(-TAU * hz / SR), n = Math.min(out.length, Math.floor(ms * 6 * SR / 1000));
   let a = 0, b = 0;
   for (let i = 0; i < n; i++) {
@@ -36,7 +36,7 @@ function knock(out, level, hz, ms) {
 //   glide      the pitch starts this much sharp and settles (a hard-plucked or pressed string)
 //   cents      more than one value makes a pair of strings a hair apart
 //   fast       share of the sound that dies quickly, for a sharper "pluck then ring"
-function strung(f, vel, dur, o = {}) {
+export function strung(f, vel, dur, o = {}) {
   const { pick = 0.2, roll = 1.2, cut = 8, tau = 2, damp = 0.35, stiff = 0.00004, top = 5000, glide = 0, glideT = 0.06, cents = [0], fast = 0, level = 1 } = o;
   const n = Math.floor(dur * SR), out = new Float32Array(n);
   const K = Math.max(1, Math.min(40, Math.floor(top / f)));
@@ -108,7 +108,7 @@ export function dulcimer(f, vel = 0.5, dur = 3) {
 }
 
 // ---------- struck and plucked metal ----------
-function modes(f, vel, dur, parts, { settle = 0, settleT = 0.03, beat = 0 } = {}) {
+export function modes(f, vel, dur, parts, { settle = 0, settleT = 0.03, beat = 0 } = {}) {
   const n = Math.floor(dur * SR), out = new Float32Array(n);
   for (const [ratio, amp, life, quick = 0] of parts) {
     if (f * ratio > 5000) continue;
