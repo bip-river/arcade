@@ -10,7 +10,7 @@ import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 import { PLAY_SUGGESTED } from './scores/suggested.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
