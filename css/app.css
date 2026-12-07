@@ -175,6 +175,20 @@ input { font: inherit; }
 .status span { color: #cfdcd0; }
 .status b { color: var(--ivory); font-weight: 700; margin-left: 5px; }
 
+/* A lesson from a strategy guide: the question, then how the move went. */
+.lesson {
+  flex: none; padding: 9px calc(var(--sar) + 14px) 10px calc(var(--sal) + 14px);
+  background: var(--walnut); color: var(--ivory); border-bottom: 1px solid #c9a55b80;
+}
+.lesson[hidden] { display: none; }
+.lesson-title { margin: 0; font-size: 13.5px; font-style: italic; color: var(--brass); }
+.lesson-text { margin: 3px 0 0; font-size: 15px; line-height: 1.4; max-width: 640px; }
+.lesson.good .lesson-title::before { content: "✓ "; font-style: normal; }
+.lesson-acts { display: flex; gap: 8px; margin-top: 8px; }
+.lesson-btn { flex: 0 1 150px; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #f8f3e455; font-size: 15px; color: var(--ivory); }
+.lesson-btn:active { background: #ffffff1c; }
+.lesson-btn.primary { background: var(--brass); border-color: var(--brass); color: var(--walnut); font-weight: 700; }
+
 /* isolation keeps card and effect layers underneath the sheets and dialogs */
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; isolation: isolate; }
 
@@ -257,6 +271,10 @@ input { font: inherit; }
 .pick-list { margin-top: 14px; max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid #1c191726; }
 .pick { display: block; width: 100%; min-height: 46px; padding: 9px 6px; text-align: left; font-size: 15.5px; color: var(--ink); border-bottom: 1px solid #1c191726; }
 .pick:active { background: #1c191712; }
+.dialog ol.tips { margin: 6px 0 0; padding-left: 1.4em; text-align: left; font-size: 15px; line-height: 1.45; -webkit-user-select: text; user-select: text; }
+.dialog ol.tips li { margin-top: 8px; }
+.dialog ol.tips li::marker { color: var(--ink-soft); }
+.dialog .tip-note { color: var(--ink-soft); font-style: italic; }
 .dialog p.fine { font-size: 12px; line-height: 1.4; color: var(--ink-soft); word-break: break-word; }
 .keypad-value {
   margin-top: 14px; height: 48px; display: grid; place-items: center; font-size: 24px; font-weight: 700;

@@ -7,6 +7,7 @@ import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { dealSeed } from '../core/deals.js';
 import { solveGolf } from '../solve/golf.js';
+import { cardIds, cardCode } from '../guides/index.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 
@@ -73,6 +74,13 @@ export function anyMove(S) {
   return P.stock.length ? { turn: true } : null;
 }
 
+// Can the columns still be cleared from here? 'win', 'lost', or 'unknown' if the search
+// ran out of room. Lessons ask this after every move.
+export function verdict(S, nodes = 3000000) {
+  const r = solveGolf(S, { nodes });
+  return r.moves ? 'win' : r.gaveUp ? 'unknown' : 'lost';
+}
+
 // What to suggest from here: see hintFor in klondike.js for the kinds.
 export function hintFor(S, plan = null) {
   if (left(S.piles) === 0) return { kind: 'none' };
@@ -133,6 +141,15 @@ export default class Golf extends CardGame {
 
   progress() { return 1 - left(this.state.piles) / 35; }
 
+  // Lessons (js/guides/golf.js) are played by the classic rules.
+  lessonState(L) {
+    const piles = { stock: cardIds(L.stock).map(id => mk(id, false)), waste: cardIds(L.waste).map(id => mk(id, true)) };
+    T.forEach((t, i) => { piles[t] = cardIds(L.cols[i]).map(id => mk(id, true)); });
+    return { piles, seed: 0, wrap: false, run: 0 };
+  }
+
+  lessonVerdict() { return verdict(this.state); }
+
   canDrop(from, i, to) {
     const P = this.state.piles;
     return to === 'waste' && from[0] === 't' && plays(P[from][i], P.waste[P.waste.length - 1], this.state.wrap);
@@ -142,6 +159,7 @@ export default class Golf extends CardGame {
     this.begin();
     const S = this.state, P = S.piles;
     P.waste.push(P[from].pop());
+    this.lastMoved = cardCode(P.waste[P.waste.length - 1]);
     // Each card played without turning the stock is a step higher up the scale.
     S.run = (S.run || 0) + 1;
     sound.play('chain', { n: S.run });
@@ -154,6 +172,7 @@ export default class Golf extends CardGame {
       if (!P.stock.length) return;
       this.begin();
       P.waste.push(faceUp(P.stock.pop()));
+      this.lastMoved = 'stock';
       this.state.run = 0;
       sound.play('draw');
       this.commit();

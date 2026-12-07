@@ -6,6 +6,7 @@ import { store, stats } from './store.js';
 import { fmtTime, fmtNum } from './util.js';
 import { cascade } from './winfx.js';
 import { sound } from './sound.js';
+import { hasGuide } from '../guides/index.js';
 
 const UNDO_LIMIT = 300;
 const UNDO_SAVED = 60;
@@ -44,9 +45,15 @@ export class CardGame {
   winRows() { return []; }
   finalScore() { return null; }
   get rules() { return ''; }
+  // A game with lessons in its strategy guide also provides these (see Golf):
+  //   lessonState(lesson)  the position a lesson starts from, as a state
+  //   lessonVerdict()      'win', 'lost' or 'unknown': can the deal still be won from here?
+  // and sets this.lastMoved to the card it just played ("7d") or to 'stock'.
+  lessonState() { throw new Error('lessonState() not implemented'); }
+  lessonVerdict() { return 'unknown'; }
 
-  // No moves are accepted once a deal is won or out of moves.
-  get locked() { return !this.state || !!this.state.won || !!this.state.over; }
+  // No moves are accepted once a deal is won or out of moves, or a lesson is answered.
+  get locked() { return !this.state || !!this.state.won || !!this.state.over || !!this.state.lessonDone; }
 
   // A saved deal is only resumed if it still holds one full deck.
   usable(saved) {
@@ -103,12 +110,16 @@ export class CardGame {
     this.refresh();
   }
 
-  restart() { this.newGame({ seed: this.state.seed }); }
+  restart() {
+    if (this.lesson) { this.startLesson(this.lesson.guide, this.lesson.n); return; }
+    this.newGame({ seed: this.state.seed });
+  }
 
   pause() { if (this.state && !this.state.won && !this.state.over) this.save(); }
 
   // A deal that was started and then dropped ends the winning streak.
   closeOut() {
+    if (this.lesson) return;
     const S = this.state;
     if (S && S.counted && !S.won && !S.closed) stats.lost(this.statsKey());
   }
@@ -133,6 +144,7 @@ export class CardGame {
     this.table.hint(null);
     this.table.render();
     this.refresh();
+    if (this.lesson) { this.lessonCheck(); return; }
     await this.afterMove();
     if (this.dead || this.state !== S) return;
     if (!S.won && this.isWon()) { this.win(); return; }
@@ -153,9 +165,11 @@ export class CardGame {
     sound.play('undo');
     this.save();
     this.refresh();
+    if (this.lesson) this.lessonAsk();
   }
 
   save() {
+    if (this.lesson) return;               // a lesson is never saved: the deal in progress stays as it was
     store.set('save:' + this.id, { state: this.state, undo: this.undoStack.slice(-UNDO_SAVED) });
   }
 
@@ -237,6 +251,15 @@ export class CardGame {
 
   // ---- chrome --------------------------------------------------------------
   buildTools() {
+    // In a lesson the point is to decide for yourself, so there is no Hint; New becomes Leave.
+    if (this.lesson) {
+      this.shell.tools([
+        { id: 'new', label: 'Leave', onTap: () => this.endLesson() },
+        { id: 'undo', label: 'Undo', onTap: () => this.undo() },
+        { id: 'hint', label: 'Hint', hidden: true, onTap: () => {} },
+      ]);
+      return;
+    }
     this.shell.tools([
       { id: 'new', label: 'New', onTap: () => this.askNew() },
       { id: 'undo', label: 'Undo', onTap: () => this.undo() },
@@ -249,7 +272,7 @@ export class CardGame {
   // Each game says what to suggest in hint(), which returns { lift, aim, say } or null.
   showHint() {
     const S = this.state;
-    if (this.table.busy || !S || S.won || S.over) return;
+    if (this.table.busy || !S || S.won || S.over || this.lesson) return;
     const h = this.hint();
     this.sel = null;
     this.table.select(null);
@@ -272,6 +295,7 @@ export class CardGame {
   }
 
   askNew() {
+    if (this.lesson) return;
     const S = this.state;
     if (S && S.counted && !S.won && !S.over && S.moves > 3) {
       this.shell.dialog({
@@ -301,13 +325,100 @@ export class CardGame {
   refreshStatus() { this.shell.status(this.statusItems()); }
 
   menu() {
+    const guide = hasGuide(this.id) ? [{ label: 'Strategy', hint: 'Guide and lessons', onTap: () => this.shell.guide(this.id) }] : [];
+    if (this.lesson) {
+      return [
+        { label: 'Leave the lesson', onTap: () => this.endLesson() },
+        { label: 'Start the lesson over', onTap: () => this.restart() },
+        ...guide,
+        { label: 'How to play', onTap: () => this.shell.dialog({ title: this.ctx.def.name, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      ];
+    }
     return [
       ...this.extraMenu(),
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Start this deal over', onTap: () => this.restart() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.dialog({ title: this.ctx.def.name, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      ...guide,
     ];
+  }
+
+  // ---- lessons -------------------------------------------------------------
+  // A lesson sets up a position from the strategy guide and checks each move. Nothing in
+  // it is saved or counted in the statistics: the deal in progress stays saved, and comes
+  // back when the lesson ends.
+  startLesson(guide, n) {
+    const L = guide.lessons[n];
+    if (!L) return;
+    if (!this.lesson && this.state && !this.state.won && !this.state.over) this.save();
+    this.stopFx();
+    this.table.busy = false;
+    this.table.hint(null);
+    this.lesson = { guide, n };
+    this.state = { ...this.lessonState(L), moves: 0, time: 0, won: false, counted: true, lesson: true };
+    this.undoStack = [];
+    this.snap = null;
+    this.sel = null;
+    this.running = false;
+    this.lastMoved = null;
+    this.table.select(null);
+    this.buildTools();
+    this.table.relayout({ deal: this.dealFrom() });
+    sound.play('deal');
+    this.refresh();
+    this.lessonAsk();
+  }
+
+  lessonTitle() {
+    const { guide, n } = this.lesson;
+    return `Lesson ${n + 1} of ${guide.lessons.length}: ${guide.lessons[n].title}`;
+  }
+
+  lessonAsk() {
+    const L = this.lesson.guide.lessons[this.lesson.n];
+    this.shell.lesson({ title: this.lessonTitle(), text: L.ask });
+  }
+
+  // After each move: can the deal still be won, and was this the move the lesson is about?
+  lessonCheck() {
+    const { guide, n } = this.lesson, L = guide.lessons[n], S = this.state, moved = this.lastMoved;
+    this.shell.lesson({ title: this.lessonTitle(), text: 'Checking…' });
+    // Let the move show before the search, which can take a moment on a phone.
+    setTimeout(() => {
+      if (this.dead || this.state !== S || !this.lesson) return;
+      const v = this.lessonVerdict();
+      const undo = { label: 'Undo', primary: true, onTap: () => this.undo() };
+      if (v === 'win' && moved === L.answer) {
+        S.lessonDone = true;
+        this.running = false;
+        this.refresh();
+        sound.play('select');
+        const more = n + 1 < guide.lessons.length;
+        this.shell.lesson({
+          title: this.lessonTitle(), text: L.right, good: true,
+          actions: [
+            { label: 'Done', onTap: () => this.endLesson() },
+            more ? { label: 'Next lesson', primary: true, onTap: () => this.startLesson(guide, n + 1) } : { label: 'All lessons', primary: true, onTap: () => { this.endLesson(); this.shell.guide(this.id); } },
+          ],
+        });
+      } else if (v === 'lost') {
+        this.shell.lesson({ title: this.lessonTitle(), text: (L.wrong && L.wrong[moved]) || 'From here this deal cannot be cleared. Undo and try again.', actions: [undo] });
+      } else if (v === 'win') {
+        this.shell.lesson({ title: this.lessonTitle(), text: L.other || 'The deal can still be cleared, but that is not the move this lesson is about. Undo and try again.', actions: [undo] });
+      } else {
+        this.shell.lesson({ title: this.lessonTitle(), text: 'The check ran out of time, so the app cannot say. Undo and try again.', actions: [undo] });
+      }
+    }, 60);
+  }
+
+  // Back to the deal that was in progress (or a new one, if there was none).
+  endLesson() {
+    if (!this.lesson) return;
+    this.lesson = null;
+    this.shell.lesson(null);
+    this.table.hint(null);
+    this.start();
   }
 
   statRows(key) {
