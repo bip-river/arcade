@@ -81,6 +81,7 @@ const FILES = [
   'js/games/mahjongart.js',
   'js/games/pipes.js',
   'js/games/pipesart.js',
+  'js/games/walls.js',
   'assets/fonts/libre-caslon-text-latin-400-normal.woff2',
   'assets/fonts/libre-caslon-text-latin-400-italic.woff2',
   'assets/fonts/libre-caslon-text-latin-700-normal.woff2',
