@@ -18,6 +18,7 @@ export { INSTRUMENTS };
 import { scoreRig, warmScore } from './scoresound.js';
 import { LOUD } from './voices.js';
 import { SCORES } from '../scores/index.js';
+import { scoreFor, keyFor, SUGGESTED } from '../scores/suggested.js';
 import { banksOf, load, ready, keep, stockUp, index as recordingsList } from './recordings.js';
 export { SCORES };
 
@@ -353,7 +354,9 @@ function warm() {
 
 // Scores are on for everyone since 0.10.0 (Jack, after trying them on his iPhone). A
 // player who has never chosen one hears the single instrument, as before.
-function readScore() { const id = store.get('opt:score', ''); return SCORES[id] ? id : ''; }
+// Since per-game Scores, the choice depends on which game is open (scores/suggested.js).
+let game = '';         // the game open now, '' on the launcher
+function readScore() { return scoreFor(game, (k, f) => store.get(k, f), id => !!SCORES[id]); }
 // A Score's lead can be swapped for any single instrument that is worked out in code
 // (the bowls are not: they ring too long to carry a tune). The rest of the Score stays as
 // written. `len` is how long a note it plays when the Score does not hold the note itself.
@@ -458,7 +461,18 @@ export const sound = {
   // ---- Scores ----
   get score() { return readScore(); },
   // '' goes back to a single instrument.
-  setScore(id) { store.set('opt:score', SCORES[id] ? id : ''); if (SCORES[id]) store.set('opt:scored', true); failed = ''; strike_up(); tell(); },
+  // With a game open the choice is kept for that game; on the launcher, for every game
+  // the player has not set themselves.
+  setScore(id) { store.set(keyFor(game), SCORES[id] ? id : ''); if (SCORES[id]) store.set('opt:scored', true); failed = ''; strike_up(); tell(); },
+  // Which game is open ('' for the launcher). The Score changes only if that game's differs.
+  get game() { return game; },
+  setGame(id) {
+    const was = readScore();
+    game = id || '';
+    if (readScore() !== was) { failed = ''; strike_up(); tell(); }
+  },
+  // The open game's suggested Score, or ''.
+  get suggested() { const id = SUGGESTED[game]; return id && SCORES[id] ? id : ''; },
   // The chosen Score's lead: '' is its own, or one of LEADS.
   get lead() { const id = readScore(); return id ? readLead(id) : ''; },
   get leads() { const id = readScore(); return id ? Object.keys(LEADS).filter(v => v !== ownLead(id)) : []; },

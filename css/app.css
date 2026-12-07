@@ -307,6 +307,8 @@ input { font: inherit; }
 .sm-card p { margin: 0; font-size: 16px; font-style: italic; line-height: 1.15; }
 .sm-card p small { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
 .sm-card[aria-checked="true"] { border-color: var(--brass); box-shadow: 0 0 0 1.5px var(--brass); background: radial-gradient(circle at 50% 30%, #fffdf5, #f1e9d2); }
+.sm-card { position: relative; }
+.sm-tag { position: absolute; top: -1px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10.5px; line-height: 1; padding: 3px 7px 4px; border-radius: 0 0 7px 7px; background: var(--brass); color: #fffdf5; letter-spacing: .01em; }
 .sm-pick { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #1c191724; background: #fffdf5; color: var(--ink); }
 .sm-pick[aria-checked="true"] { background: var(--felt); border-color: var(--felt); color: var(--ivory); box-shadow: 0 0 0 2px var(--ivory), 0 0 0 3.5px var(--brass); }
 .sm-lead { margin-top: 10px; padding: 8px 0 5px; border-radius: 11px; background: #efe7d0; }

@@ -70,7 +70,8 @@ const read = () => page.evaluate(async () => {
     now: now && now.textContent, on: [...document.querySelectorAll('.sm-vol [aria-pressed="true"], .sm-strip [aria-checked="true"]')].map(b => b.getAttribute('aria-label')) };
 });
 let st = await read();
-assert.deepEqual(st.on, ['On', 'Soft piano']); assert.equal(st.now, 'Soft piano');
+// a new player in 2048 hears its suggested Score (scores/suggested.js), so no single instrument is marked
+assert.deepEqual(st.on, ['On']); assert.equal(st.now, (await import('../../js/scores/index.js')).SCORES[(await import('../../js/scores/suggested.js')).SUGGESTED['2048']].name);
 const names = await page.evaluate(async () => { const m = await import('/js/core/sound.js'); return Object.entries(m.INSTRUMENTS).map(([id, I]) => [I.name, id]); });
 assert.equal(names.length, 13);
 for (const [label, inst] of [...names.slice(1), names[3]]) {
