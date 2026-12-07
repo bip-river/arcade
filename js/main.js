@@ -12,7 +12,7 @@ import { PLAY_SUGGESTED } from './scores/suggested.js';
 import { hasGuide, loadGuide, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.14.1';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -239,11 +239,11 @@ function lessonBar(o) {
 async function openGuide(id) {
   let guide = null;
   try { guide = await loadGuide(id); } catch (err) { console.error(err); }
-  if (!guide) { toast('This guide did not load. Check your connection.'); return; }
+  if (!guide) { toast('Couldn’t load this guide. Check your connection and try again.'); return; }
   const lessons = guide.lessons || [];
   const close = dialog({
     title: guide.title,
-    text: lessons.length ? `${guide.tips.length} principles, then ${lessons.length} lessons to play on real positions at the end.` : '',
+    text: lessons.length ? `${guide.tips.length} tips, then ${lessons.length} lessons you play on real games.` : '',
     tips: guide.tips.map(t => ({ ...t, note: t.lesson != null ? `(Lesson ${t.lesson + 1})` : '' })),
     buttons: lessons.map((L, n) => ({ label: `Lesson ${n + 1}: ${L.title}`, onTap: () => { close(); startLesson(id, guide, n); } })),
     fine: guide.fine,
@@ -263,7 +263,7 @@ function guidesSheet() {
     title: 'Strategy guides',
     items: GAMES.map(g => hasGuide(g.id)
       ? { label: g.name, hint: guideHint(g.id), onTap: () => openGuide(g.id) }
-      : { label: g.name, hint: 'Coming', onTap: () => toast(`The ${g.name} guide is still being written.`) }),
+      : { label: g.name, hint: 'Coming soon', onTap: () => toast(`The ${g.name} guide is coming soon.`) }),
   });
 }
 
@@ -314,7 +314,7 @@ function soundSheet() {
 
   // With a game open, the Scores are chosen for that game, and its suggested one is marked.
   const here = current ? current.def.name : '', tip = sound.suggested;
-  const shelf = el('div', { class: 'sm-shelf', role: 'radiogroup', 'aria-label': here ? `Scores for ${here}` : 'Scores' });
+  const shelf = el('div', { class: 'sm-shelf', role: 'radiogroup', 'aria-label': here ? `Music for ${here}` : 'Music' });
   for (const S of Object.values(SCORES)) {
     const b = art('sm-card own-sound', svg(EMBLEMS[S.id], 64) + '<p></p>');
     b.setAttribute('role', 'radio');
@@ -324,7 +324,7 @@ function soundSheet() {
     b.addEventListener('click', hear(() => sound.setScore(S.id)));
     shelf.append(b);
   }
-  box.append(el('div', { class: 'sm-sub', text: here ? `Scores for ${here}` : PLAY_SUGGESTED === 'all' ? 'Scores here; each game keeps its own' : 'Scores for every game you haven’t set' }), shelf);
+  box.append(el('div', { class: 'sm-sub', text: here ? `Music for ${here}` : PLAY_SUGGESTED === 'all' ? 'Music for this screen. Each game keeps its own.' : 'Music for every game you haven’t set' }), shelf);
 
   // The chosen Score's lead instrument, and the ones it can be swapped for. The first is
   // the one the Score was written for.
@@ -367,8 +367,8 @@ function soundSheet() {
   const now = el('div', { class: 'sm-now' });
   marks.push([now, 'data-on', () => {
     const w = sound.waiting, id = sound.score;
-    now.textContent = w ? `${SCORES[w.id].name}: fetching its instruments${w.total ? `, ${w.done} of ${w.total}` : ''}`
-      : sound.failed ? (navigator.onLine === false ? `${SCORES[sound.failed].name} needs a connection the first time it is chosen.` : `${SCORES[sound.failed].name} could not be fetched. Tap it to try again.`)
+    now.textContent = w ? `Downloading ${SCORES[w.id].name}…${w.total ? ` ${w.done} of ${w.total}` : ''}`
+      : sound.failed ? (navigator.onLine === false ? `Connect to the internet to download ${SCORES[sound.failed].name}. You only need to do this once.` : `Couldn’t download ${SCORES[sound.failed].name}. Tap it to try again.`)
         : id ? SCORES[id].name : INSTRUMENTS[sound.instrument].name;
     return true;
   }]);
@@ -385,7 +385,7 @@ function soundSheet() {
     box.append(through);
   }
 
-  const hearAll = el('button', { class: 'sm-listen', type: 'button', text: 'Hear each game sound' });
+  const hearAll = el('button', { class: 'sm-listen', type: 'button', text: 'Hear every game sound' });
   hearAll.addEventListener('click', () => { closeNode(s); listen(); });
   box.append(hearAll);
   const done = el('button', { class: 'sm-done', type: 'button', text: 'Done' });
@@ -400,8 +400,8 @@ function soundSheet() {
 
 function listen() {
   dialog({
-    title: 'Listen',
-    text: sound.score ? `Tap a name to hear what it does in ${SCORES[sound.score].name}.` : `Tap a name to hear it on the ${INSTRUMENTS[sound.instrument].name.toLowerCase()}.`,
+    title: 'Game sounds',
+    text: sound.score ? `Tap a sound to hear it in ${SCORES[sound.score].name}.` : `Tap a sound to hear it on the ${INSTRUMENTS[sound.instrument].name.toLowerCase()}.`,
     center: true,
     buttons: CATALOG.map(([label, name, kind]) => ({ label, onTap: () => { sound.unlock(); sound.demo(name, kind); } })),
     actions: [{ label: 'Done', primary: true }],
@@ -445,11 +445,11 @@ function about() {
 function backup() {
   dialog({
     title: 'Backup',
-    text: 'Scores, games in progress and settings are kept only in this copy of the app. Save a backup file to keep them safe, or to move them to Safari, the Home Screen app or another phone.',
+    text: 'Your wins, games in progress and settings are saved only in this copy of the app. Save a backup to keep them safe, or to move them to another phone or to Safari.',
     center: true,
     buttons: [
-      { label: 'Save a backup file', onTap: saveBackup },
-      { label: 'Restore from a file', onTap: pickBackup },
+      { label: 'Save a backup', onTap: saveBackup },
+      { label: 'Restore a backup', onTap: pickBackup },
     ],
     actions: [{ label: 'Done', primary: true }],
   });
@@ -490,15 +490,15 @@ function pickBackup() {
     if (!f) return;
     let text = '';
     try { text = await f.text(); } catch { text = ''; }
-    const got = f.size > 5e6 ? { ok: false, why: 'This file is too large to be an Arcade backup.' } : readBackup(text);
-    if (!got.ok) { dialog({ title: 'Cannot restore', text: got.why, center: true }); return; }
+    const got = f.size > 5e6 ? { ok: false, why: 'This file is too big to be an Arcade backup.' } : readBackup(text);
+    if (!got.ok) { dialog({ title: 'Can’t restore', text: got.why, center: true }); return; }
     const d = describe(got.backup);
     dialog({
       title: 'Restore this backup?',
-      text: 'Everything saved in this copy of the app is replaced by what is in the file. This cannot be undone.',
+      text: 'This replaces everything saved here with what’s in the file. You can’t undo this.',
       rows: [
         ['Saved', d.saved],
-        ['Made by version', d.version],
+        ['App version', d.version],
         ['Games won', d.wins],
         ['Games in progress', d.games],
       ],
@@ -506,7 +506,7 @@ function pickBackup() {
         { label: 'Cancel' },
         { label: 'Restore', primary: true, onTap: () => {
           if (!restoreBackup(localStorage, got.backup)) {
-            dialog({ title: 'Cannot restore', text: 'This device has no room for the backup. Nothing was changed.', center: true });
+            dialog({ title: 'Can’t restore', text: 'There isn’t enough room on this phone for the backup. Nothing was changed.', center: true });
             return;
           }
           // Start afresh so every game and the sound settings read the restored saves.
@@ -530,7 +530,7 @@ function tiltTest() {
   };
   dialog({
     title: 'Tilt test',
-    text: 'Tip the phone and watch the numbers move.',
+    text: 'Tilt the phone and watch the numbers change.',
     center: true,
     rows: [
       ['Access', 'asking'],
@@ -637,7 +637,7 @@ async function openGame(def) {
   } catch (err) {
     console.error(err);
     if (token !== loadToken) return;
-    stage.replaceChildren(el('p', { class: 'stage-msg', text: 'This game did not load. Check your connection, then go back and open it again.' }));
+    stage.replaceChildren(el('p', { class: 'stage-msg', text: 'Couldn’t load this game. Check your connection, then go back and open it again.' }));
   }
 }
 

@@ -92,12 +92,12 @@ export function provable(B) {
 
 // What a hint says about the square it rings: the reasoning, in a sentence.
 export function hintWords(B, h) {
-  if (B.flag[h.cell]) return 'That flag is on a safe square.';
+  if (B.flag[h.cell]) return 'That flag is on a safe square. Remove it.';
   const n = h.from.length ? B.adj[h.from[0]] : 0, mines = n === 1 ? '1 mine' : `${n} mines`;
   const unmarked = h.mines.some(i => !B.flag[i]);
-  if (h.how === 'count' || !h.from.length) return 'Safe. The numbers already account for every mine left, so the squares they do not touch are clear.';
-  if (h.how === 'every') return 'Safe in every way the mines can fit these numbers.';
-  if (h.how === 'pair') return 'Safe. The mines one ringed number needs must lie in the squares the two share, and that is all the other has room for.';
+  if (h.how === 'count' || !h.from.length) return 'Safe. These numbers already account for every mine left, so the squares they don’t touch are clear.';
+  if (h.how === 'every') return 'Safe. However the mines fit these numbers, this square is clear.';
+  if (h.how === 'pair') return 'Safe. One ringed number’s mines must be in the squares both numbers touch. That’s every mine the other number needs, so its other squares are clear.';
   if (unmarked) return `Safe. The ${h.mines.length === 1 ? 'square' : 'squares'} ringed in red must be ${h.mines.length === 1 ? 'a mine' : 'mines'}, so the ${n} already has its ${mines}.`;
   return `Safe. The ringed ${n} already touches ${mines}.`;
 }
@@ -160,7 +160,7 @@ export default class Mines {
   }
 
   get rules() {
-    return 'Open every square that does not hide a mine. A number tells you how many mines touch that square. On a phone, tap to dig and press and hold to plant a flag, or switch the toolbar to Flag and tap. With a mouse, right-click plants a flag. Tap a number that already has all its flags to open the squares around it. Your first dig is always safe, and after it no board ever needs a guess: there is always a square you can work out, though working it out can take some thought. Hint rings one, along with the numbers that show it.';
+    return 'Goal: Open every square that doesn’t hide a mine.\nNumbers: A number shows how many mines touch that square.\nPlay: Tap to dig. Press and hold to flag, or switch the toolbar to Flag and tap. With a mouse, right-click to flag. Tap a number whose mines are all flagged to open the squares around it.\n\nYour first dig is always safe, and you never need to guess. There’s always a square you can work out, though some take thought. Hint rings one, along with the numbers that prove it.';
   }
 
   key(level = this.B.level) { return 'mines-' + level; }
@@ -219,7 +219,7 @@ export default class Mines {
     if (B.mine[i]) { sound.play('invalid'); this.lessonSay(L.mine || 'That square hides a mine. Try again.'); return; }
     if (!provable(B).safe.includes(i)) {
       sound.play('invalid');
-      this.lessonSay('That square is clear, but nothing showing proves it, so it would have been a guess. Try again: find one you can prove.');
+      this.lessonSay('That square is clear, but nothing showing proves it, so it was a guess. Find one you can prove.');
       return;
     }
     this.lesson.done = true;
@@ -310,7 +310,7 @@ export default class Mines {
     if (!B.placed) { this.shell.toast('Dig anywhere. The first dig is always safe.'); return; }
     const h = hintFor(B);
     this.setHint(h);
-    if (!h) { this.shell.toast('Nothing can be worked out for certain from here.'); return; }
+    if (!h) { this.shell.toast('Nothing can be proved safe from here.'); return; }
     sound.play('select');
     this.shell.toast(hintWords(B, h));
   }
@@ -455,7 +455,7 @@ export default class Mines {
     if (!B.won) {
       stats.lost(this.key());
       sound.play('boom');
-      this.shell.toast('That was a mine');
+      this.shell.toast('You hit a mine. Tap New to try again.');
       return;
     }
     sound.play('win', { delay: 0.15 });
@@ -463,10 +463,10 @@ export default class Mines {
     setTimeout(() => {
       if (this.dead || this.B !== B) return;
       this.shell.dialog({
-        title: 'Field cleared',
+        title: 'Field cleared!',
         rows: [
           ['Level', LEVELS[B.level].name],
-          ['Time', fmtTime(B.time) + (rec.newBestTime ? '  (best yet)' : '')],
+          ['Time', fmtTime(B.time) + (rec.newBestTime ? ' · New best!' : '')],
           ['Best time', fmtTime(rec.stats.bestTime)],
         ],
         actions: [{ label: 'Close' }, { label: 'Play again', primary: true, onTap: () => this.newGame() }],
@@ -498,7 +498,7 @@ export default class Mines {
     if (this.lesson) {
       return [
         { label: 'Leave the lesson', onTap: () => this.endLesson() },
-        { label: 'Start the lesson over', onTap: () => this.startLesson(this.lesson.guide, this.lesson.n) },
+        { label: 'Restart the lesson', onTap: () => this.startLesson(this.lesson.guide, this.lesson.n) },
         { label: 'Strategy', hint: guideHint('mines'), onTap: () => this.shell.guide('mines') },
         { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Mines', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
       ];

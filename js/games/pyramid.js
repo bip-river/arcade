@@ -175,7 +175,7 @@ const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 
 
 export default class Pyramid extends CardGame {
   get rules() {
-    return 'Clear the pyramid by removing pairs of cards that add up to 13. Aces count 1, jacks 11, queens 12; kings count 13 and go on their own. A pyramid card is free once both cards resting on it are gone. Tap two free cards to pair them. Tap the stock to turn the next card; the turned card and the top of the waste pile can both be used. You get two redeals. Deals are plain shuffles, so some cannot be cleared; only a deal that is certain to be hopeless from the start is passed over. Hint shows a move on a winning line when there is one.';
+    return 'Goal: Clear the pyramid by removing pairs of cards that add up to 13.\nValues: Aces are 1, jacks 11, queens 12. Kings are 13, so they go on their own.\nPlay: A card is free once both cards covering it are gone. Tap two free cards to pair them. Tap the stock to turn a card. You can use the turned card and the top card of the waste.\nRedeals: When the stock runs out, you can deal it again twice.\n\nDeals are random, so some can’t be cleared. Hint shows a winning move when there is one.';
   }
 
   deal(opts) { return dealPyramid(opts.seed || dealSeed({ deal: dealPyramid, hopeless, avoid: this.state ? this.state.seed : 0 })); }
@@ -266,9 +266,9 @@ export default class Pyramid extends CardGame {
     const P = this.state.piles, h = hintFor(this.state, this.plan), m = h.move;
     this.plan = h.line || null;
     const say = h.kind !== 'lost' ? ''
-      : this.lostFromStart(() => hintFor(dealPyramid(this.state.seed)).kind === 'lost') ? 'This deal cannot be cleared. Tap New for another.'
-      : 'The pyramid cannot be cleared from here. Undo to go back.';
-    const tell = say || (h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '');
+      : this.lostFromStart(() => hintFor(dealPyramid(this.state.seed)).kind === 'lost') ? 'This deal can’t be cleared. Tap New for another.'
+      : 'The pyramid can’t be cleared from here. Undo to try another way.';
+    const tell = say || (h.kind === 'any' ? 'No sure win found, but this move is open.' : '');
     if (!m) return tell ? { say: tell } : null;
     if (m.turn) return { aim: ['stock'], say: tell };
     return { lift: m.remove.map(p => [p, P[p].length - 1]), say: tell };
