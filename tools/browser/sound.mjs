@@ -62,8 +62,8 @@ const first = await page.evaluate(async () => { const m = await import('/js/core
 assert.deepEqual(first, { state: 'running', inst: 'piano', level: 'on' });
 const open = async () => { await page.locator('#btn-menu').tap(); await page.locator('.sheet-item', { hasText: 'Sound' }).tap(); await page.waitForTimeout(300); };
 await open();
-await page.screenshot({ path: SHOTS + '/v9-sound-sheet-instruments.png' });
-assert.equal(await page.locator('.sm-card').count(), 0, 'Scores are shown though the switch is off');
+await page.screenshot({ path: SHOTS + '/v10-sound-sheet-instruments.png' });
+assert.equal(await page.locator('.sm-card').count(), 11, 'the eleven Scores are not on the sheet');
 const read = () => page.evaluate(async () => {
   const m = await import('/js/core/sound.js'), now = document.querySelector('.sm-now');
   return { level: m.sound.level, inst: m.sound.instrument, state: m.sound.state, trouble: m.sound.trouble, saved: [localStorage.getItem('arcade:opt:sound'), localStorage.getItem('arcade:opt:instrument')],
@@ -85,7 +85,7 @@ await page.locator('.sm-vol button[aria-label="Quiet"]').tap();
 await page.waitForTimeout(150);
 st = await read();
 assert.deepEqual(st.on, ['Quiet', 'Flute']); assert.equal(st.level, 'quiet');
-await page.screenshot({ path: SHOTS + '/v9-sound-sheet-flute.png' });
+await page.screenshot({ path: SHOTS + '/v10-sound-sheet-flute.png' });
 await page.locator('.sm-done').tap();
 await page.waitForTimeout(150);
 assert.equal(await page.locator('.sm-sheet').count(), 0, 'Done closes the sheet');

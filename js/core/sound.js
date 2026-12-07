@@ -131,7 +131,7 @@ export const CATALOG = [
 const LEVELS = { off: 0, quiet: 0.4, on: 1 };
 export const LEVEL_NAMES = { on: 'On', quiet: 'Quiet', off: 'Off' };
 
-const MAX_VOICES = 16;   // notes allowed to ring at once
+const MAX_VOICES = 28;   // notes allowed to ring at once
 const LONGEST = 4.4;     // seconds: stored notes are cut off here, by which point they have died away
 const BUDGET = 7e6;      // samples of stored notes kept in memory (about 28 MB)
 // The safety limiter raises everything by a fixed amount; this takes it back off.
@@ -269,7 +269,7 @@ function strike(r, t, i, vel, dur, pan) {
   let ringing = r.voices.filter(v => v.t <= t && v.end > t);
   while (ringing.length >= MAX_VOICES) {
     const v = ringing.reduce((a, b) => (b.t < a.t ? b : a));
-    v.gate.gain.setTargetAtTime(0, t, 0.03);
+    v.gate.gain.setTargetAtTime(0, t, 0.12);       // over about a third of a second: heard as letting go, not as a cut
     v.end = t;
     ringing = ringing.filter(x => x !== v);
   }
@@ -332,10 +332,9 @@ function warm() {
   setTimeout(next, 40);
 }
 
-// The Scores are behind a switch under the version number ("Scores (early)") until Jack
-// has tried all twelve on his iPhone and says to switch them on for everyone.
-const early = () => !!store.get('opt:scores', false);
-function readScore() { const id = store.get('opt:score', ''); return early() && SCORES[id] ? id : ''; }
+// Scores are on for everyone since 0.10.0 (Jack, after trying them on his iPhone). A
+// player who has never chosen one hears the single instrument, as before.
+function readScore() { const id = store.get('opt:score', ''); return SCORES[id] ? id : ''; }
 // A Score's lead can be swapped for any single instrument that is worked out in code
 // (the bowls are not: they ring too long to carry a tune). The rest of the Score stays as
 // written. `len` is how long a note it plays when the Score does not hold the note itself.
@@ -438,11 +437,9 @@ export const sound = {
   background() { if (ctx) stale = true; },
 
   // ---- Scores ----
-  get early() { return early(); },
-  setEarly(v) { store.set('opt:scores', !!v); strike_up(); tell(); },
   get score() { return readScore(); },
   // '' goes back to a single instrument.
-  setScore(id) { store.set('opt:score', SCORES[id] ? id : ''); failed = ''; strike_up(); tell(); },
+  setScore(id) { store.set('opt:score', SCORES[id] ? id : ''); if (SCORES[id]) store.set('opt:scored', true); failed = ''; strike_up(); tell(); },
   // The chosen Score's lead: '' is its own, or one of LEADS.
   get lead() { const id = readScore(); return id ? readLead(id) : ''; },
   get leads() { const id = readScore(); return id ? Object.keys(LEADS).filter(v => v !== ownLead(id)) : []; },
@@ -462,10 +459,11 @@ export const sound = {
   // first touch.
   prepare() { const id = readScore(); if (id) { try { fetchFor(id); } catch (e) { note(e); } } },
   // Some time after launch, once: fetches every recording so all the Scores work offline.
-  // Only where a service worker is there to keep them, and never on a data-saving connection.
+  // Only for a player who has chosen a Score at some time (the rest never need them), only
+  // where a service worker is there to keep them, and never on a data-saving connection.
   async stockUp() {
     try {
-      if (!early() || !navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
+      if (!(store.get('opt:scored', false) || readScore()) || !navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
       if (navigator.connection && navigator.connection.saveData) return false;
       const { pack } = await recordingsList();
       if (store.get('audio:pack', 0) === pack) return true;
@@ -501,9 +499,9 @@ export const sound = {
       if (!ctx || readLevel() === 'off' || !ROLE[what]) return;
       try { band.preview.event(ROLE[what], o || {}); } catch (e) { note(e); }
     };
-    if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => say('home', { rank, delay: i * 0.3 }));
-    else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => say('chain', { n, delay: i * 0.3 }));
-    else if (kind === 'joins') [[4], [16], [64, 256], [1024]].forEach((values, i) => say('merge', { values, delay: i * 0.45 }));
+    if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => say('home', { rank, delay: i * (band ? 0.6 : 0.3) }));        // (with a Score on, far enough apart not to count as a run)
+    else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => say('chain', { n, delay: i * (band ? 0.6 : 0.3) }));
+    else if (kind === 'joins') [[4], [16], [64, 256], [1024]].forEach((values, i) => say('merge', { values, delay: i * (band ? 0.6 : 0.45) }));
     else say(name);
   },
 

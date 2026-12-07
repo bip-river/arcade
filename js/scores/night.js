@@ -1,5 +1,5 @@
 // Late night: Sunday and Veranda.
-import { roll, pad, still, THIRDS, at, fall, rec, wind, organ, UPRIGHT, CPIZZ } from './shared.js';
+import { roll, pad, still, THIRDS, at, fall, voices, rec, wind, organ, UPRIGHT, CPIZZ } from './shared.js';
 
 // ============================== Sunday ==============================
 // Gospel and soul, with no drums: the walking bass keeps the time, at the player's pace.
@@ -14,10 +14,12 @@ const GRAND = rec('grand', { release: 0.3, level: 1 });
 const KS = (walk, bed, high, a, b) => ({ root: walk[0] + 12, walk, bed, high, phrases: [a, b] });
 export const Sunday = {
   id: 'sunday', name: 'Sunday', collection: 'Late night', players: 'electric piano, saxophone', leadName: 'Electric piano', leadIcon: 'epiano', loud: 0.2044, gain: 0.84, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.5, wet: 0.22 }, most: 12,
+  crown: { part: 'bells', vel: 0.16 },
+  cast: { level: [0.8, 1.5], keys: [48, 53, 50], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['sax', 7, 1]] },
   parts: {
     lead: { voice: 'epiano', len: 2.4 }, bells: { voice: 'epiano', vel: 0.7, len: 2.4, pan: 0.25 }, orn: { voice: 'epiano', vel: 0.7, len: 1, pan: 0.2 },
     sax: { ...SAX, pan: -0.2 }, bed: { ...organ({ attack: 0.25, release: 1.2, level: 0.5 }), len: 7, pan: 0.15, most: 14 },
-    comp: { ...GRAND, vel: 0.8, len: 1.2, pan: 0.2 }, bass: { ...CPIZZ, vel: 0.8, len: 1.0, pan: -0.1 }, low: { ...UPRIGHT, vel: 0.55, len: 1.1, pan: -0.1 },
+    comp: { ...GRAND, vel: 0.8, len: 1.2, pan: 0.2 }, bass: { ...CPIZZ, vel: 0.8, len: 1.0, pan: -0.1, pulse: true }, low: { ...UPRIGHT, vel: 0.55, len: 1.1, pan: -0.1, pulse: true },
   },
   sections: [
     [KS([36, 40, 43, 45], [48, 55, 60, 64], [72, 76, 79], [67, 69, 72, 76], [76, 72, 69, 67]), KS([40, 44, 47, 50], [52, 56, 59, 62], [71, 76, 80], [68, 71, 74, 76], [76, 74, 71, 68]),
@@ -28,7 +30,7 @@ export const Sunday = {
       KS([43, 47, 50, 52], [55, 59, 62, 67], [74, 79, 83], [71, 74, 79, 76], [79, 74, 71, 67]), KS([45, 49, 52, 43], [57, 61, 64, 67], [73, 76, 81], [69, 73, 76, 79], [79, 76, 73, 69])],
   ],
   state: () => ({ under: still(), w: 0, ahead: null }),
-  pads(x) { if (x.sec || x.moves >= 4) pad(x, this.under, 'bed', x.sec === 2 ? x.C.bed : x.C.bed.slice(1, x.sec ? 4 : 3), 0.3); },
+  pads(x) { if (x.sec || x.stage >= 1 || x.moves >= 4) pad(x, this.under, 'bed', x.sec === 2 ? voices(x, x.C.bed) : x.C.bed.slice(1, x.sec ? 4 : 3), 0.3); },
   // One step of the walking bass. If the band's own beat was dropped because the player
   // moved first, the walk takes that step again, so it stays in step with the chords.
   step(x, when, vel, dur) {
@@ -52,7 +54,7 @@ export const Sunday = {
     if (kind !== 'stock') this.step(x, x.t, 0.3);
     at(x, 0.5, w => {
       this.step(x, w, 0.24);
-      if (x.sec === 2 || (x.sec === 1 && x.moves % 2 === 0)) roll(x, 'comp', w, [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12], 0.015, x.sec === 2 ? 0.26 : 0.2);
+      if (x.sec === 2 || (x.sec === 1 && (x.stage >= 3 || x.moves % 2 === 0))) roll(x, 'comp', w, [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12], 0.015, x.sec === 2 ? 0.26 : 0.2);
     });
     at(x, 1, w => { this.ahead = this.step(x, w, 0.2); });
   },
@@ -92,10 +94,12 @@ export const Sunday = {
 const KV = (bed, high, a, b) => ({ root: bed[0] + 12, bed, high, phrases: [a, b] });
 export const Veranda = {
   id: 'veranda', name: 'Veranda', collection: 'Late night', players: 'guitar, bass, flute', leadName: 'Classical guitar', leadIcon: 'guitar', loud: 0.1561, gain: 0.66, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.5, wet: 0.24 }, most: 12,
+  crown: { part: 'bells', vel: 0.16 },
+  cast: { level: [1.4, 1.47], keys: [50, 48, 50], chord: [['strum']], rolled: 0.016, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['flute', 28, 0.7]] },
   parts: {
-    lead: { voice: 'guitar', len: 3 }, bass: { voice: 'guitar', vel: 0.8, len: 2.5, pan: -0.15 }, arp: { voice: 'guitar', vel: 0.55, len: 1.6, pan: 0.25 },
-    strum: { voice: 'guitar', vel: 0.4, len: 1.6, pan: 0.15, most: 24 }, bells: { voice: 'guitar', vel: 0.7, len: 2.5, pan: 0.3 }, orn: { voice: 'guitar', vel: 0.7, len: 1, pan: 0.2 },
-    flute: { ...wind('flute', 3), pan: 0.1 }, low: { ...UPRIGHT, vel: 0.5, len: 1.1 }, bass2: { ...CPIZZ, vel: 0.7, len: 1 },
+    lead: { voice: 'guitar', len: 3 }, bass: { voice: 'guitar', vel: 0.8, len: 2.5, pan: -0.15, pulse: true }, arp: { voice: 'guitar', vel: 0.55, len: 1.6, pan: 0.25 },
+    strum: { voice: 'guitar', vel: 0.4, len: 1.6, pan: 0.15, most: 24, pulse: true }, bells: { voice: 'guitar', vel: 0.7, len: 2.5, pan: 0.3 }, orn: { voice: 'guitar', vel: 0.7, len: 1, pan: 0.2 },
+    flute: { ...wind('flute', 3), pan: 0.1 }, low: { ...UPRIGHT, vel: 0.5, len: 1.1, pulse: true }, bass2: { ...CPIZZ, vel: 0.7, len: 1, pulse: true },
   },
   sections: [
     [KV([50, 57, 62, 66, 69], [74, 78, 81], [69, 74, 78, 76], [78, 74, 69, 71]), KV([43, 50, 55, 59, 67], [74, 79, 83], [71, 74, 79, 78], [79, 74, 71, 69]),
@@ -112,7 +116,7 @@ export const Veranda = {
     const B = x.C.bed;
     if (x.sec === 0) {
       if (kind !== 'stock') x.add('bass', x.t, B[0] + 12, 0.28);
-      at(x, 0.25, w => x.add('arp', w, B[2], 0.24)); at(x, 0.5, w => x.add('arp', w, B[3], 0.24)); at(x, 0.75, w => x.add('arp', w, B[2], 0.2));
+      at(x, 0.25, w => x.add('arp', w, B[2], 0.24)); if (x.stage >= 1 || x.moves % 2 === 0) at(x, 0.5, w => x.add('arp', w, B[3], 0.24)); at(x, 0.75, w => x.add('arp', w, B[2], 0.2));
     } else if (x.sec === 1) {
       if (kind !== 'stock') x.add('bass', x.t, B[0] + 12, 0.28);
       roll(x, 'strum', x.t, B, 0.016, 0.26);

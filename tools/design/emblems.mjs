@@ -8,6 +8,5 @@ export const COLLECTIONS = [
   ['Roots', [['barndance', 'Barn Dance', 'banjo, fiddle, mandolin'], ['harbour', 'Harbour', 'harp, whistle, fiddle']]],
   ['Late night', [['sunday', 'Sunday', 'electric piano, saxophone'], ['veranda', 'Veranda', 'guitar, bass, flute']]],
   ['Arcade', [['cabinet', 'Cabinet', 'game-chip voices'], ['neon', 'Neon', 'synthesizers']]],
-  ['Far places', [['bronze', 'Bronze', 'bronze bars, gongs, flute']]],
 ];
 export const SCORES = COLLECTIONS.flatMap(c => c[1]);

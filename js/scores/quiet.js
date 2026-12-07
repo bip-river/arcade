@@ -1,5 +1,5 @@
 // Quiet rooms: Parlour.
-import { roll, pad, still, THIRDS, at, fall, HARP, CPIZZ, SECTION, SINGING } from './shared.js';
+import { roll, pad, still, THIRDS, at, fall, voices, fills, HARP, CPIZZ, SECTION, SINGING } from './shared.js';
 
 // ============================== Parlour ==============================
 // 1  soft piano over low strings, a harp on the stock and the cards going home
@@ -11,6 +11,8 @@ import { roll, pad, still, THIRDS, at, fall, HARP, CPIZZ, SECTION, SINGING } fro
 const SCALE_UP = [57, 59, 61, 62, 64, 66, 67, 69, 71, 73, 74, 76, 78, 79, 81, 83, 85, 86];   // D major, for a harp run
 export const Parlour = {
   id: 'parlour', name: 'Parlour', collection: 'Quiet rooms', players: 'piano, harp, strings', leadName: 'Soft piano', leadIcon: 'piano', loud: 0.2155, gain: 0.69, sectionAt: THIRDS, hall: { room: 0.86, damp: 0.5, wet: 0.3 }, most: 12,
+  crown: { part: 'bells', vel: 0.14 },
+  cast: { level: [1.08, 1.36], keys: [50, 55, 50], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['line', 12, 0.9], ['glass', 31, 0.6]] },
   parts: {
     lead: { voice: 'piano', len: 2.6 }, top: { voice: 'piano', vel: 0.5, len: 2.2, pan: 0.2 }, orn: { voice: 'piano', vel: 0.8, len: 1.6, pan: 0.25 },
     line: { ...SINGING, vel: 1.3, pan: -0.15 }, bed: { ...SECTION, len: 7, most: 14 },
@@ -38,7 +40,7 @@ export const Parlour = {
     ],
   ],
   state: () => ({ under: still() }),
-  pads(x) { pad(x, this.under, 'bed', x.C.bed.slice(0, x.sec === 2 ? 4 : x.sec === 1 || x.moves >= 4 ? 3 : 2), x.sec === 2 ? 0.3 : 0.24); },
+  pads(x) { pad(x, this.under, 'bed', voices(x, x.C.bed), x.sec === 2 ? 0.3 : 0.24); },
   intro(x) { pad(x, this.under, 'bed', [50, 57], 0.2); roll(x, 'lead', x.t, [62, 66, 69, 74], 0.11, 0.3, 3); },
   lead(x, note, held) {
     x.add('lead', x.t, note, 0.42);
@@ -50,8 +52,8 @@ export const Parlour = {
   answer(x, kind) {
     this.pads(x);
     const C = x.C;
-    if (x.sec === 0) { if (kind === 'place' && x.moves % 2 === 0) at(x, 0.5, w => x.add('bells', w, C.high[x.moves % 3] - 12, 0.15)); return; }
-    [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12].slice(0, x.sec + 1).forEach((m, j, all) => at(x, (j + 1) / (all.length + 1), w => x.add('bells', w, m, 0.15)));
+    if (x.sec === 0) { if (kind === 'place' && (x.stage >= 1 || x.moves % 2 === 0)) at(x, 0.5, w => x.add('bells', w, C.high[x.moves % 3] - 12, 0.15)); return; }
+    [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12].slice(0, fills(x)).forEach((m, j, all) => at(x, (j + 1) / (all.length + 1), w => x.add('bells', w, m, 0.15)));
   },
   home(x, tone) { x.add('bells', x.t, tone - 12, 0.3); x.add('bells', x.t + 0.09, tone, 0.24); if (x.sec === 2) x.add('glass', x.t, x.C.bed[2] + 12, 0.2); },
   flip(x, tone) { x.add('orn', x.t, tone, 0.2); x.add('orn', x.t + 0.07, x.C.high[1], 0.2); },

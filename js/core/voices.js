@@ -56,19 +56,6 @@ export const VOICES = {
     return ease(out, 0.35, 0.8, rate);
   },
 
-  // ---- bronze: bars, kettles and gongs ----
-  bar(f, vel, dur, rate) {
-    const k = Math.pow(400 / f, 0.3);
-    return ease(modes(f, vel, dur, rate, [[1, 1, 2.0 * k, 0.12], [2.71, 0.2, 0.8 * k], [5.2, 0.07, 0.3]], { beat: 0.9 }), 0.002, 0.1, rate);
-  },
-  kettle(f, vel, dur, rate) {
-    const k = Math.pow(500 / f, 0.3);
-    return ease(modes(f, vel, dur, rate, [[1, 1, 1.3 * k, 0.2], [1.5, 0.12, 0.4 * k], [2.0, 0.3, 0.8 * k], [3.0, 0.08, 0.3]], { beat: 1.2 }), 0.002, 0.08, rate);
-  },
-  gong(f, vel, dur, rate) {
-    return ease(modes(f, vel, dur, rate, [[1, 1, 4.5], [2.0, 0.55, 3.2], [2.98, 0.3, 2.2], [4.05, 0.14, 1.4], [5.4, 0.06, 0.8]], { beat: f < 90 ? 1.1 : 1.6, settle: 0.01, settleT: 0.2 }), 0.03, 0.5, rate);
-  },
-
   // ---- a music box, and a small steel bar struck with a hard mallet ----
   musicbox(f, vel, dur, rate, rnd) {
     const k = Math.pow(880 / f, 0.35);

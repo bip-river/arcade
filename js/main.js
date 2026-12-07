@@ -8,7 +8,7 @@ import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -227,8 +227,7 @@ function soundLabel() { return `Sound: ${LEVEL_NAMES[sound.level]}`; }
 // Sound settings: how loud, which Score or instrument, and a way to hear each sound.
 // A shelf of Scores to swipe through, then single instruments in a row (the layout Jack
 // chose, "Menu F"). The sheet stays open while choosing, and each choice plays its
-// opening, so they can be compared one after another. The Scores are shown only when
-// "Scores (early)" is switched on under the version number.
+// opening, so they can be compared one after another.
 function soundSheet() {
   const s = scrim(false);
   const box = el('div', { class: 'sheet sm-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sound' });
@@ -265,7 +264,7 @@ function soundSheet() {
     b.addEventListener('click', hear(() => sound.setScore(S.id)));
     shelf.append(b);
   }
-  if (sound.early) box.append(el('div', { class: 'sm-sub', text: 'Scores' }), shelf);
+  box.append(el('div', { class: 'sm-sub', text: 'Scores' }), shelf);
 
   // The chosen Score's lead instrument, and the ones it can be swapped for. The first is
   // the one the Score was written for.
@@ -295,7 +294,7 @@ function soundSheet() {
     for (const b of leadRow.children) b.setAttribute('aria-checked', String(b.dataset.lead === now));
   };
 
-  box.append(el('div', { class: 'sm-sub', text: sound.early ? 'One instrument' : 'Instrument' }));
+  box.append(el('div', { class: 'sm-sub', text: 'One instrument' }));
   const strip = el('div', { class: 'sm-strip', role: 'radiogroup', 'aria-label': 'One instrument' });
   for (const k of Object.keys(INSTRUMENTS)) {
     const b = art('sm-pick own-sound', svg(ICONS[k], 30));
@@ -365,8 +364,7 @@ function about() {
       ['Pixel ratio', window.devicePixelRatio || 1],
     ],
     fine: navigator.userAgent,
-    buttons: [{ label: 'Tilt test', onTap: tiltTest },
-      { label: `Scores (early): ${sound.early ? 'on' : 'off'}`, onTap: () => { sound.setEarly(!sound.early); toast(sound.early ? 'Scores are on. Open Sound to choose one.' : 'Scores are off.'); } }],
+    buttons: [{ label: 'Tilt test', onTap: tiltTest }],
     actions: [{ label: 'Close', primary: true }],
   });
 }

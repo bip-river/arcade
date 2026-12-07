@@ -314,7 +314,8 @@ export default class Game2048 {
     this.render(res.ghosts);
     this.refresh();
     // Tiles that join play their notes; a move that only slides plays one low note.
-    sound.progress(Math.min(1, Math.log2(Math.max(2, maxTile(S))) / 11));
+    // How far along: nothing until the 4 tile, a third at 32, two thirds at 256, all of it at 2048.
+    sound.progress(Math.max(0, Math.min(1, (Math.log2(Math.max(4, maxTile(S))) - 2) / 9)));
     if (made.length) sound.play('merge', { values: made }); else sound.play('slide');
     if (!S.won && maxTile(S) >= 2048) {
       S.won = true;

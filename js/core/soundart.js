@@ -44,7 +44,6 @@ export const EMBLEMS = {
   musicbox: `<rect x="8" y="25" width="30" height="14" rx="1.500"/><path d="M8 25l4-13h26v13"/><path d="M38 32h5v-5"/><circle cx="43" cy="25.500" r="1.300"/><path d="M22 20.500v-5.500l5-1.200v5" ${thin}/><ellipse cx="20.400" cy="20.500" rx="1.700" ry="1.300" ${thin}/><ellipse cx="25.400" cy="19" rx="1.700" ry="1.300" ${thin}/>`,
   barndance: `<path d="M9 41V22l6-9 9-5 9 5 6 9v19z"/><path d="M18 41V28h12v13"/><path d="M18 28l12 13M30 28 18 41" ${thin}/><path d="M21.500 19.500h5"/>`,
   overture: `<path d="M8 41V16c0-6 7-10 16-10s16 4 16 10v25"/><path d="M8 16c4 6 5 14 5 25M40 16c-4 6-5 14-5 25"/><path d="M12 11.500c4 5 20 5 24 0" ${thin}/><path d="M5 41h38"/>`,
-  bronze: `<path d="M10 42V9h28v33"/><path d="M7 42h8M33 42h8"/><path d="M19 9v6.500M29 9v6.500" ${thin}/><circle cx="24" cy="26.500" r="11"/><circle cx="24" cy="26.500" r="3.500"/>`,
   cathedral: `<path d="M12 42V22C12 13 18 8 24 5c6 3 12 8 12 17v20z"/><path d="M24 21v21"/><path d="M12 25c6-1 10-3.500 12-7.500 2 4 6 6.500 12 7.500" ${thin}/><circle cx="24" cy="12.500" r="2.500" ${thin}/>`,
   harbour: `<path d="M23 7v25"/><path d="M23 9c7 5 11 12 12 21H23"/><path d="M20 13c-4 5-7 10-8 17h8z"/><path d="M9 34h30c-1.500 4-5 6-9 6H17c-4 0-6.500-2-8-6z"/><path d="M5 44.500c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0 3-1 5-1" ${thin}/>`,
   sunday: `<path d="M10 33a14 14 0 0 1 28 0"/><path d="M4 33h40"/><path d="M24 13V7.500M12.500 19 9 15.500M35.500 19l3.500-3.500M7 27l-4-1.500M41 27l4-1.500"/><path d="M12 38h24M17 42.500h14" ${thin}/>`,

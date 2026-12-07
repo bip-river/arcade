@@ -14,14 +14,14 @@ console.log('  ok  service worker active; cache', cached.keys.join(','), 'holds'
 assert.equal(cached.n, 52);
 
 // A Score with recordings, chosen while online: its recordings are fetched once and stored apart from the app's files.
-await page.evaluate(() => { localStorage.setItem('arcade:opt:scores', 'true'); localStorage.setItem('arcade:opt:score', '"overture"'); });
+await page.evaluate(() => { localStorage.setItem('arcade:opt:score', '"overture"'); });
 await page.reload();
 await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 const overture = async () => page.evaluate(async () => { const rec = await import('/js/core/recordings.js'), { SCORES } = await import('/js/scores/index.js'), { sound } = await import('/js/core/sound.js'); return { score: sound.score, ready: rec.ready(rec.banksOf(SCORES.overture)), failed: sound.failed, trouble: sound.trouble }; });
 for (let i = 0; i < 100 && !(await overture()).ready; i++) await page.waitForTimeout(100);
 assert.deepEqual(await overture(), { score: 'overture', ready: true, failed: '', trouble: '' });
-const stored = await page.evaluate(async () => { const c = await caches.open('arcade.audio.1'); return (await c.keys()).length; });
-assert.equal(stored, 57, 'Overture\'s 57 recorded notes were not all stored');
+const stored = await page.evaluate(async () => { const c = await caches.open('arcade.audio.2'); return (await c.keys()).length; });
+assert.equal(stored, 62, 'Overture\'s 62 recorded notes were not all stored');
 console.log('  ok  Overture chosen online: its', stored, 'recorded notes are fetched at launch and stored in their own cache');
 
 // Take the server away entirely, then reload and open games that were never visited.

@@ -9,6 +9,5 @@ import { MusicBox, Cathedral } from './chamber.js';
 import { BarnDance, Harbour } from './roots.js';
 import { Sunday, Veranda } from './night.js';
 import { Cabinet, Neon } from './arcade.js';
-import { Bronze } from './far.js';
 
-export const SCORES = Object.fromEntries([Parlour, Overture, Nocturne, MusicBox, Cathedral, BarnDance, Harbour, Sunday, Veranda, Cabinet, Neon, Bronze].map(S => [S.id, S]));
+export const SCORES = Object.fromEntries([Parlour, Overture, Nocturne, MusicBox, Cathedral, BarnDance, Harbour, Sunday, Veranda, Cabinet, Neon].map(S => [S.id, S]));

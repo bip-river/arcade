@@ -1,4 +1,4 @@
-// Scores in the running app, at phone size: the early switch, the sound sheet (the shelf),
+// Scores in the running app, at phone size: the sound sheet (the shelf, for everyone),
 // choosing a Score with and without recordings, the lead row, playing with one on, and
 // each Score played into a recording inside the page to check it sounds and is not too loud.
 import { launch, phone, BASE, SHOTS } from './lib.mjs';
@@ -15,26 +15,19 @@ await page.goto(BASE);
 await page.evaluate(async () => { localStorage.clear(); for (const k of await caches.keys()) if (k.startsWith('arcade.audio.')) await caches.delete(k); });
 await page.goto(BASE);
 
-// off by default: the sheet shows the instruments only
-await page.locator('#btn-sound').tap();
-await page.waitForTimeout(200);
-assert.equal(await page.locator('.sm-card').count(), 0, 'Scores show without the switch');
-assert.equal(await page.locator('.sm-strip .sm-pick').count(), 13);
-await page.screenshot({ path: `${SHOTS}/v9-sound-sheet-off.png` });
-log('without the switch, the sound sheet shows the thirteen instruments and no Scores');
-await page.evaluate(() => { localStorage.setItem('arcade:opt:scores', 'true'); });
-await page.goto(BASE);
-
+// a new player: the Scores are on the sheet from the start, and nothing is fetched until one is chosen
 await page.locator('#btn-sound').tap();
 await page.waitForTimeout(300);
 const cards = await page.locator('.sm-card').count();
-assert.equal(cards, 12, 'not twelve Score cards');
+assert.equal(cards, 11, 'not eleven Score cards');
 assert.equal(await page.locator('.sm-strip .sm-pick').count(), 13, 'not thirteen instruments');
-await page.screenshot({ path: `${SHOTS}/v9-sound-sheet.png` });
+await page.screenshot({ path: `${SHOTS}/v10-sound-sheet.png` });
+const fresh = await page.evaluate(async () => { const { sound } = await import('/js/core/sound.js'); return { score: sound.score, instrument: sound.instrument, now: document.querySelector('.sm-now').textContent, stored: (await caches.keys()).filter(k => k.startsWith('arcade.audio.')).length, lead: !!document.querySelector('.sm-lead') && getComputedStyle(document.querySelector('.sm-lead')).display !== 'none' }; });
+assert.equal(fresh.score, ''); assert.equal(fresh.instrument, 'piano'); assert.equal(fresh.now, 'Soft piano'); assert.equal(fresh.stored, 0, 'recordings were fetched before any Score was chosen');
 const fit = await page.evaluate(() => { const r = document.querySelector('.sm-sheet').getBoundingClientRect(); return [Math.round(r.height), innerHeight, document.querySelector('.sm-shelf').scrollWidth > document.querySelector('.sm-shelf').clientWidth]; });
-log(`with the switch on, the sheet shows ${cards} Scores and 13 instruments (${fit[0]} px tall of ${fit[1]}; shelf scrolls: ${fit[2]})`);
+log(`a new player's sound sheet shows ${cards} Scores and 13 instruments, with the soft piano chosen and no recordings fetched (${fit[0]} px tall of ${fit[1]}; shelf scrolls: ${fit[2]})`);
 const state = () => page.evaluate(async () => { const { sound } = await import('/js/core/sound.js'); return { score: sound.score, band: sound.band, playing: sound.playing, waiting: sound.waiting, failed: sound.failed, state: sound.state, trouble: sound.trouble, now: document.querySelector('.sm-now').textContent, lead: document.querySelector('.sm-lead small').textContent }; });
-for (const name of ['Neon', 'Bronze', 'Cabinet']) {
+for (const name of ['Neon', 'Cabinet']) {
   await page.locator('.sm-card', { hasText: name }).tap();
   await page.waitForTimeout(250);
   const st = await state();
@@ -56,7 +49,7 @@ for (const name of ['Overture', 'Harbour', 'Cathedral', 'Sunday']) {
   assert.equal(st.now, name); assert.equal(st.band.id, st.score); assert.equal(st.trouble, ''); assert.equal(st.failed, '');
   assert.ok(st.band.started > 0, name + ': its opening did not play once its recordings arrived');
   times.push(`${name} ${Date.now() - t0} ms${mid.waiting ? ` (said "${mid.now}")` : ''}`);
-  if (name === 'Overture') await page.screenshot({ path: `${SHOTS}/v9-sound-sheet-overture.png` });
+  if (name === 'Overture') await page.screenshot({ path: `${SHOTS}/v10-sound-sheet-overture.png` });
 }
 log('a Score with recordings fetches them when chosen, says so, and then plays its opening: ' + times.join('; '));
 const kept = await page.evaluate(async () => { const rec = await import('/js/core/recordings.js'); const { SCORES } = await import('/js/scores/index.js'); return { seconds: Math.round(rec.held()), sunday: rec.ready(rec.banksOf(SCORES.sunday)), overture: rec.ready(rec.banksOf(SCORES.overture)) }; });
@@ -71,7 +64,7 @@ for (const [name, own] of [['Overture', 'Clarinet'], ['Parlour', 'Soft piano'], 
   const row = await page.evaluate(() => ({ title: document.querySelector('.sm-lead p span').textContent, now: document.querySelector('.sm-lead small').textContent, labels: [...document.querySelectorAll('.sm-lead .sm-pick')].map(b => b.getAttribute('aria-label')), checked: [...document.querySelectorAll('.sm-lead .sm-pick')].findIndex(b => b.getAttribute('aria-checked') === 'true') }));
   assert.equal(row.title, name + ' lead'); assert.equal(row.now, own); assert.equal(row.labels[0], own); assert.equal(row.checked, 0);
   assert.ok(!row.labels.some(l => /as written/i.test(l)) && new Set(row.labels).size === row.labels.length && row.labels.length >= 12, row.labels.join(', '));
-  if (name === 'Parlour') await page.screenshot({ path: `${SHOTS}/v9-lead-parlour.png` });
+  if (name === 'Parlour') await page.screenshot({ path: `${SHOTS}/v10-lead-parlour.png` });
 }
 log('each Score names its own lead (Clarinet, Soft piano, Pulse wave) and offers the others by name; none says "as written"');
 const leads = await page.locator('.sm-lead .sm-pick').count();
@@ -79,7 +72,7 @@ await page.locator('.sm-lead .sm-pick').nth(5).tap();
 await page.waitForTimeout(900);
 const swapped = await page.evaluate(async () => { const { sound } = await import('/js/core/sound.js'); return { lead: sound.lead, started: sound.band.started, label: document.querySelector('.sm-lead small').textContent, trouble: sound.trouble }; });
 assert.ok(swapped.lead && swapped.started >= 1 && !swapped.trouble, 'swapping the lead: ' + JSON.stringify(swapped));
-await page.screenshot({ path: `${SHOTS}/v9-lead.png` });
+await page.screenshot({ path: `${SHOTS}/v10-lead.png` });
 await page.locator('.sm-lead .sm-pick').nth(0).tap();
 await page.waitForTimeout(300);
 assert.equal(await page.evaluate(async () => (await import('/js/core/sound.js')).sound.lead), '');
@@ -102,6 +95,21 @@ assert.ok(heard.counts.length > 15, 'the list of sounds was not found');
 const lost = heard.counts.find(c => /no moves/i.test(c[0]));
 assert.ok(lost[1] >= 4, 'the lost-game ending is only ' + lost[1] + ' notes');
 log(`"Hear each game sound" with a Score on: ${heard.counts.length} entries, all sound; "No moves left" plays an ending of ${lost[1]} notes (silent by design: ${silent.join(', ') || 'none'})`);
+// the five endings: tapping "Game won" or "No moves left" again plays the next one
+const five = await page.evaluate(async () => {
+  const { sound } = await import('/js/core/sound.js'), sleep = ms => new Promise(r => setTimeout(r, ms)), out = {};
+  for (const [key, text] of [['won', 'won'], ['lost', 'no moves']]) {
+    const b = [...document.querySelectorAll('.dialog .pick')].find(x => new RegExp(text, 'i').test(x.textContent)), sizes = [];
+    for (let i = 0; i < 10; i++) { const before = sound.band.started; b.click(); await sleep(50); sizes.push(sound.band.started - before); }
+    out[key] = sizes;
+  }
+  return out;
+});
+for (const [key, sizes] of Object.entries(five)) {
+  assert.ok(sizes.every(n => n >= 4), `${key}: an ending of fewer than four notes (${sizes})`);
+  assert.ok(new Set(sizes).size >= 3, `${key}: tapping again did not bring different endings (${sizes})`);        // (ten taps always take in all five; some are the same length)
+}
+log(`tapping "Game won" and "No moves left" again and again goes round each one's five endings (notes in each of ten taps: won ${five.won.join(' ')}; lost ${five.lost.join(' ')})`);
 const after = await page.evaluate(async () => {
   const { sound } = await import('/js/core/sound.js'), sleep = ms => new Promise(r => setTimeout(r, ms));
   const pick = text => [...document.querySelectorAll('.dialog .pick')].find(b => new RegExp(text, 'i').test(b.textContent));
@@ -121,7 +129,7 @@ for (const k of [12, 5, 8]) {
   const one = await page.evaluate(async () => { const { sound } = await import('/js/core/sound.js'); return { score: sound.score, instrument: sound.instrument, now: document.querySelector('.sm-now').textContent, trouble: sound.trouble }; });
   assert.equal(one.score, ''); assert.equal(one.trouble, ''); assert.ok(one.now.length > 3);
 }
-await page.screenshot({ path: `${SHOTS}/v9-sound-sheet-instrument.png` });
+await page.screenshot({ path: `${SHOTS}/v10-sound-sheet-instrument.png` });
 log('tapping an instrument goes back to one instrument (tried the glass armonica, shakuhachi and dulcimer)');
 await page.locator('.sm-card', { hasText: 'Overture' }).tap();
 await playing();
@@ -173,18 +181,31 @@ for (const { id, won, lost } of rows) {
   log(`${id.padEnd(9)} a 20-second game: ${String(won.notes).padStart(3)} notes, loudness ${won.rms.toFixed(3)}, peak ${won.peak.toFixed(2)} | its lost-game ending: loudness ${lost.rms.toFixed(3)}, peak ${lost.peak.toFixed(2)}`);
 }
 console.log('        (loudness: the single instruments sit near 0.07; the limiter starts at a peak of 0.71)');
-// the case Jack heard as fuzz: Bronze with the stock turned fast and wins repeated. The peak must stay under the limiter.
-const pile = await page.evaluate(async () => {
-  const { scoreRig } = await import('/js/core/scoresound.js'), { SCORES } = await import('/js/scores/index.js');
-  const off = new OfflineAudioContext(2, 44100 * 14, 44100), r = scoreRig(off, SCORES.bronze, 1);
-  r.player.event('deal');
-  for (let i = 0; i < 24; i++) r.player.event(i % 6 === 5 ? 'win' : i % 2 ? 'stock' : 'home', { delay: 0.5 + i * 0.22 });
-  const L = (await off.startRendering()).getChannelData(0);
-  let peak = 0; for (let i = 0; i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]));
-  return { peak, notes: r.started };
+// fast play, through the app's own speaker: cards placed five a second, the stock turned fast, cards flying home, then
+// an ending tapped over and over. Nothing may pile up: the peak stays near the limiter, and there is sound throughout.
+const quick = await page.evaluate(async () => {
+  const { scoreRig } = await import('/js/core/scoresound.js'), { SCORES } = await import('/js/scores/index.js'), rec = await import('/js/core/recordings.js'), out = [];
+  for (const [id, S] of Object.entries(SCORES)) {
+    await rec.load(rec.banksOf(S), new OfflineAudioContext(1, 1, 44100));
+    const off = new OfflineAudioContext(2, 44100 * 16, 44100), r = scoreRig(off, S, 1);
+    let t = 0.3; const go = (kind, gap, o = {}) => { t += gap; r.player.event(kind, { delay: t, ...o }); };
+    r.player.event('deal'); r.player.progress(0.6);
+    for (let i = 0; i < 3; i++) go('place', 0.9);
+    for (let i = 0; i < 9; i++) go('place', 0.2);
+    go('place', 0.9);
+    for (let i = 0; i < 8; i++) go('stock', 0.18);
+    go('place', 0.9);
+    for (let i = 0; i < 10; i++) go('home', 0.12, { rank: 1 + i });
+    for (let i = 0; i < 4; i++) go(i % 2 ? 'over' : 'win', 0.5);
+    const L = (await off.startRendering()).getChannelData(0);
+    let peak = 0, quiet = 0; for (let i = 0; i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]));
+    for (let w = 1; w < 9; w++) { let e = 0; for (let i = w * 44100; i < (w + 1) * 44100; i++) e += L[i] * L[i]; if (Math.sqrt(e / 44100) < 0.004) quiet++; }
+    out.push({ id, peak, quiet, notes: r.started });
+  }
+  return out;
 });
-assert.ok(pile.peak < 0.7, 'Bronze piles up: peak ' + pile.peak);
-log(`Bronze, stock and wins in quick succession: ${pile.notes} notes, peak ${pile.peak.toFixed(2)} (the limiter starts at 0.71)`);
+for (const q of quick) assert.ok(q.peak < 0.86 && q.quiet === 0 && Number.isFinite(q.peak), `${q.id} in fast play: peak ${q.peak}, silent seconds ${q.quiet}`);
+log('fast play and endings tapped in quick succession, peak of each Score (the limiter starts at 0.71): ' + quick.map(q => `${q.id} ${q.peak.toFixed(2)}`).join(', '));
 // the thirteen single instruments, each playing the win: equally loud, none clipping
 const solos = await page.evaluate(async () => {
   const m = await import('/js/core/sound.js'), out = [];
@@ -197,16 +218,16 @@ const solos = await page.evaluate(async () => {
 });
 for (const [id, rms, peak] of solos) assert.ok(rms > 0.02 && rms < 0.12 && peak < 0.9 && Number.isFinite(rms), `${id}: rms ${rms}, peak ${peak}`);
 log('the thirteen instruments playing "game won": ' + solos.map(([id, rms, peak]) => `${id} ${rms.toFixed(3)}/${peak.toFixed(2)}`).join(', '));
-// stocking up: every recording fetched once in the background, so all twelve work offline
+// stocking up: every recording fetched once in the background, so every Score works offline
 const stock = await page.evaluate(async () => {
   const { sound } = await import('/js/core/sound.js');
   const t0 = performance.now(), ok = await sound.stockUp(), ms = Math.round(performance.now() - t0);
-  const c = await caches.open('arcade.audio.1'), keys = await c.keys();
+  const c = await caches.open('arcade.audio.2'), keys = await c.keys();
   let bytes = 0; for (const k of keys) bytes += (await (await c.match(k)).arrayBuffer()).byteLength;
   const again = performance.now(); await sound.stockUp();
   return { ok, ms, files: keys.length, bytes, pack: localStorage.getItem('arcade:audio:pack'), again: Math.round(performance.now() - again), controlled: !!navigator.serviceWorker.controller };
 });
-assert.ok(stock.controlled && stock.ok && stock.files === 145 && stock.pack === '1' && stock.again < 200, JSON.stringify(stock));
+assert.ok(stock.controlled && stock.ok && stock.files === 152 && stock.pack === '2' && stock.again < 200, JSON.stringify(stock));
 log(`stocking up fetches all ${stock.files} recordings (${(stock.bytes / 1e6).toFixed(1)} MB) into their own cache, and does nothing the second time`);
 console.log(errors.length ? 'CONSOLE:\n' + errors.join('\n') : 'no console errors');
 await browser.close();

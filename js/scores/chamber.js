@@ -1,5 +1,5 @@
 // Chamber: Music Box and Cathedral.
-import { roll, below, pad, still, THIRDS, at, rec, wind, organ, HARP, SECTION, K } from './shared.js';
+import { roll, below, pad, still, THIRDS, at, voices, rec, wind, organ, HARP, SECTION, K } from './shared.js';
 
 // ============================== Music Box ==============================
 // 1  the box alone: the tune high up, the comb answering with two notes underneath
@@ -11,6 +11,8 @@ import { roll, below, pad, still, THIRDS, at, rec, wind, organ, HARP, SECTION, K
 const MB = (root, bed, comb, high, a, b) => ({ root, bed, comb, high, phrases: [a, b] });
 export const MusicBox = {
   id: 'musicbox', name: 'Music Box', collection: 'Chamber', players: 'music box, strings, flute', leadName: 'Music box', loud: 0.2637, gain: 0.35, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.28 }, most: 12,
+  crown: { part: 'bells', vel: 0.16, top: 98 },
+  cast: { level: [1.1, 1.38], keys: [57, 57, 57], chord: [['bed']], bass: [['bass', -12]], sing: [['lead', 12]], ring: [['bells', 12]], hold: [['line', 19, 0.8]], top: 98 },
   parts: {
     lead: { voice: 'musicbox', len: 2.6, most: 16 }, comb: { voice: 'musicbox', vel: 0.55, len: 1.8, pan: -0.25 }, orn: { voice: 'musicbox', vel: 0.7, len: 1, pan: 0.2 },
     bass: { ...HARP, vel: 1.6, len: 3.5, pan: -0.2 }, bells: { voice: 'glock', vel: 0.6, len: 2.4, pan: 0.25 },
@@ -25,7 +27,7 @@ export const MusicBox = {
       MB(52, [52, 57, 61, 64], [64, 69, 73], [85, 88, 93], [88, 93, 88, 85], [81, 85, 88, 93]), MB(52, [56, 59, 62, 64], [68, 71, 74], [83, 88, 92], [86, 88, 92, 88], [92, 88, 86, 83])],
   ],
   state: () => ({ under: still() }),
-  pads(x) { if (x.sec >= 1) pad(x, this.under, 'bed', x.C.bed.slice(0, x.sec === 2 ? 4 : 3), 0.22); },
+  pads(x) { if (x.sec >= 1) pad(x, this.under, 'bed', voices(x, x.C.bed), 0.22); },
   intro(x) { roll(x, 'lead', x.t, [69, 73, 76, 81, 85], 0.09, 0.3); },
   lead(x, note, held) {
     x.add('lead', x.t, note, 0.42);
@@ -38,7 +40,8 @@ export const MusicBox = {
     if (kind === 'stock' || x.moves < 3) return;
     const C = x.C.comb, j = x.moves % 3;
     x.add('comb', x.t + 0.2, C[j], 0.26);
-    if (x.homes >= 1) x.add('comb', x.t + 0.4, C[(j + 1) % 3], 0.22);
+    if (x.homes >= 1 || x.stage >= 1) x.add('comb', x.t + 0.4, C[(j + 1) % 3], 0.22);
+    if (x.stage >= 4) x.add('comb', x.t + 0.6, C[(j + 2) % 3], 0.18);
   },
   home(x, tone) { x.add('bells', x.t, tone, 0.36); x.add('lead', x.t + 0.03, tone - 12, 0.3); },
   flip(x) { const h = x.C.high; roll(x, 'orn', x.t, [h[2], h[1], h[0]], 0.05, 0.22); },
@@ -75,6 +78,8 @@ const PEDAL = rec('pedal', { attack: 0.06, release: 0.6, level: 0.7 });
 const CHIMES = rec('chimes', { release: 1.5, level: 0.5, soften: 3000 });                         // tubular bells
 export const Cathedral = {
   id: 'cathedral', name: 'Cathedral', collection: 'Chamber', players: 'organ, bells', leadName: 'Organ', loud: 0.0475, gain: 0.95, sectionAt: THIRDS, hall: { room: 0.95, damp: 0.35, wet: 0.5 }, most: 10,
+  crown: { part: 'second', vel: 0.12, top: 88 },
+  cast: { level: [1, 1.65], keys: [48, 48, 48], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells', -12]], hold: [['second', 28, 0.5]] },
   parts: {
     lead: { ...organ({ level: 0.9 }), pan: 0.1, linger: 0.25 }, second: { ...organ({ level: 0.8 }), pan: -0.2, linger: 0.25 },
     bed: { ...organ({ attack: 0.25, release: 1.2, level: 0.35 }), len: 7, most: 14 },
@@ -90,7 +95,7 @@ export const Cathedral = {
       K(53, [48, 53, 57, 65], [65, 69, 72], [72, 77, 81, 79], [81, 77, 72, 76]), K(55, [47, 55, 59, 62], [62, 67, 71], [74, 79, 83, 79], [83, 79, 74, 77])],
   ],
   state: () => ({ under: still() }),
-  pads(x) { pad(x, this.under, 'bed', x.C.bed.slice(0, x.sec === 2 ? 4 : x.sec || x.moves >= 3 ? 3 : 2), 0.3); },
+  pads(x) { pad(x, this.under, 'bed', voices(x, x.C.bed), 0.3); },
   intro(x) { pad(x, this.under, 'bed', [48, 55], 0.3); x.add('bass', x.t, 48, 0.3); x.add('bells', x.t + 0.4, 72, 0.24); },
   lead(x, note, held) {
     const d = held + 0.25;                                       // each note lingers a quarter of a second into the next
@@ -100,7 +105,7 @@ export const Cathedral = {
   },
   change(x) { this.pads(x); },
   stock(x) { x.add('low', x.t, x.C.root - 12, 0.34); },
-  answer(x, kind) { this.pads(x); if (x.sec === 2 && kind === 'place' && x.moves % 3 === 0) at(x, 0.5, w => x.add('bells', w, x.C.high[x.moves % 3], 0.16)); },
+  answer(x, kind) { this.pads(x); if (x.stage >= 3 && kind === 'place' && x.moves % (x.stage === 5 ? 2 : 3) === 0) at(x, 0.5, w => x.add('bells', w, x.C.high[x.moves % 3], 0.16)); },
   home(x, tone) { x.add('bells', x.t, tone, 0.34); if (x.sec >= 1) x.add('bells', x.t + 0.12, below(tone, x.C.bed.map(m => m + 12)), 0.2); },
   flip(x, tone) { x.add('orn', x.t, tone + 12, 0.22); x.add('orn', x.t + 0.09, x.C.high[1] + 12, 0.22); },
   invalid(x) { x.add('bass', x.t, x.C.root - 12, 0.34, 0.25); },

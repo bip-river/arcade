@@ -1,4 +1,4 @@
-// Makes the recordings the app ships (audio/): works out which recorded notes the twelve
+// Makes the recordings the app ships (audio/): works out which recorded notes the
 // Scores can ever ask for and how much of each, then cuts each one to that length, makes
 // it mono, and compresses it (AAC in .m4a).
 //
@@ -21,7 +21,7 @@ import { usage, bank, SAMPLES } from '../audition/sampler.mjs';
 import { SCORES } from '../../js/scores/index.js';
 import { RECORDED } from '../../js/core/recordings.js';
 
-export const PACK = 1;
+export const PACK = 2;
 const out = process.argv[2] || fileURLToPath(new URL('../../audio', import.meta.url)), rate = process.argv[3] || '72';
 
 // Long made-up games: every section, every chord, every kind of move, both endings.
@@ -41,8 +41,10 @@ function game(n, ending) {
 let notes = 0;
 for (const S of Object.values(SCORES)) {
   if (!Object.values(S.parts).some(P => RECORDED.has(P.voice))) continue;
-  for (const [n, ending] of [[420, 'win'], [420, 'over'], [160, 'over'], [60, 'over'], [260, 'win']])
-    for (const note of perform(S, game(n, ending))) if (RECORDED.has(note.voice)) { sound({ ...note, end: undefined }); notes++; }      // working the note out marks the recording it came from
+  const games = [[420, 'win'], [420, 'over'], [260, 'win']].map(([n, ending]) => game(n, ending));
+  // every ending, in every section it can be heard in
+  for (let which = 0; which < 5; which++) for (const p of [0.1, 0.5, 0.95]) for (const kind of ['win', 'over']) games.push([[0.4, 'deal', 0, p], [2, 'place', 0, p], [3, 'place', 0, p], [4, 'stock', 0, p], [5, 'place', 0, p], [7, kind, 0, p, which]]);
+  for (const ev of games) for (const note of perform(S, ev)) if (RECORDED.has(note.voice)) { sound({ ...note, end: undefined }); notes++; }      // working the note out marks the recording it came from
 }
 
 rmSync(out, { recursive: true, force: true });

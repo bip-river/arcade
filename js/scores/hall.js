@@ -1,5 +1,5 @@
 // Concert hall: Overture and Nocturne. Every instrument here is a recording.
-import { roll, below, pad, still, THIRDS, at, rec, wind, HARP, UPRIGHT, CPIZZ, SECTION, SINGING, HORN, VIOLIN, K } from './shared.js';
+import { roll, below, pad, still, THIRDS, at, voices, fills, rec, wind, HARP, UPRIGHT, CPIZZ, SECTION, SINGING, HORN, VIOLIN, K } from './shared.js';
 
 // ============================== Overture ==============================
 // An orchestra that the player conducts by playing. Every placed card is the next note of
@@ -19,11 +19,13 @@ import { roll, below, pad, still, THIRDS, at, rec, wind, HARP, UPRIGHT, CPIZZ, S
 const BOWED = { attack: 0.09, release: 0.4, level: 1, soften: 2400 };
 export const Overture = {
   id: 'overture', name: 'Overture', collection: 'Concert hall', players: 'orchestra', leadName: 'Clarinet', loud: 0.0925, gain: 0.63, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.34 }, most: 12,
+  crown: { part: 'glock', vel: 0.2 },
+  cast: { level: [1.2, 1.1], keys: [50, 50, 50], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['horn', 7, 1], ['violins', 16, 1], ['celli', 4, 0.9]] },
   parts: {
     lead: { ...wind('clarinet', 1.8), pan: -0.1 }, flute: { ...wind('flute', 1.6), pan: 0.15 },
     violins: { ...rec('violins', BOWED), pan: -0.2 }, celli: { ...rec('low strings', BOWED), pan: 0.1 },
     bed: { ...SECTION, len: 7, most: 16 }, horn: { ...HORN, len: 7, pan: 0.2 },
-    bass: { ...CPIZZ, len: 1.6, pan: 0.15 }, low: { ...UPRIGHT, vel: 0.5, len: 1.6 },
+    bass: { ...CPIZZ, len: 1.6, pan: 0.15, pulse: true }, low: { ...UPRIGHT, vel: 0.5, len: 1.6 },
     pizz: { ...rec('violinpizz', { release: 0.1, level: 1 }), len: 0.8, pan: -0.25 },
     bells: { ...HARP, vel: 0.75, len: 3, pan: 0.25, most: 32 }, glock: { ...rec('glock', { release: 0.3, level: 0.3, soften: 3500 }), len: 2.5, pan: 0.3 },
     timp: { ...rec('timpani', { release: 0.6, level: 1 }), len: 3, most: 14 },
@@ -51,7 +53,7 @@ export const Overture = {
   state: () => ({ strings: still(), horns: still() }),
   pads(x) {
     const C = x.C, sec = x.sec;
-    pad(x, this.strings, 'bed', C.bed.slice(0, sec === 2 ? 4 : x.moves >= 2 ? 3 : 2), sec === 2 ? 0.26 : 0.2);
+    pad(x, this.strings, 'bed', voices(x, C.bed), sec === 2 ? 0.26 : 0.2);
     if (sec >= 1) pad(x, this.horns, 'horn', sec === 2 ? [C.bed[0], C.bed[2]] : [C.bed[1]], 0.3);
   },
   intro(x) { pad(x, this.strings, 'bed', [50, 57], 0.2); roll(x, 'bells', x.t + 0.2, [50, 57, 62, 66, 74], 0.09, 0.22); },
@@ -69,7 +71,7 @@ export const Overture = {
   answer(x, kind) {
     this.pads(x);
     const C = x.C;
-    if (x.sec === 0) { if (kind === 'place' && x.moves % 2 === 0) at(x, 0.5, w => x.add('bells', w, C.high[x.moves % 3] - 12, 0.16)); return; }
+    if (x.sec === 0) { if (kind === 'place' && (x.stage >= 1 || x.moves % 2 === 0)) at(x, 0.5, w => x.add('bells', w, C.high[x.moves % 3] - 12, 0.16)); return; }
     if (kind !== 'stock') x.add('bass', x.t, C.root, 0.26);
     if (x.sec === 1) {
       at(x, 0.5, w => { x.add('pizz', w, C.bed[2] + 12, 0.24); x.add('pizz', w, C.bed[3] + 12, 0.2); });
@@ -119,6 +121,8 @@ export const Overture = {
 const F_UP = [60, 62, 64, 65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84, 86];
 export const Nocturne = {
   id: 'nocturne', name: 'Nocturne', collection: 'Concert hall', players: 'violin, harp, strings', leadName: 'Violin', loud: 0.0848, gain: 0.59, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.36 }, most: 12,
+  crown: { part: 'bells', vel: 0.14 },
+  cast: { level: [1.3, 1], keys: [53, 53, 53], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['horn', 7, 0.9], ['cello', 0, 0.9], ['duet', 16, 0.8]] },
   parts: {
     lead: { ...VIOLIN, pan: -0.1 }, cello: { ...SINGING, vel: 1.3, pan: 0.15 }, duet: { ...wind('clarinet', 2.4), pan: 0.2 },
     bed: { ...SECTION, vel: 0.85, len: 7, most: 16 }, horn: { ...HORN, len: 7, pan: 0.2 },
@@ -134,7 +138,7 @@ export const Nocturne = {
   ],
   state: () => ({ under: still(), brass: still() }),
   pads(x) {
-    pad(x, this.under, 'bed', x.C.bed.slice(0, x.sec === 2 ? 4 : x.sec || x.moves >= 3 ? 3 : 2), x.sec === 2 ? 0.28 : 0.22);
+    pad(x, this.under, 'bed', voices(x, x.C.bed), x.sec === 2 ? 0.28 : 0.22);
     if (x.sec === 2) pad(x, this.brass, 'horn', [x.C.bed[0], x.C.bed[2]], 0.26);
   },
   intro(x) { pad(x, this.under, 'bed', [53, 60], 0.2); roll(x, 'bells', x.t + 0.2, [53, 57, 60, 65, 69], 0.1, 0.22); },
@@ -147,8 +151,8 @@ export const Nocturne = {
   answer(x, kind) {
     this.pads(x);
     const C = x.C, between = [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12];
-    if (x.sec === 0) { if (kind === 'place' && x.moves % 2 === 0) at(x, 0.5, w => x.add('bells', w, between[1], 0.16)); return; }
-    between.slice(0, x.sec + 1).forEach((m, j, all) => at(x, (j + 1) / (all.length + 1), w => x.add('bells', w, m, 0.16)));
+    if (x.sec === 0) { if (kind === 'place' && (x.stage >= 1 || x.moves % 2 === 0)) at(x, 0.5, w => x.add('bells', w, between[1], 0.16)); return; }
+    between.slice(0, fills(x)).forEach((m, j, all) => at(x, (j + 1) / (all.length + 1), w => x.add('bells', w, m, 0.16)));
   },
   home(x, tone) { x.add('bells', x.t, tone - 12, 0.3); x.add('bells', x.t + 0.08, tone, 0.26); },
   flip(x, tone) { x.add('bells', x.t, tone, 0.16, 1.2); x.add('bells', x.t + 0.07, x.C.high[1], 0.18, 1.2); },

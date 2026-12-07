@@ -329,6 +329,17 @@ export default class Klondike extends CardGame {
     }, 500);
   }
 
+  // How far along the game is. Cards reach the foundations late in Klondike, so counting
+  // them alone would leave the music where it began for most of a game: more than half of
+  // this is the 21 face-down cards being turned up.
+  progress() {
+    const P = this.state.piles;
+    let down = 0, home = 0;
+    for (const t of T) for (const v of P[t]) if (!isUp(v)) down++;
+    for (const f of ['f0', 'f1', 'f2', 'f3']) home += P[f].length;
+    return 0.55 * (1 - down / 21) + 0.45 * home / 52;
+  }
+
   canFinish() {
     const S = this.state, P = S.piles;
     if (S.won || !allFaceUp(S)) return false;

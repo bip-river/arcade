@@ -1,5 +1,5 @@
 // Arcade: Cabinet and Neon. Both are built in code, with no recordings.
-import { roll, below, pad, still, THIRDS, at, fall } from './shared.js';
+import { roll, below, pad, still, THIRDS, at, fall, voices } from './shared.js';
 
 // ============================== Cabinet ==============================
 // The voices of a 1980s game machine, kept soft. No hiss: the beat is a falling tone.
@@ -11,10 +11,12 @@ const CH = (root, arp, high, a, b) => ({ root, arp, high, phrases: [a, b] });
 const lead25 = { duty: 0.25, vib: 1 }, thin = { duty: 0.125 }, hollow = { duty: 0.5 };
 export const Cabinet = {
   id: 'cabinet', name: 'Cabinet', collection: 'Arcade', players: 'game-chip voices', leadName: 'Pulse wave', loud: 0.0595, gain: 2.68, sectionAt: THIRDS, hall: { room: 0.75, damp: 0.6, wet: 0.16 },
+  crown: { part: 'bells', vel: 0.2 },
+  cast: { level: [1, 1.4], keys: [48, 48, 50], chord: [['pad']], bass: [['sub', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['harm', 12, 0.8]] },
   parts: {
     lead: { voice: 'chip', opt: { ...lead25, tau: 0.8 }, vel: 1.3, len: 0.7 }, harm: { voice: 'chip', opt: hollow, vel: 0.5, len: 0.5, pan: -0.25 },
     echo: { voice: 'chip', opt: lead25, vel: 0.4, len: 0.3, pan: 0.4 }, arp: { voice: 'chip', opt: hollow, vel: 0.5, len: 0.11, pan: -0.35 },
-    pad: { voice: 'chipPad', vel: 0.13, len: 3.2, most: 10 }, bass: { voice: 'chipBass', vel: 0.26, len: 0.45 }, sub: { voice: 'chipBass', vel: 0.14, len: 0.45 },
+    pad: { voice: 'chipPad', vel: 0.13, len: 3.2, most: 10 }, bass: { voice: 'chipBass', vel: 0.26, len: 0.45, pulse: true }, sub: { voice: 'chipBass', vel: 0.14, len: 0.45, pulse: true },
     thump: { voice: 'chipThump', vel: 0.4, len: 0.12 }, bells: { voice: 'chip', opt: thin, len: 0.2, pan: 0.2 }, orn: { voice: 'chip', opt: thin, vel: 0.7, len: 0.14, pan: -0.2 },
   },
   sections: [
@@ -38,7 +40,7 @@ export const Cabinet = {
     this.pads(x);
     const C = x.C;
     if (kind !== 'stock') { x.add('bass', x.t, C.root, 0.3); x.add('sub', x.t, C.root - 12, 0.3); }
-    if (kind === 'place' && x.sec >= 1) at(x, 0.25, w => x.add('echo', w, note, 0.3));
+    if (kind === 'place' && (x.sec >= 1 || x.stage >= 1)) at(x, 0.25, w => x.add('echo', w, note, x.sec ? 0.3 : 0.2));
     at(x, 0.5, w => {
       x.add('bass', w, C.root + 12, 0.22);
       if (x.moves >= 3) x.add('thump', w, 36, 0.3);
@@ -78,10 +80,12 @@ export const Cabinet = {
 const KN = (bed, a, b) => ({ root: bed[0], bed, high: [bed[1] + 12, bed[2] + 12, bed[3] + 12], phrases: [a, b] });
 export const Neon = {
   id: 'neon', name: 'Neon', collection: 'Arcade', players: 'synthesizers', leadName: 'Electric piano', leadIcon: 'epiano', loud: 0.2595, gain: 0.4, sectionAt: THIRDS, hall: { room: 0.93, damp: 0.4, wet: 0.42 }, most: 12,
+  crown: { part: 'bells', vel: 0.16, top: 95 },
+  cast: { level: [1, 1.24], keys: [55, 48, 55], chord: [['pad']], bass: [['deep', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['voice', 16, 0.9], ['voice', 7, 0.7]] },
   parts: {
     lead: { voice: 'epiano', vel: 1.3, len: 3 }, voice: { voice: 'synthLead', pan: 0.1 }, echo: { voice: 'epiano', vel: 0.5, len: 2, pan: 0.45 },
     pad: { voice: 'synthPad', len: 7, most: 14 }, pluck: { voice: 'synthPluck', vel: 1, len: 0.6, pan: -0.3 },
-    bass: { voice: 'synthSub', vel: 0.7, len: 1.6, solo: true, fade: 0.15 }, deep: { voice: 'synthSub', vel: 0.35, len: 1.6, solo: true, fade: 0.15 },
+    bass: { voice: 'synthSub', vel: 0.7, len: 1.6, solo: true, fade: 0.3, pulse: true }, deep: { voice: 'synthSub', vel: 0.35, len: 1.6, solo: true, fade: 0.3, pulse: true },
     bells: { voice: 'epiano', vel: 0.7, len: 3, pan: 0.3 }, orn: { voice: 'synthPluck', vel: 0.7, len: 0.5, pan: 0.3 },
   },
   sections: [
@@ -90,7 +94,7 @@ export const Neon = {
     [KN([48, 55, 59, 64], [72, 76, 79, 83], [83, 79, 76, 74]), KN([50, 57, 62, 66], [74, 78, 81, 78], [81, 78, 74, 76]), KN([52, 59, 64, 67], [76, 79, 83, 79], [83, 79, 76, 74]), KN([55, 62, 67, 71], [74, 79, 83, 86], [86, 83, 79, 78])],
   ],
   state: () => ({ under: still() }),
-  pads(x) { pad(x, this.under, 'pad', x.C.bed.slice(0, x.sec === 2 ? 4 : x.sec || x.moves >= 3 ? 3 : 2), 0.3); },
+  pads(x) { pad(x, this.under, 'pad', voices(x, x.C.bed), 0.3); },
   intro(x) { pad(x, this.under, 'pad', [52, 59], 0.3); roll(x, 'lead', x.t + 0.3, [64, 71, 74], 0.25, 0.26); },
   lead(x, note, held) {
     if (x.sec === 2) { x.add('voice', x.t, note, 0.42, held); x.add('lead', x.t, note + 12, 0.2); }
@@ -101,7 +105,7 @@ export const Neon = {
   answer(x, kind, note) {
     this.pads(x);
     const G = x.G, C = x.C;
-    if (x.sec === 0) { if (kind === 'place') at(x, 0.5, w => x.add('echo', w, note, 0.3)); return; }
+    if (x.sec === 0) { if (kind === 'place') { at(x, 0.5, w => x.add('echo', w, note, 0.3)); if (x.stage >= 1) at(x, 0.75, w => x.add('pluck', w, C.high[x.moves % 3], 0.16)); } return; }
     if (kind !== 'stock') { x.add('bass', x.t, C.root, 0.3); x.add('deep', x.t, C.root - 12, 0.3); }
     [0.25, 0.5, 0.75].forEach((f, j) => at(x, f, w => { x.add('pluck', w, C.high[j], 0.26); if (x.sec === 2) x.add('pluck', w + G / 8, C.high[(j + 1) % 3] + (j === 2 ? 12 : 0), 0.18); }));
     if (x.sec === 2) at(x, 0.5, w => x.add('bass', w, C.root, 0.2));

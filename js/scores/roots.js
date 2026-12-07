@@ -1,5 +1,5 @@
 // Roots: Barn Dance and Harbour.
-import { roll, below, THIRDS, at, fall, rec, hit, UPRIGHT, CPIZZ, SECTION, FIDDLE, K } from './shared.js';
+import { roll, below, THIRDS, at, fall, fills, rec, hit, UPRIGHT, CPIZZ, SECTION, FIDDLE, K } from './shared.js';
 
 // ============================== Barn Dance ==============================
 // 1  a banjo leads and rolls; upright bass on root and fifth, a mandolin chops off the beat
@@ -17,10 +17,12 @@ const BD = {
 };
 export const BarnDance = {
   id: 'barndance', name: 'Barn Dance', collection: 'Roots', players: 'banjo, fiddle, mandolin', leadName: 'Banjo', loud: 0.0989, gain: 1.45, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.2 }, most: 12,
+  crown: { part: 'roll', vel: 0.2 },
+  cast: { level: [1, 1.5], keys: [55, 55, 55], chord: [['strum']], rolled: 0.014, bass: [['bass', -12], ['bass2', 0]], sing: [['lead']], ring: [['bells']], hold: [['fiddle', 12, 1], ['fiddle', 19, 0.9]] },
   parts: {
     lead: { voice: 'banjo', vel: 1.8, len: 1.4 }, roll: { voice: 'banjo', vel: 0.7, len: 0.8, pan: 0.15 }, orn: { voice: 'banjo', vel: 1.0, len: 0.6 },
-    fiddle: { ...FIDDLE, pan: -0.25 }, strum: { voice: 'guitar', vel: 0.22, len: 1.3, pan: 0.2, most: 16 },
-    bass: { ...UPRIGHT, vel: 0.55, len: 1.0, pan: -0.1 }, bass2: { ...CPIZZ, vel: 0.75, len: 0.9, pan: -0.1 },
+    fiddle: { ...FIDDLE, pan: -0.25 }, strum: { voice: 'guitar', vel: 0.22, len: 1.3, pan: 0.2, most: 16, pulse: true },
+    bass: { ...UPRIGHT, vel: 0.55, len: 1.0, pan: -0.1, pulse: true }, bass2: { ...CPIZZ, vel: 0.75, len: 0.9, pan: -0.1, pulse: true },
     chop: { voice: 'chop', len: 0.12, pan: 0.3 }, bells: { voice: 'mandolin', vel: 0.7, len: 0.5, pan: 0.3, most: 24 },
   },
   sections: [
@@ -42,7 +44,7 @@ export const BarnDance = {
     if (x.sec >= 1) roll(x, 'strum', x.t, C.strum, 0.012, 0.2);
     at(x, 0.25, w => x.add('roll', w, C.inner[n % 3], 0.3));
     if (x.moves >= 3) at(x, 0.5, w => roll(x, 'chop', w, C.chop, 0.006, 0.3));
-    if (x.sec >= 1 || x.homes >= 1) at(x, 0.75, w => x.add('roll', w, x.sec === 1 ? C.inner[(n + 1) % 3] : 67, 0.26));
+    if (x.sec >= 1 || x.homes >= 1 || x.stage >= 1) at(x, 0.75, w => x.add('roll', w, x.sec === 1 ? C.inner[(n + 1) % 3] : 67, 0.26));
     at(x, 1, w => this.boom(x, w, n % 2 ? C.root : C.fifth, 0.24)); at(x, 1.5, w => roll(x, 'chop', w, C.chop, 0.006, 0.2));
   },
   home(x, tone) { const under = below(tone, x.C.chop); for (let j = 0; j < 7; j++) { x.add('bells', x.t + j * 0.055, tone, 0.3 - j * 0.015); if (j % 2 === 0) x.add('bells', x.t + j * 0.055, under, 0.18); } },
@@ -80,10 +82,12 @@ const WHISTLE = rec('recorder', { attack: 0.04, release: 0.25, level: 1.2, softe
 const OPEN = { which: 0 }, TAP = { which: 1 };
 export const Harbour = {
   id: 'harbour', name: 'Harbour', collection: 'Roots', players: 'harp, whistle, fiddle', leadName: 'Folk harp', leadIcon: 'harp', loud: 0.1015, gain: 1.13, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.26 }, most: 12,
+  crown: { part: 'arp', vel: 0.2 },
+  cast: { level: [1.1, 1.28], keys: [50, 55, 50], chord: [['drone'], ['arp']], rolled: 0.05, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['fiddle', 12, 1], ['whistle', 24, 0.8]] },
   parts: {
     lead: { ...FOLKHARP, len: 3 }, arp: { ...FOLKHARP, vel: 0.6, len: 2, pan: 0.25, most: 18 }, bass: { ...FOLKHARP, vel: 0.9, len: 3.5, pan: -0.2 },
     whistle: { ...WHISTLE, pan: 0.15 }, fiddle: { ...FIDDLE, pan: -0.25 },
-    drone: { ...SECTION, vel: 0.6, len: 7 }, drum: { ...hit('framedrum', { level: 0.9 }), len: 2, pan: -0.05 },
+    drone: { ...SECTION, vel: 0.6, len: 7 }, drum: { ...hit('framedrum', { level: 0.9 }), len: 2, pan: -0.05, pulse: true },
     bells: { ...FOLKHARP, vel: 0.8, len: 2.5, pan: 0.25 }, orn: { ...WHISTLE, vel: 0.7, len: 0.16, pan: 0.2 },
   },
   sections: [
@@ -112,8 +116,8 @@ export const Harbour = {
   answer(x, kind) {
     this.hum(x);
     const C = x.C, between = [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12];
-    if (x.sec === 0) { if (kind === 'place' && x.moves % 2 === 0) at(x, 0.5, w => x.add('arp', w, between[1], 0.24)); return; }
-    between.slice(0, x.sec + 1).forEach((m, j, all) => at(x, (j + 1) / (all.length + 1), w => x.add('arp', w, m, 0.24)));
+    if (x.sec === 0) { if (kind === 'place' && (x.stage >= 1 || x.moves % 2 === 0)) at(x, 0.5, w => x.add('arp', w, between[1], 0.24)); return; }
+    between.slice(0, fills(x)).forEach((m, j, all) => at(x, (j + 1) / (all.length + 1), w => x.add('arp', w, m, 0.24)));
     if (kind === 'stock') return;
     x.add('drum', x.t, x.sec === 2 ? TAP : OPEN, 0.3);
     if (x.sec === 2) at(x, 0.5, w => x.add('drum', w, OPEN, 0.2));

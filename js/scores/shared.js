@@ -15,6 +15,11 @@
 export { roll, below, pad, still, THIRDS } from '../core/score.js';
 
 export const at = (x, f, fn) => fn(x.t + f * x.G);          // a moment between this move and the next
+// How many notes of a chord the long soft chords hold: two at the start of a game, four by
+// the last third, and near the end a fifth an octave up. (x.stage runs 0 to 5.)
+export const voices = (x, bed) => { const v = bed.slice(0, [2, 3, 3, 4, 4, 4][x.stage]); if (x.stage === 5 && bed.length >= 3) v.push(bed[1] + 12); return v; };
+// How many notes the band fits between two of the player's: one, then two, then three.
+export const fills = x => [1, 1, 2, 3, 3, 3][x.stage];
 export const rec = (bank, opt = {}) => ({ voice: 'rec', opt: { bank, ...opt } });
 export const hit = (bank, opt = {}) => ({ voice: 'hit', opt: { bank, ...opt } });
 

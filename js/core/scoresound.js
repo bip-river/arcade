@@ -10,6 +10,7 @@ import { hallImpulse, HALL_SEND, GLASS_TAIL } from './instruments.js';
 import { VOICES, SHAPED } from './voices.js';
 import { ScorePlayer } from './score.js';
 import { RECORDED, nearest, numbered } from './recordings.js';
+import { ENDINGS } from '../scores/endings.js';
 
 const MAX_VOICES = 64;     // notes allowed to ring at once (each part also has its own, smaller limit)
 const BUDGET = 12e6;       // samples of worked-out notes kept in memory
@@ -81,8 +82,8 @@ export function scoreRig(ac, S, volume) {
   out.connect(limit); limit.connect(trim); trim.connect(ac.destination);
   const r = { ac, S, input, out, voices: [], started: 0 };
   r.speaker = speaker(r);
-  r.player = new ScorePlayer(S, r.speaker);          // the game's music
-  r.preview = new ScorePlayer(S, r.speaker);         // "hear each game sound": the same instruments, without disturbing the game's music
+  r.player = new ScorePlayer(S, r.speaker, { endings: ENDINGS });          // the game's music
+  r.preview = new ScorePlayer(S, r.speaker, { endings: ENDINGS });         // "hear each game sound": the same instruments, without disturbing the game's music
   // Lets everything go quietly, when another Score or instrument takes over.
   r.hush = () => { try { out.gain.setTargetAtTime(0, ac.currentTime, 0.06); setTimeout(() => { try { out.disconnect(); } catch { /* gone already */ } }, 900); } catch { /* the context is closed */ } };
   return r;
@@ -156,11 +157,11 @@ function speaker(r) {
       place(n, h.out || gate);
       n.h = h; r.voices.push(h); r.started++;
     },
-    // Let a note go early: it fades over its own release and stops.
-    release(n, at) {
+    // Let a note go early: it fades over its own release (or the time given) and stops.
+    release(n, at, fade) {
       const h = n.h;
       if (!h || at >= h.end) return;
-      const now = ac.currentTime, end = Math.max(at, now + 0.02), from = Math.max(now, end - h.fade), g = h.gate.gain;
+      const now = ac.currentTime, end = Math.max(at, now + 0.02), from = Math.max(now, h.t, end - Math.max(fade || 0, h.fade)), g = h.gate.gain;
       // where the note's loudness will be when the fade begins (it may still be swelling in,
       // or already fading from an earlier call)
       const was = h.let, level = was && from >= was.from ? was.level * Math.max(0, 1 - (from - was.from) / Math.max(0.001, was.end - was.from)) : h.level * h.at(from);
@@ -176,7 +177,9 @@ function speaker(r) {
       const h = n.h;
       if (!h) return;
       const now = ac.currentTime;
-      if (h.t <= now) { h.gate.gain.setTargetAtTime(0, now, 0.03); h.stop(now + 0.2); h.end = now + 0.2; return; }      // it has begun: fade it, never cut it dead
+      // It has begun: fade it, never cut it dead. (One that began this very instant, the band's
+      // beat falling exactly on the player's move, is gone before it is heard as a note.)
+      if (h.t <= now) { const young = now - h.t < 0.015; h.gate.gain.setTargetAtTime(0, now, young ? 0.008 : 0.03); h.stop(now + (young ? 0.06 : 0.2)); h.end = now + (young ? 0.06 : 0.2); return; }
       try { h.gate.disconnect(); if (h.out) h.out.disconnect(); } catch { /* not connected */ }
       h.stop(0); h.end = 0;
     },
@@ -188,7 +191,7 @@ function speaker(r) {
 // into a notebook.
 export function warmScore(ac, S, done = () => {}) {
   const want = new Map(), book = { clock: 0, now: () => book.clock, start(n) { if (!LIVE[n.voice] && !RECORDED.has(n.voice)) want.set(`${n.voice}|${n.f.toFixed(2)}|${n.len.toFixed(2)}|${JSON.stringify(n.opt || 0)}|${Math.round(n.vel * 10)}`, { ...n, len: n.len }); }, release() {}, cancel() {} };
-  const p = new ScorePlayer(S, book), order = ['place', 'place', 'flip', 'stock', 'place', 'home', 'place', 'place', 'home', 'stock', 'invalid', 'place', 'undo', 'place', 'home', 'place'];
+  const p = new ScorePlayer(S, book, { endings: ENDINGS }), order = ['place', 'place', 'flip', 'stock', 'place', 'home', 'place', 'place', 'home', 'stock', 'invalid', 'place', 'undo', 'place', 'home', 'place'];
   p.event('deal');
   for (let i = 0; i < 96; i++) { book.clock += 0.9; p.progress(i / 96); p.event(order[i % order.length]); }
   const list = [...want.values()].sort((a, b) => a.len - b.len);
