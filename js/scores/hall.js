@@ -18,7 +18,7 @@ import { roll, below, pad, still, THIRDS, at, voices, fills, rec, wind, HARP, UP
 // (200 to 600 Hz), and bass notes are played where a phone can sound them.
 const BOWED = { attack: 0.09, release: 0.4, level: 1, soften: 2400 };
 export const Overture = {
-  id: 'overture', name: 'Overture', collection: 'Concert hall', players: 'orchestra', leadName: 'Clarinet', loud: 0.0925, gain: 0.63, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.34 }, most: 12,
+  id: 'overture', name: 'Overture', collection: 'Concert hall', players: 'orchestra', leadName: 'Clarinet', leadIcon: 'clarinet', loud: 0.0925, gain: 0.63, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.34 }, most: 12,
   crown: { part: 'glock', vel: 0.2 },
   cast: { level: [1.2, 1.1], keys: [50, 50, 50], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['horn', 7, 1], ['violins', 16, 1], ['celli', 4, 0.9]] },
   parts: {
@@ -120,7 +120,7 @@ export const Overture = {
 // the chord out slowly under it. Later in the game the cellos hold the low note.
 const F_UP = [60, 62, 64, 65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84, 86];
 export const Nocturne = {
-  id: 'nocturne', name: 'Nocturne', collection: 'Concert hall', players: 'violin, harp, strings', leadName: 'Violin', loud: 0.0848, gain: 0.59, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.36 }, most: 12,
+  id: 'nocturne', name: 'Nocturne', collection: 'Concert hall', players: 'violin, harp, strings', leadName: 'Violin', leadIcon: 'violin', loud: 0.0848, gain: 0.59, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.36 }, most: 12,
   crown: { part: 'bells', vel: 0.14 },
   cast: { level: [1.3, 1], keys: [53, 53, 53], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['horn', 7, 0.9], ['cello', 0, 0.9], ['duet', 16, 0.8]] },
   parts: {
