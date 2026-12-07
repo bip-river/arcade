@@ -4,7 +4,7 @@ const { page, errors } = await phone(browser);
 await page.goto(BASE);
 await page.waitForTimeout(1500);
 await page.screenshot({ path: SHOTS + '/home.png' });
-for (const id of ['klondike', 'freecell', 'pyramid', 'golf', 'mines', '2048', 'mahjong', 'pipes']) {
+for (const id of ['klondike', 'freecell', 'pyramid', 'golf', 'mines', '2048', 'mahjong', 'pipes', 'bubbles']) {
   await page.goto(BASE + '#/' + id);
   await page.waitForTimeout(1800);
   await page.screenshot({ path: `${SHOTS}/${id}.png` });

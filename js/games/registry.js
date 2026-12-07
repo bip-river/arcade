@@ -95,12 +95,24 @@ export const GAMES = [
       `<path d="M8 20H30A12 12 0 0 1 38.5 23.5" stroke="#2f6fae" stroke-width="5"/>` +
       `<circle cx="11" cy="20" r="7" fill="#c9a55b" stroke="#5c3d1c" stroke-width="2"/><circle cx="11" cy="20" r="4.2" fill="#2f6fae" stroke="none"/>`),
   },
+  {
+    id: 'bubbles', name: 'Bubbles', blurb: 'Aim, bounce, pop',
+    load: () => import('./bubbles.js'),
+    note: () => {
+      const s = stats.get('bubbles');
+      return s.bestScore == null ? null : `Best ${fmtNum(s.bestScore)}`;
+    },
+    emblem: svg(
+      `<circle cx="18" cy="15" r="10" fill="#b5372c"/><circle cx="40" cy="15" r="10" fill="#2f6fae"/>` +
+      `<circle cx="29" cy="34" r="10" fill="#2f6fae"/>` +
+      `<path d="M30 55 36 46" stroke-dasharray="1 4.500" stroke-width="2.200"/><circle cx="22" cy="52" r="5.500" fill="#dcb04c"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', ['Blocks', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
+  ['Solo', ['Blocks', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom']],
   ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
