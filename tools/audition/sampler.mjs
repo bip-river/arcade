@@ -42,7 +42,10 @@ function pitch(x, pc) {
   let dip = 8;
   while (dip < 1400 && match(dip, 4096) > 0.3) dip++;
   const found = [];
-  for (let oct = 0; oct <= 7; oct++) {
+  if (pc == null) {                                  // no note in the file's name: every delay is tried
+    let prev = -2, cur = match(dip);
+    for (let lag = dip + 1; lag < 1650; lag++) { const next = match(lag); if (cur > prev && cur >= next && cur > 0.5) found.push({ m: cur, lag: lag - 1 }); prev = cur; cur = next; }
+  } else for (let oct = 0; oct <= 7; oct++) {
     const lag0 = SR / hz(12 * (oct + 1) + pc);
     if (lag0 < dip || lag0 > 1650) continue;
     let top = -2, lagTop = 0;
@@ -67,7 +70,9 @@ export function bank(name) {
     let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
     let first = 0; while (first < x.length && Math.abs(x[first]) < peak * 0.02) first++;
     x = x.subarray(Math.max(0, first - 64));
-    const m = /^([A-G])(#?)/.exec(file), f = pitch(x, NOTE[m[1]] + (m[2] ? 1 : 0));
+    // A kettledrum's overtones sit a fifth and an octave above its note, so it matches
+    // itself best an octave too low: the measured pitch of a "drum" file is doubled.
+    const m = /^([A-G])(#?)/.exec(file), f = m ? pitch(x, NOTE[m[1]] + (m[2] ? 1 : 0)) : 2 * pitch(x, null);
     let sum = 0; const n = Math.min(x.length, SR); for (let i = 0; i < n; i++) sum += x[i] * x[i];
     notes.push({ file, f, x, rms: Math.sqrt(sum / n), seconds: x.length / SR });
   }
@@ -79,13 +84,16 @@ export function bank(name) {
 // An instrument made from a bank of recordings: instrument(f, strength, seconds).
 //   attack, release  fades at the two ends, in seconds
 //   level            every note is first brought to the same loudness, then scaled by this
-export function recorded(name, { attack = 0.002, release = 0.12, level = 1 } = {}) {
+//   soften           takes the edge off: frequencies above this (Hz) are turned down, as a
+//                    mute or a seat further back in the hall would
+export function recorded(name, { attack = 0.002, release = 0.12, level = 1, soften = 0 } = {}) {
   return (f, vel = 0.5, dur = 2) => {
     const notes = bank(name);
     const src = notes.reduce((a, b) => (Math.abs(Math.log(b.f / f)) < Math.abs(Math.log(a.f / f)) ? b : a));
     const step = f / src.f, n = Math.min(Math.floor(dur * SR), Math.floor((src.x.length - 2) / step));
     const out = new Float32Array(n), g = level * vel * 0.1 / src.rms;
     for (let i = 0; i < n; i++) { const p = i * step, k = p | 0, fr = p - k; out[i] = g * (src.x[k] + fr * (src.x[k + 1] - src.x[k])); }
+    if (soften) { const kf = 1 - Math.exp(-2 * Math.PI * soften / SR); let a = 0, b = 0; for (let i = 0; i < n; i++) { a += kf * (out[i] - a); b += kf * (a - b); out[i] = b; } }
     const a = Math.floor(attack * SR), r = Math.min(n, Math.floor(release * SR));
     for (let i = 0; i < a && i < n; i++) out[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / a);
     for (let i = 0; i < r; i++) out[n - 1 - i] *= i / r;

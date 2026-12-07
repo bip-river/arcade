@@ -1,5 +1,5 @@
-// Fourth audition: six Scores, one from each collection, all set to the same stretch of
-// play (session.mjs). A Score is several instruments sharing the music the player makes:
+// Fourth audition: six Scores, all set to the same stretch of play (session.mjs).
+// (Trio was dropped after Jack heard it; Overture, an orchestra, took its place.) A Score is several instruments sharing the music the player makes:
 //   lead      a placed card plays the next note of a written phrase, the instant it lands
 //   bass      the stock; it also moves the harmony to the next chord and starts a new phrase
 //   bells     a card going home
@@ -15,7 +15,7 @@
 // fetch-samples.sh first). Everything else is built in code.
 import { SR, piano, mixdown, stats, writeWav } from './synth.mjs';
 import { glass } from './synth2.mjs';
-import { chip, chipBass, chipTick, musicbox, glock, banjo, mandolin, chop, bar, kettle, gong, swish, tap } from './synth3.mjs';
+import { chip, chipBass, chipTick, musicbox, glock, banjo, mandolin, chop, bar, kettle, gong } from './synth3.mjs';
 import { recorded } from './sampler.mjs';
 import { play, LENGTH, HOMES } from './session.mjs';
 import { execSync } from 'node:child_process';
@@ -36,31 +36,43 @@ function perform(S) {
     notes.push(note);
     return note;
   };
-  let c = 0, k = 0, homes = 0, moves = 0, G = 0.9, last = null;
-  const visits = S.chords.map(() => 0);
-  const phrase = () => { const C = S.chords[c], all = C.phrases; return all[(visits[c] + Math.floor(k / all[0].length)) % all.length]; };
+  // A Score may be in sections (S.sections, each a list of chords): the music moves to the
+  // next section, at a change of chord, once enough cards are home (S.sectionAt).
+  const sections = S.sections || [S.chords];
+  let sec = 0, c = 0, k = 0, homes = 0, moves = 0, G = 0.9, last = null;
+  const visits = new Map();
+  const chord = () => sections[sec][c];
+  const phrase = () => { const all = chord().phrases; return all[((visits.get(chord()) || 0) + Math.floor(k / all[0].length)) % all.length]; };
   const tune = j => { const ph = phrase(); return ph[((j % ph.length) + ph.length) % ph.length]; };
+  const turn = () => {                                // on to the next chord, or the next section
+    const want = Math.min(sections.length - 1, S.sectionAt ? S.sectionAt(homes) : 0);
+    if (want > sec) { sec = want; c = 0; } else c = (c + 1) % sections[sec].length;
+    visits.set(chord(), (visits.get(chord()) || 0) + 1); k = 0;
+  };
   play.forEach(([t, what, rank], i) => {
     const later = play.slice(i + 1).find(e => e[1] !== 'flip');
     const nextT = later ? later[0] : t + 4;
+    const nextLead = play.slice(i + 1).find(e => ['place', 'undo', 'win'].includes(e[1]));
     if (['place', 'home', 'draw'].includes(what)) {
       if (last != null && t - last > 0.3 && t - last < 1.7) G = 0.6 * G + 0.4 * clamp(t - last, 0.6, 1.1);
       last = t; moves++;
     }
-    const x = { t, G, nextT, add, moves, p: homes / HOMES, get C() { return S.chords[c]; }, c, room: when => when < nextT - 0.09 };
+    const x = { t, G, nextT, add, moves, homes, p: homes / HOMES, get C() { return chord(); }, get c() { return c; }, get sec() { return sec; }, room: when => when < nextT - 0.09 };
     if (what === 'deal') S.intro(x);
     else if (what === 'place') {
-      const note = tune(k++);
-      add('lead', t, note, 0.42);
+      if (S.auto && k >= chord().phrases[0].length) { turn(); S.change?.(x, 'phrase'); }      // the phrase is done: the harmony moves on by itself
+      const note = tune(k++), held = clamp((nextLead ? nextLead[0] : t + 2.5) - t + 0.12, 0.6, 3.4);
+      if (S.lead) S.lead(x, note, held); else add('lead', t, note, 0.42);
       S.answer?.(x, 'place', note);
     } else if (what === 'draw') {
-      c = (c + 1) % S.chords.length; visits[c]++; k = 0;
-      x.c = c; x.wrapped = c === 0;
+      turn();
+      x.wrapped = c === 0;
+      S.change?.(x, 'stock');
       add('bass', t, x.C.root, 0.36);
       S.stock?.(x);
       S.answer?.(x, 'stock');
     } else if (what === 'home') {
-      homes++; x.p = homes / HOMES;
+      homes++; x.homes = homes; x.p = homes / HOMES;
       const tone = x.C.high[(rank - 1) % x.C.high.length];
       S.home(x, tone, rank);
       S.answer?.(x, 'home', tone);
@@ -73,19 +85,32 @@ function perform(S) {
 }
 
 function render(S, number) {
-  const notes = perform(S), share = {};
+  const notes = perform(S), share = {}, stems = {};
   const ev = notes.map(n => {
     const data = n.inst(n.f, n.vel, n.dur);
     let e = 0; for (let i = 0; i < data.length; i++) e += data[i] * data[i];
     share[n.part] = (share[n.part] || 0) + e;
+    if (process.env.STEMS) {                         // each part on its own, to see where the brightness comes from
+      const stem = stems[n.part] || (stems[n.part] = new Float32Array(Math.floor(LENGTH * SR))), at = Math.floor(n.t * SR);
+      for (let i = 0; i < data.length && at + i < stem.length; i++) stem[at + i] += data[i];
+    }
     return { t: n.t, data, pan: n.pan };
   });
+  if (process.env.STEMS) {
+    const rows = Object.entries(stems).map(([part, x]) => ({ part, ...above(x, 2000), harsh: above(x, 2500).hi - above(x, 5000).hi }));
+    const allHi = rows.reduce((a, r) => a + r.hi, 0);
+    for (const r of rows.sort((a, b) => b.hi - a.hi)) console.log('   ', r.part.padEnd(7), `${(r.hi / r.all * 100).toFixed(0)}% of its own sound is above 2 kHz;`, `it makes ${(r.hi / allHi * 100).toFixed(0)}% of the Score's sound up there`);
+  }
   const mix = mixdown(LENGTH, ev, S.hall);
-  const s = stats(mix), gain = Math.min(0.89 / s.peak, 0.07 / s.rms);
+  // Jack listens on an iPhone's speaker, which plays very little below about 200 Hz. So
+  // loudness is matched on what is left above that, and the printout shows where the
+  // sound sits: low (lost on a phone), warm (200 to 600 Hz), middle, and bright (above 2 kHz).
+  const s = stats(mix), cut = [200, 600, 2000].map(f => above(mix.L, f)), all = cut[0].all;
+  const band = [1 - cut[0].hi / all, (cut[0].hi - cut[1].hi) / all, (cut[1].hi - cut[2].hi) / all, cut[2].hi / all];
+  const gain = Math.min(0.89 / s.peak, 0.07 / (s.rms * Math.sqrt(1 - band[0])));
   const total = Object.values(share).reduce((a, b) => a + b, 0);
-  const { hi, all } = above(mix.L, 2000);                 // how bright: the share of the sound above 2 kHz
   const file = `Score ${number} ${S.name}`;
-  console.log(file.padEnd(22), `${notes.length} notes, peak ${s.peak.toFixed(2)}, gain ${gain.toFixed(2)}, bright ${(hi / all * 100).toFixed(0)}% |`, Object.entries(share).sort((a, b) => b[1] - a[1]).map(([part, e]) => `${part} ${Math.round(e / total * 100)}%`).join(', '));
+  console.log(file.padEnd(22), `${notes.length} notes, peak ${s.peak.toFixed(2)}, gain ${gain.toFixed(2)}, low ${Math.round(band[0] * 100)}% warm ${Math.round(band[1] * 100)}% middle ${Math.round(band[2] * 100)}% bright ${Math.round(band[3] * 100)}% |`, Object.entries(share).sort((a, b) => b[1] - a[1]).map(([part, e]) => `${part} ${Math.round(e / total * 100)}%`).join(', '));
   writeWav(`${OUT}/${file}.wav`, mix, gain);
   execSync(`ffmpeg -y -loglevel error -i "${OUT}/${file}.wav" -c:a aac -b:a 160k "${OUT}/${file}.m4a"`);
 }
@@ -119,7 +144,7 @@ const roll = (x, part, t, list, step, vel, dur) => list.forEach((m, j) => x.add(
 // Soft piano leads. A harp takes the stock and the cards going home. Bowed strings come
 // in underneath as the game goes on, one voice at a time, and a glass armonica joins late.
 const harpR = recorded('harp', { release: 0.4, level: 1.5 });
-const section = (f, vel, dur) => recorded(f < 150 ? 'cellos' : f < 300 ? 'violas' : 'violins', { attack: 0.7, release: 1.6, level: 0.5 })(f, vel, dur);
+const section = (f, vel, dur) => recorded(f < 150 ? 'cellos' : f < 300 ? 'violas' : 'violins', { attack: 0.7, release: 1.6, level: 0.5, soften: 3000 })(f, vel, dur);
 const Parlour = {
   name: 'Parlour', hall: { room: 0.86, damp: 0.5, wet: 0.28 },
   parts: {
@@ -166,53 +191,9 @@ const Parlour = {
   },
 };
 
-// ============================== Late night: Trio ==============================
-// A grand piano leads, an upright bass walks, brushes keep time. The time is the
-// player's: two beats to a move, swung.
-const grand = recorded('grand', { release: 0.3, level: 1 });
+// (Late night: Trio, a piano trio with brushes, was dropped on 2026-12-06. Jack found it
+// harsh; the brushes, built from hiss, were the cause. The upright bass is still used.)
 const upright = recorded('bass', { release: 0.12, level: 1.6 });
-const Trio = {
-  name: 'Trio', hall: { room: 0.8, damp: 0.55, wet: 0.2 },
-  parts: {
-    lead: { inst: grand, vel: 1.3, len: 2.2 }, comp: { inst: grand, vel: 0.5, len: 1.3, pan: -0.2 },
-    bells: { inst: grand, len: 2.2, pan: 0.25 }, orn: { inst: grand, vel: 0.7, len: 0.9, pan: 0.2 },
-    bass: { inst: upright, vel: 0.6, len: 1.1, pan: -0.1 },
-    brush: { inst: (f, v, d) => swish(v, d), vel: 0.6, pan: 0.3 }, tap: { inst: (f, v) => tap(v), pan: 0.3 },
-  },
-  chords: [   // F major 7, D minor 7, G minor 7, C7
-    { root: 41, walk: [41, 45, 48, 50], comp: [57, 64, 67], high: [76, 79, 81, 84], phrases: [[72, 76, 77, 81, 79, 76, 74, 72], [69, 72, 74, 76, 79, 77, 76, 72]] },
-    { root: 38, walk: [38, 41, 45, 48], comp: [53, 60, 64], high: [74, 77, 81, 84], phrases: [[74, 77, 81, 79, 77, 74, 72, 69], [69, 72, 74, 77, 76, 74, 72, 74]] },
-    { root: 43, walk: [43, 46, 50, 53], comp: [53, 58, 62], high: [70, 74, 77, 82], phrases: [[70, 74, 77, 79, 77, 74, 72, 70], [67, 70, 74, 72, 70, 69, 67, 65]] },
-    { root: 36, walk: [36, 40, 43, 46], comp: [52, 58, 62], high: [76, 79, 82, 84], phrases: [[76, 79, 82, 81, 79, 76, 74, 72], [70, 72, 76, 79, 76, 74, 72, 70]] },
-  ],
-  w: 0,
-  intro(x) { roll(x, 'comp', x.t, [57, 60, 64, 67], 0.07, 0.5, 2.5); x.add('bass', x.t, 41, 0.3, 2); },
-  stock(x) { this.w = 0; if (x.room(x.t + x.G / 2)) roll(x, 'comp', x.t + x.G / 2, x.C.comp, 0.012, 0.42); },
-  answer(x, kind) {
-    const B = x.G / 2, walk = x.C.walk, on = x.moves >= 3;
-    const beat = (when, level, first) => {
-      if (!first) x.add('bass', when, walk[++this.w % 4], 0.3 * level);
-      if (on) { x.add('brush', when, 0, 0.5 * level, B * 0.9); if (x.room(when + B * 0.64) && !first) x.add('tap', when + B * 0.64, 0, 0.2 * level); }
-    };
-    if (kind !== 'stock') x.add('bass', x.t, walk[++this.w % 4], 0.32);
-    beat(x.t, 1, true);
-    if (x.room(x.t + B)) beat(x.t + B, 0.9);
-    for (let j = 2; j <= 4 && x.room(x.t + j * B + 0.2); j++) beat(x.t + j * B, 1 - j * 0.2);      // the band winds down if the player waits
-    if (kind === 'place' && x.p >= 0.3 && x.moves % 3 === 0 && x.room(x.t + B * 1.64)) roll(x, 'comp', x.t + B * 1.64, x.C.comp.slice(0, 2), 0.01, 0.3, 0.5);
-  },
-  home(x, tone) { x.add('bells', x.t, tone, 0.34); x.add('bells', x.t + 0.02, tone + 12, 0.2); },
-  flip(x, tone) { x.add('orn', x.t, tone + 11, 0.16, 0.14); x.add('orn', x.t + 0.07, tone + 12, 0.24); },
-  invalid(x) { x.add('bass', x.t, x.C.root, 0.3, 0.12); x.add('tap', x.t, 0, 0.25); },
-  win(x) {
-    const t = x.t, B = 0.5;
-    x.add('bass', t, 43, 0.34); roll(x, 'comp', t, [53, 58, 62, 65], 0.012, 0.5); x.add('brush', t, 0, 0.5, 0.45);
-    x.add('bass', t + B, 36, 0.34); roll(x, 'comp', t + B, [52, 58, 62, 64], 0.012, 0.5); x.add('brush', t + B, 0, 0.5, 0.45);
-    roll(x, 'lead', t + B, [72, 74, 76, 79], B / 4, 0.3, 1);
-    const home = t + 2 * B;
-    x.add('bass', home, 41, 0.4, 4); roll(x, 'lead', home, [53, 57, 60, 64, 67, 72, 76, 79], 0.035, 0.36, 5);
-    x.add('brush', home, 0, 0.45, 1.4); x.add('tap', home + 1.5, 0, 0.2);
-  },
-};
 
 // ============================== Roots: Barn Dance ==============================
 // A banjo leads and rolls. An upright bass plays root and fifth on the beat, a mandolin
@@ -371,6 +352,111 @@ const Bronze = {
   },
 };
 
-const ALL = [Parlour, Cabinet, MusicBox, BarnDance, Trio, Bronze];
+// ============================== Concert hall: Overture ==============================
+// An orchestra, all of it real recordings, that the player conducts by playing. Every
+// placed card is the next note of the tune, held until the next one, so the line sings.
+// The piece is in three sections and moves on as cards go home:
+//   1  the theme, on a solo clarinet over low strings, a harp answering
+//   2  to the minor: a flute takes the tune, plucked strings keep time at the player's
+//      pace, a horn comes in underneath
+//   3  the return: violins and clarinet carry the tune in the warm middle, cellos an
+//      octave under them and a flute an octave over, with full strings and horns, the
+//      harp running between the notes, and timpani under the stock
+// The win is a drum roll on the dominant, a harp run, and the whole orchestra on the home chord.
+// Written for a phone's speaker: the warmth is in cellos, violas, horn and low clarinet
+// (200 to 600 Hz), and bass notes are played where a phone can sound them, with the true
+// bass an octave under for headphones.
+function pad(x, state, part, list, vel, len = 7) {     // long soft chords; the old chord lets go as the new one starts
+  if (state.chord === x.C && x.t < state.until - 2.5) return;
+  for (const b of state.notes) b.dur = Math.min(b.dur, x.t - b.t + 1.7);
+  state.notes = list.map(m => x.add(part, x.t, m, vel, len));
+  state.chord = x.C; state.until = x.t + len;
+}
+const wind = (name, level) => recorded(name, { attack: 0.04, release: 0.3, level });
+const Overture = {
+  name: 'Overture', auto: true, hall: { room: 0.9, damp: 0.45, wet: 0.34 },
+  sectionAt: homes => (homes >= 5 ? 2 : homes >= 2 ? 1 : 0),      // set for this short session; in a real game, by thirds of the cards home
+  parts: {
+    lead: { inst: wind('clarinet', 1.8), pan: -0.1 }, flute: { inst: wind('flute', 1.6), pan: 0.15 },
+    violins: { inst: recorded('violins', { attack: 0.09, release: 0.4, level: 1, soften: 2400 }), pan: -0.2 },
+    celli: { inst: (f, v, d) => recorded(f < 150 ? 'cellos' : 'violas', { attack: 0.09, release: 0.4, level: 1, soften: 2400 })(f, v, d), pan: 0.1 },
+    bed: { inst: section, len: 7 }, horn: { inst: recorded('horn', { attack: 0.15, release: 0.7, level: 1 }), len: 7, pan: 0.2 },
+    bass: { inst: recorded('cellopizz', { release: 0.15, level: 1.2 }), len: 1.6, pan: 0.15 }, low: { inst: upright, vel: 0.5, len: 1.6 },
+    pizz: { inst: recorded('violinpizz', { release: 0.1, level: 1 }), len: 0.8, pan: -0.25 },
+    bells: { inst: harpR, vel: 0.75, len: 3, pan: 0.25 }, glock: { inst: recorded('glock', { release: 0.3, level: 0.3, soften: 3500 }), len: 2.5, pan: 0.3 },
+    timp: { inst: recorded('timpani', { release: 0.6, level: 1 }), len: 3 },
+  },
+  sections: [
+    [   // D, F sharp minor, G, A7
+      { root: 50, bed: [50, 57, 62, 66], high: [74, 78, 81], phrases: [[66, 69, 74, 73], [69, 66, 62, 64]] },
+      { root: 54, bed: [49, 57, 61, 66], high: [73, 78, 81], phrases: [[73, 69, 66, 69], [66, 69, 73, 71]] },
+      { root: 55, bed: [55, 59, 62, 67], high: [74, 79, 83], phrases: [[71, 74, 71, 67], [67, 71, 74, 76]] },
+      { root: 57, bed: [52, 57, 61, 67], high: [73, 76, 81], phrases: [[69, 73, 76, 73], [76, 73, 69, 67]] },
+    ],
+    [   // B minor, F sharp 7, G, E minor
+      { root: 47, bed: [47, 54, 59, 62], high: [74, 78, 83], phrases: [[78, 83, 86, 83], [83, 78, 74, 78]] },
+      { root: 54, bed: [54, 58, 61, 64], high: [73, 78, 82], phrases: [[78, 82, 85, 82], [85, 82, 78, 76]] },
+      { root: 55, bed: [55, 59, 62, 67], high: [74, 79, 83], phrases: [[79, 83, 86, 83], [86, 83, 79, 78]] },
+      { root: 52, bed: [52, 55, 59, 64], high: [76, 79, 83], phrases: [[76, 79, 83, 79], [83, 79, 76, 78]] },
+    ],
+    [   // D, G, D over A, A7
+      { root: 50, bed: [50, 57, 62, 66], high: [78, 81, 86], phrases: [[78, 81, 86, 85], [81, 78, 74, 76]] },
+      { root: 55, bed: [55, 59, 62, 67], high: [79, 83, 86], phrases: [[83, 86, 83, 79], [79, 83, 86, 88]] },
+      { root: 57, bed: [57, 62, 66, 69], high: [78, 81, 86], phrases: [[81, 78, 74, 78], [74, 78, 81, 86]] },
+      { root: 57, bed: [52, 57, 61, 67], high: [76, 81, 85], phrases: [[81, 85, 88, 85], [88, 85, 81, 79]] },
+    ],
+  ],
+  strings: { notes: [], chord: null, until: 0 }, horns: { notes: [], chord: null, until: 0 },
+  pads(x) {
+    const C = x.C, sec = x.sec;
+    pad(x, this.strings, 'bed', C.bed.slice(0, sec === 2 ? 4 : x.moves >= 2 ? 3 : 2), sec === 2 ? 0.26 : 0.2);
+    if (sec >= 1) pad(x, this.horns, 'horn', sec === 2 ? [C.bed[0], C.bed[2]] : [C.bed[1]], 0.3);
+  },
+  intro(x) { pad(x, this.strings, 'bed', [50, 57], 0.2); roll(x, 'bells', x.t + 0.2, [50, 57, 62, 66, 74], 0.09, 0.22); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.5, held);
+    else if (x.sec === 1) x.add('flute', x.t, note, 0.46, held);
+    else { x.add('violins', x.t, note - 12, 0.46, held); x.add('lead', x.t, note - 12, 0.34, held); x.add('celli', x.t, note - 24, 0.4, held); x.add('flute', x.t, note, 0.22, held); }
+  },
+  change(x) { this.pads(x); },
+  stock(x) {
+    x.add('low', x.t, x.C.root - 12, 0.3);
+    roll(x, 'bells', x.t + 0.1, x.C.bed.slice(1).map(m => m + 12), 0.07, 0.16);
+    if (x.sec === 2) x.add('timp', x.t, x.C.root - 12, 0.2);
+  },
+  answer(x, kind) {
+    this.pads(x);
+    const G = x.G, C = x.C;
+    if (x.sec === 0) { if (kind === 'place' && x.moves % 2 === 0 && x.room(x.t + G / 2)) x.add('bells', x.t + G / 2, C.high[x.moves % 3] - 12, 0.16); return; }
+    if (kind !== 'stock') x.add('bass', x.t, C.root, 0.26);
+    if (x.sec === 1) {
+      if (x.room(x.t + G / 2)) { x.add('pizz', x.t + G / 2, C.bed[2] + 12, 0.24); x.add('pizz', x.t + G / 2, C.bed[3] + 12, 0.2); }
+      if (x.room(x.t + G + 0.25)) { x.add('bass', x.t + G, C.root, 0.18); if (x.room(x.t + 1.5 * G)) x.add('pizz', x.t + 1.5 * G, C.bed[2] + 12, 0.16); }
+    } else [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12].forEach((m, j) => { const when = x.t + (j + 1) * G / 4; if (x.room(when)) x.add('bells', when, m, 0.17); });
+  },
+  home(x, tone) {
+    x.add('bells', x.t, tone - 12, 0.3); x.add('bells', x.t + 0.08, tone, 0.26);
+    if (x.sec >= 1) x.add('glock', x.t + 0.08, tone + 12, 0.3);
+  },
+  flip(x, tone) { x.add('pizz', x.t, tone - 12, 0.24); x.add('pizz', x.t + 0.08, x.C.high[1] - 12, 0.26); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.3, 0.12); x.add('low', x.t, x.C.root - 12, 0.3, 0.12); },
+  win(x) {
+    const t = x.t;
+    for (const st of [this.strings, this.horns]) for (const b of st.notes) b.dur = Math.min(b.dur, t - b.t + 1.2);
+    for (const m of [45, 52, 57, 61, 67]) x.add('bed', t, m, 0.3, 2.6);                       // the dominant, swelling
+    x.add('horn', t, 57, 0.3, 2.4); x.add('horn', t, 61, 0.26, 2.4);
+    [0, 0.22, 0.4, 0.55, 0.68, 0.79, 0.89, 0.98, 1.06, 1.13, 1.2, 1.27, 1.34].forEach((d, j) => x.add('timp', t + d, 45, 0.1 + j * 0.022, 1.2));   // a roll, gathering
+    roll(x, 'bells', t + 0.5, [57, 59, 61, 62, 64, 66, 67, 69, 71, 73, 74, 76, 78, 79, 81, 83, 85, 86], 0.048, j => 0.14 + j * 0.008, 2.5);
+    const home = t + 1.45;
+    x.add('timp', home, 38, 0.5, 4); x.add('low', home, 38, 0.4, 3); x.add('bass', home, 50, 0.36, 3);
+    for (const m of [38, 50, 57, 62, 66, 74]) x.add('bed', home, m, 0.28, 7);
+    for (const m of [50, 57, 62, 66]) x.add('horn', home, m, 0.28, 6);
+    x.add('lead', home, 66, 0.3, 5); x.add('flute', home, 86, 0.2, 5); x.add('violins', home, 74, 0.34, 6); x.add('violins', home, 78, 0.3, 6); x.add('celli', home, 62, 0.3, 6);
+    roll(x, 'bells', home, [50, 57, 62, 66, 74, 78, 86], 0.035, 0.3, 5);
+    x.add('glock', home + 0.1, 86, 0.3); x.add('glock', home + 0.35, 93, 0.24);
+  },
+};
+
+const ALL = [Parlour, Cabinet, MusicBox, BarnDance, Overture, Bronze];
 const only = process.argv[2];
 ALL.forEach((S, i) => { if (!only || S.name.toLowerCase().startsWith(only.toLowerCase())) render(S, i + 1); });

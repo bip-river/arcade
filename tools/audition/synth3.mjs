@@ -97,6 +97,8 @@ export function gong(f, vel = 0.5, dur = 7) {
 
 // ---------- brushes on a drum ----------
 // swish: the brush drawn across the skin. tap: the brush laid down.
+// NOT IN USE. Jack found the Trio Score harsh (2026-12-06) and the swish was the cause:
+// 83% of its sound is above 2 kHz. Kept only as a record; do not use as it stands.
 function hiss(n, lowHz, highHz) {
   const out = new Float32Array(n), kl = 1 - Math.exp(-TAU * highHz / SR), kh = 1 - Math.exp(-TAU * lowHz / SR);
   let a = 0, b = 0;
