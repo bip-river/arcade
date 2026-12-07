@@ -54,6 +54,7 @@ const FILES = [
   'js/core/instruments.js',
   'js/core/deals.js',
   'js/core/motion.js',
+  'js/core/realtime.js',
   'js/solve/klondike.js',
   'js/solve/pyramid.js',
   'js/solve/golf.js',
