@@ -10,11 +10,11 @@
 //   invalid  a refused move: a short muted low note; the tune stays where it was
 //   undo     the tune steps back a note
 //   deal     a new game: the opening, and everything starts again
-//   win      the ending that resolves        over   a lost game: the music is let go
+//   win      the ending that resolves        over   a lost game: the tune comes down and rests
 // After either, if play goes on (an undo out of a dead end), the music goes on with it.
 //
 // A Score is written as hooks (intro, lead, change, stock, answer, home, flip, invalid,
-// win) that call x.add(part, when, pitch, strength, length). Three things are true of
+// win, over) that call x.add(part, when, pitch, strength, length). Three things are true of
 // every Score:
 //   - The tune is in phrases of a few notes over a chord. At the end of a phrase, or
 //     when the stock turns, the harmony moves on by itself.
@@ -47,7 +47,7 @@ export class ScorePlayer {
   constructor(S, out) { this.S = S; this.out = out; this.reset(); }
 
   reset() {
-    Object.assign(this, { sec: 0, c: 0, k: 0, homes: 0, moves: 0, G: 0.9, last: null, p: null, pending: [], held: [], ringing: [], visits: new Map(), sounding: new Map() });
+    Object.assign(this, { sec: 0, c: 0, k: 0, homes: 0, moves: 0, G: 0.9, last: null, p: null, ended: false, pending: [], held: [], ringing: [], visits: new Map(), sounding: new Map() });
     // What a Score remembers while it plays (its pads, where its bass has got to) is kept
     // here, one copy for each player, so two players of the same Score never share it.
     this.me = Object.create(this.S);
@@ -67,14 +67,21 @@ export class ScorePlayer {
 
   add(now, t, part, when, pitch, vel = 0.4, dur) {
     const S = this.S, P = S.parts[part], out = this.out;
-    const note = { part, t: when, f: typeof pitch === 'object' ? pitch.hz : (S.hz || hz)(pitch), vel: vel * (P.vel ?? 1), pan: P.pan ?? 0, voice: P.voice, opt: P.opt,
+    // A pitch is a note number, or { hz } for a pitch outside the scale, or { which } for
+    // the n-th recording of a drum, which has no pitch to change.
+    const drum = typeof pitch === 'object' && pitch.which != null;
+    const note = { part, t: when, f: drum ? 0 : typeof pitch === 'object' ? pitch.hz : (S.hz || hz)(pitch), vel: vel * (P.vel ?? 1), pan: P.pan ?? 0, voice: P.voice, opt: P.opt,
       len: dur ?? P.len ?? 2, soft: this.answering && when > t + 0.05 };
+    if (drum) note.which = pitch.which;
+    // The band's own next beat, sounded where the player's next move is expected. If the
+    // player then moves just after it, it is let go at once (see event()).
+    note.beat = note.soft && when >= t + 0.9 * this.G;
     Object.defineProperty(note, 'dur', { get: () => note.len, set: v => { if (v < note.len) { note.len = v; out.release(note, note.t + v); } } });
     // A part can be one thing struck again and again (a gong, a deep bar): a new stroke
     // damps the last (solo). And no part may pile up more than a few notes at once.
     const alive = (this.sounding.get(part) || []).filter(n => !n.gone && n.t + n.len > when);
     if (P.solo) for (const n of alive.splice(0)) out.release(n, Math.max(when, n.t) + (P.fade ?? 0.3));
-    while (alive.length >= (P.most ?? 6)) out.release(alive.shift(), when + 0.12);
+    while (alive.length >= (P.most ?? S.most ?? 6)) out.release(alive.shift(), when + 0.12);
     alive.push(note); this.sounding.set(part, alive);
     if (P.fade) note.fade = P.fade;
     out.start(note);
@@ -86,19 +93,30 @@ export class ScorePlayer {
 
   event(kind, o = {}) {
     const S = this.S, out = this.out, now = out.now(), t = now + (o.delay || 0);
+    // An ending (won or lost) is not left playing over what comes next. A new deal, or play
+    // going on after an undo, lets it go: what has not begun is dropped, the rest fades.
+    if (kind === 'deal' || (this.ended && (MOVES.has(kind) || kind === 'undo'))) {
+      for (const n of this.pending) if (!n.gone && n.t > now) { n.gone = true; out.cancel(n); }
+      for (const n of this.ringing) if (!n.gone && n.t <= now) out.release(n, now + (this.ended ? 0.7 : 1.5));
+      this.ended = false;
+    }
     if (kind === 'deal') this.reset();
     this.ringing = this.ringing.filter(n => n.t + n.len > now);
     if (MOVES.has(kind)) {
       // Whatever the band was going to play between moves is dropped: the player has moved.
       // Only notes that have not begun are dropped. One that has just begun is left to ring:
       // cutting it dead would click.
-      for (const n of this.pending) if (n.soft && n.t > now && !n.gone) { n.gone = true; out.cancel(n); }
+      for (const n of this.pending) if (n.soft && n.t > now - 0.01 && !n.gone) { n.gone = true; out.cancel(n); }
+      // The band's own beat, if it began only a moment ago, gives way to the player's: two
+      // beats a tenth of a second apart would stumble.
+      for (const n of this.ringing) if (n.beat && !n.gone && n.t <= now && now - n.t < 0.25) { n.gone = true; out.release(n, now + 0.1); }
       if (this.last != null && t - this.last > 0.3 && t - this.last < 1.7) this.G = 0.6 * this.G + 0.4 * clamp(t - this.last, 0.6, 1.1);
       this.last = t; this.moves++;
     }
     this.pending = this.pending.filter(n => n.t > now && !n.gone);
     if (kind === 'place' || kind === 'undo' || kind === 'win' || kind === 'over') {
-      for (const n of this.held) out.release(n, Math.max(t + 0.12, n.t + 0.6));
+      // (a part may ask to linger a little into the next note, as an organist's fingers do)
+      for (const n of this.held) out.release(n, Math.max(t + 0.12 + (S.parts[n.part].linger || 0), n.t + 0.6));
       this.held = [];
     }
     const self = this, me = this.me;
@@ -127,12 +145,14 @@ export class ScorePlayer {
     } else if (kind === 'flip') me.flip(x, x.C.high[0]);
     else if (kind === 'invalid') me.invalid(x);
     else if (kind === 'undo') { this.k = Math.max(0, this.k - 1); x.add('lead', t, this.tune(this.k + 1), 0.15, 0.5); x.add('lead', t + 0.09, this.tune(this.k), 0.24); }
-    else if (kind === 'win') me.win(x);        // if play goes on after this (an undo), so does the music
+    else if (kind === 'win') { me.win(x); this.ended = true; }        // if play goes on after this (an undo), so does the music
     else if (kind === 'over') {
-      // a lost game: nothing resolves. What is sounding dies away over a low note.
+      // A lost game. What is sounding dies away, and the Score plays its own quiet ending
+      // over it: the tune comes down and rests, without the win's resolution.
       for (const n of this.ringing) if (!n.gone) out.release(n, Math.max(t + 1.2, n.t + 0.3));
       for (const n of this.pending) if (!n.gone && n.t > now) { n.gone = true; out.cancel(n); }
       if (S.over) me.over(x); else x.add('bass', t, x.C.root, 0.3);
+      this.ended = true;
     }
   }
 }

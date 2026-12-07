@@ -1,8 +1,8 @@
 // Instruments built in code for the Scores (see core/score.js). Plain arithmetic: each
 // takes a pitch in Hz, a strength, a length in seconds and the sample rate, and returns
-// the note as samples. These are the voices Jack approved by ear in the Score auditions;
-// the same arithmetic made those recordings (tools/audition/synth2.mjs and synth3.mjs).
-import { epiano, piano, flute } from './instruments.js';
+// the note as samples. These are the voices Jack approved by ear in the Score auditions.
+// The single instruments (core/instruments.js) can all be played in a Score too.
+import { epiano, piano, flute, naflute, shakuhachi, harp, handpan, dulcimer, kalimba, koto, guitar, glass, strung, modes, knock } from './instruments.js';
 
 const TAU = 2 * Math.PI;
 
@@ -10,24 +10,6 @@ function ease(out, attack, release, rate) {
   const a = Math.floor(attack * rate), r = Math.floor(release * rate), n = out.length;
   for (let i = 0; i < a && i < n; i++) out[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / a);
   for (let i = 0; i < r && i < n; i++) out[n - 1 - i] *= i / r;
-  return out;
-}
-
-// Struck metal: a few partials, each [ratio, strength, seconds it rings, share that dies quickly].
-// `beat` splits the main tone into a pair a little apart, so it shimmers.
-function modes(f, vel, dur, rate, parts, { settle = 0, settleT = 0.03, beat = 0 } = {}) {
-  const n = Math.floor(dur * rate), out = new Float32Array(n);
-  for (const [ratio, amp, life, quick = 0] of parts) {
-    if (f * ratio > 5000) continue;
-    for (const off of beat && ratio === 1 ? [-beat, beat] : [0]) {
-      const d = Math.exp(-1 / (life * rate)), dq = Math.exp(-1 / (life * 0.15 * rate));
-      let e = amp * vel * (1 - quick) / (off ? 2 : 1), eq = amp * vel * quick / (off ? 2 : 1), ph = 0;
-      for (let i = 0; i < n; i++) {
-        ph += TAU * (f * ratio + off) * (1 + settle * Math.exp(-i / (settleT * rate))) / rate;
-        out[i] += (e + eq) * Math.sin(ph); e *= d; eq *= dq;
-      }
-    }
-  }
   return out;
 }
 
@@ -87,28 +69,33 @@ export const VOICES = {
     return ease(modes(f, vel, dur, rate, [[1, 1, 4.5], [2.0, 0.55, 3.2], [2.98, 0.3, 2.2], [4.05, 0.14, 1.4], [5.4, 0.06, 0.8]], { beat: f < 90 ? 1.1 : 1.6, settle: 0.01, settleT: 0.2 }), 0.03, 0.5, rate);
   },
 
-  // ---- a bamboo flute (shakuhachi): breath in the note, a scoop up to pitch, a slow vibrato ----
-  shakuhachi(f, vel, dur, rate, rnd) {
-    const parts = [1, 0.26, 0.13, 0.05], breath = 0.24, puff = 0.5, scoop = -70, scoopT = 0.14, fall = -45, fallT = 0.2, vib = 3.7, depth = 0.008, vibAt = 0.3, vibGrow = 0.6, trem = 0.14, swell = 0.22;
-    const n = Math.floor(dur * rate), out = new Float32Array(n), A = Math.min(0.06, dur * 0.3), R = Math.min(0.45, dur * 0.45);
-    const air = new Float32Array(n), lo = 1 - Math.exp(-TAU * f * 0.6 / rate), hi = 1 - Math.exp(-TAU * f * 2.6 / rate);
-    let a = 0, b = 0, sum = 0;
-    for (let i = 0; i < n; i++) { const x = rnd() * 2 - 1; a += hi * (x - a); b += lo * (a - b); air[i] = a - b; sum += air[i] * air[i]; }
-    const airGain = 0.707 / Math.sqrt(sum / n || 1);
-    let ph = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / rate, left = dur - t;
-      const cents = scoop * Math.exp(-t / scoopT) + (left < fallT ? fall * (1 - left / fallT) ** 2 : 0);
-      const v = t > vibAt ? Math.min(1, (t - vibAt) / vibGrow) : 0, lfo = Math.sin(TAU * vib * t);
-      ph += TAU * f * Math.pow(2, cents / 1200) * (1 + depth * v * lfo) / rate;
-      let env = t < A ? 0.5 - 0.5 * Math.cos(Math.PI * t / A) : 1;
-      if (left < R) env *= 0.5 - 0.5 * Math.cos(Math.PI * left / R);
-      env *= 1 - swell + swell * Math.sin(Math.PI * Math.min(1, t / dur));
-      let tone = 0;
-      for (let k = 0; k < parts.length; k++) tone += parts[k] * Math.sin((k + 1) * ph);
-      out[i] = vel * 0.8 * env * (1 - trem * v * (0.5 + 0.5 * lfo)) * (tone + air[i] * airGain * (breath + puff * Math.exp(-t / 0.08)));
-    }
-    return out;
+  // ---- a music box, and a small steel bar struck with a hard mallet ----
+  musicbox(f, vel, dur, rate, rnd) {
+    const k = Math.pow(880 / f, 0.35);
+    const out = modes(f, vel, dur, rate, [[1, 1, 1.5 * k, 0.15], [2.0, 0.07, 0.8 * k], [3.0, 0.03, 0.5 * k], [6.27, 0.09 * Math.min(1, 1300 / f), 0.1]]);
+    knock(out, vel * 0.03, 2500, 2, rate, rnd);
+    return ease(out, 0.0015, 0.08, rate);
+  },
+  glock(f, vel, dur, rate) {
+    const k = Math.pow(1000 / f, 0.3);
+    return ease(modes(f, vel, dur, rate, [[1, 1, 2.2 * k, 0.1], [2.76, 0.22, 0.7 * k], [5.4, 0.06, 0.2]]), 0.001, 0.1, rate);
+  },
+
+  // ---- bluegrass strings ----
+  // Banjo: a steel string picked near the bridge over a drum skin. Bright, quick to die.
+  banjo(f, vel, dur, rate) {
+    const out = strung(f, vel, dur, rate, { pick: 0.09, roll: 0.95, cut: 13, tau: 0.5, damp: 0.5, top: 5200, fast: 0.45, glide: 0.004, glideT: 0.02 });
+    const thump = Math.min(out.length, Math.floor(0.05 * rate));       // the skin
+    for (let i = 0; i < thump; i++) out[i] += vel * 0.12 * Math.sin(TAU * 310 * i / rate) * Math.exp(-i / (0.012 * rate));
+    return ease(out, 0.001, 0.05, rate);
+  },
+  // Mandolin: pairs of steel strings a hair apart, picked.
+  mandolin(f, vel, dur, rate) {
+    return ease(strung(f, vel, dur, rate, { pick: 0.13, roll: 1.05, cut: 10, tau: 0.75, damp: 0.42, top: 5200, cents: [-4, 4], fast: 0.3 }), 0.001, 0.05, rate);
+  },
+  // The mandolin's off-beat "chop": the strings struck and stopped at once.
+  chop(f, vel, dur, rate) {
+    return ease(strung(f, vel, 0.12, rate, { pick: 0.13, roll: 1.0, cut: 9, tau: 0.045, damp: 0.6, top: 4500, cents: [-4, 4] }), 0.001, 0.03, rate);
   },
 
   // ---- soft synthesizers ----
@@ -146,17 +133,18 @@ export const VOICES = {
     return ease(out, 0.02, 0.15, rate);
   },
 
-  // the app's own single instruments, for when a Score's lead is swapped for one of them
+  // the app's single instruments: some Scores are written for them, and any of them can
+  // take a Score's lead
   epiano: (f, vel, dur, rate, rnd) => epiano(f, vel, dur, rate, rnd, 0.05),
   piano: (f, vel, dur, rate, rnd) => piano(f, vel, dur, rate, rnd, 0.05),
-  flute: (f, vel, dur, rate, rnd) => flute(f, vel, dur, rate, rnd),
+  flute, naflute, shakuhachi, harp, handpan, dulcimer, kalimba, koto, guitar, glass,
 };
 
 // Voices whose tone, and not only loudness, changes with strength. Every other voice is
 // worked out once per pitch and length and turned up or down as it is played.
-export const SHAPED = new Set(['epiano', 'piano', 'flute']);
+export const SHAPED = new Set(['epiano', 'piano', 'banjo', 'mandolin', 'chop', 'harp', 'dulcimer', 'koto', 'guitar']);
 
-// How loud each voice that can lead a Score is (the same notes at the same strength,
-// measured over the first 0.6 seconds). Used to keep a swapped lead as loud as the
-// one it replaces.
-export const LOUD = { chip: 0.0355, bar: 0.1814, epiano: 0.1494, piano: 0.1571, flute: 0.2316, shakuhachi: 0.2315 };
+// How loud each instrument is that can take over a Score's tune (a written strength of 1,
+// by its loudest fifth of a second; tools/audition/loud.mjs measures this, and each
+// Score's own `loud`). A swapped lead is set to play as loud as the one it replaces.
+export const LOUD = { piano: 0.2158, epiano: 0.2041, flute: 0.2411, naflute: 0.2393, shakuhachi: 0.2353, harp: 0.2288, handpan: 0.2331, dulcimer: 0.1104, kalimba: 0.2358, koto: 0.1228, guitar: 0.1556, glass: 0.2420 };

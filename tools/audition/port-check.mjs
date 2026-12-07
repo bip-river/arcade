@@ -17,6 +17,11 @@ for (const [f, vel, dur] of [[220, 0.42, 2.4], [587.33, 0.24, 1.6], [1174.66, 0.
 for (const [f, vel, dur] of [[220, 0.8 * 0.42, 0.82], [880, 0.8 * 0.3, 2.04]]) {
   console.log('flute ', f, diff(proto.flute(f, vel, dur), app.flute(f, vel, dur, 44100, rnd)));
 }
+// the nine instruments of the second audition (where a note has hiss or a wobble in it, the two differ by that alone)
+const p2 = await import('./synth2.mjs');
+for (const [name, was, f, vel, dur] of [['harp', p2.harp2, 330, 0.4, 3], ['guitar', p2.guitar, 147, 0.4, 3], ['koto', p2.koto, 440, 0.36, 2], ['dulcimer', p2.dulcimer, 294, 0.36, 2], ['kalimba', p2.kalimba, 440, 0.44, 1.4], ['handpan', p2.handpan2, 220, 0.42, 2], ['glass', p2.glass, 587, 0.3, 1], ['naflute', p2.naflute, 440, 0.3, 1], ['shakuhachi', p2.shakuhachi, 440, 0.3, 1]]) {
+  console.log(name.padEnd(10), f, diff(was(f, vel, dur), app[name](f, vel, dur, 44100, rnd)), name === 'dulcimer' ? '(its drone strings now ring for the whole note)' : /flute|shaku/.test(name) ? '(meant to differ: far less breath)' : '');
+}
 // the hall: the prototype applied to a click, against the app's impulse response
 const n = 44100 * 3, L = new Float32Array(n), R = new Float32Array(n);
 L[0] = 1 / 0.03; R[0] = 1 / 0.03;      // (L+R) * 0.015 = 1

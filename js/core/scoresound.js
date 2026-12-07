@@ -1,12 +1,17 @@
 // The loudspeaker side of a Score: turns the notes core/score.js asks for into sound.
-// Short and struck notes are worked out once (core/voices.js) and kept; the long held
-// ones (pads and held leads) are played by the browser's own oscillators, which costs no
-// memory and no waiting. Everything goes through one small hall and a safety limiter.
-import { hallImpulse, HALL_SEND } from './instruments.js';
+// Three kinds of instrument:
+//   built in code    short and struck notes are worked out once (core/voices.js) and kept
+//   held synthesizer pads and held leads are played by the browser's own oscillators,
+//                    which costs no memory and no waiting
+//   recorded         a real instrument's nearest recorded note (core/recordings.js), played
+//                    faster or slower for the pitch, eased in and out, its edge taken off
+// Everything goes through one small hall and a safety limiter.
+import { hallImpulse, HALL_SEND, GLASS_TAIL } from './instruments.js';
 import { VOICES, SHAPED } from './voices.js';
 import { ScorePlayer } from './score.js';
+import { RECORDED, nearest, numbered } from './recordings.js';
 
-const MAX_VOICES = 40;     // notes allowed to ring at once (each part also has its own, smaller limit)
+const MAX_VOICES = 64;     // notes allowed to ring at once (each part also has its own, smaller limit)
 const BUDGET = 12e6;       // samples of worked-out notes kept in memory
 const LIMITER_LIFT = 1.1356;
 const kept = new Map(), halls = new Map();
@@ -95,12 +100,15 @@ function speaker(r) {
       const now = ac.currentTime, when = Math.max(n.t, now);
       r.voices = r.voices.filter(v => v.end > now);
       while (r.voices.length >= MAX_VOICES) { const v = r.voices.shift(); v.gate.gain.setTargetAtTime(0, when, 0.06); v.stop(when + 0.4); }
-      const gate = ac.createGain(), L = LIVE[n.voice], h = { gate, end: when + n.len, t: when, len: n.len, fade: n.fade || (L ? L.release : 0.15), level: 1 };
+      const gate = ac.createGain(), L = LIVE[n.voice];
+      // h.at(t): how loud the note is at time t, by its own swell (1 once it has swelled in)
+      const h = { gate, end: when + n.len, t: when, len: n.len, fade: n.fade || (L ? L.release : 0.15), level: 1, at: () => 1 };
       try {
         if (L) {
           // a held voice: silence, a swell to full, and a fall to silence at its end
           h.level = n.vel * L.level;
           const a = Math.min(L.attack, n.len * 0.4), z = Math.min(L.release, n.len * 0.5);
+          h.at = t => Math.max(0, Math.min(1, (t - when) / Math.max(0.001, a)));
           gate.gain.setValueAtTime(0, when); gate.gain.linearRampToValueAtTime(h.level, when + a);
           gate.gain.setValueAtTime(h.level, when + n.len - z); gate.gain.linearRampToValueAtTime(0, when + n.len);
           const oscs = L.cents.map(c => { const o = ac.createOscillator(); o.setPeriodicWave(wave(ac, n.voice, n.f)); o.frequency.value = n.f * Math.pow(2, c / 1200); o.connect(gate); o.start(when); o.stop(when + n.len + 0.05); return o; });
@@ -112,9 +120,34 @@ function speaker(r) {
             lfo.start(when); lfo.stop(when + n.len + 0.05); oscs.push(lfo);
           }
           h.stop = at => { for (const o of oscs) { try { o.stop(Math.max(at, ac.currentTime)); } catch { /* already stopped */ } } };
+        } else if (RECORDED.has(n.voice)) {
+          // a recording: the nearest recorded note, at the speed that gives the pitch asked for
+          const o = n.opt, hit = n.voice === 'hit', rec = hit ? numbered(o.bank, n.which) : nearest(o.bank, n.f);
+          if (!rec) return;                           // its recordings have not arrived
+          const speed = hit ? 1 : n.f / rec.hz, len = Math.min(n.len, (rec.buf.duration - rec.start) / speed - 0.02);
+          if (!(len > 0.02)) return;
+          const a = Math.min(o.attack ?? 0.002, len * 0.5), z = Math.min(o.release ?? (hit ? 0.2 : 0.12), len);
+          h.level = (o.level ?? 1) * n.vel * rec.gain; h.end = when + len; h.len = len; h.fade = n.fade || Math.max(0.05, o.release ?? 0.12);
+          h.at = t => (t >= when + a ? 1 : t <= when ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * (t - when) / a));
+          const src = ac.createBufferSource();
+          src.buffer = rec.buf; src.playbackRate.value = speed;
+          let last = src;
+          if (o.soften) {                              // two gentle slopes above `soften`: as a mute would, or a seat further back
+            const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.soften; f.Q.value = -6.0206;
+            src.connect(f); last = f;
+          }
+          last.connect(gate);
+          const g = gate.gain;
+          g.setValueAtTime(0, when);
+          if (a > 0.01) for (let k = 1; k <= 6; k++) g.linearRampToValueAtTime(h.level * (0.5 - 0.5 * Math.cos(Math.PI * k / 6)), when + a * k / 6);
+          else g.linearRampToValueAtTime(h.level, when + a);
+          g.setValueAtTime(h.level, when + len - z); g.linearRampToValueAtTime(0, when + len);
+          src.start(when, rec.start); src.stop(when + len + 0.05);
+          h.stop = at => { try { src.stop(Math.max(at, ac.currentTime)); } catch { /* already stopped */ } };
         } else {
           const made = stored(ac, n), src = ac.createBufferSource();
           src.buffer = made.b; h.level = n.vel / made.vel;
+          if (n.voice === 'glass') h.end += GLASS_TAIL;
           gate.gain.value = h.level;
           src.connect(gate); src.start(when);
           h.stop = at => { try { src.stop(Math.max(at, ac.currentTime)); } catch { /* already stopped */ } };
@@ -128,9 +161,14 @@ function speaker(r) {
       const h = n.h;
       if (!h || at >= h.end) return;
       const now = ac.currentTime, end = Math.max(at, now + 0.02), from = Math.max(now, end - h.fade), g = h.gate.gain;
-      // where the note's loudness will be when the fade begins
-      const level = from <= h.t ? 0 : Math.min(h.level, h.level * (LIVE[n.voice] ? (from - h.t) / Math.max(0.001, Math.min(LIVE[n.voice].attack, h.len * 0.4)) : 1));
-      try { g.cancelScheduledValues(from); g.setValueAtTime(level, from); g.linearRampToValueAtTime(0, end); } catch { /* leave it to end by itself */ }
+      // where the note's loudness will be when the fade begins (it may still be swelling in,
+      // or already fading from an earlier call)
+      const was = h.let, level = was && from >= was.from ? was.level * Math.max(0, 1 - (from - was.from) / Math.max(0.001, was.end - was.from)) : h.level * h.at(from);
+      try {
+        if (g.cancelAndHoldAtTime && !was) g.cancelAndHoldAtTime(from); else { g.cancelScheduledValues(from); g.setValueAtTime(level, from); }
+        g.linearRampToValueAtTime(0, end);
+      } catch { /* leave it to end by itself */ }
+      h.let = { from, end, level };
       h.stop(end + 0.05); h.end = end;
     },
     // A note that has not sounded yet is not to sound at all.
@@ -149,7 +187,7 @@ function speaker(r) {
 // so the first time each is played it is ready. It finds them by playing a made-up game
 // into a notebook.
 export function warmScore(ac, S, done = () => {}) {
-  const want = new Map(), book = { clock: 0, now: () => book.clock, start(n) { if (!LIVE[n.voice]) want.set(`${n.voice}|${n.f.toFixed(2)}|${n.len.toFixed(2)}|${JSON.stringify(n.opt || 0)}|${Math.round(n.vel * 10)}`, { ...n, len: n.len }); }, release() {}, cancel() {} };
+  const want = new Map(), book = { clock: 0, now: () => book.clock, start(n) { if (!LIVE[n.voice] && !RECORDED.has(n.voice)) want.set(`${n.voice}|${n.f.toFixed(2)}|${n.len.toFixed(2)}|${JSON.stringify(n.opt || 0)}|${Math.round(n.vel * 10)}`, { ...n, len: n.len }); }, release() {}, cancel() {} };
   const p = new ScorePlayer(S, book), order = ['place', 'place', 'flip', 'stock', 'place', 'home', 'place', 'place', 'home', 'stock', 'invalid', 'place', 'undo', 'place', 'home', 'place'];
   p.event('deal');
   for (let i = 0; i < 96; i++) { book.clock += 0.9; p.progress(i / 96); p.event(order[i % order.length]); }

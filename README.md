@@ -38,12 +38,14 @@ The solvers are in `js/solve/`; `js/core/deals.js` deals. `tools/deals/dealt.mjs
 
 ## Scores (early)
 
-A Score is several instruments sharing the music the player makes: a placed card is the next note of the tune, the stock moves the harmony, a card going home rings bells, and the band keeps time at the player's own pace. Twelve were approved by ear from recordings (see `tools/audition/scores.mjs`); they are being built into the app in stages.
+A Score is several instruments sharing the music the player makes: a placed card is the next note of the tune, the stock moves the harmony, a card going home rings bells, and the band keeps time at the player's own pace. Twelve were approved by ear from recordings; all twelve are in the app.
 
-- In this release: the engine (`js/core/score.js`, `js/core/scoresound.js`), the instruments built in code (`js/core/voices.js`), and the three Scores that need no recordings of real instruments (`js/scores/index.js`): Cabinet, Neon and Bronze.
-- **Switched off unless asked for.** Tap the version number on the launcher, then "Scores (early)". With it on, the Sound sheet shows a shelf of Scores above the single instruments.
+- **Switched off unless asked for.** Tap the version number on the launcher, then "Scores (early)". With it on, the Sound sheet shows a shelf of Scores above the single instruments, and under the shelf the chosen Score's lead instrument, which can be swapped for any single instrument built in code.
+- The twelve, as shelved: Parlour; Overture, Nocturne; Music Box, Cathedral; Barn Dance, Harbour; Sunday, Veranda; Cabinet, Neon; Bronze. Each is one object in `js/scores/` (parts, three sections of chords and phrases, and hooks for each thing a game reports, including a written ending for a won game and one for a lost game).
+- The engine is `js/core/score.js` (which notes sound; no sound of its own) and `js/core/scoresound.js` (the loudspeaker). Instruments are built in code (`js/core/voices.js`, `js/core/instruments.js`) or are recordings of real instruments (`js/core/recordings.js`).
+- **Recordings.** Nine Scores use them: 145 single notes, 6.5 MB, in `audio/` (public domain; `audio/README.md` says where they come from). They are not part of the app's own offline files. The chosen Score's are fetched when it is chosen (and again at each launch, from the offline store); the service worker keeps every recording it is asked for, in a cache of its own that survives new releases; and twelve seconds after launch, once, the app fetches them all so every Score works offline. Only the chosen Score's recordings are held decoded in memory (up to about 45 MB, for Overture). Until a Score's recordings arrive, the single instrument plays.
 - With a Score on, menu taps make no sound, and the games report how far along they are so the music can move through its three sections.
-- Still to come: the nine Scores that use recordings (5.5 MB in all, measured by `tools/audio/pack.mjs`), nine more single instruments, and swapping a Score's lead.
+- `tools/audition/scores.mjs` plays these same definitions, through the same engine, into recordings: that is how a Score, or a change to one, is shown to Jack before it ships.
 
 ## Hints
 
@@ -64,10 +66,10 @@ Every game has a **Hint** button (and the H key on a desktop).
 
 ## Sound
 
-Every sound in every game is a note, or a few notes, played on one instrument. There are no audio files: each note is worked out in code, so there is nothing to download or license.
+Every sound in every game is a note, or a few notes, played on one instrument (or, with a Score chosen, a part in that Score's music). The single instruments use no audio files: each note is worked out in code.
 
 - **One scale.** All notes come from a single five-note scale (D major pentatonic), so whatever overlaps is in tune. A card going to a foundation plays one step higher for each rank, ace to king.
-- **Four instruments.** Soft piano (the default), singing bowls, electric piano and flute. They were chosen by ear from recorded samples, and the app runs the same arithmetic that made those samples (`js/core/instruments.js`).
+- **Thirteen instruments.** Soft piano (the default), singing bowls, electric piano, flute, Native American-style flute, shakuhachi, harp, handpan, mountain dulcimer, kalimba, koto, classical guitar and glass armonica. They were chosen by ear from recorded samples, and the app runs the same arithmetic that made those samples (`js/core/instruments.js`). One change since: the two breathy flutes have far less breath in them than when auditioned (see the note above `blown()` there).
 - **A small hall.** Each instrument is heard in its own gentle reverb.
 - **No noises.** A move that is not allowed is two low notes, not a buzz. A mine is three falling notes, not a bang.
 
@@ -132,9 +134,11 @@ js/core/sound.js      the notes each sound plays, and the player
 js/core/score.js      Scores: decides which notes sound for what a game reports (no sound of its own)
 js/core/scoresound.js Scores: turns those notes into sound
 js/core/voices.js     instruments built in code for the Scores
+js/core/recordings.js recordings of real instruments: fetching, decoding, finding the nearest note
 js/core/soundart.js   line drawings for the sound sheet
-js/scores/            the Scores themselves
-js/core/instruments.js the four instruments and the hall, as plain arithmetic
+js/scores/            the Scores themselves, a file for each collection (index.js lists them)
+audio/                the recordings (README.md there says where they come from)
+js/core/instruments.js the thirteen instruments and the hall, as plain arithmetic
 js/core/store.js      saved games, options, statistics (localStorage)
 js/core/deals.js      deals a plain shuffle, passing over any that is provably hopeless
 js/core/motion.js     phone tilt, for games to come; feeds the tilt test under About

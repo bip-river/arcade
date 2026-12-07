@@ -1,6 +1,8 @@
 // Sounds. Every sound in every game is a note, or a few notes, played on one
-// instrument. There are no audio files: each note is worked out in code (see
-// instruments.js), so there is nothing to download or license.
+// instrument, or with a Score chosen a part in that Score's music (core/score.js).
+// The single instruments are worked out in code (instruments.js): no audio files. Some
+// Scores also use recordings of real instruments (recordings.js), fetched when first
+// chosen; until they arrive, the single instrument plays.
 //
 // What keeps it calm:
 //   1. One five-note scale. Whatever overlaps is in tune.
@@ -16,6 +18,7 @@ export { INSTRUMENTS };
 import { scoreRig, warmScore } from './scoresound.js';
 import { LOUD } from './voices.js';
 import { SCORES } from '../scores/index.js';
+import { banksOf, load, ready, keep, stockUp, index as recordingsList } from './recordings.js';
 export { SCORES };
 
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
@@ -197,8 +200,9 @@ function stored(ac, id, t, i, vel, dur) {
     g.gain.linearRampToValueAtTime(0, t + len);
   }
   src.connect(g);
-  src.start(t); src.stop(t + len + 0.05);
-  return { node: g, end: t + len };
+  const tail = I.tail || 0;                 // some notes ring on after their written length
+  src.start(t); src.stop(t + len + tail + 0.05);
+  return { node: g, end: t + len + tail };
 }
 
 // A note made of a few pure tones, each dying away at its own speed.
@@ -328,29 +332,61 @@ function warm() {
   setTimeout(next, 40);
 }
 
-// Scores are being built in stages; until all twelve are in, they are behind a switch
-// under the version number ("Scores (early)").
+// The Scores are behind a switch under the version number ("Scores (early)") until Jack
+// has tried all twelve on his iPhone and says to switch them on for everyone.
 const early = () => !!store.get('opt:scores', false);
 function readScore() { const id = store.get('opt:score', ''); return early() && SCORES[id] ? id : ''; }
-// A Score's lead can be swapped for one of these. The rest of the Score stays as written.
-export const LEADS = {
-  piano: { name: 'Soft piano', voice: 'piano', len: 2.6 }, epiano: { name: 'Electric piano', voice: 'epiano', len: 3 },
-  flute: { name: 'Flute', voice: 'flute', len: 0.9 }, shakuhachi: { name: 'Shakuhachi', voice: 'shakuhachi', len: 1.1 },
-};
-function readLead(id) { const v = store.get('opt:lead:' + id, ''); return SCORES[id] && LEADS[v] && LEADS[v].voice !== SCORES[id].parts.lead.voice ? v : ''; }
+// A Score's lead can be swapped for any single instrument that is worked out in code
+// (the bowls are not: they ring too long to carry a tune). The rest of the Score stays as
+// written. `len` is how long a note it plays when the Score does not hold the note itself.
+const LEAD_LEN = { piano: 2.6, epiano: 3, flute: 0.9, naflute: 1, shakuhachi: 1.1, harp: 3, handpan: 2.5, dulcimer: 2.2, kalimba: 1.6, koto: 2.4, guitar: 2.6, glass: 1 };
+export const LEADS = Object.fromEntries(Object.entries(LEAD_LEN).map(([id, len]) => [id, { name: INSTRUMENTS[id].name, voice: id, len }]));
+const ownLead = id => SCORES[id].leadIcon || SCORES[id].parts.lead.voice;
+function readLead(id) { const v = store.get('opt:lead:' + id, ''); return SCORES[id] && LEADS[v] && v !== ownLead(id) ? v : ''; }
 function dressed(id) {
   const base = SCORES[id], v = readLead(id);
   if (!v) return base;
   const own = base.parts.lead, L = LEADS[v], S = Object.create(base);
   // as loud as the lead it replaces
-  S.parts = { ...base.parts, lead: { pan: own.pan, voice: L.voice, len: L.len, vel: (own.vel ?? 1) * (LOUD[own.voice] || 0.15) / (LOUD[L.voice] || 0.15) } };
+  S.parts = { ...base.parts, lead: { pan: own.pan, linger: own.linger, voice: L.voice, len: L.len, vel: base.loud / LOUD[L.voice] } };
   return S;
 }
+
+// ---- recordings: fetched for the chosen Score, kept only for that one ----
+let waiting = null;            // { id, done, total } while a Score's recordings are on their way
+let failed = '';               // the Score whose recordings could not be fetched
+const watchers = new Set();
+const tell = () => { for (const fn of [...watchers]) { try { fn(); } catch (e) { note(e); } } };
+// Decoding needs an audio context, but not one that makes sound: before the first touch
+// (when the real one may not be made yet) a silent one does the work.
+function decoder() {
+  if (ctx) return ctx;
+  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  return new Off(1, 1, 44100);
+}
+function fetchFor(id) {
+  const need = banksOf(SCORES[id]);
+  if (!need.length || ready(need) || (waiting && waiting.id === id)) return;
+  let ac;
+  try { ac = decoder(); } catch (e) { note(e); return; }           // no way to decode yet: the first touch makes one, and tries again
+  const w = waiting = { id, done: 0, total: 0 };
+  failed = '';
+  load(need, ac, (done, total) => { w.done = done; w.total = total; if (waiting === w) tell(); }).then(
+    () => { if (waiting !== w) return; waiting = null; if (readScore() === id) strike_up(); tell(); },
+    e => { note(e); if (waiting !== w) return; waiting = null; failed = id; tell(); });
+  tell();
+}
+
 function strike_up() {
   if (band) band.hush();              // whatever was playing lets go, so nothing piles up
   band = null;
   const id = readScore();
-  if (!ctx || !id) return;
+  if (!id) { waiting = null; return; }
+  const need = banksOf(SCORES[id]);
+  if (need.length && !ready(need)) { fetchFor(id); return; }      // until they arrive, the single instrument plays
+  waiting = null;
+  if (need.length) keep(need);                                     // the last Score's recordings give their memory back
+  if (!ctx) return;
   try { const S = dressed(id); warmScore(ctx, S); band = scoreRig(ctx, S, LEVELS[readLevel()]); } catch (e) { note(e); band = null; }
 }
 
@@ -403,14 +439,41 @@ export const sound = {
 
   // ---- Scores ----
   get early() { return early(); },
-  setEarly(v) { store.set('opt:scores', !!v); strike_up(); },
+  setEarly(v) { store.set('opt:scores', !!v); strike_up(); tell(); },
   get score() { return readScore(); },
   // '' goes back to a single instrument.
-  setScore(id) { store.set('opt:score', SCORES[id] ? id : ''); strike_up(); },
+  setScore(id) { store.set('opt:score', SCORES[id] ? id : ''); failed = ''; strike_up(); tell(); },
   // The chosen Score's lead: '' is its own, or one of LEADS.
   get lead() { const id = readScore(); return id ? readLead(id) : ''; },
-  get leads() { const id = readScore(); return id ? Object.keys(LEADS).filter(v => LEADS[v].voice !== SCORES[id].parts.lead.voice) : []; },
+  get leads() { const id = readScore(); return id ? Object.keys(LEADS).filter(v => v !== ownLead(id)) : []; },
   setLead(v) { const id = readScore(); if (!id) return; store.set('opt:lead:' + id, LEADS[v] ? v : ''); strike_up(); },
+  // A Score that uses recordings cannot play until they have been fetched (once; they are
+  // kept for offline use after that).
+  //   waiting   { id, done, total } while the chosen Score's are on their way, else null
+  //   failed    the Score whose recordings could not be fetched (no connection), or ''
+  //   playing   true once the chosen Score is the one making the sound
+  get waiting() { return waiting ? { id: waiting.id, done: waiting.done, total: waiting.total } : null; },
+  get failed() { return failed; },
+  get playing() { return !!band; },
+  needsRecordings(id) { return !!SCORES[id] && banksOf(SCORES[id]).length > 0; },
+  // Calls fn whenever any of that changes. Returns a function that stops it.
+  watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
+  // At launch: starts fetching the chosen Score's recordings, so they are ready by the
+  // first touch.
+  prepare() { const id = readScore(); if (id) { try { fetchFor(id); } catch (e) { note(e); } } },
+  // Some time after launch, once: fetches every recording so all the Scores work offline.
+  // Only where a service worker is there to keep them, and never on a data-saving connection.
+  async stockUp() {
+    try {
+      if (!early() || !navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
+      if (navigator.connection && navigator.connection.saveData) return false;
+      const { pack } = await recordingsList();
+      if (store.get('audio:pack', 0) === pack) return true;
+      await stockUp();
+      store.set('audio:pack', pack);
+      return true;
+    } catch (e) { note(e); return false; }
+  },
   // How far along the game is, from 0 to 1: the music moves through its sections by this.
   progress(p) { if (band) band.player.progress(p); },
   get band() { return band ? { id: band.S.id, started: band.started, section: band.player.sec, pace: band.player.G } : null; },

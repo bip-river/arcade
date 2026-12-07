@@ -49,48 +49,56 @@ for (const r of rows) {
   assert.ok(r.peak < 0.7, `${r.id} ${r.name} is loud enough to reach the limiter (${r.peak})`);
   assert.ok(r.secs > 0.3 && r.secs < 12.5, `${r.id} ${r.name} has an odd length (${r.secs})`);
   assert.ok(r.tailEnd < 0.002, `${r.id} ${r.name} is cut off`);
-  assert.ok(r.hi < 4, `${r.id} ${r.name}: ${r.hi}% of its energy is above 2 kHz`);
+  // Plucked steel and silk are brighter than the rest at the top of the scale (the win's high
+  // notes): that is their own tone, chosen by ear, not hiss.
+  assert.ok(r.hi < (r.id === 'dulcimer' || r.id === 'koto' ? 6 : 4), `${r.id} ${r.name}: ${r.hi}% of its energy is above 2 kHz`);
 }
 console.log('\nslowest render', Math.max(...rows.map(r => r.ms)), 'ms');
 
-// Live path
+// Live path: the sound sheet inside a game (volume marks, a row of instruments, "Hear each game sound")
 await page.locator('.game-card', { hasText: '2048' }).tap();
 await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
 const first = await page.evaluate(async () => { const m = await import('/js/core/sound.js'); m.sound.play('win'); return { state: m.sound.state, inst: m.sound.instrument, level: m.sound.level }; });
 assert.deepEqual(first, { state: 'running', inst: 'piano', level: 'on' });
-await page.locator('#btn-menu').tap();
-await page.locator('.sheet-item', { hasText: 'Sound' }).tap();
-await page.waitForTimeout(300);
-await page.screenshot({ path: SHOTS + '/v4-sound-sheet.png' });
-const read = () => page.evaluate(async () => { const m = await import('/js/core/sound.js'); return { level: m.sound.level, inst: m.sound.instrument, state: m.sound.state, saved: [localStorage.getItem('arcade:opt:sound'), localStorage.getItem('arcade:opt:instrument')], ticks: [...document.querySelectorAll('.sheet-seg button[aria-pressed="true"], .sheet-item[aria-checked="true"]')].map(n => n.firstChild.textContent) }; });
+const open = async () => { await page.locator('#btn-menu').tap(); await page.locator('.sheet-item', { hasText: 'Sound' }).tap(); await page.waitForTimeout(300); };
+await open();
+await page.screenshot({ path: SHOTS + '/v9-sound-sheet-instruments.png' });
+assert.equal(await page.locator('.sm-card').count(), 0, 'Scores are shown though the switch is off');
+const read = () => page.evaluate(async () => {
+  const m = await import('/js/core/sound.js'), now = document.querySelector('.sm-now');
+  return { level: m.sound.level, inst: m.sound.instrument, state: m.sound.state, trouble: m.sound.trouble, saved: [localStorage.getItem('arcade:opt:sound'), localStorage.getItem('arcade:opt:instrument')],
+    now: now && now.textContent, on: [...document.querySelectorAll('.sm-vol [aria-pressed="true"], .sm-strip [aria-checked="true"]')].map(b => b.getAttribute('aria-label')) };
+});
 let st = await read();
-assert.deepEqual(st.ticks, ['On', 'Soft piano']);
-for (const [label, inst] of [['Singing bowls', 'bowls'], ['Electric piano', 'epiano'], ['Flute', 'flute']]) {
-  await page.locator('.sheet-item', { hasText: label }).tap();
+assert.deepEqual(st.on, ['On', 'Soft piano']); assert.equal(st.now, 'Soft piano');
+const names = await page.evaluate(async () => { const m = await import('/js/core/sound.js'); return Object.entries(m.INSTRUMENTS).map(([id, I]) => [I.name, id]); });
+assert.equal(names.length, 13);
+for (const [label, inst] of [...names.slice(1), names[3]]) {
+  await page.locator(`.sm-strip .sm-pick[aria-label="${label}"]`).tap();
   await page.waitForTimeout(350);
   st = await read();
-  assert.equal(st.inst, inst); assert.deepEqual(st.ticks, ['On', label]); assert.equal(st.saved[1], JSON.stringify(inst));
-  assert.ok(await page.locator('.sheet').isVisible(), 'the sheet stays open while choosing');
+  assert.equal(st.inst, inst); assert.deepEqual(st.on, ['On', label]); assert.equal(st.now, label); assert.equal(st.saved[1], JSON.stringify(inst)); assert.equal(st.trouble, '');
+  assert.ok(await page.locator('.sm-sheet').isVisible(), 'the sheet stays open while choosing');
 }
-await page.locator('.sheet-seg button', { hasText: 'Quiet' }).tap();
+console.log('  ok  each of the thirteen instruments can be chosen from the row; the sheet names the one chosen and stays open');
+await page.locator('.sm-vol button[aria-label="Quiet"]').tap();
 await page.waitForTimeout(150);
 st = await read();
-assert.deepEqual(st.ticks, ['Quiet', 'Flute']); assert.equal(st.level, 'quiet');
-await page.screenshot({ path: SHOTS + '/v4-sound-sheet-flute.png' });
-await page.locator('.sheet-item', { hasText: 'Done' }).tap();
+assert.deepEqual(st.on, ['Quiet', 'Flute']); assert.equal(st.level, 'quiet');
+await page.screenshot({ path: SHOTS + '/v9-sound-sheet-flute.png' });
+await page.locator('.sm-done').tap();
 await page.waitForTimeout(150);
-assert.equal(await page.locator('.sheet').count(), 0, 'Done closes the sheet');
+assert.equal(await page.locator('.sm-sheet').count(), 0, 'Done closes the sheet');
 // reload: the choice is remembered
 await page.reload();
 await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.S);
 st = await read();
 assert.equal(st.inst, 'flute'); assert.equal(st.level, 'quiet');
 // listen list
-await page.locator('#btn-menu').tap();
-await page.locator('.sheet-item', { hasText: 'Sound' }).tap();
-await page.locator('.sheet-item', { hasText: 'Soft piano' }).tap();
-await page.locator('.sheet-seg button', { hasText: 'On' }).tap();
-await page.locator('.sheet-item', { hasText: 'Listen to each sound' }).tap();
+await open();
+await page.locator('.sm-strip .sm-pick[aria-label="Soft piano"]').tap();
+await page.locator('.sm-vol button[aria-label="On"]').tap();
+await page.locator('.sm-listen').tap();
 await page.waitForTimeout(250);
 await page.screenshot({ path: SHOTS + '/v4-listen.png' });
 const n = await page.locator('.pick').count();

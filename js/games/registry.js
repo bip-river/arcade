@@ -74,6 +74,11 @@ export const GAMES = [
   },
 ];
 
-// Named here so the launcher can say what is coming.
-export const UPCOMING = ['Blocks', 'Pipes', 'Cat & Mouse', 'Walls', 'Mahjong', 'Sliding blocks', 'Slalom', 'Bubbles'];
-export const LAST = ['Pinball', 'Marbles'];
+// Every game still to come, named here so the launcher can say so. In the order planned;
+// the names of the tilt games and the mystery game are not chosen yet.
+export const COMING = [
+  ['Solo', ['Blocks', 'Pipes', 'Cat & Mouse', 'Walls', 'Mahjong', 'Sliding blocks', 'Slalom', 'Bubbles']],
+  ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
+  ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
+  ['Last, if they earn their place', ['Pinball', 'Marbles']],
+];

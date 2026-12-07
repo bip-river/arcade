@@ -1,14 +1,14 @@
 // App shell: the launcher, the game screen chrome, and the small set of
 // controls every game shares (status line, toolbar, sheets, dialogs, toasts).
 
-import { GAMES, UPCOMING, LAST } from './games/registry.js';
+import { GAMES, COMING } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/sound.js';
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.9.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -224,20 +224,27 @@ const shell = {
 
 function soundLabel() { return `Sound: ${LEVEL_NAMES[sound.level]}`; }
 
-// Sound settings: how loud, which instrument, and a way to hear each sound.
-// The sheet stays open while choosing, and each choice plays a chord, so the
-// instruments can be compared one after another.
-// The sound sheet with Scores: a shelf of Scores to swipe through, then single
-// instruments in a row (the layout Jack chose, "Menu F"). Until all twelve Scores are in,
-// it is shown only when "Scores (early)" is switched on under the version number.
-function scoreSheet() {
+// Sound settings: how loud, which Score or instrument, and a way to hear each sound.
+// A shelf of Scores to swipe through, then single instruments in a row (the layout Jack
+// chose, "Menu F"). The sheet stays open while choosing, and each choice plays its
+// opening, so they can be compared one after another. The Scores are shown only when
+// "Scores (early)" is switched on under the version number.
+function soundSheet() {
   const s = scrim(false);
   const box = el('div', { class: 'sheet sm-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sound' });
   const art = (cls, html) => { const b = el('button', { class: cls, type: 'button' }); b.innerHTML = html; return b; };
   const marks = [];
   let drawLead = () => {};
   const redraw = () => { for (const [node, attr, on] of marks) node.setAttribute(attr, String(!!on())); drawLead(); $('btn-sound').textContent = soundLabel(); };
-  const hear = fn => () => { fn(); sound.unlock(); sound.play('deal'); redraw(); };
+  // A choice is heard at once: its opening plays. A Score whose recordings are still on
+  // their way plays its opening when they arrive.
+  let awaited = '';
+  const hear = fn => () => { fn(); sound.unlock(); if (sound.waiting) awaited = sound.waiting.id; else { awaited = ''; sound.play('deal'); } redraw(); };
+  const stop = sound.watch(() => {
+    if (!box.isConnected) { stop(); return; }
+    if (awaited && !sound.waiting) { const id = awaited; awaited = ''; if (sound.score === id && sound.playing) sound.play('deal'); }
+    redraw();
+  });
 
   const vol = el('div', { class: 'sm-vol', role: 'group', 'aria-label': 'Volume' });
   for (const k of Object.keys(LEVEL_NAMES)) {
@@ -249,7 +256,6 @@ function scoreSheet() {
   }
   box.append(el('div', { class: 'sm-head' }, el('h2', { class: 'sm-title', text: 'Sound' }), vol));
 
-  box.append(el('div', { class: 'sm-sub', text: 'Scores' }));
   const shelf = el('div', { class: 'sm-shelf', role: 'radiogroup', 'aria-label': 'Scores' });
   for (const S of Object.values(SCORES)) {
     const b = art('sm-card own-sound', svg(EMBLEMS[S.id], 64) + '<p></p>');
@@ -259,28 +265,37 @@ function scoreSheet() {
     b.addEventListener('click', hear(() => sound.setScore(S.id)));
     shelf.append(b);
   }
-  box.append(shelf);
+  if (sound.early) box.append(el('div', { class: 'sm-sub', text: 'Scores' }), shelf);
 
-  // The chosen Score's lead instrument, and the ones it can be swapped for.
-  const lead = el('div', { class: 'sm-lead', role: 'radiogroup', 'aria-label': 'Lead instrument' });
+  // The chosen Score's lead instrument, and the ones it can be swapped for. The first is
+  // the one the Score was written for.
+  const lead = el('div', { class: 'sm-lead' }), leadName = el('small'), leadTitle = el('p', {}, el('span'), leadName);
+  const leadRow = el('div', { class: 'sm-leads', role: 'radiogroup', 'aria-label': 'Lead instrument' });
+  lead.append(leadTitle, leadRow);
   box.append(lead);
+  let leadFor = null;
   drawLead = () => {
     const id = sound.score;
     lead.hidden = !id;
-    if (!id) return;
+    if (!id) { leadFor = null; return; }
     const S = SCORES[id], now = sound.lead;
-    const label = el('p', {}, S.name + ' lead', el('small', { text: now ? LEADS[now].name : 'as written' }));
-    const picks = ['', ...sound.leads].map(v => {
-      const b = art('sm-pick own-sound', svg(v ? ICONS[v] : EMBLEMS[id], v ? 28 : 26));
-      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(v === now));
-      b.setAttribute('aria-label', v ? LEADS[v].name : 'As written');
-      b.addEventListener('click', () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); });
-      return b;
-    });
-    lead.replaceChildren(label, ...picks);
+    if (leadFor !== id) {
+      leadFor = id;
+      leadTitle.firstChild.textContent = S.name + ' lead';
+      leadRow.replaceChildren(...['', ...sound.leads].map(v => {
+        const b = art('sm-pick own-sound', svg(v ? ICONS[v] : S.leadIcon ? ICONS[S.leadIcon] : EMBLEMS[id], v || S.leadIcon ? 28 : 26));
+        b.setAttribute('role', 'radio'); b.dataset.lead = v;
+        b.setAttribute('aria-label', v ? LEADS[v].name : S.leadName);
+        b.addEventListener('click', () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); });
+        return b;
+      }));
+      leadRow.scrollLeft = 0;
+    }
+    leadName.textContent = now ? LEADS[now].name : S.leadName;
+    for (const b of leadRow.children) b.setAttribute('aria-checked', String(b.dataset.lead === now));
   };
 
-  box.append(el('div', { class: 'sm-sub', text: 'One instrument' }));
+  box.append(el('div', { class: 'sm-sub', text: sound.early ? 'One instrument' : 'Instrument' }));
   const strip = el('div', { class: 'sm-strip', role: 'radiogroup', 'aria-label': 'One instrument' });
   for (const k of Object.keys(INSTRUMENTS)) {
     const b = art('sm-pick own-sound', svg(ICONS[k], 30));
@@ -291,7 +306,13 @@ function scoreSheet() {
   }
   box.append(strip);
   const now = el('div', { class: 'sm-now' });
-  marks.push([now, 'data-on', () => { now.textContent = sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name; return true; }]);
+  marks.push([now, 'data-on', () => {
+    const w = sound.waiting, id = sound.score;
+    now.textContent = w ? `${SCORES[w.id].name}: fetching its instruments${w.total ? `, ${w.done} of ${w.total}` : ''}`
+      : sound.failed ? (navigator.onLine === false ? `${SCORES[sound.failed].name} needs a connection the first time it is chosen.` : `${SCORES[sound.failed].name} could not be fetched. Tap it to try again.`)
+        : id ? SCORES[id].name : INSTRUMENTS[sound.instrument].name;
+    return true;
+  }]);
   box.append(now);
 
   const hearAll = el('button', { class: 'sm-listen', type: 'button', text: 'Hear each game sound' });
@@ -302,26 +323,8 @@ function scoreSheet() {
   box.append(done);
   redraw();
   s.append(box);
-  const chosen = shelf.querySelector('[aria-checked="true"]');
-  if (chosen) requestAnimationFrame(() => { shelf.scrollLeft = Math.max(0, chosen.offsetLeft - 16); });
-}
-
-function soundSheet() {
-  if (sound.early) return scoreSheet();
-  const heard = fn => () => {
-    fn();
-    sound.unlock();
-    sound.play('deal');
-    $('btn-sound').textContent = soundLabel();
-  };
-  sheet({
-    title: 'Sound',
-    items: [
-      { label: 'Volume', seg: Object.keys(LEVEL_NAMES).map(k => ({ label: LEVEL_NAMES[k], checked: () => sound.level === k, onTap: heard(() => sound.setLevel(k)) })) },
-      ...Object.keys(INSTRUMENTS).map(k => ({ label: INSTRUMENTS[k].name, hint: INSTRUMENTS[k].hint, checked: () => sound.instrument === k, stay: true, onTap: heard(() => sound.setInstrument(k)) })),
-      { label: 'Listen to each sound', onTap: listen },
-      { label: 'Done' },
-    ],
+  requestAnimationFrame(() => {
+    for (const row of [shelf, leadRow, strip]) { const on = row.querySelector('[aria-checked="true"]'); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 16); }
   });
 }
 
@@ -350,8 +353,9 @@ function about() {
       ['Version', VERSION],
       ['On the Home Screen', standalone ? 'Yes' : 'No'],
       ['Offline copy', navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready' : 'Not yet'],
-      ['Sound', `${INSTRUMENTS[sound.instrument].name}, ${LEVEL_NAMES[sound.level].toLowerCase()} (${sound.state})`],
+      ['Sound', `${sound.score ? SCORES[sound.score].name + (sound.playing ? '' : ' (not playing yet)') : INSTRUMENTS[sound.instrument].name}, ${LEVEL_NAMES[sound.level].toLowerCase()} (${sound.state})`],
       ...(sound.trouble ? [['Sound problem', sound.trouble]] : []),
+      ['Recorded instruments', 'Versilian Studios, public domain'],
       ['Window', size(window.innerWidth, window.innerHeight)],
       ['Page', size(d.clientWidth, d.clientHeight)],
       ['App area', size(box.width, box.height)],
@@ -424,7 +428,7 @@ function renderHome() {
 }
 
 function setupHome() {
-  $('deck-list').textContent = `${UPCOMING.join(', ')}. ${LAST.join(' and ')} come last.`;
+  $('deck-list').replaceChildren(...COMING.map(([kind, names]) => el('p', {}, el('span', { class: 'deck-kind', text: kind }), names.join(', '))));
   $('btn-about').textContent = `Version ${VERSION}`;
   $('btn-about').addEventListener('click', about);
   $('btn-sound').textContent = soundLabel();
@@ -551,6 +555,11 @@ setupHome();
 const reopen = standalone && !location.hash.replace(/^#\/?/, '') ? store.get('open') : null;
 if (reopen && GAMES.some(g => g.id === reopen)) location.replace('#/' + reopen);
 route();
+
+// Scores that use recordings: the chosen one's are fetched now, so they are ready by the
+// first touch; all the others a while later, so every Score then works offline.
+try { sound.prepare(); } catch { /* sound is never worth stopping the app for */ }
+setTimeout(() => { if (!document.hidden) sound.stockUp(); }, 12000);
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {

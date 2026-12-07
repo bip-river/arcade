@@ -57,6 +57,6 @@ takematch VCSL organ "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet" "Man3Qu
 takematch VCSL pedal "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet Pedal" "PedalQuiet_.*_rr1"
 takematch VCSL chimes "Idiophones/Struck Idiophones/Tubular Bells 1" "_(p|pp)_rr"
 take VCSL framedrum drum1 "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav"
-take VCSL framedrum drum2 "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav"
-take VCSL framedrum drum3 "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav"
+# (The large drum's muted stroke was fetched for the audition but never played; "Harbour" uses these two, in this order.)
+take VCSL framedrum drum2 "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav"
 du -sh "$SAMPLES"/*/ | grep -v /src

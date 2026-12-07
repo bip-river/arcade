@@ -1,29 +1,69 @@
-// Makes the pack of recordings the app would ship: plays all twelve approved Scores
-// (tools/audition/scores.mjs) to find which recordings are used and how much of each,
-// then cuts each one to that length, makes it mono, and compresses it (AAC in .m4a).
-// Writes <out>/<bank>/<n>.m4a and <out>/manifest.json (each note's real pitch and the
-// gain that brings it to a common loudness), and prints the size by instrument.
+// Makes the recordings the app ships (audio/): works out which recorded notes the twelve
+// Scores can ever ask for and how much of each, then cuts each one to that length, makes
+// it mono, and compresses it (AAC in .m4a).
+//
+// "Can ever ask for" is found by playing each Score (js/scores/, through the app's own
+// engine) for several long made-up games that visit every section, with wins and losses,
+// and noting each recorded note used. The audition tool's sampler does the choosing, from
+// the full set of recordings fetched by tools/audition/fetch-samples.sh, so the app's
+// nearest recorded note is the same one the auditions used.
+//
+// Writes audio/<bank>/<n>.m4a (in order of pitch; drums in name order) and
+// audio/manifest.json: { pack, banks: { name: [{ file, hz, gain, seconds }] } }, where gain
+// brings every note to a common loudness. Prints the size by instrument.
 //   SAMPLES=/tmp/arcade-samples node tools/audio/pack.mjs [out folder] [kbit/s]
-// Run tools/audition/fetch-samples.sh first. Nothing here is used by the app yet.
+// When the recordings change, raise PACK here and AUDIO in sw.js together (a test checks).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, statSync, writeFileSync, rmSync } from 'node:fs';
-const out = process.argv[2] || '/tmp/arcade-audio', rate = process.argv[3] || '72';
-process.env.OUT ||= '/tmp/pack-audition';
-process.argv.length = 2;                                      // scores.mjs reads its own argument from here: give it none, so it plays them all
-await import('../audition/scores.mjs');                       // renders every Score, which marks what is used
-const { usage, SAMPLES } = await import('../audition/sampler.mjs');
+import { mkdirSync, statSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { perform, sound } from '../audition/scores.mjs';
+import { usage, bank, SAMPLES } from '../audition/sampler.mjs';
+import { SCORES } from '../../js/scores/index.js';
+import { RECORDED } from '../../js/core/recordings.js';
+
+export const PACK = 1;
+const out = process.argv[2] || fileURLToPath(new URL('../../audio', import.meta.url)), rate = process.argv[3] || '72';
+
+// Long made-up games: every section, every chord, every kind of move, both endings.
+let seed = 20261206;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+function game(n, ending) {
+  const ev = [[0.4, 'deal', 0, 0]];
+  let t = 0.4;
+  for (let i = 0; i < n; i++) {
+    const r = rnd(), kind = r < 0.5 ? 'place' : r < 0.68 ? 'home' : r < 0.82 ? 'stock' : r < 0.9 ? 'flip' : r < 0.95 ? 'invalid' : 'undo';
+    t += kind === 'flip' ? 0.15 : 0.5 + rnd() * 2.6;            // slow moves too, so held notes are needed at full length
+    ev.push([t, kind, 1 + Math.floor(rnd() * 13), Math.min(1, i / n * 1.1)]);
+  }
+  ev.push([t + 4.5, ending, 0, 1]);
+  return ev;
+}
+let notes = 0;
+for (const S of Object.values(SCORES)) {
+  if (!Object.values(S.parts).some(P => RECORDED.has(P.voice))) continue;
+  for (const [n, ending] of [[420, 'win'], [420, 'over'], [160, 'over'], [60, 'over'], [260, 'win']])
+    for (const note of perform(S, game(n, ending))) if (RECORDED.has(note.voice)) { sound({ ...note, end: undefined }); notes++; }      // working the note out marks the recording it came from
+}
+
 rmSync(out, { recursive: true, force: true });
-const manifest = {}, size = {};
-for (const u of usage()) {
-  const list = manifest[u.bank] || (manifest[u.bank] = []), n = list.length, len = Math.min(u.used + 0.3, 12);
-  mkdirSync(`${out}/${u.bank}`, { recursive: true });
-  const file = `${u.bank}/${n}.m4a`;
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', u.skip.toFixed(4), '-t', len.toFixed(3), '-i', `${SAMPLES}/${u.bank}/${u.file}`, '-ac', '1', '-ar', '44100',
-    '-af', `afade=t=out:st=${Math.max(0, len - 0.25).toFixed(3)}:d=0.25`, '-c:a', 'aac', '-b:a', rate + 'k', `${out}/${file}`]);
-  list.push({ file, hz: +u.hz.toFixed(2), gain: +(0.1 / u.rms).toFixed(3), seconds: +len.toFixed(2) });
-  size[u.bank] = (size[u.bank] || 0) + statSync(`${out}/${file}`).size;
+const manifest = { pack: PACK, banks: {} }, size = {}, used = usage();
+for (const name of [...new Set(used.map(u => u.bank))].sort()) {
+  const drum = bank(name).every(n => /^drum/.test(n.file));
+  const list = used.filter(u => u.bank === name).sort((a, b) => (drum ? (a.file < b.file ? -1 : 1) : a.hz - b.hz));
+  if (drum && list.length !== readdirSync(`${SAMPLES}/${name}`).filter(f => f.endsWith('.wav')).length && name === 'framedrum') throw new Error(`${name}: a drum stroke was never played, so the numbering in the Scores would be off`);
+  mkdirSync(`${out}/${name}`, { recursive: true });
+  manifest.banks[name] = list.map((u, n) => {
+    const len = Math.min(u.used + 0.3, 12), file = `${name}/${n}.m4a`;
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', u.skip.toFixed(4), '-t', len.toFixed(3), '-i', `${SAMPLES}/${name}/${u.file}`, '-ac', '1', '-ar', '44100',
+      '-af', `afade=t=out:st=${Math.max(0, len - 0.25).toFixed(3)}:d=0.25`, '-c:a', 'aac', '-b:a', rate + 'k', `${out}/${file}`]);
+    size[name] = (size[name] || 0) + statSync(`${out}/${file}`).size;
+    return { file, hz: +u.hz.toFixed(2), gain: +(0.1 / u.rms).toFixed(3), seconds: +len.toFixed(2) };
+  });
 }
 writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest));
-let total = 0;
-for (const [bank, bytes] of Object.entries(size).sort((a, b) => b[1] - a[1])) { total += bytes; console.log(bank.padEnd(11), String(manifest[bank].length).padStart(3), 'notes', (bytes / 1e6).toFixed(2).padStart(6), 'MB'); }
-console.log('total'.padEnd(11), String(Object.values(manifest).reduce((a, l) => a + l.length, 0)).padStart(3), 'notes', (total / 1e6).toFixed(2).padStart(6), 'MB at', rate, 'kbit/s');
+let total = 0, secs = 0;
+for (const [name, bytes] of Object.entries(size).sort((a, b) => b[1] - a[1])) {
+  const s = manifest.banks[name].reduce((a, n) => a + n.seconds, 0); total += bytes; secs += s;
+  console.log(name.padEnd(11), String(manifest.banks[name].length).padStart(3), 'notes', s.toFixed(0).padStart(5), 's', (bytes / 1e6).toFixed(2).padStart(6), 'MB');
+}
+console.log('total'.padEnd(11), String(Object.values(manifest.banks).reduce((a, l) => a + l.length, 0)).padStart(3), 'notes', secs.toFixed(0).padStart(5), 's', (total / 1e6).toFixed(2).padStart(6), 'MB at', rate, 'kbit/s;', notes, 'recorded notes played to find them');

@@ -18,7 +18,7 @@ const listed = [...sw.slice(sw.indexOf('const FILES'), sw.indexOf('];')).matchAl
 test('every file the app loads is stored for offline use', () => {
   const needed = [
     'index.html', 'manifest.webmanifest',
-    ...walk('css'), ...walk('js'),
+    ...walk('css'), ...walk('js'), 'audio/manifest.json',
     ...walk('assets').filter(f => !/\/(icon\.svg|OFL\.txt)$/.test(f)),
   ].sort();
   const have = listed.filter(f => f !== './').sort();
@@ -60,4 +60,12 @@ test('every sound a game asks for exists, and every sound is used', async () => 
   }
   for (const name of used) assert.ok(SOUNDS[name], `no sound called "${name}"`);
   for (const name of Object.keys(SOUNDS)) assert.ok(used.has(name), `sound "${name}" is never played`);
+});
+
+test('the recordings, the list of them and the offline store agree on which set this is', () => {
+  const pack = JSON.parse(read('audio/manifest.json')).pack;
+  assert.equal(+/const AUDIO = 'arcade\.audio\.(\d+)'/.exec(sw)[1], pack, 'sw.js AUDIO');
+  assert.equal(+/export const PACK = (\d+)/.exec(read('tools/audio/pack.mjs'))[1], pack, 'tools/audio/pack.mjs PACK');
+  // the recordings are stored as they are asked for, never all at install
+  assert.ok(!listed.some(f => f.endsWith('.m4a')));
 });

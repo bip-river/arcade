@@ -4,9 +4,15 @@
 //
 // When files are added or removed, update FILES and bump VERSION
 // (tests/shell.test.mjs fails if this list drifts from the folders).
+//
+// The recordings of real instruments (audio/, about 6.5 MB) are kept apart: they are not
+// fetched at install, each is stored the first time the app asks for it, and they stay
+// through new releases. Stored copies are used without asking the network, so when the
+// recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.8.1';
+const VERSION = '0.9.0';
 const CACHE = 'arcade-' + VERSION;
+const AUDIO = 'arcade.audio.1';
 const WAIT_MS = 2500;
 
 const FILES = [
@@ -28,7 +34,17 @@ const FILES = [
   'js/core/score.js',
   'js/core/scoresound.js',
   'js/core/voices.js',
+  'js/core/recordings.js',
   'js/scores/index.js',
+  'js/scores/shared.js',
+  'js/scores/quiet.js',
+  'js/scores/hall.js',
+  'js/scores/chamber.js',
+  'js/scores/roots.js',
+  'js/scores/night.js',
+  'js/scores/arcade.js',
+  'js/scores/far.js',
+  'audio/manifest.json',
   'js/core/instruments.js',
   'js/core/deals.js',
   'js/core/motion.js',
@@ -65,7 +81,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k.startsWith('arcade-') && k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => (k.startsWith('arcade-') && k !== CACHE) || (k.startsWith('arcade.audio.') && k !== AUDIO)).map(k => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -93,8 +109,18 @@ async function respond(request) {
   return stored;
 }
 
+// A recording: the stored copy if there is one, else from the network, and stored.
+async function recording(request) {
+  const cache = await caches.open(AUDIO);
+  const stored = await cache.match(request.url);
+  if (stored) return stored;
+  const res = await fetch(request.url);
+  if (res.status === 200) await cache.put(request.url, res.clone());
+  return res;
+}
+
 self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  event.respondWith(respond(req));
+  const req = event.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  event.respondWith(/\/audio\/.+\.m4a$/.test(url.pathname) ? recording(req) : respond(req));
 });

@@ -113,7 +113,7 @@ input { font: inherit; }
 .hand.dealing .game-card { animation: dealt .42s cubic-bezier(.2, .8, .25, 1) both; animation-delay: calc(var(--i) * 70ms + 60ms); }
 
 .deck {
-  display: flex; align-items: center; gap: 18px;
+  display: flex; align-items: flex-start; gap: 18px;
   max-width: 460px; margin: 38px auto 0; padding-top: 22px;
   border-top: 1px solid #ffffff24;
 }
@@ -130,7 +130,9 @@ input { font: inherit; }
 .deck-stack i:nth-child(2) { transform: translate(1px, 1px) rotate(2deg); }
 .deck-stack i:nth-child(3) { transform: rotate(-1deg); }
 .deck-text h2 { margin: 0 0 4px; font-size: 17px; font-weight: 400; font-style: italic; }
-.deck-text p { margin: 0; font-size: 14px; line-height: 1.5; color: #d5e2d6; }
+.deck-text p { margin: 0 0 7px; font-size: 14px; line-height: 1.45; color: #d5e2d6; }
+.deck-text p:last-child { margin-bottom: 0; }
+.deck-kind { display: block; font-size: 12.5px; font-style: italic; color: #a9c0ac; }
 
 .home-tip {
   max-width: 460px; margin: 26px auto 0; padding: 11px 14px;
@@ -307,10 +309,12 @@ input { font: inherit; }
 .sm-card[aria-checked="true"] { border-color: var(--brass); box-shadow: 0 0 0 1.5px var(--brass); background: radial-gradient(circle at 50% 30%, #fffdf5, #f1e9d2); }
 .sm-pick { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #1c191724; background: #fffdf5; color: var(--ink); }
 .sm-pick[aria-checked="true"] { background: var(--felt); border-color: var(--felt); color: var(--ivory); box-shadow: 0 0 0 2px var(--ivory), 0 0 0 3.5px var(--brass); }
-.sm-lead { display: flex; align-items: center; gap: 7px; margin-top: 10px; padding: 8px 10px 8px 12px; border-radius: 11px; background: #efe7d0; }
+.sm-lead { margin-top: 10px; padding: 8px 0 5px; border-radius: 11px; background: #efe7d0; }
 .sm-lead[hidden] { display: none; }
-.sm-lead p { flex: 1; margin: 0; font-size: 15px; font-style: italic; line-height: 1.2; }
-.sm-lead p small { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-soft); }
+.sm-lead p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 12px 3px; font-size: 15px; font-style: italic; line-height: 1.2; }
+.sm-lead p small { font-style: normal; font-size: 12.5px; color: var(--ink-soft); text-align: right; }
+.sm-leads { display: flex; gap: 7px; overflow-x: auto; padding: 4px 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.sm-leads::-webkit-scrollbar { display: none; }
 .sm-lead .sm-pick { flex: 0 0 40px; width: 40px; height: 40px; }
 .sm-lead .sm-pick[aria-checked="true"] { box-shadow: 0 0 0 2px #efe7d0, 0 0 0 3.5px var(--brass); }
 .sm-now { text-align: center; font-size: 15px; font-style: italic; color: var(--ink-soft); margin: 10px 0 0; min-height: 20px; }
