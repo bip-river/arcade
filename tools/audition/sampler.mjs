@@ -75,13 +75,14 @@ export function bank(name) {
     let x = readWav(`${dir}/${file}`);
     let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
     let first = 0; while (first < x.length && Math.abs(x[first]) < peak * 0.02) first++;
-    x = x.subarray(Math.max(0, first - 64));
+    const skip = Math.max(0, first - 64);
+    x = x.subarray(skip);
     // A kettledrum's overtones sit a fifth and an octave above its note, so it matches
     // itself best an octave too low: the measured pitch of a "drum" file is doubled.
     const m = /^([A-G])(#?)(\d)?/.exec(file);
     const f = name in TRUST_NAME ? hz(12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0) + TRUST_NAME[name]) : m ? pitch(x, NOTE[m[1]] + (m[2] ? 1 : 0)) : 2 * pitch(x, null);
     let sum = 0; const n = Math.min(x.length, SR); for (let i = 0; i < n; i++) sum += x[i] * x[i];
-    notes.push({ file, f, x, rms: Math.sqrt(sum / n), seconds: x.length / SR });
+    notes.push({ file, f, x, rms: Math.sqrt(sum / n), seconds: x.length / SR, skip: skip / SR, used: 0 });
   }
   notes.sort((a, b) => a.f - b.f);
   banks.set(name, notes);
@@ -99,6 +100,7 @@ export function recorded(name, { attack = 0.002, release = 0.12, level = 1, soft
     const src = notes.reduce((a, b) => (Math.abs(Math.log(b.f / f)) < Math.abs(Math.log(a.f / f)) ? b : a));
     const step = f / src.f, n = Math.min(Math.floor(dur * SR), Math.floor((src.x.length - 2) / step));
     const out = new Float32Array(n), g = level * vel * 0.1 / src.rms;
+    src.used = Math.max(src.used, (n * step + 2) / SR);          // how much of this recording has ever been needed (for tools/audio/pack.mjs)
     for (let i = 0; i < n; i++) { const p = i * step, k = p | 0, fr = p - k; out[i] = g * (src.x[k] + fr * (src.x[k + 1] - src.x[k])); }
     if (soften) { const kf = 1 - Math.exp(-2 * Math.PI * soften / SR); let a = 0, b = 0; for (let i = 0; i < n; i++) { a += kf * (out[i] - a); b += kf * (a - b); out[i] = b; } }
     const a = Math.floor(attack * SR), r = Math.min(n, Math.floor(release * SR));
@@ -114,8 +116,12 @@ export function struck(name, { level = 1, release = 0.2 } = {}) {
   return (which, vel = 0.5, dur = 3) => {
     const files = [...bank(name)].sort((a, b) => (a.file < b.file ? -1 : 1)), src = files[Math.round(which) % files.length];
     const n = Math.min(src.x.length, Math.floor(dur * SR)), out = new Float32Array(n), g = level * vel * 0.1 / src.rms, r = Math.min(n, Math.floor(release * SR));
+    src.used = Math.max(src.used, n / SR);
     for (let i = 0; i < n; i++) out[i] = g * src.x[i];
     for (let i = 0; i < r; i++) out[n - 1 - i] *= i / r;
     return out;
   };
 }
+
+// Every recording that has been played since the program started, with how much of it was needed.
+export const usage = () => [...banks].flatMap(([name, notes]) => notes.filter(n => n.used > 0).map(n => ({ bank: name, file: n.file, hz: n.f, rms: n.rms, skip: n.skip, used: Math.min(n.used, n.seconds) })));
