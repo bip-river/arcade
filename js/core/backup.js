@@ -18,7 +18,8 @@ const KIND = 'arcade-backup';
 // Kept to this device, never written to a file or overwritten by one:
 //   open        the game that was open, so a restore does not jump into it
 //   audio:pack  which set of recordings this device has already fetched
-const LOCAL = new Set(['open', 'audio:pack']);
+//   opt:silenced  "Play when silenced", which only some devices can do
+const LOCAL = new Set(['open', 'audio:pack', 'opt:silenced']);
 
 function ownKeys(storage) {
   const keys = [];

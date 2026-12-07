@@ -411,12 +411,21 @@ function strike_up() {
   try { const S = dressed(id); warmScore(ctx, S); band = scoreRig(ctx, S, LEVELS[readLevel()]); } catch (e) { note(e); band = null; }
 }
 
+// How the sound sits with the iPhone's silent switch. "ambient" (the default) mixes
+// with whatever the person is already listening to and obeys the switch. "playback",
+// chosen with "Play when silenced", plays through the switch, but like a music app it
+// pauses other audio (a podcast, Spotify) while it plays. Only Safari has this setting
+// (16.4 and later); elsewhere the choice is not offered.
+const canSilence = () => typeof navigator !== 'undefined' && !!navigator.audioSession && navigator.maxTouchPoints > 0;
+function readThrough() { return canSilence() && store.get('opt:silenced', false) === true; }
+function session() {
+  try { if (navigator.audioSession) navigator.audioSession.type = readThrough() ? 'playback' : 'ambient'; } catch { /* not supported */ }
+}
+
 function build() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  // "ambient" mixes with whatever the person is already listening to and
-  // obeys the iPhone's silent switch. Only Safari has this setting.
-  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* not supported */ }
+  session();
   try {
     ctx = new AC({ latencyHint: 'interactive' });
     live = rig(ctx, readInstrument(), LEVELS[readLevel()]);
@@ -457,6 +466,16 @@ export const sound = {
   },
 
   background() { if (ctx) stale = true; },
+
+  // "Play when silenced": offered only where the browser can do it (iPhone and iPad Safari).
+  get canPlaySilenced() { return canSilence(); },
+  get playSilenced() { return readThrough(); },
+  setPlaySilenced(on) {
+    store.set('opt:silenced', !!on);
+    session();
+    // The session is set before sound starts, so the next touch starts afresh under it.
+    if (ctx) stale = true;
+  },
 
   // ---- Scores ----
   get score() { return readScore(); },
