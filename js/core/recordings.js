@@ -54,6 +54,37 @@ function begins(buf) {
   return Math.max(0, first - 64) / buf.sampleRate;
 }
 
+// An organ pipe holds its loudness for as long as the key is down, but these recordings of
+// one do not: several notes speak, fall away by as much as 10 dB within a quarter of a
+// second and come back, or waver all the way through. In a held tune note that is heard as
+// the note cutting out (Jack, 2026-12-07, in Cathedral, most of all in 2048 where every
+// slide plays the tune). So the organ's notes are evened out once, as they are decoded:
+// from the moment a note has spoken, its loudness is held near what it mostly is.
+// Only what wavers is touched: how the pipe begins, its tone and its pitch stay as recorded.
+const STEADY = new Set(['organ', 'pedal']);
+// Evens out one channel of a held note in place. Returns the most it had to lift, in dB.
+export function steady(x, rate) {
+  const hop = Math.round(rate * 0.02), n = Math.floor(x.length / hop);
+  if (n < 30) return 0;
+  // loudness every fiftieth of a second, over a window twice that long
+  const env = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; const a = Math.max(0, (i - 1) * hop), b = Math.min(x.length, (i + 1) * hop); for (let j = a; j < b; j++) s += x[j] * x[j]; env[i] = Math.sqrt(s / (b - a)); }
+  // what the note mostly is: the middle value of its first three and a half seconds, which is
+  // as much of a note as play ever holds
+  const tail = Math.max(10, n - Math.round(0.5 / 0.02)), body = Array.from(env.subarray(5, Math.min(tail, 180))).sort((p, q) => p - q), usual = body[body.length >> 1];
+  if (!(usual > 1e-5)) return 0;
+  // the note has spoken once it first comes near its usual loudness; nothing before that is touched
+  let from = 0; while (from < tail && env[from] < usual * 0.7) from++;
+  const gain = new Float32Array(n).fill(1);
+  let most = 1;
+  for (let i = from; i < tail; i++) { gain[i] = Math.max(0.5, Math.min(3.2, usual / Math.max(env[i], 1e-6))); if (gain[i] > most) most = gain[i]; }
+  // (the change eased over a few steps, so that evening out is not itself heard)
+  const eased = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let k = -1; k <= 1; k++) { const j = i + k; if (j >= 0 && j < n) { s += gain[j]; c++; } } eased[i] = s / c; }
+  for (let i = 0; i < x.length; i++) { const at = i / hop - 0.5, k = Math.max(0, Math.min(n - 1, Math.floor(at))), k2 = Math.min(n - 1, k + 1), f = Math.max(0, Math.min(1, at - k)); x[i] *= eased[k] + (eased[k2] - eased[k]) * f; }
+  return 20 * Math.log10(most);
+}
+
 async function fetchBank(name, ac, tick) {
   const notes = (await index()).banks[name];
   if (!notes) throw new Error(`no recordings called "${name}"`);
@@ -61,6 +92,7 @@ async function fetchBank(name, ac, tick) {
     const res = await fetch(where(n.file));
     if (!res.ok) throw new Error(`${n.file}: ${res.status}`);
     const buf = await decode(ac, await res.arrayBuffer());
+    if (STEADY.has(name)) for (let c = 0; c < buf.numberOfChannels; c++) steady(buf.getChannelData(c), buf.sampleRate);
     tick();
     return { hz: n.hz, gain: n.gain, buf, start: begins(buf) };
   }));

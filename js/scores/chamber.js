@@ -77,11 +77,18 @@ export const MusicBox = {
 const PEDAL = rec('pedal', { attack: 0.06, release: 0.6, level: 0.7 });
 const CHIMES = rec('chimes', { release: 1.5, level: 0.5, soften: 3000 });                         // tubular bells
 export const Cathedral = {
-  id: 'cathedral', name: 'Cathedral', collection: 'Chamber', players: 'organ, bells', leadName: 'Organ', leadIcon: 'organ', loud: 0.0475, gain: 0.95, sectionAt: THIRDS, hall: { room: 0.95, damp: 0.35, wet: 0.5 }, most: 10,
+  id: 'cathedral', name: 'Cathedral', collection: 'Chamber', players: 'organ, bells', leadName: 'Organ', leadIcon: 'organ', loud: 0.0633, gain: 0.98, sectionAt: THIRDS, hall: { room: 0.95, damp: 0.35, wet: 0.5 }, most: 10,
   crown: { part: 'second', vel: 0.12, top: 88 },
   cast: { level: [1, 1.65], keys: [48, 48, 48], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells', -12]], hold: [['second', 28, 0.5]] },
   parts: {
-    lead: { ...organ({ level: 0.9 }), pan: 0.1, linger: 0.25 }, second: { ...organ({ level: 0.8 }), pan: -0.2, linger: 0.25 },
+    // The tune and its second voice send less than a third of themselves into the hall. A held
+    // organ note is so steady that this hall's echoes beat against it: with all of it sent,
+    // a note alone rose and fell by 9 dB on average and one in four dropped 6 dB within a
+    // tenth of a second, which Jack heard as notes cut off (2026-12-07). The chords under
+    // them and the bells go into the hall whole, so the space is still there.
+    // (They are written a third stronger than before, 0.9 to 1.2 and 0.8 to 1.05, and `loud` with
+    // them, to make up some of what the hall used to add: the tune still sits over the chords.)
+    lead: { ...organ({ level: 1.2 }), pan: 0.1, linger: 0.25, hall: 0.3 }, second: { ...organ({ level: 1.05 }), pan: -0.2, linger: 0.25, hall: 0.3 },
     bed: { ...organ({ attack: 0.25, release: 1.2, level: 0.35 }), len: 7, most: 14 },
     bass: { ...PEDAL, len: 4 }, low: { ...PEDAL, vel: 0.6, len: 4 },
     bells: { ...CHIMES, len: 6, pan: 0.25, most: 16, rest: 2.4 }, orn: { ...organ({ level: 0.5, release: 0.15 }), len: 0.3, pan: 0.3 },
