@@ -1,5 +1,6 @@
 // 2048: slide the tiles; equal tiles that meet become one tile of twice the value.
 
+import { guideHint } from '../guides/index.js';
 import { el, fmtNum, clamp } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
@@ -368,6 +369,7 @@ export default class Game2048 {
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.dialog({ title: '2048', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'Strategy', hint: guideHint('2048'), onTap: () => this.shell.guide('2048') },
     ];
   }
 

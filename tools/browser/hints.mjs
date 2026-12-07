@@ -155,9 +155,10 @@ await open('freecell');
 await hintButton().tap();
 await page.waitForTimeout(250);
 let m = await marks();
-assert.ok(m.lift > 0 && m.aim > 0); assert.match(m.toast, /One move you can make/);
+assert.ok(m.lift > 0 && m.aim > 0); assert.doesNotMatch(m.toast || '', /No winning line|cannot be won/);
+assert.ok(await page.evaluate(() => (window.arcade.game.plan || []).length > 0), 'no winning line behind the hint');
 await page.screenshot({ path: `${SHOTS}/v6-hint-freecell.png` });
-log(`freecell: Hint marks a move and says "${m.toast}"`);
+log(`freecell: Hint marks the first move of a winning line of ${await page.evaluate(() => window.arcade.game.plan.length)} moves`);
 
 // ---- Mines ----
 for (const level of ['beginner', 'expert']) {

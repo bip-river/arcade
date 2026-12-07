@@ -35,7 +35,7 @@ Then from `tools/browser/`:
 | `deals.mjs` | No new deal in the running app is one the app can prove hopeless; time to deal; no-guess Mines; FreeCell refuses an unwinnable number |
 | `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
 | `hints.mjs` | The Hint button in every game; following hints alone to a win; Klondike's dead-end notice and the streak |
-| `guides.mjs` | Strategy guides: the library on the launcher, Golf's guide from there and from the game menu, a lesson answered wrong, undone and answered right, the next lessons, and the deal in progress coming back as it was, with nothing counted |
+| `guides.mjs` | Strategy guides: the library on the launcher and the Strategy entry in each game's menu; Golf, Pyramid, FreeCell and Mines lessons answered wrong and right; the game in progress coming back as it was, with nothing counted; the Mines hint saying why; Klondike's and 2048's principles |
 
 Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judged by eye.
 
@@ -74,3 +74,5 @@ Jack chooses look, sound and motion from concrete options shown in chat, before 
 - `mines-rates.mjs [boards]`: how many random Mines boards need no guess, how many of those need the thorough step, and how long it takes to find one.
 - `deep-klondike.mjs [deals]` and `deep-pyramid.mjs [deals]`: how many more deals a search 10 and 100 times longer settles. This is the measurement behind the "deals lean easier" discussion that ended winnable-only dealing.
 - `make-spare.mjs [how many]`: rewrites `tests/fixtures/winnable-deals.mjs`, a list of deals known to be winnable that the tests use. Run it again if a deal function, a game's rules or a solver changes; `npm test` fails if any listed deal stops being winnable.
+- `freecell-solve.mjs [from] [to] [positions]`: the FreeCell solver on numbered deals: how many it wins, proves lost or gives up on, and how long it takes. With `11982 11982 3000000` it proves that deal cannot be won (about 62,000 positions).
+- `freecell-midgame.mjs [deals] [random moves] [positions]`: the FreeCell solver on positions met in play (a deal, then random legal moves): how often it says won or lost within the limit, and how long that takes. Set `DEEP=1` to run the undecided ones again with a much longer search.

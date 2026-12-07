@@ -1,0 +1,61 @@
+// Pyramid's strategy guide: principles, and lessons played on real positions.
+//
+// A lesson's pyramid is written row by row from the top, 28 places, "--" where a card
+// has gone. The stock runs bottom to top (the last card is turned next), `draw` is the
+// turned card, and the waste runs bottom to top (its last card is the one showing).
+// tests/guides.test.mjs checks every verdict here with the solver.
+//
+// Every lesson turns on the same question a player can answer from the table: which
+// cards can still pair with which. None depends on the order of the stock.
+
+export const guide = {
+  game: 'pyramid',
+  title: 'Playing Pyramid well',
+  tips: [
+    { head: 'Take kings at once.', text: 'A king goes on its own and costs nothing, so there is never a reason to leave one.' },
+    { head: 'A card can never pair with a card resting on it.', text: 'One of the two would have to go first, and neither can. So before you spend a card, ask who else will need it.', lesson: 0 },
+    { head: 'Count the partners.', text: 'There are four of each rank. When a pyramid card has only one partner left that it can reach, that partner is spoken for.', lesson: 2 },
+    { head: 'The pyramid comes before the stock.', text: 'Pairing the turned card with the waste clears nothing from the pyramid, and can use up the last partner a pyramid card had.', lesson: 1 },
+    { head: 'Use the first pass to look.', text: 'The stock comes round in the same order after each redeal, less the cards you have taken, so what you saw is what you will get.' },
+    { head: 'Prefer the pair that uncovers something.', text: 'When two pairs are both safe, take the one that frees a new card.' },
+  ],
+  fine: 'Lessons do not count in your statistics. Whether the pyramid can still be cleared is checked by the same search the hints use.',
+  lessons: [
+    {
+      title: 'Who else needs it?',
+      pyr: '8s Jh 2d 5h 2h Tc 6c 9d -- 4d -- 4c -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --',
+      stock: '', draw: '9s', waste: '8h 8c 7d 5d 8d Ah 5c Jc 7c 6s 3h Qh 5s 6d 7h', passes: 1,
+      ask: 'The 9 of spades is turned, and two 4s are free: the 4 of clubs and the 4 of diamonds. Before you choose, find the 9 of diamonds in the pyramid and ask which 4 it will need.',
+      answer: '4c+9s',
+      right: 'Right. The 4 of clubs rests on the 9 of diamonds, so those two can never pair. The 4 of diamonds is the only 4 left that can take that 9, and you have kept it.',
+      wrong: {
+        '4d+9s': 'From here the pyramid cannot be cleared. The 9 of diamonds needs a 4, and the only one left is the 4 of clubs, which rests on it. Neither can go first. Undo and use the other 4.',
+        stock: 'From here the pyramid cannot be cleared. Undo, and pair the 9 of spades with one of the two 4s.',
+      },
+    },
+    {
+      title: 'The pyramid comes first',
+      pyr: 'Th Ac 2s 2c 5s 5h Qc 6h 5d 3d -- -- 4s 7s 9h -- -- -- 4c 4h -- -- -- -- -- 9s -- --',
+      stock: '', draw: '4d', waste: '6c 8s Jc Qd 7c 3h Tc Ad Ts 7h 8c 3s Jd 9d 6s 8h 9c', passes: 0,
+      ask: 'The 4 of diamonds is turned. It pairs with the 9 of clubs on the waste, or with the 9 of spades at the foot of the pyramid. Look at what lies above that 9 of spades before you choose.',
+      answer: '4d+9s',
+      right: 'Right. The other three 4s all lie above the 9 of spades, so none of them can ever pair with it. Only a 4 from the stock can take it, and the 4 of diamonds was the last one.',
+      wrong: {
+        '4d+9c': 'From here the pyramid cannot be cleared. The 9 of spades needs a 4, and the three that are left all lie above it. The 4 of diamonds was the only one that could take it. Undo and try again.',
+        stock: 'From here the pyramid cannot be cleared. Turning sent the 4 of diamonds round again with nothing gained. Undo and use it.',
+      },
+    },
+    {
+      title: 'Count the partners',
+      pyr: '6c 2c Td Qc Kc 9d 6d 3d -- 6h 3h 3s -- -- 4c -- -- -- -- -- Ts -- -- -- -- -- -- --',
+      stock: '', draw: '', waste: 'Jd 7h 7c Ac Th Jh 4h 7s As 2d Qd 9c', passes: 0,
+      ask: 'The 10 of spades is free, and so are two 3s: the 3 of hearts and the 3 of spades. Near the top is the 10 of diamonds. Work out which 3s could ever pair with it, then choose.',
+      answer: '3s+Ts',
+      right: 'Right. The 3 of spades and the 3 of diamonds both lie under the 10 of diamonds, so neither can pair with it. The 3 of hearts sits clear of it and is the only 3 that can, so it had to be kept.',
+      wrong: {
+        '3h+Ts': 'From here the pyramid cannot be cleared. The 10 of diamonds needs a 3, and the two that are left both lie under it. The 3 of hearts was the only one clear of it. Undo and use the other 3.',
+        stock: 'From here the pyramid cannot be cleared. Undo, and pair the 10 of spades with one of the two 3s.',
+      },
+    },
+  ],
+};

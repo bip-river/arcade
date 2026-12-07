@@ -6,7 +6,7 @@ import { store, stats } from './store.js';
 import { fmtTime, fmtNum } from './util.js';
 import { cascade } from './winfx.js';
 import { sound } from './sound.js';
-import { hasGuide } from '../guides/index.js';
+import { hasGuide, guideHint } from '../guides/index.js';
 
 const UNDO_LIMIT = 300;
 const UNDO_SAVED = 60;
@@ -51,6 +51,7 @@ export class CardGame {
   // and sets this.lastMoved to the card it just played ("7d") or to 'stock'.
   lessonState() { throw new Error('lessonState() not implemented'); }
   lessonVerdict() { return 'unknown'; }
+  async lessonAfterMove() {}
 
   // No moves are accepted once a deal is won or out of moves, or a lesson is answered.
   get locked() { return !this.state || !!this.state.won || !!this.state.over || !!this.state.lessonDone; }
@@ -144,7 +145,12 @@ export class CardGame {
     this.table.hint(null);
     this.table.render();
     this.refresh();
-    if (this.lesson) { this.lessonCheck(); return; }
+    if (this.lesson) {
+      // A lesson has no endings of its own: only what the game does by itself after a move.
+      await this.lessonAfterMove();
+      if (!this.dead && this.state === S && this.lesson) this.lessonCheck();
+      return;
+    }
     await this.afterMove();
     if (this.dead || this.state !== S) return;
     if (!S.won && this.isWon()) { this.win(); return; }
@@ -325,7 +331,7 @@ export class CardGame {
   refreshStatus() { this.shell.status(this.statusItems()); }
 
   menu() {
-    const guide = hasGuide(this.id) ? [{ label: 'Strategy', hint: 'Guide and lessons', onTap: () => this.shell.guide(this.id) }] : [];
+    const guide = hasGuide(this.id) ? [{ label: 'Strategy', hint: guideHint(this.id), onTap: () => this.shell.guide(this.id) }] : [];
     if (this.lesson) {
       return [
         { label: 'Leave the lesson', onTap: () => this.endLesson() },
@@ -389,7 +395,7 @@ export class CardGame {
       if (this.dead || this.state !== S || !this.lesson) return;
       const v = this.lessonVerdict();
       const undo = { label: 'Undo', primary: true, onTap: () => this.undo() };
-      if (v === 'win' && moved === L.answer) {
+      if (v === 'win' && [].concat(L.answer).includes(moved)) {
         S.lessonDone = true;
         this.running = false;
         this.refresh();
