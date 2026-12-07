@@ -8,6 +8,7 @@ export const GUIDES = {
   golf: { load: () => import('./golf.js'), lessons: 3 },
   mines: { load: () => import('./mines.js'), lessons: 3 },
   2048: { load: () => import('./g2048.js'), lessons: 0 },
+  mahjong: { load: () => import('./mahjong.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;
