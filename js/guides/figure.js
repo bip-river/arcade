@@ -1,0 +1,230 @@
+// Figures for the strategy guides: a small picture drawn with the app's own cards,
+// Mines squares or 2048 tiles, shown as a still, an animation that plays by itself, or a
+// step-through the reader controls. A guide's tip carries one as `fig` (see golf.js).
+//
+//   mode   'still'  one picture (frame `still`, the last by default)
+//          'play'   plays its steps by itself and loops; Replay starts it again
+//          'steps'  the reader taps Next and Back
+//   steps  [{ say, ... }]: each step is one picture. What a step may carry depends on kind.
+//   start  what the caption says before the first step, in 'play' and 'steps'
+//   alt    what the picture is, for a screen reader
+//
+// With Reduce Motion on, an animation shows its last step instead and does not loop.
+// Nothing here is saved or counted, and nothing here touches the game in progress.
+
+import { el } from '../core/util.js';
+import { makeCardEl } from '../core/cards.js';
+import { cardId } from './index.js';
+
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GAP = 5, PAD = 9;
+
+// ---- cards -----------------------------------------------------------------
+//   span    width of the layout, in cards
+//   piles   [{ cards: '7h 6c' (top first), x, y, fan: 'down' | 'right' | 'none', slot }]
+//           x counts cards across, y counts card heights down; '#1' is a face-down card
+//   step    { move: [[card, pile]], add: [[card, pile]], ring, bad, ok: [cards], num: { card: n } }
+function cardsView(board, spec) {
+  const list = t => (t ? t.trim().split(/\s+/) : []);
+  const piles = spec.piles.map(p => ({ ...p, start: list(p.cards) }));
+  const codes = new Set(piles.flatMap(p => p.start));
+  for (const s of spec.steps) for (const [c] of s.add || []) codes.add(c);
+
+  const at = i => {                                   // every pile's cards after step i
+    const L = piles.map(p => p.start.slice());
+    const here = new Set(piles.flatMap(p => p.start));
+    for (let k = 0; k <= i; k++) {
+      const s = spec.steps[k];
+      for (const [c, to] of s.add || []) { L[to].push(c); here.add(c); }
+      for (const [c, to] of s.move || []) {
+        const from = L.findIndex(l => l.includes(c));
+        L[from].splice(L[from].indexOf(c), 1);
+        L[to].push(c);
+      }
+    }
+    return { L, here };
+  };
+  const most = piles.map(() => 0);
+  for (let i = -1; i < spec.steps.length; i++) at(i).L.forEach((l, p) => { most[p] = Math.max(most[p], l.length); });
+
+  const nodes = new Map(), slots = [];
+  piles.forEach(p => { if (p.slot) { const s = el('div', { class: 'slot' }); slots.push(s); board.append(s); } });
+  for (const c of codes) {
+    const n = makeCardEl(c[0] === '#' ? 0 : cardId(c));
+    if (c[0] === '#') n.classList.add('down');
+    n.style.opacity = '0';
+    nodes.set(c, n);
+    board.append(n);
+  }
+
+  let cw = 0, ch = 0, where = new Map();
+  const fit = () => {
+    const W = board.clientWidth - PAD * 2;
+    cw = Math.max(20, Math.min(spec.maxCw || 54, Math.floor((W - (spec.span - 1) * GAP) / spec.span)));
+    ch = Math.round(cw * 1.4);
+    const s = board.style;
+    s.setProperty('--cw', cw + 'px'); s.setProperty('--ch', ch + 'px'); s.setProperty('--cr', Math.max(3, Math.round(cw * 0.085)) + 'px');
+    const fan = p => (p.fan === 'right' ? cw * 0.34 : p.fan === 'none' ? 0 : ch * (spec.fanY || 0.3));
+    let H = 0;
+    piles.forEach((p, k) => {
+      const f = p.fan === 'right' ? 0 : fan(p);
+      H = Math.max(H, p.y * ch + ch + Math.max(0, most[k] - 1) * f);
+    });
+    s.height = Math.ceil(H + PAD * 2) + 'px';
+    piles.forEach((p, k) => {
+      if (!p.slot) return;
+      const slot = slots[piles.slice(0, k).filter(q => q.slot).length];
+      slot.style.transform = `translate3d(${PAD + p.x * (cw + GAP)}px,${PAD + p.y * ch}px,0)`;
+    });
+    return fan;
+  };
+
+  const show = (i, animate = true) => {
+    const fan = fit();
+    const { L, here } = at(i), step = spec.steps[i] || {}, now = new Map();
+    if (!animate) for (const n of nodes.values()) n.classList.add('no-anim');
+    L.forEach((cards, k) => cards.forEach((c, j) => {
+      const p = piles[k], n = nodes.get(c);
+      const x = PAD + p.x * (cw + GAP) + (p.fan === 'right' ? j * fan(p) : 0);
+      const y = PAD + p.y * ch + (p.fan === 'right' ? 0 : j * fan(p));
+      n.style.transform = `translate3d(${x}px,${y}px,0)`;
+      now.set(c, k);
+      const moved = where.has(c) && where.get(c) !== k;
+      n.style.zIndex = moved ? 200 + j : String(j + 1);
+      if (moved) setTimeout(() => { n.style.zIndex = String(j + 1); }, 420);
+    }));
+    where = now;
+    for (const [c, n] of nodes) {
+      n.style.opacity = here.has(c) ? '1' : '0';
+      n.classList.toggle('hint', (step.ring || []).includes(c));
+      n.classList.toggle('fig-bad', (step.bad || []).includes(c));
+      n.classList.toggle('fig-ok', (step.ok || []).includes(c));
+      let b = n.querySelector('.fig-badge');
+      const num = step.num && step.num[c];
+      if (num) { if (!b) { b = el('span', { class: 'fig-badge' }); n.append(b); } b.textContent = num; } else if (b) b.remove();
+    }
+    if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => { for (const n of nodes.values()) n.classList.remove('no-anim'); }));
+  };
+  return { show, fit };
+}
+
+// ---- Mines -----------------------------------------------------------------
+//   board   rows of '#' closed, '.' open and empty, a digit for an open number
+//   step    { flag, ring, why, must, safe: [square], ... } squares counted left to right, top to bottom
+function minesView(board, spec) {
+  const rows = spec.board.length, cols = spec.board[0].length;
+  const grid = el('div', { class: 'mines-board' });
+  board.append(grid);
+  grid.style.gridTemplateColumns = `repeat(${cols}, var(--cell))`;
+  const cells = [];
+  for (let i = 0; i < rows * cols; i++) { const c = el('div', { class: 'cell' }); cells.push(c); grid.append(c); }
+  const fit = () => { grid.style.setProperty('--cell', Math.max(22, Math.min(40, Math.floor((board.clientWidth - PAD * 2 - 10) / cols))) + 'px'); };
+  const show = i => {
+    fit();
+    const s = spec.steps[i] || {};
+    cells.forEach((c, k) => {
+      const ch = spec.board[(k / cols) | 0][k % cols], open = ch !== '#';
+      let cls = 'cell';
+      if (open) cls += ' open' + (ch !== '.' ? ' n' + ch : '');
+      if ((s.flag || []).includes(k)) cls += ' flag';
+      if ((s.ring || []).includes(k)) cls += ' hint';
+      if ((s.why || []).includes(k)) cls += ' why';
+      if ((s.must || []).includes(k)) cls += ' must';
+      if ((s.safe || []).includes(k)) cls += ' fig-safe';
+      c.className = cls;
+      c.textContent = open && ch !== '.' ? ch : '';
+    });
+  };
+  return { show, fit };
+}
+
+// ---- 2048 ------------------------------------------------------------------
+//   board   16 values, row by row (0 is empty)
+//   step    { ring: [square], num: { square: n } }
+function tilesView(board, spec) {
+  const grid = el('div', { class: 'g2048-board' });
+  for (let i = 0; i < 16; i++) grid.append(el('span', { class: 'g2048-slot' }));
+  const layer = el('div', { class: 'g2048-tiles no-anim' });
+  grid.append(layer);
+  board.append(grid);
+  let cell = 60, gap = 7;
+  const fit = () => {
+    const W = Math.min(board.clientWidth - PAD * 2, 300);
+    gap = 7; cell = Math.max(30, Math.floor((W - gap * 5) / 4));
+    const s = grid.style;
+    s.setProperty('--gap', gap + 'px'); s.setProperty('--cell', cell + 'px'); s.setProperty('--size', cell * 4 + gap * 5 + 'px');
+  };
+  const show = i => {
+    fit();
+    const s = spec.steps[i] || {};
+    layer.replaceChildren(...spec.board.map((v, k) => {
+      if (!v) return null;
+      const t = el('div', { class: `tile v${v} d${Math.min(String(v).length, 5)}` }, el('div', { class: 'tile-in', text: String(v) }));
+      t.style.transform = `translate(${gap + (k % 4) * (cell + gap)}px,${gap + ((k / 4) | 0) * (cell + gap)}px)`;
+      if ((s.ring || []).includes(k)) t.firstChild.classList.add('fig-ring');
+      if (s.num && s.num[k]) t.append(el('span', { class: 'fig-badge', text: String(s.num[k]) }));
+      return t;
+    }).filter(Boolean));
+  };
+  return { show, fit };
+}
+
+const VIEWS = { cards: cardsView, mines: minesView, tiles: tilesView };
+
+// ---- the figure ------------------------------------------------------------
+
+export function makeFigure(spec) {
+  const root = el('figure', { class: 'fig' });
+  const board = el('div', { class: 'fig-board fig-' + spec.kind, role: 'img', 'aria-label': spec.alt || '' });
+  const say = el('p', { class: 'fig-say', 'aria-live': 'polite' });
+  const ctl = el('div', { class: 'fig-ctl' });
+  root.append(board, say, ctl);
+  const view = VIEWS[spec.kind](board, spec);
+  const n = spec.steps.length;
+  const longest = Math.max((spec.start || '').length, ...spec.steps.map(s => s.say.replace(/<[^>]+>/g, '').length));
+  say.style.minHeight = `calc(1.45em * ${Math.ceil(longest / 36)})`;
+
+  let at = -1, width = 0, timer = 0, visible = true, started = false, animate = false;
+  const go = (i, anim = true) => {
+    at = i;
+    view.show(i, anim && animate);
+    say.innerHTML = i < 0 ? spec.start || '' : spec.steps[i].say;      // our own text, with a little <b>
+  };
+  const button = (label, onTap, primary) => {
+    const b = el('button', { class: 'fig-btn' + (primary ? ' primary' : ''), type: 'button', text: label });
+    b.addEventListener('click', onTap);
+    return b;
+  };
+  const alive = () => root.isConnected;
+
+  const mode = spec.mode || 'still';
+  const still = () => go(spec.still != null ? spec.still : n - 1, false);
+  function loop() {
+    clearTimeout(timer);
+    go(-1, false);
+    const tick = () => {
+      if (!alive()) return;
+      if (document.hidden || !visible) { timer = setTimeout(tick, 500); return; }
+      if (at + 1 < n) { go(at + 1); timer = setTimeout(tick, spec.stepMs || 1700); } else timer = setTimeout(loop, 3600);
+    };
+    timer = setTimeout(tick, 1400);
+  }
+  const start = () => {
+    if (mode === 'still' || (mode === 'play' && reduced())) { still(); return; }
+    if (mode === 'play') { ctl.append(button('Replay', loop)); loop(); return; }
+    const next = button('Next', () => { go(at + 1); sync(); }, true), back = button('Back', () => { go(at - 1); sync(); });
+    const sync = () => { next.disabled = at >= n - 1; back.disabled = at < 0; };
+    ctl.append(next, back);
+    go(-1, false); sync();
+  };
+
+  // Laid out once it is on the screen and has a width; again if the width changes.
+  const ro = new ResizeObserver(() => {
+    if (!board.clientWidth || board.clientWidth === width) return;
+    width = board.clientWidth;
+    if (!started) { started = true; start(); animate = true; } else go(at, false);
+  });
+  ro.observe(board);
+  if (typeof IntersectionObserver === 'function') new IntersectionObserver(e => { visible = e[e.length - 1].isIntersecting; }).observe(board);
+  return { node: root, destroy() { clearTimeout(timer); ro.disconnect(); } };
+}

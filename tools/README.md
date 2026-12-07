@@ -36,6 +36,7 @@ Then from `tools/browser/`:
 | `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
 | `hints.mjs` | The Hint button in every game; following hints alone to a win; Klondike's dead-end notice and the streak |
 | `guides.mjs` | Strategy guides: the library on the launcher and the Strategy entry in each game's menu; Golf, Pyramid, FreeCell and Mines lessons answered wrong and right; the game in progress coming back as it was, with nothing counted; the Mines hint saying why; Klondike's and 2048's principles |
+| `figures.mjs` | The pictures in the strategy guides: each draws inside its box at phone size, plays or steps through, and shows its last picture at once with Reduce Motion on; screenshots of each |
 
 Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judged by eye.
 
