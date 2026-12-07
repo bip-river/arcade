@@ -99,7 +99,7 @@ export default class Golf extends CardGame {
   }
 
   get rules() {
-    return 'Clear the seven columns. Tap the bottom card of a column to play it onto the waste pile if it is one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card. By the classic rules nothing plays on a king and only a two plays on an ace; turn on "Kings and aces connect" in the options for an easier game. Your score is the number of cards left, so lower is better. Deals are plain shuffles, so many cannot be cleared; only a deal that is certain to be hopeless from the start is passed over. Hint shows a move on a winning line when there is one; it is worked out knowing the order of the stock.';
+    return 'Goal: Clear all seven columns.\nPlay: Tap the bottom card of a column to play it on the waste if it’s one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card.\nKings and aces: In the classic rules, nothing plays on a king, and only a 2 plays on an ace. For an easier game, choose “Kings and aces connect” in the menu.\nScore: The number of cards left. Lower is better.\n\nDeals are random, so many can’t be cleared. Hint knows the order of the stock and shows a winning move when there is one.';
   }
 
   statsKey() { return (this.state ? this.state.wrap : this.wrap) ? 'golf-wrap' : 'golf'; }
@@ -130,10 +130,10 @@ export default class Golf extends CardGame {
   hint() {
     const P = this.state.piles, h = hintFor(this.state, this.plan), m = h.move;
     this.plan = h.line || null;
-    const say = h.kind === 'any' ? 'No winning line found. This is one move you can make.'
+    const say = h.kind === 'any' ? 'No sure win found, but this move is open.'
       : h.kind !== 'lost' ? ''
-      : this.lostFromStart(() => hintFor(dealGolf(this.state.seed, this.state.wrap)).kind === 'lost') ? 'This deal cannot be cleared. Play on for a low score, or tap New.'
-      : 'This cannot be cleared from here. Undo to go back, or play on for a low score.';
+      : this.lostFromStart(() => hintFor(dealGolf(this.state.seed, this.state.wrap)).kind === 'lost') ? 'This deal can’t be cleared. Play on for a low score, or tap New.'
+      : 'This deal can’t be cleared from here. Undo to try another way, or play on for a low score.';
     if (!m) return say ? { say } : null;
     if (m.turn) return { aim: ['stock'], say };
     return { lift: [[m.play, P[m.play].length - 1]], aim: ['waste'], say };
@@ -188,7 +188,7 @@ export default class Golf extends CardGame {
 
   finalScore() { return -this.state.piles.stock.length; }
   scoreOrder() { return { lowerIsBetter: true }; }
-  winRows() { return [['Stock cards to spare', this.state.piles.stock.length]]; }
+  winRows() { return [['Stock cards left', this.state.piles.stock.length]]; }
 
   async afterMove() {
     const S = this.state, P = S.piles;
@@ -197,7 +197,7 @@ export default class Golf extends CardGame {
     const best = stats.score(this.statsKey(), n, true);
     setTimeout(() => {
       if (this.dead || this.state !== S || S.over) return;
-      this.gameOver('Out of cards', [['Cards left', n + (best ? '  (best yet)' : '')], ['Time', fmtTime(S.time)]]);
+      this.gameOver('Out of cards', [['Cards left', n + (best ? ' · New best!' : '')], ['Time', fmtTime(S.time)]]);
     }, 400);
   }
 

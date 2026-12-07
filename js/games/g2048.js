@@ -175,7 +175,7 @@ export default class Game2048 {
   }
 
   get rules() {
-    return 'Swipe to slide every tile as far as it will go. On a keyboard, use the arrow keys. When two tiles with the same number meet they join into one tile worth double. Each move adds a new 2 or 4. Reach the 2048 tile to win; you can keep going after that. The game ends when the board is full and nothing can join. Undo takes back your last move only. Hint suggests a direction by rule of thumb: keep the board open and the biggest tile in a corner.';
+    return 'Goal: Make a 2048 tile. You can keep going after that.\nPlay: Swipe, or use the arrow keys, to slide every tile as far as it goes. Two tiles with the same number join into one worth double. Each move adds a new 2 or 4.\nEnd: The game ends when the board is full and no tiles can join.\n\nUndo takes back your last move. Hint suggests a direction using a rule of thumb: keep the board open and your biggest tile in a corner.';
   }
 
   start() {
@@ -208,7 +208,7 @@ export default class Game2048 {
     if (S && !S.over && S.moves > 8) {
       this.shell.dialog({
         title: 'Start a new game?',
-        text: `You will lose this board. Your score is ${fmtNum(S.score)}.`,
+        text: `You’ll lose this board and its score of ${fmtNum(S.score)}.`,
         center: true,
         actions: [{ label: 'Keep playing' }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
       });
@@ -326,7 +326,7 @@ export default class Game2048 {
       setTimeout(() => {
         if (this.dead || this.S !== S) return;
         this.shell.dialog({
-          title: 'You made 2048',
+          title: 'You made 2048!',
           rows: [['Score', fmtNum(S.score)], ['Moves', fmtNum(S.moves)]],
           actions: [{ label: 'New game', onTap: () => this.newGame() }, { label: 'Keep going', primary: true }],
         });

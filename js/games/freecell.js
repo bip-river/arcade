@@ -237,7 +237,7 @@ export function randomGame(rnd = Math.random) {
 
 export default class FreeCell extends CardGame {
   get rules() {
-    return 'Move every card to the four foundations, building each suit up from the ace. On the table, build down in alternating colors. The four cells at top left each hold one card. You can move a run of cards when there are enough empty cells and columns to carry it. Tap a card to send it to the best place, or drag it. Cards that are no longer needed go up on their own. Every game dealt can be won. Hint shows a move on a winning line when there is one, and says so when the game can no longer be won.';
+    return 'Goal: Move every card to the four foundations, ace to king, one suit each.\nTable: Build down in alternating colors. Each of the four cells at top left holds one card.\nRuns: You can move a run of cards when you have enough empty cells and columns to carry it.\nPlay: Tap a card to send it to its best spot, or drag it. Cards you no longer need go to the foundations on their own.\n\nEvery game here can be won. Hint shows a winning move, and tells you if the game can no longer be won.';
   }
 
   dealFrom() { return '@top'; }
@@ -356,10 +356,10 @@ export default class FreeCell extends CardGame {
   hint() {
     const h = hintFor(this.state, this.plan);
     this.plan = h.line || null;
-    if (h.kind === 'lost') return { say: 'This game cannot be won from here. Undo to go back.' };
+    if (h.kind === 'lost') return { say: 'This game can’t be won from here. Undo to try another way.' };
     const m = h.move;
     if (!m) return null;
-    const say = h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '';
+    const say = h.kind === 'any' ? 'No sure win found, but this move is open.' : '';
     return { lift: [[m.from, m.i]], aim: [m.to], say };
   }
 
@@ -379,7 +379,7 @@ export default class FreeCell extends CardGame {
   chooseGame() {
     this.shell.dialog({
       title: 'Choose a game',
-      text: `Any number from 1 to ${fmtNum(MAX_GAME)}. You are on game ${fmtNum(this.state.game)}.`,
+      text: `Pick any number from 1 to ${fmtNum(MAX_GAME)}. You’re on game ${fmtNum(this.state.game)}.`,
       center: true,
       keypad: { max: MAX_GAME, placeholder: 'Game number' },
       actions: [
@@ -389,7 +389,7 @@ export default class FreeCell extends CardGame {
           onTap: value => {
             const n = Math.floor(Number(value));
             if (!(n >= 1 && n <= MAX_GAME)) { this.shell.toast(`Pick a number from 1 to ${fmtNum(MAX_GAME)}`); return false; }
-            if (UNWINNABLE.has(n)) { this.shell.toast(`Game ${fmtNum(n)} is one of the eight that cannot be won. Pick another.`); return false; }
+            if (UNWINNABLE.has(n)) { this.shell.toast(`Game ${fmtNum(n)} is one of eight games that can’t be won. Pick another.`); return false; }
             this.newGame({ game: n });
           },
         },

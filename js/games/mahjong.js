@@ -239,17 +239,17 @@ export function verdict(S, nodes = 400000) {
 
 // What a hint says, in words.
 export function hintWords(S, h) {
-  if (h.kind === 'lost') return h.stuck ? 'No two free tiles match. Undo to go back, or Shuffle.' : 'The board cannot be cleared from here. Undo to go back, or Shuffle.';
-  if (h.kind === 'any') return 'No winning line found in the time allowed. This pair sets the most tiles free.';
+  if (h.kind === 'lost') return h.stuck ? 'No two free tiles match. Undo to try another way, or tap Shuffle.' : 'The board can’t be cleared from here. Undo to try another way, or tap Shuffle.';
+  if (h.kind === 'any') return 'No sure way through found in time. This pair frees the most tiles.';
   if (h.kind !== 'win') return '';
   const name = kindName(kindOf(S.face[h.move[0]]));
-  if (h.why === 'all') return `Safe to take: every one of the ${name} still on the board is free.`;
+  if (h.why === 'all') return `Safe to take. Every one of the ${name} left on the board is free.`;
   if (h.why === 'three') {
     if (h.bad === 2) return `Three ${name} are free, and it matters which two you take. Only this pair keeps the board clearable.`;
-    if (h.bad === 1) return `Three ${name} are free, and it matters which two you take. This pair is safe; one of the other choices would lose.`;
-    return `Three ${name} are free. This pair is on a winning line.`;
+    if (h.bad === 1) return `Three ${name} are free, and it matters which two you take. This pair is safe. One of the other pairs would lose.`;
+    return `Three ${name} are free. This pair keeps the board clearable.`;
   }
-  return `This pair is on a winning line. The other ${name} are not free yet.`;
+  return `This pair keeps the board clearable. The other ${name} aren’t free yet.`;
 }
 
 // How many layers have been cleared away entirely.
@@ -294,7 +294,7 @@ export default class Mahjong {
   }
 
   get rules() {
-    return 'Clear the board by taking tiles off in matching pairs. A tile is free when nothing lies on it and its left or right side is open; tap two free tiles with the same face to take them. Each face appears four times. Flowers are the exception: any flower goes with any other flower, and the four seasons (the signs in a brass ring) go with each other in the same way. Tiles under other tiles are hidden until they are uncovered. Every deal can be cleared, but not by every route: when three matching tiles are free, which two you take can decide the game. Hint shows a pair that keeps the board clearable and says why. If you are stuck, Undo goes back as far as you like, and Shuffle mixes the tiles that are left.';
+    return 'Goal: Clear the board by removing matching pairs of tiles.\nFree tiles: A tile is free when nothing is on top of it and its left or right side is open. Tap two free tiles with the same face to remove them.\nMatches: Each face appears four times. Any flower matches any other flower, and any season (the signs in a brass ring) matches any other season.\nHidden tiles: Tiles underneath stay hidden until you uncover them.\n\nEvery deal can be cleared, but not every way. When three matching tiles are free, which two you take can decide the game. Hint shows a safe pair and says why. If you’re stuck, Undo goes back as far as you like, and Shuffle mixes the tiles that are left.';
   }
 
   key(layout = this.S.layout) { return 'mahjong-' + layout; }
@@ -332,7 +332,7 @@ export default class Mahjong {
     if (S && S.counted && !S.won && S.hist.length > 3) {
       this.shell.dialog({
         title: 'Start a new game?',
-        text: `You will lose this board, with ${left(S)} tiles still on it.`,
+        text: `You’ll lose this board and its ${left(S)} remaining tiles.`,
         center: true,
         actions: [{ label: 'Keep playing' }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
       });
@@ -488,13 +488,13 @@ export default class Mahjong {
     setTimeout(() => {
       if (this.dead || this.S !== S) return;
       this.shell.dialog({
-        title: 'Board cleared',
+        title: 'Board cleared!',
         rows: [
           ['Shape', LAYOUTS[S.layout].name],
-          ['Time', fmtTime(S.time) + (rec.newBestTime ? '  (best yet)' : '')],
+          ['Time', fmtTime(S.time) + (rec.newBestTime ? ' · New best!' : '')],
           ...(S.shuffles ? [['Shuffles', S.shuffles]] : []),
           ['Best time', rec.stats.bestTime == null ? '–' : fmtTime(rec.stats.bestTime)],
-          ['Won in a row', fmtNum(rec.stats.streak)],
+          ['Win streak', fmtNum(rec.stats.streak)],
         ],
         actions: [{ label: 'Close' }, { label: 'Play again', primary: true, onTap: () => this.newGame() }],
       });
@@ -518,7 +518,7 @@ export default class Mahjong {
   shuffle() {
     const S = this.S;
     if (this.dead || S.won || left(S) < 4) return;
-    if (!reshuffle(S)) { this.shell.toast('However these tiles are mixed, the board could not be cleared. Undo to go back.'); return; }
+    if (!reshuffle(S)) { this.shell.toast('No shuffle of these tiles can clear the board. Undo to try another way.'); return; }
     if (!S.counted) { S.counted = true; stats.played(this.key()); }
     this.plans.push(this.plan);
     this.plan = lineOf(S);
@@ -578,7 +578,7 @@ export default class Mahjong {
           rows: [
             ['Played', fmtNum(s.played)],
             ['Won', `${fmtNum(s.won)} (${s.played ? Math.round((s.won / s.played) * 100) + '%' : '–'})`],
-            ['Best streak', fmtNum(s.bestStreak)],
+            ['Longest streak', fmtNum(s.bestStreak)],
             ['Best time', s.bestTime == null ? '–' : fmtTime(s.bestTime)],
           ],
         };
