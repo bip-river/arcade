@@ -338,5 +338,12 @@ input { font: inherit; }
 .sm-lead .sm-pick { flex: 0 0 40px; width: 40px; height: 40px; }
 .sm-lead .sm-pick[aria-checked="true"] { box-shadow: 0 0 0 2px #efe7d0, 0 0 0 3.5px var(--brass); }
 .sm-now { text-align: center; font-size: 15px; font-style: italic; color: var(--ink-soft); margin: 10px 0 0; min-height: 20px; }
+.sm-through { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 12px; padding: 9px 12px; border-radius: 11px; background: #efe7d0; color: var(--ink); text-align: left; }
+.sm-through-text { font-size: 15px; font-style: italic; line-height: 1.2; }
+.sm-through-text small { display: block; font-style: normal; font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+.sm-knob { flex: 0 0 46px; height: 28px; border-radius: 14px; background: #1c191733; position: relative; transition: background .2s; }
+.sm-knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fffdf5; box-shadow: 0 1px 2px #0004; transition: transform .2s; }
+.sm-through[aria-checked="true"] .sm-knob { background: var(--felt); }
+.sm-through[aria-checked="true"] .sm-knob::after { transform: translateX(18px); }
 .sm-listen { display: block; margin: 8px auto 0; height: 30px; font-size: 14.5px; color: var(--ink-soft); }
 .sm-done { display: block; width: 100%; height: 48px; margin-top: 12px; border-radius: 10px; background: var(--felt); color: var(--ivory); font-size: 16.5px; font-weight: 700; }
