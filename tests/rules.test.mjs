@@ -90,6 +90,27 @@ test('FreeCell: a blocked position is reported', () => {
   assert.ok(!FC.hasMoves(P));
 });
 
+test('FreeCell: progress counts cards no longer in the way, from where the deal began', () => {
+  const S = FC.dealFreecell(1), P = S.piles;
+  const progress = () => FC.default.prototype.progress.call(holder);
+  const holder = { state: S };
+  assert.equal(FC.settled(P), 20, 'game 1 begins with 20 cards in order');
+  assert.equal(progress(), 0);
+  for (const k in P) P[k] = [];
+  P.t0 = [card('KS'), card('QH'), card('JC')];
+  P.t1 = [card('5D'), card('9S')];
+  assert.equal(FC.settled(P), 4, 'a card on a lower one is in the way');
+  P.c0 = P.t1.splice(1);
+  assert.equal(FC.settled(P), 4, 'a card in a cell is not counted');
+  P.f0 = [card('AC'), card('2C')];
+  assert.equal(FC.settled(P), 6, 'cards home count');
+  // Everything in order with nothing home: the game is as good as won.
+  for (const k in P) P[k] = [];
+  ['S', 'H', 'D', 'C'].forEach((s, i) => { P['t' + i] = ['K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2', 'A'].map(r => card(r + s)); });
+  assert.equal(FC.settled(P), 52);
+  assert.equal(progress(), 1);
+});
+
 test('Klondike deal: 52 cards, 28 on the table, only the last of each column face up', () => {
   for (const seed of [1, 2, 99, 123456]) {
     const S = K.dealKlondike(seed, 3);
