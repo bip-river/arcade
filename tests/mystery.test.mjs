@@ -1,0 +1,143 @@
+// The mystery game: the rules, the notebook's reasoning and the computer players, with no screen.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { deal, ask, solve, nextTurn, answerers, Sheet, chooseAsk, chooseShow, playOut, YES, NO, UNKNOWN } from '../js/solve/mystery.js';
+
+test('a deal sets one card of each kind aside and deals the rest once', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    for (const players of [3, 4]) {
+      const G = deal(seed, { players });
+      assert.equal(G.answer.length, 3);
+      G.answer.forEach((c, i) => assert.equal(G.catOf[c], i));
+      const all = [...G.answer, ...G.hands.flat(), ...G.spare].sort((a, b) => a - b);
+      assert.deepEqual(all, Array.from({ length: 18 }, (_, i) => i));
+      assert.ok(G.hands.every(h => h.length === (players === 3 ? 5 : 3)));
+      assert.equal(G.spare.length, players === 3 ? 0 : 3);
+    }
+  }
+  assert.deepEqual(deal(42).hands, deal(42).hands);
+  assert.equal(deal(5, { sizes: [6, 9, 6] }).count, 21);
+});
+
+// A fixed game: answer 0, 6, 12. Hands set by hand so each rule can be checked.
+function fixed() {
+  const G = deal(1);
+  G.answer = [0, 6, 12];
+  G.hands = [[1, 2, 7, 8, 13], [3, 4, 9, 14, 15], [5, 10, 11, 16, 17]];
+  return G;
+}
+
+test('the first player round the table who holds a card answers', () => {
+  const G = fixed();
+  assert.deepEqual(answerers(G, 0, [3, 10, 16]), { passed: [], shower: 1, can: [3] });
+  assert.deepEqual(answerers(G, 0, [5, 10, 16]), { passed: [1], shower: 2, can: [5, 10, 16] });
+  assert.deepEqual(answerers(G, 0, [0, 6, 12]), { passed: [1, 2], shower: -1, can: [] });
+  assert.deepEqual(answerers(G, 2, [1, 9, 12]), { passed: [], shower: 0, can: [1] });
+  assert.throws(() => ask(G, 0, [5, 10, 16], 3));
+});
+
+test('a notebook starts with its own hand and works out what follows', () => {
+  const G = fixed();
+  const s = new Sheet(G, 0);
+  assert.equal(s.get(1, 0), YES);
+  assert.equal(s.get(1, s.ANSWER), NO);
+  assert.equal(s.get(3, 0), NO);
+  assert.equal(s.get(3, 1), UNKNOWN);
+  assert.deepEqual(s.open(0), [0, 3, 4, 5]);
+  // Shown a card: it is theirs and nobody else's.
+  s.see(ask(G, 0, [3, 6, 12], 3));
+  assert.equal(s.get(3, 1), YES);
+  assert.equal(s.get(3, 2), NO);
+  assert.equal(s.reason(3, 1).rule, 'shown');
+  // Nobody could answer about cards I do not hold: they are the answer, and the rest of the kind is not.
+  s.see(ask(G, 0, [1, 6, 12], null));
+  assert.equal(s.known(1), 6);
+  assert.equal(s.known(2), 12);
+  assert.equal(s.get(9, s.ANSWER), NO);
+  assert.equal(s.solved(), false);
+});
+
+test('"one of these three" turns into a card once the others are ruled out', () => {
+  const G = fixed();
+  const s = new Sheet(G, 0);
+  // Player 1 asks, player 2 shows something I cannot see.
+  s.see(ask(G, 1, [0, 10, 12], 10));
+  assert.equal(s.get(10, 2), UNKNOWN);
+  assert.ok(s.maybe(10, 2));
+  // Later player 2 has none of 0, 6, 12.
+  s.see(ask(G, 1, [0, 6, 12], null));
+  assert.equal(s.get(10, 2), YES);
+  assert.equal(s.reason(10, 2).rule, 'one-of');
+  // A Medium notebook does not make that step.
+  const m = new Sheet(G, 0, 1);
+  m.see(G.log[0]); m.see(G.log[1]);
+  assert.equal(m.get(10, 2), UNKNOWN);
+  assert.equal(m.get(0, 2), NO);
+});
+
+test('counting a full hand rules out the rest', () => {
+  const G = fixed();
+  const s = new Sheet(G, 0);
+  for (const c of [3, 4, 9, 14, 15]) s.set(c, 1, YES, { rule: 'test' });
+  s.think();
+  assert.equal(s.get(5, 1), NO);
+  assert.equal(s.reason(5, 1).rule, 'full');
+});
+
+test('spare cards in a four-player game are known to everyone', () => {
+  const G = deal(9, { players: 4 });
+  const s = new Sheet(G, 2);
+  for (const c of G.spare) { assert.equal(s.get(c, s.TABLE), YES); assert.equal(s.get(c, s.ANSWER), NO); }
+});
+
+test('a wrong answer puts a player out but the game goes on; a right one wins', () => {
+  const G = fixed();
+  assert.equal(solve(G, 0, [0, 6, 13]).right, false);
+  assert.equal(G.out[0], true);
+  assert.equal(G.over, false);
+  assert.equal(nextTurn(G), 1);
+  assert.equal(nextTurn(G), 2);
+  assert.equal(nextTurn(G), 1);
+  assert.equal(answerers(G, 1, [1, 6, 12]).shower, 0);
+  assert.equal(solve(G, 1, [0, 6, 12]).right, true);
+  assert.equal(G.winner, 1);
+  assert.equal(G.over, true);
+});
+
+test('computer players ask legal questions and show legal cards', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const G = deal(seed);
+    for (const level of [0, 1, 2]) {
+      const s = new Sheet(G, 0, level);
+      const trio = chooseAsk(s);
+      assert.equal(trio.length, 3);
+      trio.forEach((c, i) => assert.equal(G.catOf[c], i));
+    }
+  }
+  const G = fixed();
+  const s = new Sheet(G, 2);
+  s.shownTo.push([0, 16]);
+  assert.equal(chooseShow(s, 0, [5, 10, 16]), 16);
+});
+
+test('computer-only games always end with the right answer, and no notebook ever contradicts itself', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const levels = [[2, 1, 0], [2, 2, 2], [0, 0, 0], [2, 1, 0, 0]][seed % 4];
+    const r = playOut(seed * 31, levels);
+    assert.ok(r.winner >= 0, `seed ${seed}`);
+    assert.ok(r.turns < 120);
+    for (const s of r.sheets) for (let c = 0; c < r.G.count; c++) {
+      const v = s.get(c, s.ANSWER);
+      if (v !== UNKNOWN) assert.equal(v === YES, r.G.answer.includes(c));
+      for (let p = 0; p < r.G.players; p++) { const k = s.get(c, p); if (k !== UNKNOWN) assert.equal(k === YES, r.G.hands[p].includes(c)); }
+    }
+  }
+});
+
+test('Hard beats Medium beats Easy over many games', () => {
+  const wins = levels => { const w = levels.map(() => 0); for (let s = 1; s <= 400; s++) w[playOut(s * 7919, levels).winner]++; return w; };
+  const hm = wins([2, 1, 1]), me = wins([1, 0, 0]), he = wins([2, 0, 0]);
+  assert.ok(hm[0] > 160, `Hard against two Medium won ${hm[0]} of 400`);
+  assert.ok(me[0] > 210, `Medium against two Easy won ${me[0]} of 400`);
+  assert.ok(he[0] > me[0], `Hard ${he[0]}, Medium ${me[0]} against two Easy`);
+});
