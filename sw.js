@@ -54,6 +54,8 @@ const FILES = [
   'js/solve/pyramid.js',
   'js/solve/golf.js',
   'js/solve/mines.js',
+  'js/guides/index.js',
+  'js/guides/golf.js',
   'js/games/registry.js',
   'js/games/klondike.js',
   'js/games/freecell.js',

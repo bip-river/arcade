@@ -9,17 +9,19 @@ import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 import { PLAY_SUGGESTED } from './scores/suggested.js';
+import { hasGuide, loadGuide } from './guides/index.js';
 
 export const VERSION = '0.11.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
-const statusEl = $('status'), toolsEl = $('tools'), stage = $('stage');
+const statusEl = $('status'), toolsEl = $('tools'), stage = $('stage'), lessonEl = $('lesson');
 
 let current = null;      // { def, game }
 let loadToken = 0;
 let toastTimer = 0;
 let dealtOnce = false;
+let pendingLesson = null;  // { id, guide, n }: a lesson to start once its game has opened
 const toolMap = new Map();
 
 // ---------- overlays ----------
@@ -88,6 +90,8 @@ function dialog(opts) {
     for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: String(v) }));
     box.append(dl);
   };
+  // Numbered advice: a bold lead-in, then the rest of the sentence.
+  if (opts.tips) box.append(el('ol', { class: 'tips' }, opts.tips.map(t => el('li', {}, el('b', { text: t.head }), ' ' + t.text, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null))));
   if (opts.rows && opts.rows.length) addRows(opts.rows);
   for (const g of opts.groups || []) { box.append(el('h3', { text: g.name })); addRows(g.rows); }
   if (opts.fine) box.append(el('p', { class: 'fine', text: opts.fine }));
@@ -214,11 +218,61 @@ function go(id) {
   if (standalone) location.replace(hash); else location.hash = hash;
 }
 
+// ---------- strategy guides and lessons ----------
+
+// The bar above the table during a lesson: what to do, then how it went.
+function lessonBar(o) {
+  if (!o) { lessonEl.hidden = true; lessonEl.replaceChildren(); return; }
+  lessonEl.hidden = false;
+  lessonEl.classList.toggle('good', !!o.good);
+  const acts = (o.actions || []).map(a => {
+    const b = el('button', { class: 'lesson-btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });
+    b.addEventListener('click', () => a.onTap());
+    return b;
+  });
+  lessonEl.replaceChildren(el('p', { class: 'lesson-title', text: o.title }), el('p', { class: 'lesson-text', text: o.text }));
+  if (acts.length) lessonEl.append(el('div', { class: 'lesson-acts' }, acts));
+}
+
+// One game's guide: its principles, then its lessons.
+async function openGuide(id) {
+  let guide = null;
+  try { guide = await loadGuide(id); } catch (err) { console.error(err); }
+  if (!guide) { toast('This guide did not load. Check your connection.'); return; }
+  const lessons = guide.lessons || [];
+  const close = dialog({
+    title: guide.title,
+    text: lessons.length ? `${guide.tips.length} principles, then ${lessons.length} lessons to play on real positions at the end.` : '',
+    tips: guide.tips.map(t => ({ ...t, note: t.lesson != null ? `(Lesson ${t.lesson + 1})` : '' })),
+    buttons: lessons.map((L, n) => ({ label: `Lesson ${n + 1}: ${L.title}`, onTap: () => { close(); startLesson(id, guide, n); } })),
+    fine: guide.fine,
+    actions: [{ label: 'Close', primary: true }],
+  });
+}
+
+function startLesson(id, guide, n) {
+  if (current && current.def.id === id && current.game.startLesson) { current.game.startLesson(guide, n); return; }
+  pendingLesson = { id, guide, n };
+  go(id);
+}
+
+// The library on the launcher: every game, and its guide where there is one yet.
+function guidesSheet() {
+  sheet({
+    title: 'Strategy guides',
+    items: GAMES.map(g => hasGuide(g.id)
+      ? { label: g.name, hint: 'Guide and lessons', onTap: () => openGuide(g.id) }
+      : { label: g.name, hint: 'Coming', onTap: () => toast(`The ${g.name} guide is still being written.`) }),
+  });
+}
+
 const shell = {
   status: setStatus,
   tools: setTools,
   tool: patchTool,
   sheet, dialog, toast,
+  lesson: lessonBar,
+  guide: openGuide,
   home: () => go(''),
 };
 
@@ -516,6 +570,7 @@ function setupHome() {
   $('btn-sound').textContent = soundLabel();
   $('btn-sound').addEventListener('click', soundSheet);
   $('btn-backup').addEventListener('click', backup);
+  $('btn-guides').addEventListener('click', guidesSheet);
   document.documentElement.classList.toggle('standalone', standalone);
   const ua = navigator.userAgent || '';
   const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -529,11 +584,13 @@ function closeCurrent() {
     try { current.game.destroy(); } catch (err) { console.error(err); }
     current = null;
   }
+  lessonBar(null);
   closeOverlays();
 }
 
 function showHome() {
   ++loadToken;
+  pendingLesson = null;
   closeCurrent();
   store.del('open');
   sound.setGame('');
@@ -562,6 +619,9 @@ async function openGame(def) {
     current = { def, game };
     game.start();
     store.set('open', def.id);
+    const L = pendingLesson;
+    pendingLesson = null;
+    if (L && L.id === def.id && game.startLesson) game.startLesson(L.guide, L.n);
   } catch (err) {
     console.error(err);
     if (token !== loadToken) return;
@@ -604,7 +664,7 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
 // A quiet note for menus, dialogs and the launcher. Game moves make their own
 // sounds, and so do the choices in the sound sheet.
 document.addEventListener('click', e => {
-  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .btn, .key, .bar-btn, .game-card, .seg button, .home-btn') : null;
+  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .btn, .key, .bar-btn, .game-card, .seg button, .home-btn, .lesson-btn') : null;
   if (t) sound.play('tap');
 }, true);
 
