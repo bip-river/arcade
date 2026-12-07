@@ -9,7 +9,7 @@ import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 import { PLAY_SUGGESTED } from './scores/suggested.js';
-import { hasGuide, loadGuide } from './guides/index.js';
+import { hasGuide, loadGuide, guideHint } from './guides/index.js';
 
 export const VERSION = '0.12.0';
 
@@ -261,7 +261,7 @@ function guidesSheet() {
   sheet({
     title: 'Strategy guides',
     items: GAMES.map(g => hasGuide(g.id)
-      ? { label: g.name, hint: 'Guide and lessons', onTap: () => openGuide(g.id) }
+      ? { label: g.name, hint: guideHint(g.id), onTap: () => openGuide(g.id) }
       : { label: g.name, hint: 'Coming', onTap: () => toast(`The ${g.name} guide is still being written.`) }),
   });
 }

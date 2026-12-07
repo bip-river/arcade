@@ -37,7 +37,8 @@ const neighbours = (cols, rows) => {
 //   total: mines on the board
 // Returns { safe: [...], mines: [...], from: [...] }: squares now known to be safe or
 // mined, and the numbered squares that show it (`by` gives the one number behind each
-// safe square, when a single number is enough). Both lists empty means nothing more
+// safe square, when a single number is enough). `how` names the step when it was not
+// the first: 'pair', 'count' or 'every'. Both lists empty means nothing more
 // can be worked out.
 function deduce(cols, rows, total, state, adj, nb) {
   const n = cols * rows;
@@ -72,8 +73,8 @@ function deduce(cols, rows, total, state, adj, nb) {
       const onlyA = A.length - common;
       const most = Math.min(common, need[a], need[b]);
       const least = Math.max(0, need[a] - onlyA, need[b] - onlyB.length);
-      if (need[b] - most === onlyB.length) return { safe, mines: onlyB, from: [a, b] };
-      if (need[b] - least === 0) return { safe: onlyB, mines, from: [a, b] };
+      if (need[b] - most === onlyB.length) return { safe, mines: onlyB, from: [a, b], how: 'pair' };
+      if (need[b] - least === 0) return { safe: onlyB, mines, from: [a, b], how: 'pair' };
     }
   }
 
@@ -81,16 +82,16 @@ function deduce(cols, rows, total, state, adj, nb) {
   const left = total - found, unknown = [];
   for (let i = 0; i < n; i++) if (state[i] === 0) unknown.push(i);
   if (!unknown.length) return { safe, mines, from };
-  if (left === 0) return { safe: unknown, mines, from };
-  if (left === unknown.length) return { safe, mines: unknown, from };
+  if (left === 0) return { safe: unknown, mines, from, how: 'count' };
+  if (left === unknown.length) return { safe, mines: unknown, from, how: 'count' };
   // Near the end: the count against one number's squares.
   if (unknown.length <= 12) {
     for (const a of live) {
       const A = cells[a], rest = unknown.filter(j => !A.includes(j));
       if (!rest.length) continue;
       const restMines = left - need[a];
-      if (restMines === 0) return { safe: rest, mines, from: [a] };
-      if (restMines === rest.length) return { safe, mines: rest, from: [a] };
+      if (restMines === 0) return { safe: rest, mines, from: [a], how: 'count' };
+      if (restMines === rest.length) return { safe, mines: rest, from: [a], how: 'count' };
     }
   }
   return everyArrangement(cols, total - found, state, live, cells, need, unknown) || { safe, mines, from };
@@ -222,7 +223,7 @@ export function reason(cols, rows, mine, first) {
 // For a hint: a square the player can work out to be safe from what is showing, with
 // the numbers that prove it. `open` and `adj` are the board as the player sees it
 // (the numbers of unopened squares are never read). Returns { cell, from, mines, how }
-// or null; `how` is 'every' when it took trying every arrangement (step 4). `mines` are closed squares beside those numbers that had to be worked out as
+// or null; `how` is the step that found it: 'number', 'pair', 'count' or 'every'. `mines` are closed squares beside those numbers that had to be worked out as
 // mines first: without them the proof would not make sense to the player.
 export function safeSquare(cols, rows, total, open, adj) {
   const found = workOut(cols, rows, total, open, adj);

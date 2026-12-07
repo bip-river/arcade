@@ -1,10 +1,11 @@
 // Mines: clear the field without digging up a mine.
 // Touch: tap digs, long-press flags, or switch the toolbar to Flag. Mouse: right-click flags.
 
+import { guideHint } from '../guides/index.js';
 import { el, fmtTime, fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
-import { layMines, safeSquare } from '../solve/mines.js';
+import { layMines, safeSquare, workOut } from '../solve/mines.js';
 
 export const LEVELS = {
   beginner: { name: 'Beginner', cols: 9, rows: 9, mines: 10 },
@@ -71,6 +72,36 @@ export function hintFor(B) {
   return safeSquare(B.cols, B.rows, B.mines, B.open, B.adj);
 }
 
+// A lesson's board (js/guides/mines.js): its mines laid and the squares shown opened.
+export function lessonBoard(L) {
+  const rows = L.mines.length, cols = L.mines[0].length;
+  const B = newBoard(cols, rows, L.mines.join('').split('*').length - 1, 'lesson');
+  for (let i = 0; i < cols * rows; i++) B.mine[i] = L.mines[(i / cols) | 0][i % cols] === '*' ? 1 : 0;
+  for (let i = 0; i < cols * rows; i++) B.adj[i] = neighbors(B, i).reduce((s, j) => s + B.mine[j], 0);
+  for (let i = 0; i < cols * rows; i++) if (L.shown[(i / cols) | 0][i % cols] !== '#') { B.open[i] = 1; B.opened++; }
+  B.placed = true;
+  B.counted = true;          // nothing in a lesson is counted
+  return B;
+}
+
+// The squares that can be proved safe from what is showing, and how: { safe, how }.
+export function provable(B) {
+  const w = workOut(B.cols, B.rows, B.mines, B.open, B.adj);
+  return { safe: w.safe, how: w.hint ? w.hint.how : '' };
+}
+
+// What a hint says about the square it rings: the reasoning, in a sentence.
+export function hintWords(B, h) {
+  if (B.flag[h.cell]) return 'That flag is on a safe square.';
+  const n = h.from.length ? B.adj[h.from[0]] : 0, mines = n === 1 ? '1 mine' : `${n} mines`;
+  const unmarked = h.mines.some(i => !B.flag[i]);
+  if (h.how === 'count' || !h.from.length) return 'Safe. The numbers already account for every mine left, so the squares they do not touch are clear.';
+  if (h.how === 'every') return 'Safe in every way the mines can fit these numbers.';
+  if (h.how === 'pair') return 'Safe. The mines one ringed number needs must lie in the squares the two share, and that is all the other has room for.';
+  if (unmarked) return `Safe. The ${h.mines.length === 1 ? 'square' : 'squares'} ringed in red must be ${h.mines.length === 1 ? 'a mine' : 'mines'}, so the ${n} already has its ${mines}.`;
+  return `Safe. The ringed ${n} already touches ${mines}.`;
+}
+
 // Tap an open number whose flags are all placed to open the rest around it.
 export function chord(B, i) {
   if (B.over || !B.open[i] || !B.adj[i]) return [];
@@ -134,19 +165,85 @@ export default class Mines {
 
   key(level = this.B.level) { return 'mines-' + level; }
 
-  start() {
+  tools() {
+    if (this.lesson) {
+      this.shell.tools([
+        { id: 'new', label: 'Leave', onTap: () => this.endLesson() },
+        { id: 'mode', label: 'Tap action', seg: [{ value: 'dig', label: 'Dig' }, { value: 'flag', label: 'Flag' }], value: this.mode, onChange: v => { this.mode = v; } },
+      ]);
+      return;
+    }
     this.shell.tools([
       { id: 'new', label: 'New', face: FACE.play, onTap: () => this.newGame() },
-      { id: 'mode', label: 'Tap action', seg: [{ value: 'dig', label: 'Dig' }, { value: 'flag', label: 'Flag' }], value: 'dig', onChange: v => { this.mode = v; } },
+      { id: 'mode', label: 'Tap action', seg: [{ value: 'dig', label: 'Dig' }, { value: 'flag', label: 'Flag' }], value: this.mode, onChange: v => { this.mode = v; } },
       { id: 'level', label: LEVELS[this.level].name, onTap: () => this.pickLevel() },
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
     ]);
+  }
+
+  start() {
+    this.tools();
     const saved = store.get('save:mines');
     if (saved && saved.mine && !saved.over && LEVELS[saved.level] && saved.mine.length === saved.cols * saved.rows) {
       this.B = saved;
       this.level = saved.level;
       this.build();
     } else this.newGame();
+  }
+
+  // ---- lessons (js/guides/mines.js) ----
+  // A lesson is a small board part way through: dig a square that can be proved safe.
+  // Nothing in it is saved or counted, and the game in progress comes back afterwards.
+  startLesson(guide, n) {
+    const L = guide.lessons[n];
+    if (!L) return;
+    if (!this.lesson) this.pause();
+    this.lesson = { guide, n, done: false };
+    this.B = lessonBoard(L);
+    this.setHint(null);
+    this.tools();
+    this.build();
+    sound.play('deal');
+    this.lessonSay(L.ask);
+  }
+
+  lessonSay(text, extra = {}) {
+    const { guide, n } = this.lesson;
+    this.shell.lesson({ title: `Lesson ${n + 1} of ${guide.lessons.length}: ${guide.lessons[n].title}`, text, ...extra });
+  }
+
+  // A dig in a lesson: right if the square can be proved safe from what is showing.
+  lessonDig(i) {
+    const B = this.B, { guide, n } = this.lesson, L = guide.lessons[n];
+    if (this.lesson.done || B.open[i] || B.flag[i]) return;
+    if (B.mine[i]) { sound.play('invalid'); this.lessonSay(L.mine || 'That square hides a mine. Try again.'); return; }
+    if (!provable(B).safe.includes(i)) {
+      sound.play('invalid');
+      this.lessonSay('That square is clear, but nothing showing proves it, so it would have been a guess. Try again: find one you can prove.');
+      return;
+    }
+    this.lesson.done = true;
+    const changed = reveal(B, i);
+    for (const j of changed) this.paint(j);
+    for (const j of L.look || []) this.paint(j);
+    sound.play('dig');
+    this.refresh();
+    const more = n + 1 < guide.lessons.length;
+    this.lessonSay(L.right, {
+      good: true,
+      actions: [
+        { label: 'Done', onTap: () => this.endLesson() },
+        more ? { label: 'Next lesson', primary: true, onTap: () => this.startLesson(guide, n + 1) } : { label: 'All lessons', primary: true, onTap: () => { this.endLesson(); this.shell.guide('mines'); } },
+      ],
+    });
+  }
+
+  endLesson() {
+    if (!this.lesson) return;
+    this.lesson = null;
+    this.shell.lesson(null);
+    this.B = null;
+    this.start();
   }
 
   destroy() {
@@ -158,9 +255,10 @@ export default class Mines {
     this.wrap.remove();
   }
 
-  pause() { if (this.B && this.B.placed && !this.B.over) store.set('save:mines', this.B); }
+  pause() { if (!this.lesson && this.B && this.B.placed && !this.B.over) store.set('save:mines', this.B); }
 
   newGame() {
+    if (this.lesson) return;
     const old = this.B;
     if (old && old.counted && !old.over) stats.lost(this.key(old.level));
     const L = LEVELS[this.level];
@@ -189,7 +287,7 @@ export default class Mines {
     this.fit();
     for (let i = 0; i < this.cells.length; i++) this.paint(i);
     this.wrap.scrollTop = 0; this.wrap.scrollLeft = 0;
-    this.shell.tool('level', { label: LEVELS[B.level].name });
+    if (!this.lesson) this.shell.tool('level', { label: LEVELS[B.level].name });
     this.refresh();
   }
 
@@ -208,17 +306,13 @@ export default class Mines {
   // any square those numbers already prove to be a mine (red).
   showHint() {
     const B = this.B;
-    if (B.over) return;
+    if (B.over || this.lesson) return;
     if (!B.placed) { this.shell.toast('Dig anywhere. The first dig is always safe.'); return; }
     const h = hintFor(B);
     this.setHint(h);
     if (!h) { this.shell.toast('Nothing can be worked out for certain from here.'); return; }
     sound.play('select');
-    const unmarked = h.mines.some(i => !B.flag[i]);
-    this.shell.toast(B.flag[h.cell] ? 'That flag is on a safe square.'
-      : !h.from.length ? 'Safe: every mine left is accounted for elsewhere.'
-      : h.how === 'every' ? 'Safe in every way the mines can fit these numbers.'
-      : unmarked ? 'Safe, because the one ringed in red must be a mine.' : 'This square is safe.');
+    this.shell.toast(hintWords(B, h));
   }
 
   setHint(h) {
@@ -234,6 +328,7 @@ export default class Mines {
     let cls = 'cell', txt = '';
     const lost = B.over && !B.won;
     const h = this.hinted;
+    if (this.lesson && (this.lesson.guide.lessons[this.lesson.n].look || []).includes(i)) cls += ' why';
     if (h && !B.over) {
       if (i === h.cell) cls += ' hint';
       else if (h.from.includes(i)) cls += ' why';
@@ -251,13 +346,14 @@ export default class Mines {
 
   refresh() {
     const B = this.B;
+    if (this.lesson) { this.shell.status([['Mines', B.mines - B.flags]]); return; }
     this.shell.status([['Mines', B.mines - B.flags], ['Time', fmtTime(B.time)]]);
     this.shell.tool('new', { face: B.won ? FACE.won : B.over ? FACE.lost : FACE.play });
   }
 
   tick() {
     const B = this.B;
-    if (!B || !B.placed || B.over || this.dead || document.hidden) return;
+    if (!B || !B.placed || B.over || this.dead || document.hidden || this.lesson) return;
     B.time++;
     this.refresh();
     if (B.time % 5 === 0) this.pause();
@@ -317,12 +413,14 @@ export default class Mines {
   act(i) {
     const B = this.B;
     if (B.over) return;
+    if (this.lesson) { if (this.mode === 'flag') this.doFlag(i); else this.lessonDig(i); return; }
     if (B.open[i]) this.doChord(i);
     else if (this.mode === 'flag') this.doFlag(i);
     else if (!B.flag[i]) this.doReveal(i);
   }
 
   doFlag(i) {
+    if (this.lesson && this.lesson.done) return;
     this.setHint(null);
     if (toggleFlag(this.B, i)) {
       sound.play(this.B.flag[i] ? 'flag' : 'unflag');
@@ -331,7 +429,7 @@ export default class Mines {
   }
 
   doReveal(i) { this.after(reveal(this.B, i)); }
-  doChord(i) { this.after(chord(this.B, i)); }
+  doChord(i) { if (!this.lesson) this.after(chord(this.B, i)); }
 
   after(changed) {
     const B = this.B;
@@ -397,6 +495,14 @@ export default class Mines {
   pickLevel() { this.shell.sheet({ title: 'Level', items: this.levelItems() }); }
 
   menu() {
+    if (this.lesson) {
+      return [
+        { label: 'Leave the lesson', onTap: () => this.endLesson() },
+        { label: 'Start the lesson over', onTap: () => this.startLesson(this.lesson.guide, this.lesson.n) },
+        { label: 'Strategy', hint: guideHint('mines'), onTap: () => this.shell.guide('mines') },
+        { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Mines', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      ];
+    }
     return [
       ...this.levelItems(),
       {
@@ -406,6 +512,7 @@ export default class Mines {
       { label: 'New game', onTap: () => this.newGame() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Mines', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'Strategy', hint: guideHint('mines'), onTap: () => this.shell.guide('mines') },
     ];
   }
 
@@ -429,6 +536,7 @@ export default class Mines {
 
   onKey(e) {
     const k = e.key.toLowerCase();
+    if (this.lesson && k !== 'f') return;
     if (k === 'n') this.newGame();
     else if (k === 'f') { this.mode = this.mode === 'flag' ? 'dig' : 'flag'; this.shell.tool('mode', { value: this.mode }); }
     else if (k === 'h') this.showHint();

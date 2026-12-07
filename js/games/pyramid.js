@@ -6,6 +6,7 @@ import { shuffle, mulberry32, fmtTime } from '../core/util.js';
 import { sound } from '../core/sound.js';
 import { dealSeed } from '../core/deals.js';
 import { solvePyramid } from '../solve/pyramid.js';
+import { cardIds, cardCode } from '../guides/index.js';
 
 export const SLOTS = 28;
 export const REDEALS = 2;
@@ -153,6 +154,23 @@ export function hintFor(S, plan = null) {
   return { kind: r.gaveUp ? 'any' : 'lost', move: anyMove(S) };
 }
 
+// Can the pyramid still be cleared from here? 'win', 'lost', or 'unknown' if the search
+// ran out of room. Lessons ask this after every move.
+export function verdict(S, nodes = 2000000) {
+  if (left(S.piles) === 0) return 'win';
+  if (stuckCard(S.piles)) return 'lost';
+  const r = solvePyramid(S, { nodes, redeals: REDEALS });
+  return r.moves ? 'win' : r.gaveUp ? 'unknown' : 'lost';
+}
+
+// A lesson's position (js/guides/pyramid.js) as a state.
+export function lessonPosition(L) {
+  const ids = t => (t ? cardIds(t) : []);
+  const piles = { stock: ids(L.stock).map(id => mk(id, false)), draw: ids(L.draw).map(id => mk(id, true)), waste: ids(L.waste).map(id => mk(id, true)), out: [] };
+  L.pyr.trim().split(/\s+/).forEach((c, k) => { piles[pid(k)] = c === '--' ? [] : [mk(cardIds(c)[0], true)]; });
+  return { piles, seed: 0, passes: L.passes || 0 };
+}
+
 const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.6 3.2v4.4h-4.4M6.4 20.8v-4.4h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export default class Pyramid extends CardGame {
@@ -200,6 +218,7 @@ export default class Pyramid extends CardGame {
   remove(piles) {
     this.begin();
     const P = this.state.piles;
+    this.lastMoved = piles.map(p => cardCode(P[p][P[p].length - 1])).sort().join('+');
     const rows = new Set(piles.filter(p => p[0] === 'p').map(p => rowOf(+p.slice(1))));
     for (const p of piles) P.out.push(P[p].pop());
     // A row of the pyramid cleared is a landmark in the music: `row` counts the rows gone.
@@ -216,6 +235,7 @@ export default class Pyramid extends CardGame {
       this.begin();
       const redeal = !P.stock.length;
       if (turn(this.state)) {
+        this.lastMoved = 'stock';
         sound.play(redeal ? 'gather' : 'draw');
         this.commit();
       } else {
@@ -255,6 +275,9 @@ export default class Pyramid extends CardGame {
   }
 
   progress() { return 1 - left(this.state.piles) / SLOTS; }
+
+  lessonState(L) { return lessonPosition(L); }
+  lessonVerdict() { return verdict(this.state); }
 
   async afterMove() {
     const S = this.state, P = S.piles;
