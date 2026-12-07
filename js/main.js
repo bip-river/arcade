@@ -4,6 +4,7 @@
 import { GAMES, COMING } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
+import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/sound.js';
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
@@ -373,6 +374,85 @@ function about() {
   });
 }
 
+// Backup: everything this copy has saved, as a file the player keeps. Safari and the
+// Home Screen app keep separate saves, and removing the icon erases its copy.
+function backup() {
+  dialog({
+    title: 'Backup',
+    text: 'Scores, games in progress and settings are kept only in this copy of the app. Save a backup file to keep them safe, or to move them to Safari, the Home Screen app or another phone.',
+    center: true,
+    buttons: [
+      { label: 'Save a backup file', onTap: saveBackup },
+      { label: 'Restore from a file', onTap: pickBackup },
+    ],
+    actions: [{ label: 'Done', primary: true }],
+  });
+}
+
+async function saveBackup() {
+  const now = new Date();
+  const name = backupName(now);
+  const text = JSON.stringify(makeBackup(localStorage, { version: VERSION, now }), null, 1);
+  const file = new File([text], name, { type: 'application/json' });
+  // On iPhone the share sheet is the way to a file: "Save to Files", AirDrop, Mail.
+  // (A download link in the Home Screen app opens a page with no way back.)
+  const touch = navigator.maxTouchPoints > 0;
+  if (touch && navigator.canShare && navigator.share) {
+    let shareable = false;
+    try { shareable = navigator.canShare({ files: [file] }); } catch { shareable = false; }
+    if (shareable) {
+      try { await navigator.share({ files: [file], title: name }); return; } catch (err) {
+        if (err && err.name === 'AbortError') return;      // closed the share sheet
+      }
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = el('a', { href: url, download: name, hidden: '' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast(`Saved ${name}`);
+}
+
+function pickBackup() {
+  // No `accept` filter: iOS can grey out a .json file when one is given.
+  const input = el('input', { type: 'file', hidden: '' });
+  input.addEventListener('change', async () => {
+    const f = input.files && input.files[0];
+    input.remove();
+    if (!f) return;
+    let text = '';
+    try { text = await f.text(); } catch { text = ''; }
+    const got = f.size > 5e6 ? { ok: false, why: 'This file is too large to be an Arcade backup.' } : readBackup(text);
+    if (!got.ok) { dialog({ title: 'Cannot restore', text: got.why, center: true }); return; }
+    const d = describe(got.backup);
+    dialog({
+      title: 'Restore this backup?',
+      text: 'Everything saved in this copy of the app is replaced by what is in the file. This cannot be undone.',
+      rows: [
+        ['Saved', d.saved],
+        ['Made by version', d.version],
+        ['Games won', d.wins],
+        ['Games in progress', d.games],
+      ],
+      actions: [
+        { label: 'Cancel' },
+        { label: 'Restore', primary: true, onTap: () => {
+          if (!restoreBackup(localStorage, got.backup)) {
+            dialog({ title: 'Cannot restore', text: 'This device has no room for the backup. Nothing was changed.', center: true });
+            return;
+          }
+          // Start afresh so every game and the sound settings read the restored saves.
+          location.replace(location.pathname + location.search);
+        } },
+      ],
+    });
+  });
+  document.body.append(input);
+  input.click();
+}
+
 // What this phone reports when it is tipped: a check ahead of the games steered by tilt.
 function tiltTest() {
   const access = askMotion();            // first, while still inside the tap
@@ -435,6 +515,7 @@ function setupHome() {
   $('btn-about').addEventListener('click', about);
   $('btn-sound').textContent = soundLabel();
   $('btn-sound').addEventListener('click', soundSheet);
+  $('btn-backup').addEventListener('click', backup);
   document.documentElement.classList.toggle('standalone', standalone);
   const ua = navigator.userAgent || '';
   const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
