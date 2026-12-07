@@ -14,7 +14,21 @@ export const guide = {
   title: 'Playing Golf well',
   tips: [
     { head: 'Don’t play everything that plays.', text: 'Each card left at the foot of a column is a landing spot for a stock card you haven’t seen yet. Turning the stock while a play is still available is often right.' },
-    { head: 'Follow each run to its end before you tap.', text: 'A run upward that reaches a king stops dead, because nothing plays on a king.', lesson: 0 },
+    { head: 'Follow each run to its end before you tap.', text: 'A run upward that reaches a king stops dead, because nothing plays on a king.', lesson: 0 , fig: {
+      kind: 'cards', mode: 'play', span: 5, alt: 'A run of cards climbing from an eight to a king',
+      piles: [
+        { cards: '4c 9s', x: 0, y: 0 }, { cards: '6d Ts', x: 1, y: 0 }, { cards: '3h Jd', x: 2, y: 0 },
+        { cards: '5s Qc', x: 3, y: 0 }, { cards: '7c Kh', x: 4, y: 0 }, { cards: '8h', x: 2, y: 1.75, fan: 'none' },
+      ],
+      start: 'The 8 of hearts is showing. Each card at the foot of a column plays on its neighbour in rank.',
+      steps: [
+        { say: 'The 9 plays on the 8,', move: [['9s', 5]] },
+        { say: 'the 10,', move: [['Ts', 5]] },
+        { say: 'the jack,', move: [['Jd', 5]] },
+        { say: 'the queen,', move: [['Qc', 5]] },
+        { say: 'and the king. <b>Nothing plays on a king</b>, so this run is over, however many cards you hoped to take.', move: [['Kh', 5]], bad: ['Kh'] },
+      ],
+    } },
     { head: 'Take kings last in a run.', text: 'A king needs a queen showing, and it ends whatever run it is in. Play one when nothing else will.', lesson: 1 },
     { head: 'Look at what each card uncovers.', text: 'When two cards of the same rank play, the one with a useful card beneath it is usually the one to take.', lesson: 2 },
     { head: 'Keep a spread of ranks showing,', text: 'so that most stock cards have somewhere to go.' },

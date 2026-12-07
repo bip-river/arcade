@@ -10,6 +10,7 @@ import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 import { PLAY_SUGGESTED } from './scores/suggested.js';
 import { hasGuide, loadGuide, guideHint } from './guides/index.js';
+import { makeFigure } from './guides/figure.js';
 
 export const VERSION = '0.13.3';
 
@@ -91,7 +92,7 @@ function dialog(opts) {
     box.append(dl);
   };
   // Numbered advice: a bold lead-in, then the rest of the sentence.
-  if (opts.tips) box.append(el('ol', { class: 'tips' }, opts.tips.map(t => el('li', {}, el('b', { text: t.head }), ' ' + t.text, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null))));
+  if (opts.tips) box.append(el('ol', { class: 'tips' }, opts.tips.map(t => el('li', {}, el('b', { text: t.head }), ' ' + t.text, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null, t.fig ? makeFigure(t.fig).node : null))));
   if (opts.rows && opts.rows.length) addRows(opts.rows);
   for (const g of opts.groups || []) { box.append(el('h3', { text: g.name })); addRows(g.rows); }
   if (opts.fine) box.append(el('p', { class: 'fine', text: opts.fine }));

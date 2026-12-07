@@ -1,0 +1,38 @@
+/* Figures in the strategy guides. They are drawn with the cards, Mines squares and
+   2048 tiles of the games themselves (cards.css, mines.css, g2048.css). */
+
+.fig { margin: 10px 0 2px; }
+.fig-board {
+  position: relative; border-radius: 10px; padding: 9px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.fig-mines, .fig-tiles { display: grid; place-items: center; }
+.fig-board .mines-board { margin: 0; --cell: 34px; }
+.fig-board .g2048-board { --size: 300px; --gap: 7px; --cell: 66px; }
+.fig-board .card { cursor: default; }
+.fig-board .slot { z-index: 0; }
+
+/* A card to look at is raised and ringed in brass (as a hint is); a good one is ringed in
+   green and a mistaken one in red. A numbered disc says the order. */
+.card.fig-ok .card-in { box-shadow: 0 0 0 2.5px #5fae5f, 0 1px 2px #00000052; }
+.card.fig-bad .card-in { box-shadow: 0 0 0 2.5px #e0705e, 0 1px 2px #00000052; }
+.card.fig-ok:not(.down) .card-in, .card.fig-bad:not(.down) .card-in { transform: translateY(-5%); }
+.fig-badge {
+  position: absolute; right: -5px; bottom: -5px; z-index: 3; min-width: 19px; height: 19px; padding: 0 4px;
+  display: grid; place-items: center; border-radius: 10px; background: var(--brass); color: var(--ink);
+  border: 1px solid var(--ink); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: lining-nums;
+}
+.card .fig-badge { right: -6px; bottom: 6%; }
+.tile .fig-badge { right: -4px; bottom: -4px; }
+.fig-ring { box-shadow: inset 0 0 0 3px var(--brass), inset 0 0 0 4.5px #2a1c15 !important; }
+.cell.fig-safe { background: #bfdcab; }
+.cell.fig-safe.open { background: #bfdcab; }
+
+.dialog .fig-say { margin: 8px 0 0; font-size: 14.5px; line-height: 1.45; }
+.dialog .fig-say b { color: var(--red); }
+.fig-ctl { display: flex; gap: 8px; margin-top: 8px; }
+.fig-ctl:empty { display: none; }
+.fig-btn { height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #1c191766; font-size: 15px; color: var(--ink); }
+.fig-btn:active { background: #1c191712; }
+.fig-btn.primary { background: var(--felt); border-color: var(--felt); color: var(--ivory); font-weight: 700; }
+.fig-btn:disabled { opacity: .4; }

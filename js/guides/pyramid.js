@@ -13,7 +13,15 @@ export const guide = {
   title: 'Playing Pyramid well',
   tips: [
     { head: 'Take kings at once.', text: 'A king goes on its own and costs nothing, so there is never a reason to leave one.' },
-    { head: 'A card can never pair with a card resting on it.', text: 'One of the two would have to go first, and neither can. So before you spend a card, ask who else will need it.', lesson: 0 },
+    { head: 'A card can never pair with a card resting on it.', text: 'One of the two would have to go first, and neither can. So before you spend a card, ask who else will need it.', lesson: 0 , fig: {
+      kind: 'cards', mode: 'still', span: 3, alt: 'A six resting on a seven and a nine',
+      piles: [
+        { cards: '6h', x: 1, y: 0, fan: 'none' }, { cards: '7c', x: 0.5, y: 0.55, fan: 'none' }, { cards: '9d', x: 1.5, y: 0.55, fan: 'none' },
+      ],
+      steps: [
+        { say: 'The 6 rests on the 7. The 7 would have to go before the 6 could be reached, so these two can <b>never</b> make a pair.', bad: ['6h', '7c'] },
+      ],
+    } },
     { head: 'Count the partners.', text: 'There are four of each rank. When a pyramid card has only one partner left that it can reach, that partner is spoken for.', lesson: 2 },
     { head: 'The pyramid comes before the stock.', text: 'Pairing the turned card with the waste clears nothing from the pyramid, and can use up the last partner a pyramid card had.', lesson: 1 },
     { head: 'Use the first pass to look.', text: 'The stock comes round in the same order after each redeal, less the cards you have taken, so what you saw is what you will get.' },
