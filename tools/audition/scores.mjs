@@ -1,5 +1,7 @@
-// Fourth audition: six Scores, all set to the same stretch of play (session.mjs).
-// (Trio was dropped after Jack heard it; Overture, an orchestra, took its place.) A Score is several instruments sharing the music the player makes:
+// The Score auditions: twelve Scores, all set to the same stretch of play (session.mjs).
+// Jack approved the first six (with Trio dropped and Overture in its place, then the
+// other five reworked to Overture's depth) on 2026-12-06. Scores 7 to 12 followed: the
+// kinds of music he said were missing. A Score is several instruments sharing the music the player makes:
 //   lead      a placed card plays the next note of a written phrase, the instant it lands
 //   bass      the stock; it also moves the harmony to the next chord and starts a new phrase
 //   bells     a card going home
@@ -13,10 +15,10 @@
 //   node tools/audition/scores.mjs [name]      writes "Score N Name.m4a" into $OUT
 // Recordings of real instruments are used where they sound better (sampler.mjs; run
 // fetch-samples.sh first). Everything else is built in code.
-import { SR, piano, mixdown, stats, writeWav } from './synth.mjs';
+import { SR, piano, epiano, mixdown, stats, writeWav } from './synth.mjs';
 import { glass, guitar, shakuhachi } from './synth2.mjs';
-import { chip, chipBass, chipThump, chipPad, musicbox, glock, banjo, mandolin, chop, bar, kettle, gong } from './synth3.mjs';
-import { recorded } from './sampler.mjs';
+import { chip, chipBass, chipThump, chipPad, musicbox, glock, banjo, mandolin, chop, bar, kettle, gong, synthPad, synthLead, synthPluck, synthSub } from './synth3.mjs';
+import { recorded, struck } from './sampler.mjs';
 import { play, LENGTH, HOMES } from './session.mjs';
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -550,6 +552,339 @@ const Overture = {
   },
 };
 
-const ALL = [Parlour, Cabinet, MusicBox, BarnDance, Overture, Bronze];
+// ============================== more recorded instruments ==============================
+const organ = (opt = {}) => recorded('organ', { attack: 0.06, release: 0.5, level: 0.5, ...opt });     // a pipe organ's quiet stop
+const pedal = recorded('pedal', { attack: 0.06, release: 0.6, level: 0.7 });
+const chimes = recorded('chimes', { release: 1.5, level: 0.5, soften: 3000 });                         // tubular bells
+const folkharp = recorded('folkharp', { release: 0.4, level: 1.4 });
+const whistle = recorded('recorder', { attack: 0.04, release: 0.25, level: 1.2, soften: 3000 });      // an alto recorder, standing in for a whistle
+const handdrum = struck('framedrum', { level: 0.9 });      // 0: an open stroke, 1: muted, 2: a small muted tap
+const sax = recorded('sax', { attack: 0.05, release: 0.3, level: 2, soften: 2600 });
+const grand = recorded('grand', { release: 0.3, level: 1 });
+const K = (root, bed, high, a, b) => ({ root, bed, high, phrases: [a, b] });
+
+// ============================== Chamber: Cathedral ==============================
+// A pipe organ in a very large room, with tubular bells. Nothing keeps time here.
+// 1  one quiet line over held chords and a pedal note
+// 2  to A minor: a second voice joins a third or more under the tune; bells for cards home
+// 3  back in C: the tune doubled at the octave, four-part chords, bells between the notes
+const Cathedral = {
+  name: 'Cathedral', auto: true, sectionAt: THIRDS, hall: { room: 0.95, damp: 0.35, wet: 0.5 },
+  parts: {
+    lead: { inst: organ({ level: 0.9 }), pan: 0.1 }, second: { inst: organ({ level: 0.8 }), pan: -0.2 },
+    bed: { inst: organ({ attack: 0.25, release: 1.2, level: 0.35 }), len: 7 },
+    bass: { inst: pedal, len: 4 }, low: { inst: pedal, vel: 0.6, len: 4 },
+    bells: { inst: chimes, len: 6, pan: 0.25 }, orn: { inst: organ({ level: 0.5, release: 0.15 }), len: 0.3, pan: 0.3 },
+  },
+  sections: [
+    [K(48, [48, 55, 60, 64], [64, 67, 72], [67, 72, 76, 74], [76, 72, 67, 69]), K(53, [48, 53, 57, 65], [65, 69, 72], [69, 72, 77, 76], [77, 72, 69, 72]),
+      K(57, [45, 52, 57, 60], [64, 69, 72], [69, 72, 76, 72], [76, 72, 69, 71]), K(55, [47, 55, 59, 62], [62, 67, 71], [67, 71, 74, 71], [74, 71, 67, 65])],
+    [K(57, [45, 52, 57, 60], [64, 69, 72], [69, 72, 76, 74], [76, 72, 69, 71]), K(50, [50, 53, 57, 62], [62, 65, 69], [69, 74, 77, 74], [77, 74, 69, 72]),
+      K(53, [48, 53, 57, 65], [65, 69, 72], [69, 72, 77, 76], [77, 72, 69, 67]), K(52, [47, 52, 56, 59], [64, 68, 71], [68, 71, 76, 71], [76, 71, 68, 71])],
+    [K(48, [48, 55, 60, 64], [64, 67, 72], [72, 76, 79, 77], [79, 76, 72, 74]), K(57, [45, 52, 57, 60], [64, 69, 72], [72, 76, 81, 79], [81, 76, 72, 74]),
+      K(53, [48, 53, 57, 65], [65, 69, 72], [72, 77, 81, 79], [81, 77, 72, 76]), K(55, [47, 55, 59, 62], [62, 67, 71], [74, 79, 83, 79], [83, 79, 74, 77])],
+  ],
+  under: still(),
+  pads(x) { pad(x, this.under, 'bed', x.C.bed.slice(0, x.sec === 2 ? 4 : x.sec || x.moves >= 3 ? 3 : 2), 0.3); },
+  intro(x) { pad(x, this.under, 'bed', [48, 55], 0.3); x.add('bass', x.t, 48, 0.3); x.add('bells', x.t + 0.4, 72, 0.24); },
+  lead(x, note, held) {
+    const d = held + 0.25;
+    x.add('lead', x.t, note, 0.42, d);
+    if (x.sec >= 1) x.add('second', x.t, below(note - 2, x.C.bed), 0.3, d);
+    if (x.sec === 2) x.add('second', x.t, note + 12, 0.16, d);
+  },
+  change(x) { this.pads(x); },
+  stock(x) { x.add('low', x.t, x.C.root - 12, 0.34); },
+  answer(x, kind) { this.pads(x); if (x.sec === 2 && kind === 'place' && x.moves % 3 === 0 && x.room(x.t + x.G / 2)) x.add('bells', x.t + x.G / 2, x.C.high[x.moves % 3], 0.16); },
+  home(x, tone) { x.add('bells', x.t, tone, 0.34); if (x.sec >= 1) x.add('bells', x.t + 0.12, below(tone, x.C.bed.map(m => m + 12)), 0.2); },
+  flip(x, tone) { x.add('orn', x.t, tone + 12, 0.22); x.add('orn', x.t + 0.09, x.C.high[1] + 12, 0.22); },
+  invalid(x) { x.add('bass', x.t, x.C.root - 12, 0.34, 0.25); },
+  win(x) {
+    const t = x.t, home = t + 1.5;
+    for (const b of this.under.notes) b.dur = Math.min(b.dur, t - b.t + 1.0);
+    x.add('low', t, 43, 0.4, 1.7); for (const m of [55, 59, 62, 65, 71]) x.add('bed', t, m, 0.34, 1.7);      // the dominant
+    x.add('low', home, 36, 0.44, 8); x.add('bass', home, 48, 0.4, 8);
+    for (const m of [48, 55, 60, 64, 67, 72]) x.add('bed', home, m, 0.36, 8);
+    x.add('lead', home, 76, 0.36, 7); x.add('second', home, 84, 0.14, 7);
+    [72, 67, 64, 60, 72, 76].forEach((m, j) => x.add('bells', home + 0.2 + j * 0.38, m, 0.3 - j * 0.02, 6));      // a peal
+  },
+};
+
+// ============================== Roots: Harbour ==============================
+// A folk harp, a whistle, a fiddle and a hand drum, over a drone that does not move.
+// 1  the harp alone carries the tune over the drone
+// 2  to the minor: the whistle takes the tune, held; the harp runs under it, the drum comes in softly
+// 3  back home: fiddle and whistle together, harp, drum on and off the beat
+const Harbour = {
+  name: 'Harbour', auto: true, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.26 },
+  parts: {
+    lead: { inst: folkharp, len: 3 }, arp: { inst: folkharp, vel: 0.6, len: 2, pan: 0.25 }, bass: { inst: folkharp, vel: 0.9, len: 3.5, pan: -0.2 },
+    whistle: { inst: whistle, pan: 0.15 }, fiddle: { inst: fiddle, pan: -0.25 },
+    drone: { inst: section, vel: 0.6, len: 7 }, drum: { inst: handdrum, pan: -0.05 },
+    bells: { inst: folkharp, vel: 0.8, len: 2.5, pan: 0.25 }, orn: { inst: whistle, vel: 0.7, len: 0.16, pan: 0.2 },
+  },
+  sections: [
+    [K(50, [50, 57, 62, 66], [74, 78, 81], [69, 74, 78, 76], [78, 74, 69, 71]), K(48, [48, 55, 60, 64], [72, 76, 79], [67, 72, 76, 72], [76, 72, 67, 69]),
+      K(55, [55, 59, 62, 67], [74, 79, 83], [67, 71, 74, 71], [74, 71, 67, 69]), K(50, [50, 57, 62, 66], [74, 78, 81], [66, 69, 74, 69], [74, 69, 66, 64])],
+    [K(52, [52, 59, 64, 67], [76, 79, 83], [71, 76, 79, 76], [79, 76, 71, 74]), K(50, [50, 57, 62, 66], [74, 78, 81], [69, 74, 78, 74], [78, 74, 69, 73]),
+      K(57, [57, 61, 64, 69], [73, 76, 81], [69, 73, 76, 73], [76, 73, 69, 71]), K(52, [52, 59, 64, 67], [76, 79, 83], [67, 71, 76, 74], [76, 71, 67, 69])],
+    [K(50, [50, 57, 62, 66], [74, 78, 81], [74, 78, 81, 78], [81, 78, 74, 76]), K(55, [55, 59, 62, 67], [74, 79, 83], [74, 79, 83, 79], [83, 79, 74, 78]),
+      K(57, [57, 61, 64, 69], [73, 76, 81], [73, 76, 81, 76], [81, 76, 73, 76]), K(50, [50, 57, 62, 66], [74, 78, 81], [78, 74, 69, 74], [74, 78, 81, 86])],
+  ],
+  held: [], humSec: -1, until: 0,
+  hum(x) {                                             // the drone: two notes, renewed while the player plays
+    if (this.humSec === x.sec && x.t < this.until - 2.5) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.7);
+    this.held = (x.sec === 1 ? [52, 59] : [50, 57]).map(m => x.add('drone', x.t, m, 0.3));
+    this.humSec = x.sec; this.until = x.t + 7;
+  },
+  intro(x) { this.hum(x); roll(x, 'lead', x.t + 0.2, [50, 57, 62, 66, 69], 0.1, 0.3); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.44);
+    else if (x.sec === 1) { x.add('whistle', x.t, note, 0.46, held); x.add('lead', x.t, note - 12, 0.2); }
+    else { x.add('fiddle', x.t, note - 12, 0.32, held); x.add('whistle', x.t, note, 0.34, held); x.add('lead', x.t, note - 12, 0.26); }
+  },
+  change(x) { this.hum(x); },
+  stock(x) { x.add('bass', x.t, x.C.root - 12, 0.26); },
+  answer(x, kind) {
+    this.hum(x);
+    const G = x.G, C = x.C, between = [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12];
+    if (x.sec === 0) { if (kind === 'place' && x.moves % 2 === 0 && x.room(x.t + G / 2)) x.add('arp', x.t + G / 2, between[1], 0.24); return; }
+    between.slice(0, x.sec + 1).forEach((m, j, all) => { const when = x.t + (j + 1) * G / (all.length + 1); if (x.room(when)) x.add('arp', when, m, 0.24); });
+    if (kind === 'stock') return;
+    x.add('drum', x.t, x.sec === 2 ? 0 : 1, 0.3);
+    if (x.sec === 2 && x.room(x.t + G / 2)) x.add('drum', x.t + G / 2, 1, 0.2);
+    if (x.room(x.t + G + 0.25)) x.add('drum', x.t + G, 1, 0.16);
+  },
+  home(x, tone) { x.add('bells', x.t, tone - 12, 0.3); x.add('bells', x.t + 0.08, tone, 0.26); },
+  flip(x, tone) { x.add('orn', x.t, x.C.high[1], 0.22); x.add('orn', x.t + 0.07, tone, 0.26, 0.22); },       // a quick grace note, as a whistle player cuts a note
+  invalid(x) { x.add('drum', x.t, 2, 0.3); x.add('bass', x.t, x.C.root - 12, 0.26, 0.15); },
+  win(x) {
+    const t = x.t, home = t + 1.0;
+    roll(x, 'arp', t, SCALE_UP.slice(3), 0.05, j => 0.2 + j * 0.01, 2);
+    roll(x, 'whistle', t + 0.3, [74, 76, 78, 81], 0.14, 0.3, 0.16);
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 1.0);
+    for (const m of [50, 57, 62]) x.add('drone', home, m, 0.34, 7);
+    roll(x, 'lead', home, [50, 57, 62, 66, 69, 74, 78], 0.04, 0.34, 5);
+    x.add('fiddle', home, 62, 0.34, 4.5); x.add('fiddle', home, 69, 0.3, 4.5); x.add('whistle', home, 74, 0.3, 4);
+    x.add('drum', home, 0, 0.4); x.add('bass', home, 38, 0.34, 5);
+  },
+};
+
+// ============================== Late night: Sunday ==============================
+// Gospel and soul, with no drums: the walking bass keeps the time, at the player's pace.
+// 1  an electric piano leads over the bass
+// 2  to F: a tenor saxophone sings the tune an octave under; an organ holds the chords
+// 3  up a step to D: the saxophone stays, a grand piano answers off the beat and doubles the tune
+const KS = (walk, bed, high, a, b) => ({ root: walk[0] + 12, walk, bed, high, phrases: [a, b] });
+const Sunday = {
+  name: 'Sunday', auto: true, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.5, wet: 0.22 },
+  parts: {
+    lead: { inst: epiano, len: 2.4 }, bells: { inst: epiano, vel: 0.7, len: 2.4, pan: 0.25 }, orn: { inst: epiano, vel: 0.7, len: 1, pan: 0.2 },
+    sax: { inst: sax, pan: -0.2 }, bed: { inst: organ({ attack: 0.25, release: 1.2, level: 0.5 }), len: 7, pan: 0.15 },
+    comp: { inst: grand, vel: 0.8, len: 1.2, pan: 0.2 }, bass: { inst: cpizz, vel: 0.8, len: 1.0, pan: -0.1 }, low: { inst: upright, vel: 0.55, len: 1.1, pan: -0.1 },
+  },
+  sections: [
+    [KS([36, 40, 43, 45], [48, 55, 60, 64], [72, 76, 79], [67, 69, 72, 76], [76, 72, 69, 67]), KS([40, 44, 47, 50], [52, 56, 59, 62], [71, 76, 80], [68, 71, 74, 76], [76, 74, 71, 68]),
+      KS([41, 45, 48, 50], [53, 57, 60, 65], [72, 77, 81], [69, 72, 77, 74], [77, 72, 69, 65]), KS([43, 47, 50, 41], [55, 59, 62, 65], [71, 74, 79], [67, 71, 74, 77], [77, 74, 71, 67])],
+    [KS([41, 45, 48, 50], [53, 57, 60, 65], [72, 77, 81], [72, 74, 77, 81], [81, 77, 74, 72]), KS([45, 49, 52, 43], [57, 61, 64, 67], [73, 76, 81], [73, 76, 79, 81], [81, 79, 76, 73]),
+      KS([46, 50, 53, 55], [53, 58, 62, 65], [74, 77, 82], [74, 77, 82, 79], [82, 77, 74, 70]), KS([36, 40, 43, 46], [48, 55, 58, 64], [72, 76, 82], [72, 76, 79, 82], [82, 79, 76, 72])],
+    [KS([38, 42, 45, 47], [50, 57, 62, 66], [74, 78, 81], [69, 71, 74, 78], [78, 74, 71, 69]), KS([42, 46, 49, 40], [54, 58, 61, 64], [73, 78, 82], [70, 73, 76, 78], [78, 76, 73, 70]),
+      KS([43, 47, 50, 52], [55, 59, 62, 67], [74, 79, 83], [71, 74, 79, 76], [79, 74, 71, 67]), KS([45, 49, 52, 43], [57, 61, 64, 67], [73, 76, 81], [69, 73, 76, 79], [79, 76, 73, 69])],
+  ],
+  under: still(), w: 0,
+  pads(x) { if (x.sec || x.moves >= 4) pad(x, this.under, 'bed', x.sec === 2 ? x.C.bed : x.C.bed.slice(1, x.sec ? 4 : 3), 0.3); },
+  step(x, when, vel, dur) { const m = x.C.walk[this.w++ % 4]; x.add('low', when, m, vel, dur); x.add('bass', when, m + 12, vel, dur); },
+  intro(x) { roll(x, 'lead', x.t, [60, 64, 67, 72], 0.07, 0.3, 2.5); x.add('low', x.t, 36, 0.3, 2); x.add('bass', x.t, 48, 0.3, 2); },
+  lead(x, note, held) {
+    x.add('lead', x.t, note, 0.42);
+    if (x.sec >= 1) x.add('sax', x.t, note - 12, 0.4, held);
+    if (x.sec === 2) { x.add('comp', x.t, note, 0.3); x.add('comp', x.t + 0.015, note + 12, 0.2); }
+  },
+  change(x) { this.pads(x); },
+  stock(x) { this.w = 1; x.add('low', x.t, x.C.walk[0], 0.36); },
+  answer(x, kind) {
+    this.pads(x);
+    const G = x.G, C = x.C;
+    if (kind !== 'stock') this.step(x, x.t, 0.3);
+    if (x.room(x.t + G / 2)) {
+      this.step(x, x.t + G / 2, 0.24);
+      if (x.sec === 2 || (x.sec === 1 && x.moves % 2 === 0)) roll(x, 'comp', x.t + G / 2, [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12], 0.015, x.sec === 2 ? 0.26 : 0.2);
+    }
+    if (x.room(x.t + G + 0.25)) this.step(x, x.t + G, 0.2);
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.34); x.add('bells', x.t + 0.02, tone + 12, 0.18); },
+  flip(x, tone) { x.add('orn', x.t, tone - 1, 0.16, 0.14); x.add('orn', x.t + 0.07, tone, 0.24); },          // a blue note, sliding up
+  invalid(x) { this.step(x, x.t, 0.3, 0.12); this.w--; },
+  win(x) {
+    const t = x.t, home = t + 1.35;
+    for (const b of this.under.notes) b.dur = Math.min(b.dur, t - b.t + 0.8);
+    x.add('low', t, 45, 0.36); x.add('bass', t, 57, 0.34); for (const m of [57, 61, 64, 67]) x.add('bed', t, m, 0.3, 0.9); roll(x, 'comp', t, [61, 64, 67, 73], 0.012, 0.44); x.add('sax', t, 64, 0.36, 0.6);
+    x.add('low', t + 0.6, 43, 0.36); x.add('bass', t + 0.6, 55, 0.34); for (const m of [55, 59, 62, 67]) x.add('bed', t + 0.6, m, 0.3, 1.0); roll(x, 'comp', t + 0.6, [59, 62, 67, 71], 0.012, 0.44); x.add('sax', t + 0.6, 67, 0.36, 0.75);
+    x.add('low', home, 38, 0.42, 4); x.add('bass', home, 50, 0.4, 4); for (const m of [50, 57, 62, 66, 69]) x.add('bed', home, m, 0.34, 7);
+    roll(x, 'comp', home, [50, 57, 62, 66, 69, 74, 78], 0.03, 0.4, 5); roll(x, 'bells', home + 0.1, [74, 78, 81], 0.09, 0.3, 4);
+    x.add('sax', home, 69, 0.4, 4.5);
+  },
+};
+
+// ============================== Late night: Veranda ==============================
+// Guitar, built in code (neither library has one). No drums.
+// 1  fingerstyle: the tune on top, the thumb on the bass, two inner notes between
+// 2  to A minor, the Spanish way: strummed chords falling to E, down-strokes and up-strokes
+// 3  back in D, bossa nova: seventh chords plucked off the beat, an upright bass, a flute
+//    holding the tune over the guitar
+const KV = (bed, high, a, b) => ({ root: bed[0] + 12, bed, high, phrases: [a, b] });
+const Veranda = {
+  name: 'Veranda', auto: true, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.5, wet: 0.24 },
+  parts: {
+    lead: { inst: guitar, len: 3 }, bass: { inst: guitar, vel: 0.8, len: 2.5, pan: -0.15 }, arp: { inst: guitar, vel: 0.55, len: 1.6, pan: 0.25 },
+    strum: { inst: guitar, vel: 0.4, len: 1.6, pan: 0.15 }, bells: { inst: guitar, vel: 0.7, len: 2.5, pan: 0.3 }, orn: { inst: guitar, vel: 0.7, len: 1, pan: 0.2 },
+    flute: { inst: wind('flute', 3), pan: 0.1 }, low: { inst: upright, vel: 0.5, len: 1.1 }, bass2: { inst: cpizz, vel: 0.7, len: 1 },
+  },
+  sections: [
+    [KV([50, 57, 62, 66, 69], [74, 78, 81], [69, 74, 78, 76], [78, 74, 69, 71]), KV([43, 50, 55, 59, 67], [74, 79, 83], [71, 74, 79, 78], [79, 74, 71, 69]),
+      KV([47, 54, 59, 62, 66], [74, 78, 83], [71, 74, 78, 74], [78, 74, 71, 73]), KV([45, 52, 57, 61, 67], [73, 76, 79], [69, 73, 76, 79], [79, 76, 73, 71])],
+    [KV([45, 52, 57, 60, 64], [72, 76, 81], [69, 72, 76, 72], [76, 72, 69, 71]), KV([43, 50, 55, 59, 67], [71, 74, 79], [67, 71, 74, 71], [74, 71, 67, 69]),
+      KV([41, 48, 53, 57, 65], [72, 77, 81], [65, 69, 72, 69], [72, 69, 65, 67]), KV([40, 47, 52, 56, 64], [71, 76, 80], [64, 68, 71, 68], [71, 68, 65, 64])],
+    [KV([50, 57, 61, 66, 69], [73, 78, 81], [69, 73, 74, 78], [78, 74, 73, 69]), KV([47, 54, 57, 63, 66], [75, 78, 81], [71, 75, 78, 81], [81, 78, 75, 71]),
+      KV([52, 59, 62, 67, 71], [74, 79, 83], [71, 74, 76, 79], [79, 76, 74, 71]), KV([45, 52, 57, 61, 67], [73, 76, 79], [73, 76, 79, 81], [81, 79, 76, 73])],
+  ],
+  intro(x) { roll(x, 'lead', x.t, [50, 57, 62, 66, 69], 0.06, 0.3); },
+  lead(x, note, held) { x.add('lead', x.t, note, 0.44); if (x.sec === 2) x.add('flute', x.t, note, 0.26, held); },
+  stock(x) { x.add('bass', x.t, x.C.bed[0], 0.3); if (x.sec === 2) x.add('low', x.t, x.C.bed[0], 0.34); },
+  answer(x, kind) {
+    const G = x.G, B = x.C.bed, at = (f, fn) => { if (x.room(x.t + f * G)) fn(x.t + f * G); };
+    if (x.sec === 0) {
+      if (kind !== 'stock') x.add('bass', x.t, B[0] + 12, 0.28);
+      at(0.25, w => x.add('arp', w, B[2], 0.24)); at(0.5, w => x.add('arp', w, B[3], 0.24)); at(0.75, w => x.add('arp', w, B[2], 0.2));
+    } else if (x.sec === 1) {
+      if (kind !== 'stock') x.add('bass', x.t, B[0] + 12, 0.28);
+      roll(x, 'strum', x.t, B, 0.016, 0.26);
+      at(0.5, w => roll(x, 'strum', w, B.slice(1).reverse(), 0.012, 0.16));
+    } else {
+      if (kind !== 'stock') { x.add('low', x.t, B[0], 0.3); x.add('bass2', x.t, B[0] + 12, 0.3); }
+      at(0.25, w => roll(x, 'strum', w, B.slice(2), 0.004, 0.22)); at(0.5, w => { x.add('low', w, B[1], 0.22); x.add('bass2', w, B[1] + 12, 0.2); });
+      at(0.75, w => roll(x, 'strum', w, B.slice(2), 0.004, 0.18));
+    }
+    if (x.room(x.t + G + 0.25)) x.add('bass', x.t + G, B[0] + 12, 0.2);
+  },
+  home(x, tone) { x.add('bells', x.t, tone - 12, 0.3); x.add('bells', x.t + 0.08, tone, 0.26); },
+  flip(x, tone) { x.add('orn', x.t, x.C.high[1], 0.2, 0.3); x.add('orn', x.t + 0.06, tone, 0.26); },
+  invalid(x) { x.add('bass', x.t, x.C.bed[0], 0.3, 0.1); },
+  win(x) {
+    const t = x.t, home = t + 1.25, A7 = [45, 52, 57, 61, 67];
+    roll(x, 'strum', t, A7, 0.014, 0.3); roll(x, 'strum', t + 0.18, A7.slice(1).reverse(), 0.012, 0.22); roll(x, 'strum', t + 0.36, A7, 0.014, 0.32);
+    roll(x, 'lead', t + 0.6, [62, 64, 66, 67, 69, 71, 73, 74], 0.065, j => 0.3 + j * 0.012, 0.6);
+    roll(x, 'lead', home, [50, 57, 62, 66, 69, 73, 76], 0.05, 0.36, 5);
+    x.add('low', home, 38, 0.36, 3); x.add('bass2', home, 50, 0.34, 3); x.add('flute', home, 78, 0.26, 4);
+  },
+};
+
+// ============================== Arcade: Neon ==============================
+// Soft synthesizers in a wide space. All built in code.
+// 1  a bell-like lead with its own echo, over slow pads
+// 2  a held voice joins the lead; plucked notes run between the moves, a low tone under them
+// 3  the held voice takes the tune, the bells go up an octave, the plucked notes double
+const KN = (bed, a, b) => ({ root: bed[0], bed, high: [bed[1] + 12, bed[2] + 12, bed[3] + 12], phrases: [a, b] });
+const Neon = {
+  name: 'Neon', auto: true, sectionAt: THIRDS, hall: { room: 0.93, damp: 0.4, wet: 0.42 },
+  parts: {
+    lead: { inst: epiano, vel: 1.3, len: 3 }, voice: { inst: synthLead, pan: 0.1 }, echo: { inst: epiano, vel: 0.5, len: 2, pan: 0.45 },
+    pad: { inst: synthPad, len: 7 }, pluck: { inst: synthPluck, vel: 1, len: 0.6, pan: -0.3 },
+    bass: { inst: synthSub, vel: 0.7, len: 1.6 }, deep: { inst: synthSub, vel: 0.35, len: 1.6 },
+    bells: { inst: epiano, vel: 0.7, len: 3, pan: 0.3 }, orn: { inst: synthPluck, vel: 0.7, len: 0.5, pan: 0.3 },
+  },
+  sections: [
+    [KN([52, 59, 62, 66], [67, 71, 74, 76], [76, 71, 67, 69]), KN([48, 55, 59, 64], [67, 72, 76, 74], [76, 72, 67, 71]), KN([55, 59, 62, 67], [67, 71, 74, 79], [79, 74, 71, 69]), KN([50, 57, 62, 66], [66, 69, 74, 78], [78, 74, 69, 71])],
+    [KN([57, 60, 64, 67], [69, 72, 76, 79], [79, 76, 72, 71]), KN([53, 57, 60, 64], [69, 72, 77, 76], [77, 72, 69, 67]), KN([48, 55, 60, 64], [67, 72, 76, 79], [79, 76, 72, 74]), KN([55, 59, 62, 67], [67, 71, 74, 79], [79, 74, 71, 72])],
+    [KN([48, 55, 59, 64], [72, 76, 79, 83], [83, 79, 76, 74]), KN([50, 57, 62, 66], [74, 78, 81, 78], [81, 78, 74, 76]), KN([52, 59, 64, 67], [76, 79, 83, 79], [83, 79, 76, 74]), KN([55, 62, 67, 71], [74, 79, 83, 86], [86, 83, 79, 78])],
+  ],
+  under: still(),
+  pads(x) { pad(x, this.under, 'pad', x.C.bed.slice(0, x.sec === 2 ? 4 : x.sec || x.moves >= 3 ? 3 : 2), 0.3); },
+  intro(x) { pad(x, this.under, 'pad', [52, 59], 0.3); roll(x, 'lead', x.t + 0.3, [64, 71, 74], 0.25, 0.26); },
+  lead(x, note, held) {
+    if (x.sec === 2) { x.add('voice', x.t, note, 0.42, held); x.add('lead', x.t, note + 12, 0.2); }
+    else { x.add('lead', x.t, note, 0.42); if (x.sec === 1) x.add('voice', x.t, note, 0.28, held); }
+  },
+  change(x) { this.pads(x); },
+  stock(x) { x.add('deep', x.t, x.C.root - 12, 0.36); },
+  answer(x, kind, note) {
+    this.pads(x);
+    const G = x.G, C = x.C, at = (f, fn) => { if (x.room(x.t + f * G)) fn(x.t + f * G); };
+    if (x.sec === 0) { if (kind === 'place') at(0.5, w => x.add('echo', w, note, 0.3)); return; }
+    if (kind !== 'stock') { x.add('bass', x.t, C.root, 0.3); x.add('deep', x.t, C.root - 12, 0.3); }
+    [0.25, 0.5, 0.75].forEach((f, j) => at(f, w => { x.add('pluck', w, C.high[j], 0.26); if (x.sec === 2) x.add('pluck', w + G / 8, C.high[(j + 1) % 3] + (j === 2 ? 12 : 0), 0.18); }));
+    if (x.sec === 2) at(0.5, w => x.add('bass', w, C.root, 0.2));
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.34); x.add('bells', x.t + 0.1, tone + 12 > 95 ? tone : tone + 12, 0.2); },
+  flip(x) { x.add('orn', x.t, x.C.high[1] + 12, 0.24); x.add('orn', x.t + 0.07, x.C.high[2] + 12, 0.24); },
+  invalid(x) { x.add('deep', x.t, x.C.root - 12, 0.4, 0.15); },
+  win(x) {
+    const t = x.t, home = t + 1.4;
+    for (const b of this.under.notes) b.dur = Math.min(b.dur, t - b.t + 1.0);
+    for (const m of [48, 55, 60, 64]) x.add('pad', t, m, 0.3, 1.6); roll(x, 'pluck', t, [60, 64, 67, 72, 76, 79], 0.09, 0.26);
+    for (const m of [50, 57, 62, 66]) x.add('pad', t + 0.7, m, 0.3, 1.6); roll(x, 'pluck', t + 0.7, [62, 66, 69, 74, 78, 81], 0.09, 0.26);
+    for (const m of [43, 55, 59, 62, 67, 71]) x.add('pad', home, m, 0.32, 8);
+    x.add('voice', home, 74, 0.36, 5); x.add('voice', home, 67, 0.26, 5); x.add('bass', home, 55, 0.4, 3); x.add('deep', home, 43, 0.4, 3);
+    roll(x, 'bells', home + 0.2, [91, 86, 83, 79, 74, 71], 0.17, j => 0.3 - j * 0.02, 4);
+  },
+};
+
+// ============================== Concert hall: Nocturne ==============================
+// One violin, singing, over a harp and quiet strings. All recordings.
+// 1  the violin alone carries the tune; the harp answers
+// 2  to D minor: the cellos take the tune low, the violin an echo high above them
+// 3  back in F: the violin again, a clarinet in harmony under it, horn and full strings
+const violin = recorded('fiddle', { attack: 0.07, release: 0.4, level: 1.1, soften: 2400 });
+const F_UP = [60, 62, 64, 65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84, 86];
+const Nocturne = {
+  name: 'Nocturne', auto: true, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.36 },
+  parts: {
+    lead: { inst: violin, pan: -0.1 }, cello: { inst: singing, vel: 1.3, pan: 0.15 }, duet: { inst: wind('clarinet', 2.4), pan: 0.2 },
+    bed: { inst: section, vel: 0.85, len: 7 }, horn: { inst: recorded('horn', { attack: 0.15, release: 0.7, level: 1 }), len: 7, pan: 0.2 },
+    bass: { inst: cpizz, len: 1.8, pan: -0.15 }, low: { inst: harpR, vel: 0.7, len: 4, pan: -0.25 }, bells: { inst: harpR, vel: 0.8, len: 3, pan: 0.25 },
+  },
+  sections: [
+    [K(53, [53, 57, 60, 65], [72, 77, 81], [69, 72, 77, 76], [77, 72, 69, 67]), K(50, [50, 53, 57, 62], [74, 77, 81], [69, 74, 77, 74], [77, 74, 69, 72]),
+      K(58, [53, 58, 62, 65], [74, 77, 82], [70, 74, 77, 74], [77, 74, 70, 72]), K(48, [52, 55, 58, 64], [72, 76, 79], [70, 72, 76, 79], [79, 76, 72, 70])],
+    [K(50, [50, 53, 57, 62], [74, 77, 81], [74, 77, 81, 77], [81, 77, 74, 76]), K(55, [55, 58, 62, 67], [74, 79, 82], [74, 79, 82, 79], [82, 79, 74, 77]),
+      K(58, [53, 58, 62, 65], [74, 77, 82], [74, 77, 82, 81], [82, 77, 74, 70]), K(57, [57, 61, 64, 67], [73, 76, 81], [73, 76, 79, 76], [79, 76, 73, 69])],
+    [K(53, [53, 57, 60, 65], [72, 77, 81], [77, 81, 84, 81], [81, 77, 72, 76]), K(58, [53, 58, 62, 65], [74, 77, 82], [74, 77, 82, 81], [82, 77, 74, 77]),
+      K(48, [48, 53, 57, 65], [72, 77, 81], [72, 77, 81, 77], [81, 77, 72, 76]), K(48, [52, 55, 58, 64], [72, 76, 79], [76, 79, 82, 79], [82, 79, 76, 72])],
+  ],
+  under: still(), brass: still(),
+  pads(x) {
+    pad(x, this.under, 'bed', x.C.bed.slice(0, x.sec === 2 ? 4 : x.sec || x.moves >= 3 ? 3 : 2), x.sec === 2 ? 0.28 : 0.22);
+    if (x.sec === 2) pad(x, this.brass, 'horn', [x.C.bed[0], x.C.bed[2]], 0.26);
+  },
+  intro(x) { pad(x, this.under, 'bed', [53, 60], 0.2); roll(x, 'bells', x.t + 0.2, [53, 57, 60, 65, 69], 0.1, 0.22); },
+  lead(x, note, held) {
+    if (x.sec === 1) { x.add('cello', x.t, note - 24, 0.42, held); x.add('lead', x.t, note, 0.18, held); }
+    else { x.add('lead', x.t, note, 0.46, held); if (x.sec === 2) x.add('duet', x.t, below(note - 2, x.C.bed), 0.28, held); }
+  },
+  change(x) { this.pads(x); },
+  stock(x) { x.add('low', x.t, x.C.root - 12, 0.3); roll(x, 'bells', x.t + 0.1, x.C.bed.slice(1).map(m => m + 12), 0.07, 0.16); },
+  answer(x, kind) {
+    this.pads(x);
+    const G = x.G, C = x.C, between = [C.bed[1] + 12, C.bed[2] + 12, C.bed[3] + 12];
+    if (x.sec === 0) { if (kind === 'place' && x.moves % 2 === 0 && x.room(x.t + G / 2)) x.add('bells', x.t + G / 2, between[1], 0.16); return; }
+    between.slice(0, x.sec + 1).forEach((m, j, all) => { const when = x.t + (j + 1) * G / (all.length + 1); if (x.room(when)) x.add('bells', when, m, 0.16); });
+  },
+  home(x, tone) { x.add('bells', x.t, tone - 12, 0.3); x.add('bells', x.t + 0.08, tone, 0.26); },
+  flip(x, tone) { x.add('bells', x.t, tone, 0.16, 1.2); x.add('bells', x.t + 0.07, x.C.high[1], 0.18, 1.2); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.3, 0.12); x.add('low', x.t, x.C.root - 12, 0.24, 0.15); },
+  win(x) {
+    const t = x.t, home = t + 1.45;
+    for (const st of [this.under, this.brass]) for (const b of st.notes) b.dur = Math.min(b.dur, t - b.t + 1.2);
+    for (const m of [48, 52, 55, 58, 64]) x.add('bed', t, m, 0.28, 2.6); x.add('horn', t, 55, 0.26, 2.4); x.add('horn', t, 58, 0.24, 2.4);      // the dominant
+    roll(x, 'bells', t + 0.5, F_UP, 0.055, j => 0.14 + j * 0.008, 2.5);
+    for (const m of [41, 53, 57, 60, 65, 72]) x.add('bed', home, m, 0.28, 7);
+    for (const m of [53, 57, 60]) x.add('horn', home, m, 0.26, 6);
+    x.add('lead', home, 77, 0.4, 6); x.add('lead', home, 81, 0.26, 6); x.add('duet', home, 69, 0.28, 5); x.add('cello', home, 53, 0.3, 6);
+    roll(x, 'bells', home, [53, 57, 60, 65, 69, 72, 77], 0.04, 0.3, 5); x.add('bass', home, 53, 0.34, 3); x.add('low', home, 41, 0.3, 5);
+  },
+};
+
+const ALL = [Parlour, Cabinet, MusicBox, BarnDance, Overture, Bronze, Cathedral, Harbour, Sunday, Veranda, Neon, Nocturne];
 const only = process.argv[2];
 ALL.forEach((S, i) => { if (!only || S.name.toLowerCase().startsWith(only.toLowerCase())) render(S, i + 1); });

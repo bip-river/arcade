@@ -42,4 +42,21 @@ for n in G3 A3 C4 E4 G4 A4 C5 E5 G5 A5; do take VSCO-2-CE fiddle "$n" "Strings/S
 take VCSL timpani drum1 "Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani1_Hit_v3_rr3_Sum.wav"
 for k in 2 3 4 5; do take VCSL timpani drum$k "Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani${k}_Hit_v3_rr1_Sum.wav"; done
 for n in C5_02 G5_01 C6_01 G6_01; do take VCSL glock "${n%_*}" "Idiophones/Struck Idiophones/Glockenspiel/glock_soft_${n}.wav"; done
+# For the Scores built after the first six. takematch copies every file in a folder whose
+# name matches, calling each by the note written in its name.
+takematch() {   # takematch <repo> <instrument> <folder> <pattern>
+  git -C "$1" ls-tree -r --name-only HEAD -- "$3" | grep -E "$4" | while read -r path; do
+    note=$(basename "$path" | sed -E 's/.*_([A-G]#?[0-9])_.*/\1/')
+    take "$1" "$2" "$note" "$path"
+  done
+}
+takematch VCSL sax "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato" "_vl2_rr1"
+takematch VCSL folkharp "Chordophones/Composite Chordophones/Folk Harp" "Normal_(C|D#?|F#?|G|A#?)[0-9]_v2_RR1"
+takematch VCSL recorder "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib" "_rr1_Main"
+takematch VCSL organ "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet" "Man3Quiet_.*_rr1"
+takematch VCSL pedal "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet Pedal" "PedalQuiet_.*_rr1"
+takematch VCSL chimes "Idiophones/Struck Idiophones/Tubular Bells 1" "_(p|pp)_rr"
+take VCSL framedrum drum1 "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav"
+take VCSL framedrum drum2 "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav"
+take VCSL framedrum drum3 "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav"
 du -sh "$SAMPLES"/*/ | grep -v /src

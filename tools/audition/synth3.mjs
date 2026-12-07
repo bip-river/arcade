@@ -134,3 +134,42 @@ export function tap(vel = 0.5) {
   for (let i = 0; i < n; i++) out[i] = vel * (0.7 * out[i] * Math.exp(-i / (0.014 * SR)) + 0.25 * Math.sin(TAU * 190 * i / SR) * Math.exp(-i / (0.02 * SR)));
   return ease(out, 0.0005, 0.02);
 }
+
+// ---------- soft synthesizers ----------
+// A pad: three voices a hair apart with a soft top, swelling in slowly and breathing a little.
+export function synthPad(f, vel = 0.5, dur = 6) {
+  const n = Math.floor(dur * SR), out = new Float32Array(n);
+  for (const cents of [-9, 0, 8]) for (let k = 1; k * f < 1800 && k <= 10; k++) {
+    const w = TAU * k * f * Math.pow(2, cents / 1200) / SR, a = Math.pow(k, -1.7), ph = rnd() * TAU;
+    for (let i = 0; i < n; i++) out[i] += a * Math.sin(w * i + ph);
+  }
+  for (let i = 0; i < n; i++) out[i] *= vel * 0.12 * (1 + 0.15 * Math.sin(TAU * 0.23 * i / SR));
+  return ease(out, 0.7, 1.6);
+}
+// A lead that holds: nearly a pure tone, with a slow vibrato once it has settled.
+export function synthLead(f, vel = 0.5, dur = 2) {
+  const n = Math.floor(dur * SR), out = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR; ph += TAU * f * (1 + 0.004 * Math.sin(TAU * 5 * t) * Math.min(1, t / 0.4)) / SR;
+    out[i] = vel * 0.5 * (Math.sin(ph) + 0.22 * Math.sin(2 * ph) + 0.08 * Math.sin(3 * ph));
+  }
+  return ease(out, 0.07, 0.35);
+}
+// A short soft pluck, for arpeggios.
+export function synthPluck(f, vel = 0.5, dur = 0.6) {
+  const n = Math.floor(dur * SR), out = new Float32Array(n);
+  for (let k = 1; k * f < 3000 && k <= 8; k++) {
+    const w = TAU * k * f / SR, d = Math.exp(-1 / (0.22 / k * SR));
+    let e = 1 / (k * k);
+    for (let i = 0; i < n; i++) { out[i] += e * Math.sin(w * i); e *= d; }
+  }
+  for (let i = 0; i < n; i++) out[i] *= vel * 0.6;
+  return ease(out, 0.003, 0.05);
+}
+// A plain low tone.
+export function synthSub(f, vel = 0.5, dur = 1.5) {
+  const n = Math.floor(dur * SR), out = new Float32Array(n), w = TAU * f / SR;
+  for (let i = 0; i < n; i++) out[i] = vel * 0.7 * (Math.sin(w * i) + 0.25 * Math.sin(2 * w * i)) * Math.exp(-i / (0.9 * SR));
+  return ease(out, 0.02, 0.15);
+}

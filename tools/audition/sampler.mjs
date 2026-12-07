@@ -28,8 +28,10 @@ function readWav(path) {
     }
     out[i] = v / fmt.ch;
   }
-  if (fmt.rate !== SR) throw new Error(`${path}: ${fmt.rate} Hz, expected ${SR}`);
-  return out;
+  if (fmt.rate === SR) return out;
+  const step = fmt.rate / SR, n = Math.floor((frames - 1) / step), same = new Float32Array(n);       // some files are at 48,000 a second
+  for (let i = 0; i < n; i++) { const p = i * step, k = p | 0; same[i] = out[k] + (p - k) * (out[k + 1] - out[k]); }
+  return same;
 }
 
 // The pitch, by finding the delay at which the sound best matches itself. The file's
@@ -59,6 +61,10 @@ function pitch(x, pc) {
   return SR / (best.lag + Math.max(-1, Math.min(1, d)));
 }
 
+// Tubular bells have no simple pitch to measure (their overtones are not in a series), so
+// for them the note in the file's name is trusted: it sounds an octave above what is written
+// (as do nearly all the files in these libraries).
+const TRUST_NAME = { chimes: 12, sax: 12 };      // the saxophone too: one of its files measured an octave out
 const banks = new Map();
 export function bank(name) {
   if (banks.has(name)) return banks.get(name);
@@ -72,7 +78,8 @@ export function bank(name) {
     x = x.subarray(Math.max(0, first - 64));
     // A kettledrum's overtones sit a fifth and an octave above its note, so it matches
     // itself best an octave too low: the measured pitch of a "drum" file is doubled.
-    const m = /^([A-G])(#?)/.exec(file), f = m ? pitch(x, NOTE[m[1]] + (m[2] ? 1 : 0)) : 2 * pitch(x, null);
+    const m = /^([A-G])(#?)(\d)?/.exec(file);
+    const f = name in TRUST_NAME ? hz(12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0) + TRUST_NAME[name]) : m ? pitch(x, NOTE[m[1]] + (m[2] ? 1 : 0)) : 2 * pitch(x, null);
     let sum = 0; const n = Math.min(x.length, SR); for (let i = 0; i < n; i++) sum += x[i] * x[i];
     notes.push({ file, f, x, rms: Math.sqrt(sum / n), seconds: x.length / SR });
   }
@@ -96,6 +103,18 @@ export function recorded(name, { attack = 0.002, release = 0.12, level = 1, soft
     if (soften) { const kf = 1 - Math.exp(-2 * Math.PI * soften / SR); let a = 0, b = 0; for (let i = 0; i < n; i++) { a += kf * (out[i] - a); b += kf * (a - b); out[i] = b; } }
     const a = Math.floor(attack * SR), r = Math.min(n, Math.floor(release * SR));
     for (let i = 0; i < a && i < n; i++) out[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / a);
+    for (let i = 0; i < r; i++) out[n - 1 - i] *= i / r;
+    return out;
+  };
+}
+
+// A drum or other struck thing played as it was recorded, with no change of pitch:
+// instrument(which, strength), where `which` counts through the bank's files in name order.
+export function struck(name, { level = 1, release = 0.2 } = {}) {
+  return (which, vel = 0.5, dur = 3) => {
+    const files = [...bank(name)].sort((a, b) => (a.file < b.file ? -1 : 1)), src = files[Math.round(which) % files.length];
+    const n = Math.min(src.x.length, Math.floor(dur * SR)), out = new Float32Array(n), g = level * vel * 0.1 / src.rms, r = Math.min(n, Math.floor(release * SR));
+    for (let i = 0; i < n; i++) out[i] = g * src.x[i];
     for (let i = 0; i < r; i++) out[n - 1 - i] *= i / r;
     return out;
   };
