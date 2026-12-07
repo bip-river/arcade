@@ -124,6 +124,13 @@ export const VOICES = {
   // take a Score's lead
   epiano: (f, vel, dur, rate, rnd) => epiano(f, vel, dur, rate, rnd, 0.05),
   piano: (f, vel, dur, rate, rnd) => piano(f, vel, dur, rate, rnd, 0.05),
+  // The quiet sound of a touch (core/score.js): a short soft knock on a pitch, heard the
+  // moment the player moves, before the move's music lands on the beat.
+  touch(f, vel, dur, rate, rnd) {
+    const out = modes(f, vel * 0.5, dur, rate, [[1, 1, 0.05], [2.76, 0.25, 0.02], [5.4, 0.08, 0.01]]);
+    knock(out, vel * 0.04, 1500, 3, rate, rnd);
+    return ease(out, 0.001, 0.02, rate);
+  },
   flute, naflute, shakuhachi, harp, handpan, dulcimer, kalimba, koto, guitar, glass,
 };
 

@@ -10,7 +10,7 @@ import { roll, below, pad, still, THIRDS, at, voices, rec, wind, organ, HARP, SE
 // of home, and a low harp string answers.
 const MB = (root, bed, comb, high, a, b) => ({ root, bed, comb, high, phrases: [a, b] });
 export const MusicBox = {
-  id: 'musicbox', name: 'Music Box', collection: 'Chamber', players: 'music box, strings, flute', leadName: 'Music box', leadIcon: 'musicbox', loud: 0.2637, gain: 0.35, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.28 }, most: 12,
+  id: 'musicbox', bpm: 120, amb: { level: 0.68 }, name: 'Music Box', collection: 'Chamber', players: 'music box, strings, flute', leadName: 'Music box', leadIcon: 'musicbox', loud: 0.2637, gain: 0.35, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.28 }, most: 12,
   crown: { part: 'bells', vel: 0.16, top: 98 },
   cast: { level: [1.1, 1.38], keys: [57, 57, 57], chord: [['bed']], bass: [['bass', -12]], sing: [['lead', 12]], ring: [['bells', 12]], hold: [['line', 19, 0.8]], top: 98 },
   parts: {
@@ -77,7 +77,7 @@ export const MusicBox = {
 const PEDAL = rec('pedal', { attack: 0.06, release: 0.6, level: 0.7 });
 const CHIMES = rec('chimes', { release: 1.5, level: 0.5, soften: 3000 });                         // tubular bells
 export const Cathedral = {
-  id: 'cathedral', name: 'Cathedral', collection: 'Chamber', players: 'organ, bells', leadName: 'Organ', leadIcon: 'organ', loud: 0.0633, gain: 0.98, sectionAt: THIRDS, hall: { room: 0.95, damp: 0.35, wet: 0.5 }, most: 10,
+  id: 'cathedral', bpm: 96, amb: { level: 1.9, arp: null, low: 'low' }, name: 'Cathedral', collection: 'Chamber', players: 'organ, bells', leadName: 'Organ', leadIcon: 'organ', loud: 0.0633, gain: 0.98, sectionAt: THIRDS, hall: { room: 0.95, damp: 0.35, wet: 0.5 }, most: 10,
   crown: { part: 'second', vel: 0.12, top: 88 },
   cast: { level: [1, 1.65], keys: [48, 48, 48], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells', -12]], hold: [['second', 28, 0.5]] },
   parts: {

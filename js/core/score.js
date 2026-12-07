@@ -43,6 +43,23 @@
 //     each new section is announced with a short lift, and near the end a Score's `crown`
 //     doubles the tune
 //
+// Time and ambience (0.15.0). Jack: "it would be nice to always have some ambience playing,
+// even on the main menu" and "the notes tend to hit whenever the user clicks, which may not
+// be in rhythm... I want good tempo and rhythm too." He chose (2026-12-07), for a player
+// made with { timed: true } (the app's; the tests' notebooks keep the old way unless asked):
+//   - every Score has a tempo (`bpm`). A move is heard at once as a quiet touch sound, and
+//     its music (the tune note, bells, harmony) lands on the next eighth note. A move just
+//     after an eighth note (NEAR) counts as on it, and then the touch sound is not needed.
+//   - moves faster than that merge: the tune moves on by each, but one eighth note sounds
+//     one tune note, the latest. The tune keeps pace with the player and never queues.
+//   - the band's figures between moves (shared.js at()) fall on eighth notes too.
+//   - ambient(): a soft bed in the Score's key plays all the time, a bar at a time, and
+//     thickens as the game goes on (held chord, then a low note, then a gentle pulse). With
+//     nobody moving the harmony moves on by itself every few bars. Before a game (the
+//     launcher) it is the Score at its calmest. It rests under an ending. Its notes are
+//     marked `amb`, and the loudspeaker sends them through their own volume (the Ambience
+//     slider). A Score can shape it with `amb` (see ambient()).
+//
 // Endings: a Score writes one ending for a won game (win) and one for a lost game (over);
 // four more of each come from scores/endings.js, played by the Score's own instruments
 // (its `cast`). They are taken in turn, never the same twice running.
@@ -55,6 +72,14 @@ const RUSH = 0.42;                       // moves closer together than this are 
 const HOLD = 0.4;                        // in a run, how long the band waits before answering
 const SPAN = 150;                        // moves by which a game counts as four fifths played, whatever is home
 const ENDINGS = 5;
+export const NEAR = 0.035;               // a move this soon after an eighth note is on it
+const LATE = 0.03;                       // music this long after a move: the touch sound plays first
+const TIMED = new Set(['place', 'home', 'stock', 'flip', 'deal', 'win', 'over']);
+const TOUCHED = new Set(['place', 'home', 'stock', 'flip']);
+export const BPM = 108;                  // a Score's tempo, unless it names its own
+// The quiet sound of a touch: a short soft knock on a high note of the chord. A Score may
+// name its own `touch` part.
+const TOUCH = { voice: 'touch', vel: 1, len: 0.3 };
 
 // Which ending comes next for a Score: all five in a shuffled order, then again, never
 // the same twice running.
@@ -90,11 +115,22 @@ export const THIRDS = (homes, p) => (p >= 2 / 3 ? 2 : p >= 1 / 3 ? 1 : 0);
 export class ScorePlayer {
   // out: { now() -> seconds, start(note), release(note, at, fade), cancel(note) }
   // endings: the shared endings (scores/endings.js), if the Score has a cast for them
-  constructor(S, out, { endings = null, rnd = Math.random } = {}) { this.S = S; this.out = out; this.endings = endings; this.rnd = rnd; this.reset(); }
+  constructor(S, out, { endings = null, rnd = Math.random, timed = false } = {}) {
+    this.S = S; this.out = out; this.endings = endings; this.rnd = rnd; this.timed = timed;
+    this.E = 30 / (S.bpm || BPM);                // an eighth note, in seconds
+    this.zero = out.now();                       // where the eighth notes are counted from
+    this.bar = null; this.bars = 0; this.hushUntil = -9;
+    this.reset();
+  }
+  // The first eighth note at or after t (or t itself, if it is only just past one).
+  snap(t) { const k = Math.ceil((t - this.zero - NEAR) / this.E - 1e-9); return Math.max(t, this.zero + k * this.E); }
+  // The nearest eighth note to t.
+  near(t) { return this.zero + Math.round((t - this.zero) / this.E) * this.E; }
 
   reset() {
     Object.assign(this, { sec: 0, c: 0, k: 0, homes: 0, moves: 0, G: 0.9, last: null, p: null, ended: false, closing: false, rush: false, run: 0, trem: 0, ev: 0,
-      lastPulse: -9, lastTurn: -9, pulseEv: -1, skipEv: -1, said: [], pending: [], held: [], ringing: [], visits: new Map(), sounding: new Map(), seen: new Map() });
+      lastPulse: -9, lastTurn: -9, pulseEv: -1, skipEv: -1, said: [], pending: [], held: [], ringing: [], visits: new Map(), sounding: new Map(), seen: new Map(),
+      ambChord: null, ambUntil: -9, ambNotes: [], arpI: 0 });
     // What a Score remembers while it plays (its pads, where its bass has got to) is kept
     // here, one copy for each player, so two players of the same Score never share it.
     this.me = Object.create(this.S);
@@ -121,6 +157,8 @@ export class ScorePlayer {
   // How strongly a part plays just now: the band swells as the game goes on, and an
   // instrument's first three entries in a game are eased in.
   swell(part, P, when) {
+    if (this.amb) return 0.85 + 0.25 * (this.ended ? 0 : this.far);
+    if (part === 'touch') return 1;
     if (this.closing || this.kind === 'deal') { if (!this.seen.has(part)) this.seen.set(part, { n: 3, at: when }); return 1; }
     const lead = part === 'lead', far = this.far;
     let s = this.seen.get(part);
@@ -129,7 +167,7 @@ export class ScorePlayer {
   }
 
   add(now, t, part, when, pitch, vel = 0.4, dur) {
-    const S = this.S, P = S.parts[part], out = this.out, soft = this.answering && when > t + 0.05;
+    const S = this.S, P = S.parts[part] || (part === 'touch' ? TOUCH : undefined), out = this.out, soft = this.answering && when > t + 0.05;
     // A part that marks the beat sits out a move that comes too soon after its last note.
     if (P.pulse && this.answering && !soft) {
       if (this.pulseEv !== this.ev) { this.pulseEv = this.ev; if (t - this.lastPulse < 0.62 * this.G) this.skipEv = this.ev; else this.lastPulse = t; }
@@ -143,6 +181,7 @@ export class ScorePlayer {
     const note = { part, t: when, f: drum ? 0 : typeof pitch === 'object' ? pitch.hz : (S.hz || hz)(pitch), vel: vel * (P.vel ?? 1) * this.swell(part, P, when), pan: P.pan ?? 0, voice: P.voice, opt: P.opt,
       len: dur ?? P.len ?? 2, soft, ev: this.ev, pulse: !!P.pulse, beat };
     if (P.hall != null) note.hall = P.hall;
+    if (this.amb) note.amb = true;
     if (drum) note.which = pitch.which;
     Object.defineProperty(note, 'dur', { get: () => note.len, set: v => { if (v < note.len) { note.len = v; out.release(note, note.t + v); } } });
     // A part can be one thing struck again and again (a gong, a deep bar): a new stroke
@@ -159,9 +198,67 @@ export class ScorePlayer {
     return note;
   }
 
+  // The ambience, scheduled a bar at a time up to `until` (seconds on the audio clock).
+  // `rest`: the player has been inactive long enough (Jack, 2026-12-07: in a game it should
+  // fade when the player is inactive, "perhaps 10-15 seconds"; core/sound.js decides how
+  // long): what is sounding fades over a few seconds and nothing more is scheduled until
+  // `rest` is false again.
+  // A Score may shape it with `amb`: { level (all of it louder or softer), hold, notes, holdVel, low, lowVel, arp, arpNotes,
+  // arpDown, arpVel }: the part that holds the chord and which of the chord's notes, the part
+  // for the low note, and the part and notes of the pulse. null for a part leaves it out.
+  ambient(until, { rest = false } = {}) {
+    const now = this.out.now(), len = 8 * this.E;
+    if (this.bar == null || this.bar < now) this.bar = this.zero + Math.ceil((now - this.zero) / len) * len;
+    if (rest) {
+      if (!this.dozing) { this.dozing = true; for (const n of this.ambNotes) if (!n.gone && n.t + n.len > now) { if (n.t > now) { n.gone = true; this.out.cancel(n); } else this.out.release(n, now + 4, 4); } this.ambChord = null; this.ambNotes = []; }
+      this.bar = null; return;
+    }
+    this.dozing = false;
+    while (this.bar < until) { const t0 = this.bar; this.bar += len; if (t0 >= this.hushUntil) this.ambBar(now, t0, len); }
+  }
+
+  ambBar(now, t0, len) {
+    const S = this.S, A = S.amb || {}, E = this.E, n = this.bars++, s = this.ended ? 0 : this.stage;
+    const has = p => (p && S.parts[p] ? p : null), pick = (key, list) => (key in A ? has(A[key]) : list.map(has).find(Boolean) || null);
+    // With nobody moving, the harmony moves on by itself every four bars.
+    const since = Math.max(this.lastTurn, this.last ?? -99, this.ambTurn ?? -99);
+    if (t0 - since >= 4 * len - 0.01 && t0 - (this.last ?? -99) >= 2 * len) { this.turn(); this.ambTurn = t0; }
+    const C = this.chord;
+    this.amb = true;
+    try {
+      const add = (part, when, m, vel, dur) => { const note = this.add(now, t0, part, when, m, vel * (A.level ?? 1), dur); if (!note.silent) this.ambNotes.push(note); return note; };
+      this.ambNotes = this.ambNotes.filter(m => !m.gone && m.t + m.len > now);
+      // the held chord, unless the Score's own is sounding
+      const hold = pick('hold', ['bed', 'pad', 'drone']), chord = C[A.notes || 'bed'] || C.bed || C.arp || C.strum;
+      if (hold && chord) {
+        const own = (this.sounding.get(hold) || []).some(m => !m.gone && !m.amb && m.t <= t0 && m.t + m.len > t0 + 1);
+        const mine = this.ambNotes.filter(m => m.part === hold);
+        if (own) { for (const m of mine) if (m.t + m.len > t0 + 1.5) this.out.release(m, t0 + 1.5, 1.5); this.ambChord = null; }
+        else if (this.ambChord !== C || t0 >= this.ambUntil - 0.5 * len) {
+          for (const m of mine) if (m.t + m.len > t0 + 1.2) this.out.release(m, t0 + 1.2, 1.2);
+          const many = [2, 2, 3, 3, 4, 4][s];
+          chord.slice(0, many).forEach(m => add(hold, t0, m, (A.holdVel ?? 0.2) * (1 + 0.04 * s), 4 * len + 1.5));
+          this.ambChord = C; this.ambUntil = t0 + 4 * len;
+        }
+      }
+      // a low note on the first beat: every other bar, then every bar
+      const low = pick('low', ['low', 'bass']);
+      if (low && s >= 1 && (s >= 3 || n % 2 === 0)) add(low, t0, C.root, A.lowVel ?? 0.16, 2 * len);
+      // a gentle pulse in the chord's notes, on the beats (eighth notes near the end)
+      const arp = pick('arp', ['comb', 'arp', 'bells']);
+      if (arp) {
+        const slots = hold ? [[], [], [2, 6], [2, 6], [0, 2, 4, 6], [0, 2, 4, 6, 3, 7]][s] : [[0, 4], [0, 4], [0, 2, 4, 6], [0, 2, 4, 6], [0, 2, 4, 6, 3, 7], [0, 2, 4, 6, 3, 7]][s];
+        const tones = C[A.arpNotes || ''] || C.comb || C.arp || C.high, down = A.arpDown ?? (tones === C.high ? 12 : 0);
+        for (const k of slots) add(arp, t0 + k * E, tones[this.arpI++ % tones.length] - down, (A.arpVel ?? 0.12) * (k % 2 ? 0.7 : 1));
+      }
+    } finally { this.amb = false; }
+  }
+
   event(kind, o = {}) {
     const S = this.S, out = this.out, now = out.now(), move = MOVES.has(kind);
     let t = now + (o.delay || 0);
+    const raw = t;                       // when the player moved (or the game asked)
+    this.lastAct = raw;
     // An ending (won or lost) is not left playing over what comes next, and is not cut
     // either: what is about to sound still sounds, the rest fades over a second or two,
     // and a new game waits a breath before it begins.
@@ -172,27 +269,32 @@ export class ScorePlayer {
       this.ended = false;
       if (ended && kind === 'deal') t += 0.6;
     }
+    // On the beat: the music of a move waits for the next eighth note. A move that comes
+    // while the last one's tune note is still waiting takes its place (merges).
+    if (this.timed && TIMED.has(kind)) t = this.snap(t);
     if (kind === 'deal') this.reset();
     this.ringing = this.ringing.filter(n => n.t + n.len > t);
     this.kind = kind; this.ev++;
     if (move) {
-      const gap = this.last == null ? 9 : t - this.last;
+      const gap = this.last == null ? 9 : raw - this.last;
       this.rush = gap < RUSH;
       if (!this.rush) this.run = 0;
       // What the band was going to play between moves is dropped: the player has moved.
       // Only what has not begun is dropped, and not the rest of a figure already under way
       // (a roll, a strum): cutting either would be heard.
-      for (const n of this.pending) if (n.soft && !n.gone && n.t > t - 0.01) {
-        const under = n.t - t < 0.2 && this.ringing.some(m => m !== n && m.ev === n.ev && m.part === n.part && m.soft && !m.gone && m.t <= t && t - m.t < 0.2);
+      for (const n of this.pending) if (n.soft && !n.gone && n.t > raw - 0.01) {
+        const under = n.t - raw < 0.2 && this.ringing.some(m => m !== n && m.ev === n.ev && m.part === n.part && m.soft && !m.gone && m.t <= raw && raw - m.t < 0.2);
         if (!under) { n.gone = true; out.cancel(n); }
       }
       // A beat the band has played by itself counts as the beat: the player's move just
       // after it does not strike it again.
       for (const n of this.ringing) if (n.beat && !n.gone && n.t <= t - 0.01 && n.t > this.lastPulse) this.lastPulse = n.t;
       if (gap > 0.3 && gap < 1.7) this.G = 0.6 * this.G + 0.4 * clamp(gap, 0.6, 1.1);
-      this.last = t; this.moves++;
+      this.last = raw; this.moves++;
     }
-    this.pending = this.pending.filter(n => n.t > t && !n.gone);
+    // Merging: the last move's tune note, if it has not sounded yet, gives way to this one's.
+    if (kind === 'place') for (const n of this.pending) if (n.tune && !n.gone && n.t > raw + 0.005) { n.gone = true; out.cancel(n); }
+    this.pending = this.pending.filter(n => n.t > raw && !n.gone);
     if (kind === 'place' || kind === 'undo' || kind === 'win' || kind === 'over') {
       // (a part may ask to linger a little into the next note, as an organist's fingers do)
       for (const n of this.held) out.release(n, Math.max(t + 0.15 + (S.parts[n.part].linger || 0), n.t + 0.6), 0.3);
@@ -201,12 +303,21 @@ export class ScorePlayer {
     const self = this, me = this.me;
     const x = { t, G: this.G, moves: this.moves, homes: this.homes, p: this.far, stage: this.stage, crest: this.far >= 0.85, rush: this.rush, wrapped: false,
       add: (part, when, pitch, vel, dur) => self.add(now, t, part, when, pitch, vel, dur), room: () => true,
+      // a moment between this move and the next, on an eighth note when the player is timed
+      grid: self.timed ? w => Math.max(t + self.E, self.near(w)) : null,
       get C() { return self.chord; }, get c() { return self.c; }, get sec() { return self.sec; } };
     const answer = (...a) => { if (S.answer) { this.answering = true; try { me.answer(x, ...a); } finally { this.answering = false; } } };
     // A new section is announced: a short lift on the bells, up the new chord.
     const arrive = moved => { if (!moved) return; if (S.arrive) me.arrive(x); else if (S.parts.bells && x.C.high) { const h = x.C.high; [h[0] - 12, h[1] - 12, h[2] - 12, h[0]].forEach((m, j) => x.add('bells', t + 0.05 + j * 0.08, m, 0.2 + j * 0.02)); } };
-    if (kind === 'deal') { this.kind = 'deal'; me.intro(x); }
+    // Heard at once: the touch, when the music of the move is still to come.
+    if (this.timed && TOUCHED.has(kind) && t - raw > LATE && !this.ended) {
+      const C = this.chord, top = (C.high || [C.root + 24])[0];
+      let m = top; while (m < 79) m += 12; while (m > 91) m -= 12;
+      this.add(now, raw, 'touch', raw, m, 0.5);
+    }
+    if (kind === 'deal') { this.kind = 'deal'; this.hushUntil = t + 8 * this.E; me.intro(x); }
     else if (kind === 'place') {
+      const mark = this.ringing.length;
       if (this.k >= this.chord.phrases[0].length) { const moved = this.turn(); this.lastTurn = t; me.change?.(x, 'phrase'); arrive(moved); }
       const note = this.tune(this.k++);
       this.said.push(note); if (this.said.length > 4) this.said.shift();
@@ -224,6 +335,7 @@ export class ScorePlayer {
         while (m > 96) m -= 12;
         x.add('bells', t + 0.05, m, Math.min(0.32, 0.16 + 0.02 * i));
       }
+      for (const n of this.ringing.slice(mark)) n.tune = true;
       answer('place', note);
     } else if (kind === 'stock') {
       if (t - this.lastTurn < 0.62 * this.G) {
@@ -281,7 +393,7 @@ export class ScorePlayer {
         else if (kind === 'win') me.win(x);
         else if (S.over) me.over(x); else x.add('bass', t, x.C.root, 0.3);
       } finally { this.closing = false; }
-      this.ended = true;
+      this.ended = true; this.hushUntil = t + 7;
     }
   }
 }

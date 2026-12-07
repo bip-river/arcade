@@ -374,6 +374,15 @@ function soundSheet() {
   }]);
   box.append(now);
 
+  // Ambience: how loud the Score's soft bed is, under the tune (0 is none). Only a Score
+  // has one, so it shows with a Score chosen.
+  const ambRange = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Ambience' });
+  ambRange.value = String(sound.ambience);
+  ambRange.addEventListener('input', () => { sound.unlock(); sound.setAmbience(ambRange.value); });
+  const amb = el('label', { class: 'sm-amb' }, el('span', { class: 'sm-through-text' }, 'Ambience', el('small', { text: 'Soft music under the tune' })), ambRange);
+  marks.push([amb, 'data-on', () => { amb.hidden = !sound.score; return true; }]);
+  box.append(amb);
+
   // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
   // whatever else is playing; offered only where Safari can do it.
   if (sound.canPlaySilenced) {

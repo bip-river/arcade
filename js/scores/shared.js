@@ -14,7 +14,9 @@
 //   soften           takes the edge off: sound above this many Hz is turned down
 export { roll, below, pad, still, THIRDS } from '../core/score.js';
 
-export const at = (x, f, fn) => fn(x.t + f * x.G);          // a moment between this move and the next
+// A moment between this move and the next (on an eighth note of the Score's tempo, when
+// the player keeps time: core/score.js).
+export const at = (x, f, fn) => fn(x.grid ? x.grid(x.t + f * x.G) : x.t + f * x.G);
 // How many notes of a chord the long soft chords hold: two at the start of a game, four by
 // the last third, and near the end a fifth an octave up. (x.stage runs 0 to 5.)
 export const voices = (x, bed) => { const v = bed.slice(0, [2, 3, 3, 4, 4, 4][x.stage]); if (x.stage === 5 && bed.length >= 3) v.push(bed[1] + 12); return v; };
