@@ -274,3 +274,38 @@ test("Sunday's walking bass stays in step with the chords at a steady pace", () 
     if (i % 4 === 0) assert.equal(down.length && Math.round(69 + 12 * Math.log2(down[0].f / 440)), player.chord.walk[0], `move ${i}: the bass was not on the chord's first step`);
   }
 });
+
+// ---- each game's own way into the music ----
+import { way } from '../js/core/sound.js';
+
+test('each game has its own way into the music', () => {
+  assert.deepEqual(way('chain', { n: 1 }), ['place', { n: 1 }]);
+  assert.equal(way('chain', { n: 4 })[1].ring, 2, 'a Golf run climbs');
+  assert.equal(way('slide')[0], 'place');
+  assert.equal(way('merge', { values: [4] })[0], 'place', 'in 2048 a join still carries the tune');
+  assert.ok(way('merge', { values: [4, 512] })[1].ring > way('merge', { values: [8] })[1].ring, 'a larger tile rings higher');
+  assert.equal(way('merge', { values: [64], best: true })[0], 'home', 'a new largest tile is a landmark');
+  assert.equal(way('clear', { n: 30 })[1].peal, 6);
+  assert.equal(way('clear', { n: 400 })[1].peal, 8);
+  assert.equal(way('card', { cell: true })[0], 'stock', 'a free cell moves the harmony');
+  assert.equal(way('card', {})[0], 'place');
+  assert.equal(way('pair', { row: 3 })[0], 'home');
+  assert.equal(way('pair')[0], 'place');
+  assert.equal(way('draw')[0], 'stock');
+});
+
+test('a ring adds one bell over the tune, higher for a higher step; a peal rings that many bells', () => {
+  for (const S of Object.values(SCORES)) {
+    const bellsOf = o => {
+      const book = notebook(), player = new ScorePlayer(S, book, { endings: ENDINGS });
+      book.clock += 0.4; player.event('deal'); book.clock += 3; const from = book.notes.length;
+      player.event(o.peal ? 'home' : 'place', o);
+      return book.notes.slice(from).filter(n => n.part === 'bells' && !n.soft);
+    };
+    const plain = bellsOf({}).length, low = bellsOf({ ring: 0 }), high = bellsOf({ ring: 7 });
+    assert.equal(low.length, plain + 1, `${S.name}: one bell for a ring`);
+    assert.ok(Math.max(...high.map(n => n.f)) > Math.max(...low.map(n => n.f)), `${S.name}: a higher step rings higher`);
+    assert.ok(high.every(n => n.f < 2200), `${S.name}: no bell above the top of the range`);
+    assert.equal(bellsOf({ peal: 5 }).length, 5, `${S.name}: five bells in a peal of five`);
+  }
+});

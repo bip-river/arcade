@@ -340,7 +340,7 @@ export default class Mines {
     if (!B.counted) { B.counted = true; stats.played(this.key()); }
     if (B.over) return this.finish();
     sound.progress(B.open.reduce((a, v) => a + (v ? 1 : 0), 0) / Math.max(1, B.cols * B.rows - B.mines));
-    sound.play(changed.length >= 6 ? 'clear' : 'dig');
+    if (changed.length >= 6) sound.play('clear', { n: changed.length }); else sound.play('dig');
     for (const i of changed) this.paint(i);
     this.refresh();
     this.pause();
