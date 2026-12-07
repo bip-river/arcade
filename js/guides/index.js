@@ -9,6 +9,7 @@ export const GUIDES = {
   mines: { load: () => import('./mines.js'), lessons: 3 },
   2048: { load: () => import('./g2048.js'), lessons: 0 },
   mahjong: { load: () => import('./mahjong.js'), lessons: 0 },
+  pipes: { load: () => import('./pipes.js'), lessons: 0 },
   slide: { load: () => import('./slide.js'), lessons: 0 },
 };
 

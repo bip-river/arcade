@@ -83,6 +83,19 @@ export const GAMES = [
       `<g stroke="#1e6b4a" stroke-width="2.6"><path d="M39 43.500v-5M43 43.500v-5"/></g></g>`),
   },
   {
+    id: 'pipes', name: 'Pipes', blurb: 'Race the water',
+    load: () => import('./pipes.js'),
+    note: () => {
+      const s = stats.get('pipes-clock');
+      return s.bestScore == null ? null : `Best ${fmtNum(s.bestScore)}`;
+    },
+    emblem: svg(
+      `<path d="M8 20H30A12 12 0 0 1 42 32V52" stroke="#5c3d1c" stroke-width="13"/>` +
+      `<path d="M8 20H30A12 12 0 0 1 42 32V52" stroke="#c9a55b" stroke-width="10"/>` +
+      `<path d="M8 20H30A12 12 0 0 1 38.5 23.5" stroke="#2f6fae" stroke-width="5"/>` +
+      `<circle cx="11" cy="20" r="7" fill="#c9a55b" stroke="#5c3d1c" stroke-width="2"/><circle cx="11" cy="20" r="4.2" fill="#2f6fae" stroke="none"/>`),
+  },
+  {
     id: 'slide', name: 'Sliding blocks', blurb: 'Free the red block',
     load: () => import('./slide.js'),
     note: () => { const n = Object.keys(store.get('slide:best', {})).length; return n ? `Solved ${fmtNum(n)}` : null; },
@@ -97,7 +110,7 @@ export const GAMES = [
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', ['Blocks', 'Pipes', 'Cat & Mouse', 'Walls', 'Slalom', 'Bubbles']],
+  ['Solo', ['Blocks', 'Cat & Mouse', 'Walls', 'Slalom', 'Bubbles']],
   ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],

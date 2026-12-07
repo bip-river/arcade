@@ -1,0 +1,57 @@
+/* Pipes: a board of squares on the felt, the row of pieces to come above it. */
+
+.pp-wrap {
+  --cell: 48px; --q: 38px; --q0: 52px;
+  position: absolute; inset: 0; overflow: hidden; padding: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.pp-queue {
+  flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border-radius: 12px; background: #00000026;
+}
+.pp-next { font-style: italic; font-size: 13px; color: var(--ivory); margin-right: 4px; }
+.pp-q { display: block; width: var(--q); height: var(--q); }
+.pp-q.first { width: var(--q0); height: var(--q0); border-radius: 10px; box-shadow: 0 0 0 3px var(--brass); }
+.pp-q svg, .pp-cell svg { display: block; width: 100%; height: 100%; }
+.pp-board { position: relative; flex: none; }
+.pp-cell {
+  position: absolute; left: 0; top: 0; width: var(--cell); height: var(--cell);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none;
+}
+.pp-cell.empty::before {
+  content: ""; position: absolute; inset: 2px; border-radius: 7px;
+  background: #00000022; box-shadow: inset 0 0 0 1px #ffffff12;
+}
+.pp-cell.hint::after {
+  content: ""; position: absolute; inset: 1px; border-radius: 9px;
+  box-shadow: 0 0 0 3px var(--brass), inset 0 0 0 2px #2a1c15;
+  animation: pp-hint 1.05s ease-in-out infinite;
+}
+@keyframes pp-hint { 50% { opacity: .45; } }
+@keyframes pp-shake { 25% { margin-left: -3px; } 50% { margin-left: 2.5px; } 75% { margin-left: -1.5px; } }
+.pp-cell.shake { animation: pp-shake .3s ease-in-out; }
+/* Where the water ran out: a puddle at the open end. */
+.pp-spill {
+  position: absolute; left: calc(var(--cell) * -.2); top: calc(var(--cell) * -.2);
+  width: calc(var(--cell) * .4); height: calc(var(--cell) * .4); border-radius: 50%;
+  background: #2f6fae; box-shadow: 0 0 0 3px #2f6fae55; pointer-events: none; z-index: 2;
+  animation: pp-spill .9s ease-out infinite alternate;
+}
+@keyframes pp-spill { to { box-shadow: 0 0 0 calc(var(--cell) * .18) #2f6fae22; } }
+/* A board's goal before it starts, a pause, or a board cleared. */
+.pp-banner {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  width: min(300px, 82%); padding: 16px 18px; border-radius: 14px; text-align: center;
+  background: #2a1c15ee; color: var(--ivory); box-shadow: 0 6px 24px #0007;
+  display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+}
+.pp-banner b { font-size: 21px; font-weight: 700; }
+.pp-banner span { font-size: 15px; }
+.pp-banner i { font-size: 14px; color: var(--brass); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-cell.hint::after, .pp-cell.shake, .pp-spill { animation: none; }
+}
