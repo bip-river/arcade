@@ -3,6 +3,7 @@ const BASE = 'http://localhost:8081/';
 import assert from 'node:assert/strict';
 import { execSync, spawn } from 'node:child_process';
 const own = spawn('python3', ['-m', 'http.server', '8081'], { cwd: new URL('../../', import.meta.url).pathname, stdio: 'ignore' });
+process.on('exit', () => own.kill('SIGKILL'));       // a failed check must not leave its server behind: the next run would never go offline
 await new Promise(r => setTimeout(r, 800));
 const browser = await launch();
 const { ctx, page, errors } = await phone(browser);
@@ -11,7 +12,7 @@ await page.evaluate(() => navigator.serviceWorker.ready);
 await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
 const cached = await page.evaluate(async () => { const keys = await caches.keys(); const c = await caches.open(keys.find(k => k.startsWith('arcade-'))); return { keys, n: (await c.keys()).length }; });
 console.log('  ok  service worker active; cache', cached.keys.join(','), 'holds', cached.n, 'files');
-assert.equal(cached.n, 52);
+assert.equal(cached.n, 54);
 
 // A Score with recordings, chosen while online: its recordings are fetched once and stored apart from the app's files.
 await page.evaluate(() => { localStorage.setItem('arcade:opt:score', '"overture"'); });
