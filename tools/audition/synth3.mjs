@@ -47,6 +47,25 @@ export function chipTick(vel = 0.5, dur = 0.06) {
   return ease(out, 0.001, 0.01);
 }
 
+// A soft thump. The game machines could make a drum from a falling tone as well as from
+// hiss; this is the falling tone, which has none of the hiss's harshness.
+export function chipThump(vel = 0.5) {
+  const n = Math.floor(0.12 * SR), out = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) { const t = i / SR; ph += TAU * (90 + 170 * Math.exp(-t / 0.025)) / SR; out[i] = vel * 0.8 * (Math.asin(Math.sin(ph)) * 2 / Math.PI) * Math.exp(-t / 0.05); }
+  return ease(out, 0.002, 0.02);
+}
+// A held chord voice: two hollow waves a hair apart, fading in and out.
+export function chipPad(f, vel = 0.5, dur = 3) {
+  const n = Math.floor(dur * SR), out = new Float32Array(n);
+  for (const cents of [-6, 6]) for (let k = 1; k * f < 2200 && k <= 9; k += 2) {
+    const w = TAU * k * f * Math.pow(2, cents / 1200) / SR, a = 1 / (k * k);
+    for (let i = 0; i < n; i++) out[i] += a * Math.sin(w * i);
+  }
+  for (let i = 0; i < n; i++) out[i] *= vel * 0.3;
+  return ease(out, 0.35, 0.8);
+}
+
 // ---------- music box ----------
 // A steel tooth plucked by a pin, on a small wooden box: a clear high note that rings.
 export function musicbox(f, vel = 0.5, dur = 2.5) {

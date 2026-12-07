@@ -35,6 +35,8 @@ for n in G1 'A#1' D2 F2 A2 C3; do take VSCO-2-CE horn "$n" "Brass/F Horn/sus/MOH
 for n in G2 D3 A3 E4 B4; do take VSCO-2-CE violinpizz "$n" "Strings/Violin Section/Pizz/VlnEns_Pizz_${n}_v1_rr1.wav"; done
 for n in C1 G1 D2 A2 E3 B3; do take VSCO-2-CE cellopizz "$n" "Strings/Cello Section/pizzT/pizzT_${n}_v1_RR1.wav"; done
 for n in G2 D3 'F#3'; do take VSCO-2-CE violins "$n" "Strings/Violin Section/susVib/VlnEns_susVib_${n}_v1.wav"; done
+# A solo violin, played as a fiddle in "Barn Dance"
+for n in G3 A3 C4 E4 G4 A4 C5 E5 G5 A5; do take VSCO-2-CE fiddle "$n" "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_${n}_p.wav"; done
 # Timpani and glockenspiel. The timpani files do not say which note each drum is tuned to;
 # sampler.mjs works it out (files named "drum...").
 take VCSL timpani drum1 "Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani1_Hit_v3_rr3_Sum.wav"
