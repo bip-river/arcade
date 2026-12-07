@@ -36,7 +36,8 @@ export function neighbors(B, i) {
 
 // Mines go down after the first dig, so the first dig is always safe and, where
 // there is room, opens a clearing. They are laid so the board can then be
-// finished by reasoning alone: no guess is ever forced (see solve/mines.js).
+// finished by reasoning alone: no guess is ever forced, though the reasoning may
+// be long (see solve/mines.js).
 export function placeMines(B, safe, rnd = Math.random) {
   const n = B.cols * B.rows;
   const laid = layMines(B.cols, B.rows, B.mines, safe, rnd);
@@ -128,7 +129,7 @@ export default class Mines {
   }
 
   get rules() {
-    return 'Open every square that does not hide a mine. A number tells you how many mines touch that square. On a phone, tap to dig and press and hold to plant a flag, or switch the toolbar to Flag and tap. With a mouse, right-click plants a flag. Tap a number that already has all its flags to open the squares around it. Your first dig is always safe, and after it no board ever needs a guess: there is always a square you can work out. Hint rings one, along with the numbers that show it.';
+    return 'Open every square that does not hide a mine. A number tells you how many mines touch that square. On a phone, tap to dig and press and hold to plant a flag, or switch the toolbar to Flag and tap. With a mouse, right-click plants a flag. Tap a number that already has all its flags to open the squares around it. Your first dig is always safe, and after it no board ever needs a guess: there is always a square you can work out, though working it out can take some thought. Hint rings one, along with the numbers that show it.';
   }
 
   key(level = this.B.level) { return 'mines-' + level; }
@@ -214,7 +215,10 @@ export default class Mines {
     if (!h) { this.shell.toast('Nothing can be worked out for certain from here.'); return; }
     sound.play('select');
     const unmarked = h.mines.some(i => !B.flag[i]);
-    this.shell.toast(B.flag[h.cell] ? 'That flag is on a safe square.' : unmarked ? 'Safe, because the one ringed in red must be a mine.' : 'This square is safe.');
+    this.shell.toast(B.flag[h.cell] ? 'That flag is on a safe square.'
+      : !h.from.length ? 'Safe: every mine left is accounted for elsewhere.'
+      : h.how === 'every' ? 'Safe in every way the mines can fit these numbers.'
+      : unmarked ? 'Safe, because the one ringed in red must be a mine.' : 'This square is safe.');
   }
 
   setHint(h) {

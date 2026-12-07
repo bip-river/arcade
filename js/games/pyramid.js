@@ -4,9 +4,8 @@ import { CardGame, columns } from '../core/cardgame.js';
 import { mk, rankOf, faceUp, faceDown, freshDeck } from '../core/cards.js';
 import { shuffle, mulberry32, fmtTime } from '../core/util.js';
 import { sound } from '../core/sound.js';
-import { winnableSeed } from '../core/deals.js';
+import { dealSeed } from '../core/deals.js';
 import { solvePyramid } from '../solve/pyramid.js';
-import { SPARE } from '../solve/spare.js';
 
 export const SLOTS = 28;
 export const REDEALS = 2;
@@ -22,13 +21,46 @@ export function dealPyramid(seed) {
   return { piles, seed, passes: 0, moves: 0, time: 0, won: false, counted: false };
 }
 
-// How a winnable deal is found (see core/deals.js).
+// The solver, wired to this game: used for hints, by the tests and by the tools.
 export const winnable = () => ({
   deal: dealPyramid,
   solve: S => solvePyramid(S, { nodes: 15000, redeals: REDEALS }),
   replay,
-  spare: SPARE.pyramid,
 });
+
+// A pyramid card can only be paired with a card that is neither above it nor below it
+// (one of those two would have to go first, and cannot). If every card left that could
+// pair with it sits above or below it, that card can never be removed. True at the deal
+// or at any point in play; cards still in the stock or waste count as able to pair.
+export function stuckCard(P) {
+  const where = k => { const r = rowOf(k); return [r, k - r * (r + 1) / 2]; };
+  const inLine = (a, b) => {                       // is b above or below a?
+    const [ra, ca] = where(a), [rb, cb] = where(b);
+    if (rb < ra) return cb >= ca - (ra - rb) && cb <= ca;
+    if (rb > ra) return cb >= ca && cb <= ca + (rb - ra);
+    return false;
+  };
+  const loose = new Set();                         // ranks still in the stock or waste
+  for (const pile of ['stock', 'draw', 'waste']) for (const v of P[pile]) loose.add(rankOf(v));
+  for (let k = 0; k < SLOTS; k++) {
+    if (!P[pid(k)].length) continue;
+    const r = topRank(P, pid(k));
+    if (r === 13 || loose.has(13 - r)) continue;
+    let free = false;
+    for (let j = 0; j < SLOTS && !free; j++) {
+      if (j !== k && P[pid(j)].length && topRank(P, pid(j)) === 13 - r && !inLine(k, j)) free = true;
+    }
+    if (!free) return true;
+  }
+  return false;
+}
+
+// True only when a fresh deal is certain to be unwinnable (see core/deals.js).
+export function hopeless(S) {
+  if (stuckCard(S.piles)) return true;
+  const r = solvePyramid(S, { nodes: 12000, redeals: REDEALS });
+  return !r.moves && !r.gaveUp;
+}
 
 // A pyramid card is free when both cards resting on it are gone.
 export function exposed(P, k) {
@@ -115,6 +147,7 @@ export function hintFor(S, plan = null) {
   for (const line of [plan, plan && plan.slice(1)]) {
     if (line && line.length && replay(JSON.parse(JSON.stringify(S)), line)) return { kind: 'win', move: line[0], line };
   }
+  if (stuckCard(S.piles)) return { kind: 'lost', move: anyMove(S) };
   const r = solvePyramid(S, { nodes: 80000, redeals: REDEALS });
   if (r.moves && r.moves.length) return { kind: 'win', move: r.moves[0], line: r.moves };
   return { kind: r.gaveUp ? 'any' : 'lost', move: anyMove(S) };
@@ -124,10 +157,10 @@ const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 
 
 export default class Pyramid extends CardGame {
   get rules() {
-    return 'Clear the pyramid by removing pairs of cards that add up to 13. Aces count 1, jacks 11, queens 12; kings count 13 and go on their own. A pyramid card is free once both cards resting on it are gone. Tap two free cards to pair them. Tap the stock to turn the next card; the turned card and the top of the waste pile can both be used. You get two redeals. Every deal can be cleared. Hint shows a move on a winning line.';
+    return 'Clear the pyramid by removing pairs of cards that add up to 13. Aces count 1, jacks 11, queens 12; kings count 13 and go on their own. A pyramid card is free once both cards resting on it are gone. Tap two free cards to pair them. Tap the stock to turn the next card; the turned card and the top of the waste pile can both be used. You get two redeals. Deals are plain shuffles, so some cannot be cleared; only a deal that is certain to be hopeless from the start is passed over. Hint shows a move on a winning line when there is one.';
   }
 
-  deal(opts) { return dealPyramid(opts.seed || winnableSeed({ ...winnable(), avoid: this.state ? this.state.seed : 0 })); }
+  deal(opts) { return dealPyramid(opts.seed || dealSeed({ deal: dealPyramid, hopeless, avoid: this.state ? this.state.seed : 0 })); }
 
   layout(W, H) {
     const g = columns(W, H, 7, { rowsTall: 5.6 });
@@ -208,11 +241,13 @@ export default class Pyramid extends CardGame {
   hint() {
     const P = this.state.piles, h = hintFor(this.state, this.plan), m = h.move;
     this.plan = h.line || null;
-    const say = h.kind === 'lost' ? 'The pyramid cannot be cleared from here. Undo to go back.'
-      : h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '';
-    if (!m) return say ? { say } : null;
-    if (m.turn) return { aim: ['stock'], say };
-    return { lift: m.remove.map(p => [p, P[p].length - 1]), say };
+    const say = h.kind !== 'lost' ? ''
+      : this.lostFromStart(() => hintFor(dealPyramid(this.state.seed)).kind === 'lost') ? 'This deal cannot be cleared. Tap New for another.'
+      : 'The pyramid cannot be cleared from here. Undo to go back.';
+    const tell = say || (h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '');
+    if (!m) return tell ? { say: tell } : null;
+    if (m.turn) return { aim: ['stock'], say: tell };
+    return { lift: m.remove.map(p => [p, P[p].length - 1]), say: tell };
   }
 
   async afterMove() {

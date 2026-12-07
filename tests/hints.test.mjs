@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { mk, isUp } from '../js/core/cards.js';
 import { mulberry32 } from '../js/core/util.js';
-import { SPARE } from '../js/solve/spare.js';
+import { SPARE } from './fixtures/winnable-deals.mjs';
 import * as K from '../js/games/klondike.js';
 import * as PY from '../js/games/pyramid.js';
 import * as G from '../js/games/golf.js';

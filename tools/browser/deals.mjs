@@ -1,5 +1,6 @@
-// Winnable-only deals in the running app: every new deal is checked in the page with
-// the app's own solver and rules, and the time each deal takes to find is measured.
+// Dealing in the running app. Card deals are plain shuffles, minus any the app can prove
+// hopeless on the spot: every new deal is checked in the page with the game's own
+// hopeless(), and the time each deal takes is measured. Mines boards never need a guess.
 import { launch, phone, BASE } from './lib.mjs';
 import assert from 'node:assert/strict';
 const browser = await launch();
@@ -24,22 +25,27 @@ for (const [id, kind, setup] of GAMES) {
     const mod = await import(`/js/games/${id}.js`);
     const w = kind === 'klondike-1' ? mod.winnable(1) : kind === 'klondike-3' ? mod.winnable(3) : kind === 'golf' ? mod.winnable(false) : kind === 'golf-wrap' ? mod.winnable(true) : mod.winnable();
     const g = window.arcade.game, times = [], seeds = [];
-    let proven = 0;
+    // A deal the app can prove hopeless may only be dealt when the moment allowed for
+    // checking (150 ms, core/deals.js) ran out and a shuffle went out unchecked.
+    let hopeless = 0, unchecked = 0, quickWin = 0;
     for (let k = 0; k < 25; k++) {
       g.table.busy = false;
       const t = performance.now();
       g.newGame();
-      times.push(performance.now() - t);
+      const took = performance.now() - t;
+      times.push(took);
       const seed = g.state.seed; seeds.push(seed);
+      if (mod.hopeless(w.deal(seed))) { if (took > 150) unchecked++; else hopeless++; }
       const line = w.solve(w.deal(seed)).moves;
-      if (line && w.replay(w.deal(seed), line)) proven++;
+      if (line && w.replay(w.deal(seed), line)) quickWin++;
     }
     times.sort((a, b) => a - b);
-    return { proven, distinct: new Set(seeds).size, median: times[12], worst: times[24], variant: g.statsKey() };
+    return { hopeless, unchecked, quickWin, distinct: new Set(seeds).size, median: times[12], worst: times[24] };
   }, { id, kind });
-  console.log(kind.padEnd(11), `25 new deals, ${r.proven} shown winnable, ${r.distinct} different | to deal: median ${r.median.toFixed(0)} ms, slowest ${r.worst.toFixed(0)} ms`);
-  assert.equal(r.proven, 25, kind + ': a deal was not shown to be winnable');
+  console.log(kind.padEnd(11), `25 new deals, ${r.hopeless} provably hopeless, ${r.unchecked} hopeless but dealt when time ran out, ${r.quickWin} with a win found quickly, ${r.distinct} different | to deal: median ${r.median.toFixed(0)} ms, slowest ${r.worst.toFixed(0)} ms`);
+  assert.equal(r.hopeless, 0, kind + ': a deal was dealt that the app can prove hopeless');
   assert.ok(r.distinct >= 24, kind + ': deals repeat');
+  assert.ok(r.worst < 600, kind + ': a deal took too long');
 }
 
 // Mines: the first dig lays a board that needs no guess, at every level, and quickly.

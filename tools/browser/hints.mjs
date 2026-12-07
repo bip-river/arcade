@@ -19,13 +19,22 @@ const hintButton = () => page.locator('.tool', { hasText: 'Hint' });
 const marks = () => page.evaluate(() => ({ lift: document.querySelectorAll('.card.hint').length, aim: document.querySelectorAll('.card.aim, .slot.aim').length, toast: (document.querySelector('.toast') || {}).textContent || '' }));
 
 // ---- card games: the button, the marks, and following hints to a win ----
-for (const [id, label, setup] of [
-  ['klondike', 'klondike draw one', () => localStorage.setItem('arcade:opt:klondike:draw', '1')],
-  ['klondike', 'klondike draw three', () => localStorage.setItem('arcade:opt:klondike:draw', '3')],
-  ['pyramid', 'pyramid', null],
-  ['golf', 'golf classic', () => localStorage.setItem('arcade:opt:golf:wrap', 'false')],
+// Deals are plain shuffles and some cannot be won, so each game starts here from a deal
+// known to be winnable (tests/fixtures/winnable-deals.mjs).
+for (const [id, label, kind, setup] of [
+  ['klondike', 'klondike draw one', 'klondike-1', () => localStorage.setItem('arcade:opt:klondike:draw', '1')],
+  ['klondike', 'klondike draw three', 'klondike-3', () => localStorage.setItem('arcade:opt:klondike:draw', '3')],
+  ['pyramid', 'pyramid', 'pyramid', null],
+  ['golf', 'golf classic', 'golf', () => localStorage.setItem('arcade:opt:golf:wrap', 'false')],
 ]) {
   await open(id, setup);
+  await page.evaluate(async kind => {
+    const { SPARE } = await import('/tests/fixtures/winnable-deals.mjs');
+    const g = window.arcade.game;
+    g.table.busy = false;
+    g.newGame({ seed: SPARE[kind][3] });
+  }, kind);
+  await page.waitForTimeout(1500);
   await hintButton().tap();
   await page.waitForTimeout(250);
   const m = await marks();
@@ -58,6 +67,40 @@ for (const [id, label, setup] of [
   });
   assert.ok(r.won, `${label}: following hints did not win (${JSON.stringify(r)})`);
   log(`${label}: following hints alone won in ${r.steps} moves` + (r.said.length ? `; it said: ${r.said.map(s => '"' + s + '"').join(', ')}` : ''));
+}
+
+// ---- a deal that could never be won: the hint says so, and does not suggest Undo ----
+for (const [id, label, setup, want] of [
+  ['pyramid', 'pyramid', null, /cannot be cleared\. Tap New/],
+  ['golf', 'golf classic', () => localStorage.setItem('arcade:opt:golf:wrap', 'false'), /cannot be cleared\. Play on for a low score, or tap New/],
+  ['klondike', 'klondike draw three', () => localStorage.setItem('arcade:opt:klondike:draw', '3'), /cannot be won\. Tap New/],
+]) {
+  await open(id, setup);
+  const seed = await page.evaluate(async id => {
+    const mod = await import(`/js/games/${id}.js`);
+    const g = window.arcade.game;
+    const deal = s => id === 'klondike' ? mod.dealKlondike(s, 3) : id === 'golf' ? mod.dealGolf(s, false) : mod.dealPyramid(s);
+    for (let seed = 1; seed < 400; seed++) if (mod.hopeless(deal(seed))) { g.table.busy = false; g.newGame({ seed }); return seed; }
+    return 0;
+  }, id);
+  assert.ok(seed, `${label}: no hopeless deal found to try`);
+  await page.waitForTimeout(1500);
+  await hintButton().tap();
+  await page.waitForTimeout(300);
+  const fresh = (await marks()).toast;
+  assert.match(fresh, want, `${label}: on a hopeless deal the hint said "${fresh}"`);
+  // after a move it still says the deal was never winnable, rather than pointing at Undo
+  const later = await page.evaluate(async () => {
+    const g = window.arcade.game, sleep = ms => new Promise(r => setTimeout(r, ms));
+    g.tap('stock', 0);
+    await sleep(700);
+    const h = g.hint();
+    return { undo: g.undoStack.length, say: h && h.say };
+  });
+  assert.ok(later.undo > 0, `${label}: the move was not made`);
+  assert.match(later.say || '', want, `${label}: after a move the hint said "${later.say}"`);
+  log(`${label}: on deal ${seed}, which can never be won, Hint says "${fresh}"`);
+  await page.waitForTimeout(2600);
 }
 
 // ---- Klondike: the dead-end notice, and the streak ----

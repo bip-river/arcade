@@ -1,15 +1,17 @@
-// Winnable-only deals: a deal is only ever dealt after a solver has found a way to
-// win it AND that line has been played through the game's own rules.
+// Deals are plain shuffles, minus any the app can prove hopeless on the spot. These
+// tests keep the solvers honest (a line they find really wins), keep "hopeless" honest
+// (it is only said when true), and check that Mines boards never force a guess.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { mk } from '../js/core/cards.js';
 import { mulberry32 } from '../js/core/util.js';
-import { winnableSeed } from '../js/core/deals.js';
-import { SPARE } from '../js/solve/spare.js';
+import { dealSeed } from '../js/core/deals.js';
+import { SPARE } from './fixtures/winnable-deals.mjs';
+import { solveKlondike } from '../js/solve/klondike.js';
 import { solvePyramid } from '../js/solve/pyramid.js';
 import { solveGolf } from '../js/solve/golf.js';
-import { reason, layMines } from '../js/solve/mines.js';
+import { reason, layMines, workOut } from '../js/solve/mines.js';
 import * as K from '../js/games/klondike.js';
 import * as PY from '../js/games/pyramid.js';
 import * as G from '../js/games/golf.js';
@@ -48,7 +50,7 @@ test('replaying is strict: a line with a move missing, or out of order, does not
   }
 });
 
-test('every spare deal is winnable', () => {
+test('every deal in the list of known winnable deals is winnable', () => {
   for (const [kind, w] of Object.entries(KINDS)) {
     const list = SPARE[kind];
     assert.ok(list.length >= 100, `${kind}: only ${list.length} spare deals`);
@@ -60,33 +62,78 @@ test('every spare deal is winnable', () => {
   }
 });
 
-test('a new deal is always one that was solved and replayed', () => {
-  for (const [kind, w] of Object.entries(KINDS)) {
+// ---------- dealing ----------
+
+const DEALT = {
+  'klondike-1': [s => K.dealKlondike(s, 1), K.hopeless, S => solveKlondike(S, { nodes: 300000, all: true })],
+  'klondike-3': [s => K.dealKlondike(s, 3), K.hopeless, S => solveKlondike(S, { nodes: 300000, all: true })],
+  pyramid: [PY.dealPyramid, PY.hopeless, S => solvePyramid(S, { nodes: 120000 })],
+  golf: [s => G.dealGolf(s, false), G.hopeless, S => solveGolf(S, { nodes: 3000000 })],
+  'golf-wrap': [s => G.dealGolf(s, true), G.hopeless, S => solveGolf(S, { nodes: 3000000 })],
+};
+
+test('dealing: passes over a hopeless deal, does not repeat the last deal, and never waits long', () => {
+  const deal = seed => ({ seed });
+  let n = 0;
+  const count = () => ++n;
+  assert.equal(dealSeed({ deal, hopeless: S => S.seed < 4, rnd: count }), 4);
+  n = 0;
+  assert.equal(dealSeed({ deal, hopeless: () => false, avoid: 1, rnd: count }), 2);
+  // out of time: the next shuffle is dealt without the check
+  n = 0;
+  assert.equal(dealSeed({ deal, hopeless: () => true, limitMs: -1, rnd: count }), 1);
+});
+
+test('no deal known to be winnable is ever called hopeless', () => {
+  for (const [kind, [deal, hopeless]] of Object.entries(DEALT)) {
+    for (const seed of SPARE[kind]) assert.equal(hopeless(deal(seed)), false, `${kind} deal ${seed} can be won, but was called hopeless`);
+  }
+});
+
+test('a deal called hopeless stays unwon under a far longer search', () => {
+  for (const [kind, [deal, hopeless, deep]] of Object.entries(DEALT)) {
+    let checked = 0;
+    for (let seed = 1; seed <= 400 && checked < 4; seed++) {
+      if (!hopeless(deal(seed))) continue;
+      checked++;
+      assert.equal(deep(deal(seed)).moves, null, `${kind} deal ${seed} was called hopeless, but a longer search wins it`);
+    }
+    assert.ok(checked >= 1, `${kind}: no hopeless deal among 400 to check`);
+  }
+});
+
+test('a dealt game is never one the app could have proved hopeless', () => {
+  for (const [kind, [deal, hopeless]] of Object.entries(DEALT)) {
     const rnd = mulberry32(42);
     for (let k = 0; k < 6; k++) {
-      const seed = winnableSeed({ ...w, rnd: () => Math.floor(rnd() * 2147483646) + 1, limitMs: 5000 });
-      const line = w.solve(w.deal(seed)).moves;
-      assert.ok(line && w.replay(w.deal(seed), line), `${kind}: dealt ${seed}, which was not shown to be winnable`);
+      const seed = dealSeed({ deal, hopeless, rnd: () => Math.floor(rnd() * 2147483646) + 1, limitMs: 5000 });
+      assert.equal(hopeless(deal(seed)), false, `${kind}: dealt ${seed}, which is provably hopeless`);
     }
   }
 });
 
-test('the search for a deal: skips unsolved deals, distrusts the solver, avoids a repeat, falls back to the spares', () => {
-  const deal = seed => ({ seed });
-  const solve = S => ({ moves: S.seed % 5 === 0 ? ['win'] : null });
-  let n = 0;
-  const count = () => ++n;
-  assert.equal(winnableSeed({ deal, solve, rnd: count }), 5);
-  // a solver that claims a win the rules do not bear out is not believed
-  n = 0;
-  assert.equal(winnableSeed({ deal, solve, replay: S => S.seed === 15, rnd: count }), 15);
-  // the deal just played is not dealt again
-  n = 0;
-  assert.equal(winnableSeed({ deal, solve, avoid: 5, rnd: count }), 10);
-  // no time to search: a spare deal, and not the one just played
-  for (let k = 0; k < 20; k++) assert.equal(winnableSeed({ deal, solve, spare: [7, 9], avoid: 7, limitMs: 0 }), 9);
-  // nothing solves: a spare deal rather than an unchecked one
-  assert.equal(winnableSeed({ deal, solve: () => ({ moves: null }), spare: [77], limitMs: 30 }), 77);
+test('Pyramid: no position on a winning line is ever called stuck', () => {
+  for (const seed of SPARE.pyramid.slice(0, 40)) {
+    const S = PY.dealPyramid(seed);
+    const line = solvePyramid(PY.dealPyramid(seed), { nodes: 400000 }).moves;
+    assert.ok(line, `deal ${seed} is listed as winnable`);
+    for (let k = 0; k <= line.length; k++) {
+      assert.equal(PY.stuckCard(S.piles), false, `deal ${seed}: called stuck ${k} moves into a line that wins`);
+      if (k < line.length) PY.replay(S, [line[k]]);        // plays the one move
+    }
+    for (let k = 0; k < PY.SLOTS; k++) assert.equal(S.piles['p' + k].length, 0, `deal ${seed}: the line did not clear the pyramid`);
+  }
+});
+
+test('Pyramid: a card whose four partners all lie above or below it marks a deal as hopeless', () => {
+  let stuck = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const S = PY.dealPyramid(seed);
+    if (!PY.stuckCard(S.piles)) continue;
+    stuck++;
+    if (stuck <= 12) assert.equal(solvePyramid(S, { nodes: 60000 }).moves, null, `deal ${seed} has a stuck card, yet a win was found`);
+  }
+  assert.ok(stuck > 15 && stuck < 80, `${stuck} of 300 deals have a stuck card`);
 });
 
 // ---------- positions that cannot be won ----------
@@ -197,4 +244,44 @@ test('Mines: a board that leaves a coin toss is not accepted', () => {
   mine[0] = 0;
   assert.equal(reason(7, 1, mine, 3).solved, true);
   assert.equal(layMines(9, 9, 10, 40, mulberry32(1)).reduce((a, b) => a + b, 0), 10);
+});
+
+test('Mines: the thorough reasoning finds exactly what is certain, checked against every possible layout', () => {
+  const rnd = mulberry32(77);
+  let boardsWithSafe = 0, needThorough = 0;
+  for (let round = 0; round < 400; round++) {
+    const cols = 4 + (round % 2), rows = 4, n = cols * rows, total = 3 + (round % 4);
+    const B = M.newBoard(cols, rows, total, 'x');
+    const cells = Array.from({ length: n }, (_, i) => i);
+    for (let k = 0; k < total; k++) { const j = k + Math.floor(rnd() * (n - k)); [cells[k], cells[j]] = [cells[j], cells[k]]; B.mine[cells[k]] = 1; }
+    for (let i = 0; i < n; i++) B.adj[i] = M.neighbors(B, i).reduce((a, j) => a + B.mine[j], 0);
+    B.placed = true;
+    const safeOnes = cells.slice(total);
+    M.reveal(B, safeOnes[0]);
+    if (round % 3 === 0 && !B.over) M.reveal(B, safeOnes[1]);
+    if (B.over) continue;
+    // every way of placing the mines that agrees with the numbers showing
+    const unknown = []; for (let i = 0; i < n; i++) if (!B.open[i]) unknown.push(i);
+    const everMined = new Set(), alwaysMined = new Set(unknown);
+    const pick = [];
+    const fits = () => { for (let i = 0; i < n; i++) if (B.open[i] && M.neighbors(B, i).reduce((a, j) => a + (pick.includes(j) ? 1 : 0), 0) !== B.adj[i]) return false; return true; };
+    const choose = from => {
+      if (pick.length === total) {
+        if (fits()) { for (const j of pick) everMined.add(j); for (const j of [...alwaysMined]) if (!pick.includes(j)) alwaysMined.delete(j); }
+        return;
+      }
+      for (let u = from; u <= unknown.length - (total - pick.length); u++) { pick.push(unknown[u]); choose(u + 1); pick.pop(); }
+    };
+    choose(0);
+    const certainSafe = unknown.filter(j => !everMined.has(j));
+    const w = workOut(cols, rows, total, B.open, B.adj);
+    for (const j of w.safe) assert.ok(certainSafe.includes(j), `round ${round}: square ${j} was called safe but is mined in some layout`);
+    for (const j of w.mines) assert.ok(alwaysMined.has(j), `round ${round}: square ${j} was called a mine but is clear in some layout`);
+    if (certainSafe.length) {
+      boardsWithSafe++;
+      assert.ok(w.safe.length > 0, `round ${round}: a square is certainly safe, but none was found`);
+      if (w.hint.how === 'every') needThorough++;
+    } else assert.equal(w.safe.length, 0);
+  }
+  assert.ok(boardsWithSafe > 60 && needThorough > 3, `${boardsWithSafe} positions had a certain square; ${needThorough} needed the thorough step`);
 });

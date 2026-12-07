@@ -8,7 +8,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 - **On iPhone:** open that address in Safari, tap **Share**, then **Add to Home Screen**. It then opens full screen from its own icon and works with no signal.
 - Every game saves after each move, so closing the app never loses your place. Saves and statistics live on the device; the home-screen app and Safari keep separate copies.
 
-## Games in this release (0.6.0)
+## Games in this release (0.7.0)
 
 | Game | What is in it |
 | --- | --- |
@@ -21,17 +21,20 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 
 Still to come: Blocks, Pipes, Cat & Mouse, Walls, Mahjong, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
-## Winnable deals
+## Deals
 
-No deal is hopeless. Every deal is checked before it is dealt.
+Deals are plain shuffles. They are not picked for being winnable, so they are not made easier, and some cannot be won. The one exception: a deal the app can prove hopeless on the spot is passed over.
 
-- **Klondike, Pyramid, Golf.** A solver looks for a way to win a shuffled deal; if it finds one, that line is played through the game's own rules, and only then is the deal used. Otherwise another shuffle is tried. This takes a few thousandths of a second (Golf by the classic rules, where fewer than one deal in five can be cleared at all, takes a few hundredths).
-- **What "winnable" means.** A winning line exists. In Klondike and Golf some cards are hidden, so a deal can still be lost by a reasonable choice that turns out wrong.
-- **Easier on average.** The solvers stop after a set amount of searching and pass over deals they cannot settle quickly. The deals that remain lean towards those with more ways to win.
-- **Mines.** After the first dig, a board never needs a guess. Mines are laid so the board can be finished using what a careful player uses: a number whose mines are all found, two neighbouring numbers compared, and counting the mines left.
+- **Klondike.** A quick search looks for a win. If it finds none, every legal line is tried; if that runs out without a win, the deal is hopeless and another shuffle is dealt. Few deals are small enough to settle this way: fewer than 1 in 100 at draw one and about 1 in 15 at draw three. Of the deals dealt, at least 9 in 10 can be won at draw one and at least 8 in 10 at draw three.
+- **Pyramid.** A deal is passed over when a card can never be removed: all four of the cards that pair with it lie above or below it in the pyramid, so one of the pair would always have to go first. About 1 shuffle in 7. Of the deals dealt, about 8 in 10 can be cleared.
+- **Golf.** Every line of play is tried, up to a limit. By the classic rules about five shuffles in six cannot be cleared; around two thirds of all shuffles are shown hopeless in the moment allowed and passed over, which leaves about half of the deals dealt clearable. With kings and aces connecting, about 1 shuffle in 8 is passed over and nearly every deal dealt can be cleared. Golf is the one game where a longer check would settle every deal; see `tools/deals/golf-settle.mjs`.
+- **The check is given a moment** (150 thousandths of a second). If it runs out, the next shuffle is dealt unchecked.
+- **Mines.** After the first dig, a board never needs a guess. Most squares fall to what a careful player uses (a number whose mines are all found, two neighbouring numbers compared, counting the mines left), but boards are also allowed that need longer chains of thought: a square counts as workable if it is clear in every arrangement of mines that fits the numbers showing. About 1 expert board in 4 has such a step; on the smaller levels, about 1 in 20 to 1 in 40.
 - **FreeCell.** Of the first million numbered games, eight cannot be won (11982, 146692, 186216, 455889, 495505, 512118, 517776, 781948). They are never dealt, and are refused if chosen by number.
 
-The solvers are in `js/solve/`; `js/core/deals.js` finds a deal. `tools/deals/make-spare.mjs` rebuilds the short list of pre-checked deals the app falls back on if a search ever runs long.
+Until version 0.6.0 only deals with a known win were dealt. That leaned towards easier deals, because a deal whose win was found quickly was the one kept.
+
+The solvers are in `js/solve/`; `js/core/deals.js` deals. `tools/deals/dealt.mjs` measures what the rule lets through.
 
 ## Hints
 
@@ -41,11 +44,11 @@ Every game has a **Hint** button (and the H key on a desktop).
 | --- | --- | --- |
 | Klondike, Pyramid, Golf | The card to move, raised, and where it goes, ringed. For a card still in the stock: "Turn the stock until the 7 of hearts shows." | A solver: the move is the first step of a line that wins. It is worked out knowing every card, including hidden ones. |
 | FreeCell | A move you can make | No solver. It prefers a card home, a card out of a cell, and a run that empties a column, but does not judge whether the move is good. |
-| Mines | A square that is safe, the number that proves it, and any square that number already proves to be a mine | The same reasoning the boards are built to need |
+| Mines | A square that is safe, the number that proves it, and any square that number already proves to be a mine. For a harder step it rings the numbers beside the square and says it is safe in every way the mines can fit | The same reasoning the boards are built to need |
 | 2048 | A direction to slide | A rule of thumb: keep the board open and the biggest tile in a corner |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
-- When every line has been tried and none wins, the hint says the deal cannot be won from here.
+- When every line has been tried and none wins, the hint says the deal cannot be won from here. If the deal could not be won even before a card was played, it says that instead, since Undo would not help.
 - **Klondike announces a dead end** ("No winning moves left") as soon as it is certain: after a move, if every legal line from there has been tried and none wins. Only small dead ends are settled this way; a lost position with many moves left is not announced.
 - Undoing out of a dead end keeps a winning streak. The deal counts as lost when it is given up.
 - Hints cost nothing in score or statistics.
@@ -119,9 +122,9 @@ js/core/winfx.js      the bouncing-cards win effect
 js/core/sound.js      the notes each sound plays, and the player
 js/core/instruments.js the four instruments and the hall, as plain arithmetic
 js/core/store.js      saved games, options, statistics (localStorage)
-js/core/deals.js      finds a deal that is known to be winnable
+js/core/deals.js      deals a plain shuffle, passing over any that is provably hopeless
 js/core/motion.js     phone tilt, for games to come; feeds the tilt test under About
-js/solve/             solvers: Klondike, Pyramid, Golf, Mines; spare.js is a list of pre-checked deals
+js/solve/             solvers: Klondike, Pyramid, Golf, Mines
 js/games/             one file per game, plus registry.js (the launcher list)
 tests/                Node tests; no browser needed
 tools/                browser checks and audition tools (see tools/README.md)
@@ -148,4 +151,4 @@ The rules of these games are long-standing and widely implemented. The artwork h
 ## Known limits
 
 - Portrait is the designed layout on a phone. Landscape works but cards are small.
-- "Winnable" means a winning line exists, not that every sensible line wins. See Winnable deals above.
+- Some card deals cannot be won, and the app cannot always tell. See Deals above.

@@ -261,6 +261,16 @@ export class CardGame {
 
   hint() { return null; }
 
+  // For a hint that finds the position lost: was the deal lost before a card was played?
+  // Then Undo cannot help, and the hint should say so. `check` answers for the fresh
+  // deal; it is asked once per deal.
+  lostFromStart(check) {
+    const S = this.state;
+    if (!this.undoStack.length) return true;
+    if (!this.startLost || this.startLost.seed !== S.seed) this.startLost = { seed: S.seed, lost: !!check() };
+    return this.startLost.lost;
+  }
+
   askNew() {
     const S = this.state;
     if (S && S.counted && !S.won && !S.over && S.moves > 3) {

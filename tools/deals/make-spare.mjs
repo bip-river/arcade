@@ -1,7 +1,6 @@
-// Writes js/solve/spare.js: for each card game, a list of deals already known to be
-// winnable. The app looks for winnable deals as it goes; this list is what it falls
-// back on if that search ever runs long. Every deal here is found by the app's own
-// solver and then replayed through the game's rules.
+// Writes tests/fixtures/winnable-deals.mjs: for each card game, a list of deals known to
+// be winnable, which the tests use (for one, to check that following hints wins). Every
+// deal here is found by the app's own solver and then replayed through the game's rules.
 //   node tools/deals/make-spare.mjs [how many per game]
 import { writeFileSync } from 'node:fs';
 import * as K from '../../js/games/klondike.js';
@@ -35,7 +34,7 @@ for (const [kind, w] of Object.entries(KINDS)) {
   console.log(kind.padEnd(11), `${want} winnable deals from ${tried} tried (${(want / tried * 100).toFixed(0)}%), ${((Date.now() - t) / want).toFixed(0)} ms each`);
 }
 const body = Object.entries(out).map(([k, v]) => `  '${k}': [${v.join(', ')}],`).join('\n');
-writeFileSync(new URL('../../js/solve/spare.js', import.meta.url), `// Deals known to be winnable, used only if the search for one runs long (see core/deals.js).
+writeFileSync(new URL('../../tests/fixtures/winnable-deals.mjs', import.meta.url), `// Deals known to be winnable: fixtures for the tests (the app deals plain shuffles).
 // Written by tools/deals/make-spare.mjs; tests/deals.test.mjs checks every one.
 export const SPARE = {
 ${body}

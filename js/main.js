@@ -7,7 +7,7 @@ import { store } from './core/store.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG } from './core/sound.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');

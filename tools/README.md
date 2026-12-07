@@ -30,7 +30,7 @@ Then from `tools/browser/`:
 | `fidelity.mjs` | Plays the audition hand through the app and compares with the recordings |
 | `measure.mjs` | Level, length, rise time and brightness of each sound |
 | `limiter.mjs` | Measures the safety limiter's lift (`LIMITER_LIFT` in sound.js) |
-| `deals.mjs` | Every new deal in the running app is shown winnable; time to find each; no-guess Mines; FreeCell refuses an unwinnable number |
+| `deals.mjs` | No new deal in the running app is one the app can prove hopeless; time to deal; no-guess Mines; FreeCell refuses an unwinnable number |
 | `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
 | `hints.mjs` | The Hint button in every game; following hints alone to a win; Klondike's dead-end notice and the streak |
 
@@ -48,7 +48,10 @@ Jack chooses look, sound and motion from concrete options shown in chat, before 
 - `tools/browser/themes.mjs`: dresses the live app in alternative CSS and makes comparison sheets (needs Python with Pillow). Holds the four looks Jack declined in December 2026.
 - `tools/browser/motion.mjs`: records short screen videos of motion styles (needs ffmpeg with libx264).
 
-## Winnable deals (`tools/deals/`)
+## Deals (`tools/deals/`)
 
-- `deep-klondike.mjs [deals]` and `deep-pyramid.mjs [deals]`: how many more deals a search 10 and 100 times longer settles. This is the measurement behind the "deals lean easier" discussion.
-- `make-spare.mjs [how many]`: rewrites `js/solve/spare.js`, the list of pre-checked deals the app uses if its own search for a winnable deal runs long. Run it again if a deal function, a game's rules or a solver changes; `npm test` fails if any listed deal stops being winnable.
+- `dealt.mjs [deals]`: what the dealing rule lets through. For each card game: how many shuffles are passed over as provably hopeless, how long the check takes, and (by a much longer search) how the deals that are dealt divide into winnable, unwinnable and unsettled. Slow: a few minutes.
+- `golf-settle.mjs`: how quickly Golf deals are settled at growing search limits; the measurement behind the limits in `hopeless()` in `js/games/golf.js`.
+- `mines-rates.mjs [boards]`: how many random Mines boards need no guess, how many of those need the thorough step, and how long it takes to find one.
+- `deep-klondike.mjs [deals]` and `deep-pyramid.mjs [deals]`: how many more deals a search 10 and 100 times longer settles. This is the measurement behind the "deals lean easier" discussion that ended winnable-only dealing.
+- `make-spare.mjs [how many]`: rewrites `tests/fixtures/winnable-deals.mjs`, a list of deals known to be winnable that the tests use. Run it again if a deal function, a game's rules or a solver changes; `npm test` fails if any listed deal stops being winnable.

@@ -5,9 +5,8 @@ import { mk, isUp, rankOf, suitOf, isRed, faceUp, faceDown, freshDeck, cardWords
 import { shuffle, mulberry32, sleep, fmtTime, fmtNum } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
-import { winnableSeed } from '../core/deals.js';
+import { dealSeed } from '../core/deals.js';
 import { solveKlondike } from '../solve/klondike.js';
-import { SPARE } from '../solve/spare.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 export const F = [0, 1, 2, 3].map(i => 'f' + i);
@@ -23,13 +22,21 @@ export function dealKlondike(seed, draw) {
   return { piles, draw, seed, score: 0, moves: 0, time: 0, passes: 0, won: false, counted: false };
 }
 
-// How a winnable deal is found for each draw rule (see core/deals.js).
+// The solver, wired to this game: used for hints, by the tests and by the tools.
 export const winnable = draw => ({
   deal: seed => dealKlondike(seed, draw),
   solve: S => solveKlondike(S, { nodes: 30000 }),
   replay,
-  spare: SPARE['klondike-' + draw],
 });
+
+// True only when a fresh deal is certain to be unwinnable: a quick look finds no win,
+// and then every legal line is tried and none wins. Most unwinnable deals are too big
+// to settle this fast and are dealt like any other (see core/deals.js).
+export function hopeless(S) {
+  if (solveKlondike(S, { nodes: 12000 }).moves) return false;
+  const r = solveKlondike(S, { nodes: 20000, all: true });
+  return !r.moves && !r.gaveUp;
+}
 
 export function toFoundation(piles, v, f) {
   const p = piles[f];
@@ -203,13 +210,13 @@ export default class Klondike extends CardGame {
   }
 
   get rules() {
-    return 'Build the four foundations up from ace to king, one suit each. On the table, build down in alternating colors; only a king may fill an empty column. Tap the stock to turn cards. Tap a card to send it to the best place, or drag it yourself. Every deal can be won, though not by every line of play. Hint shows a move on a winning line; it is worked out knowing every card, including the ones face down. Scoring is the standard timed kind: 10 for a card to a foundation, 5 for a card from the waste to the table or for turning one over, and a bonus for finishing fast.';
+    return 'Build the four foundations up from ace to king, one suit each. On the table, build down in alternating colors; only a king may fill an empty column. Tap the stock to turn cards. Tap a card to send it to the best place, or drag it yourself. Deals are plain shuffles, so some cannot be won; only a deal that is certain to be hopeless from the start is passed over. Hint shows a move on a winning line when there is one; it is worked out knowing every card, including the ones face down. Scoring is the standard timed kind: 10 for a card to a foundation, 5 for a card from the waste to the table or for turning one over, and a bonus for finishing fast.';
   }
 
   statsKey() { return 'klondike-' + (this.state ? this.state.draw : this.draw); }
 
   deal(opts) {
-    const seed = opts.seed || winnableSeed({ ...winnable(this.draw), avoid: this.state ? this.state.seed : 0 });
+    const seed = opts.seed || dealSeed({ deal: s => dealKlondike(s, this.draw), hopeless, avoid: this.state ? this.state.seed : 0 });
     return dealKlondike(seed, this.draw);
   }
 
@@ -290,7 +297,10 @@ export default class Klondike extends CardGame {
     const S = this.state, P = S.piles, h = hintFor(S, this.plan);
     this.plan = h.line || null;
     if (h.kind === 'finish') return { say: 'Every card is face up. Tap Finish.' };
-    if (h.kind === 'lost') return { say: 'This deal cannot be won from here. Undo to go back.' };
+    if (h.kind === 'lost') {
+      const never = this.lostFromStart(() => hintFor(dealKlondike(S.seed, S.draw)).kind === 'lost');
+      return { say: never ? 'This deal cannot be won. Tap New for another.' : 'This deal cannot be won from here. Undo to go back.' };
+    }
     const m = h.move;
     if (!m) return null;
     const say = h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '';

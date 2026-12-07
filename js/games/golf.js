@@ -5,9 +5,8 @@ import { mk, rankOf, faceUp, freshDeck } from '../core/cards.js';
 import { shuffle, mulberry32, fmtTime } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
-import { winnableSeed } from '../core/deals.js';
+import { dealSeed } from '../core/deals.js';
 import { solveGolf } from '../solve/golf.js';
-import { SPARE } from '../solve/spare.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 
@@ -21,16 +20,23 @@ export function dealGolf(seed, wrap = false) {
   return { piles, seed, wrap, moves: 0, time: 0, won: false, counted: false };
 }
 
-// How a winnable deal is found (see core/deals.js). By the classic rules fewer
-// than one deal in five can be cleared at all, so more positions are searched.
+// The solver, wired to this game: used for hints, by the tests and by the tools.
 export const winnable = wrap => ({
   deal: seed => dealGolf(seed, wrap),
   solve: S => solveGolf(S, { nodes: wrap ? 20000 : 60000 }),
   replay,
-  spare: SPARE[wrap ? 'golf-wrap' : 'golf'],
 });
 
-// Classic rule: nothing plays on a king, and an ace takes only a two.
+// True only when a fresh deal is certain to be unwinnable: every line of play has been
+// tried and none clears the columns (see core/deals.js). By the classic rules about
+// five shuffles in six cannot be cleared. Around two thirds of all shuffles are shown
+// hopeless within this limit and passed over, which leaves about half of the deals
+// dealt clearable (tools/deals/golf-settle.mjs and dealt.mjs have the figures).
+export function hopeless(S) {
+  const r = solveGolf(S, { nodes: 600000 });
+  return !r.moves && !r.gaveUp;
+}
+
 // With wrap on, kings and aces connect.
 export function plays(v, onto, wrap) {
   const a = rankOf(v), b = rankOf(onto);
@@ -85,13 +91,13 @@ export default class Golf extends CardGame {
   }
 
   get rules() {
-    return 'Clear the seven columns. Tap the bottom card of a column to play it onto the waste pile if it is one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card. By the classic rules nothing plays on a king and only a two plays on an ace; turn on "Kings and aces connect" in the options for an easier game. Your score is the number of cards left, so lower is better. Every deal can be cleared, if the right cards are played in the right order. Hint shows a move on a winning line; it is worked out knowing the order of the stock.';
+    return 'Clear the seven columns. Tap the bottom card of a column to play it onto the waste pile if it is one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card. By the classic rules nothing plays on a king and only a two plays on an ace; turn on "Kings and aces connect" in the options for an easier game. Your score is the number of cards left, so lower is better. Deals are plain shuffles, so many cannot be cleared; only a deal that is certain to be hopeless from the start is passed over. Hint shows a move on a winning line when there is one; it is worked out knowing the order of the stock.';
   }
 
   statsKey() { return (this.state ? this.state.wrap : this.wrap) ? 'golf-wrap' : 'golf'; }
 
   deal(opts) {
-    const seed = opts.seed || winnableSeed({ ...winnable(this.wrap), avoid: this.state ? this.state.seed : 0 });
+    const seed = opts.seed || dealSeed({ deal: s => dealGolf(s, this.wrap), hopeless, avoid: this.state ? this.state.seed : 0 });
     return dealGolf(seed, this.wrap);
   }
 
@@ -116,8 +122,10 @@ export default class Golf extends CardGame {
   hint() {
     const P = this.state.piles, h = hintFor(this.state, this.plan), m = h.move;
     this.plan = h.line || null;
-    const say = h.kind === 'lost' ? 'This cannot be cleared from here. Undo to go back, or play on for a low score.'
-      : h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '';
+    const say = h.kind === 'any' ? 'No winning line found. This is one move you can make.'
+      : h.kind !== 'lost' ? ''
+      : this.lostFromStart(() => hintFor(dealGolf(this.state.seed, this.state.wrap)).kind === 'lost') ? 'This deal cannot be cleared. Play on for a low score, or tap New.'
+      : 'This cannot be cleared from here. Undo to go back, or play on for a low score.';
     if (!m) return say ? { say } : null;
     if (m.turn) return { aim: ['stock'], say };
     return { lift: [[m.play, P[m.play].length - 1]], aim: ['waste'], say };

@@ -1,10 +1,11 @@
 // Klondike: is there a winning line if you could see every card? Searches lines
 // of play, most promising first, remembering positions already ruled out.
 //
-// It stops after a set number of positions. A deal it gives up on may still be
-// winnable; it is simply not dealt. A deal counts as winnable only when a
-// complete winning line has been found (and the tests replay that line through
-// the game's own rules).
+// It stops after a set number of positions, and giving up says nothing either way:
+// the deal may or may not be winnable. A win counts only when a complete winning
+// line has been found (the tests replay such lines through the game's own rules).
+// A loss counts only when the search, run with every legal move allowed (`all`),
+// comes to an end without a win.
 
 import { idOf, isUp } from '../core/cards.js';
 
