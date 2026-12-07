@@ -18,8 +18,9 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | Golf | Classic rules, plus an easier option where kings and aces connect |
 | Mines | Beginner, Intermediate, Expert; first dig always safe; no board needs a guess; press and hold to flag |
 | 2048 | Swipe or arrow keys, one-step undo |
+| Mahjong | Tiles taken off in matching pairs. Four shapes of 84 tiles made for a tall phone screen (Tower, Steps, Gate, Castle), tiles drawn plainly so they read small, every deal clearable, undo all the way back, Shuffle when stuck |
 
-Still to come: Blocks, Pipes, Cat & Mouse, Walls, Mahjong, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
+Still to come: Blocks, Pipes, Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
 ## Deals
 
@@ -30,6 +31,7 @@ Deals are plain shuffles. They are not picked for being winnable, so they are no
 - **Golf.** Every line of play is tried, up to a limit. By the classic rules about five shuffles in six cannot be cleared; around two thirds of all shuffles are shown hopeless in the moment allowed and passed over, which leaves about half of the deals dealt clearable. With kings and aces connecting, about 1 shuffle in 8 is passed over and nearly every deal dealt can be cleared. Golf is the one game where a longer check would settle every deal; see `tools/deals/golf-settle.mjs`.
 - **The check is given a moment** (150 thousandths of a second). If it runs out, the next shuffle is dealt unchecked.
 - **Mines.** After the first dig, a board never needs a guess. Most squares fall to what a careful player uses (a number whose mines are all found, two neighbouring numbers compared, counting the mines left), but boards are also allowed that need longer chains of thought: a square counts as workable if it is clear in every arrangement of mines that fits the numbers showing. About 1 expert board in 4 has such a step; on the smaller levels, about 1 in 20 to 1 in 40.
+- **Mahjong.** The one game where every deal is known to be clearable. Tiles are laid by a plain shuffle (four each of 21 of the 36 kinds), and the shuffle is kept if a quick search finds a way to clear it; about 9 shuffles in 10 are kept. Nearly all the rest are not shown to be lost, only not settled in the moment allowed, so the deals lean very slightly towards boards whose way through is quicker to find. `tools/deals/mahjong.mjs` measures it.
 - **FreeCell.** Of the first million numbered games, eight cannot be won (11982, 146692, 186216, 455889, 495505, 512118, 517776, 781948). They are never dealt, and are refused if chosen by number.
 
 Until version 0.6.0 only deals with a known win were dealt. That leaned towards easier deals, because a deal whose win was found quickly was the one kept.
@@ -60,6 +62,7 @@ Every game has a **Hint** button (and the H key on a desktop).
 | FreeCell | A move you can make | No solver. It prefers a card home, a card out of a cell, and a run that empties a column, but does not judge whether the move is good. |
 | Mines | A square that is safe, the number that proves it, and any square that number already proves to be a mine. For a harder step it rings the numbers beside the square and says it is safe in every way the mines can fit | The same reasoning the boards are built to need |
 | 2048 | A direction to slide | A rule of thumb: keep the board open and the biggest tile in a corner |
+| Mahjong | A pair to take, ringed, with the kind of choice it is: safe because every tile of its kind is free; one of three free, where it matters which two go; or a step on a winning line | A search that knows every tile, including the hidden ones. The line that showed the deal could be cleared is carried along from move to move, so the pair shown keeps the board clearable. If the board can no longer be cleared, it says so. |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
 - When every line has been tried and none wins, the hint says the deal cannot be won from here. If the deal could not be won even before a card was played, it says that instead, since Undo would not help.
@@ -104,6 +107,7 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | Card games | Tap a card to send it to the best legal place, or drag it | Click or drag. `U` or Ctrl/Cmd+Z undoes, `N` deals, `H` hints |
 | Mines | Tap digs. Press and hold flags. Or switch the toolbar to Flag. Tap a satisfied number to open around it | Left click digs, right click flags, `F` switches mode, `H` hints |
 | 2048 | Swipe | Arrow keys or W A S D, `H` hints |
+| Mahjong | Tap two free tiles that match | Click; `U` or Ctrl+Z undoes, `N` new game, `H` hints |
 
 ## Publish with GitHub Pages
 

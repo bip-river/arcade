@@ -72,12 +72,22 @@ export const GAMES = [
       `<rect x="8" y="32" width="20" height="20" rx="3.5" fill="#c67a36"/>` +
       `<rect x="32" y="32" width="20" height="20" rx="3.5" fill="${RED}"/>`),
   },
+  {
+    id: 'mahjong', name: 'Mahjong', blurb: 'Tiles in pairs',
+    load: () => import('./mahjong.js'),
+    note: () => won(wins(['mahjong-tower', 'mahjong-steps', 'mahjong-gate', 'mahjong-castle'])),
+    emblem: svg(
+      `<g transform="translate(-7.500 -7.500) scale(1.25)"><rect x="25" y="20" width="24" height="32" rx="3.5" fill="#b8944d"/><rect x="22" y="17" width="24" height="32" rx="3.5" fill="${PAPER}"/>` +
+      `<rect x="13" y="10" width="24" height="32" rx="3.5" fill="#b8944d"/><rect x="10" y="7" width="24" height="32" rx="3.5" fill="${PAPER}"/>` +
+      `<circle cx="22" cy="23" r="6.2" stroke="#213a5c" stroke-width="3"/><circle cx="22" cy="23" r="1.9" fill="#213a5c" stroke="none"/>` +
+      `<g stroke="#1e6b4a" stroke-width="2.6"><path d="M39 43.500v-5M43 43.500v-5"/></g></g>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', ['Blocks', 'Pipes', 'Cat & Mouse', 'Walls', 'Mahjong', 'Sliding blocks', 'Slalom', 'Bubbles']],
+  ['Solo', ['Blocks', 'Pipes', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
   ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],

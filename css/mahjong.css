@@ -1,0 +1,43 @@
+/* Mahjong: ivory tiles stacked on the felt. Each tile shows its right and bottom edges,
+   and each layer sits a little up and to the left of the one below. */
+
+.mj-wrap {
+  position: absolute; inset: 0; display: flex; overflow: hidden; padding: 10px;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.mj-board { --w: 48px; --h: 64px; --d: 5px; position: relative; flex: none; margin: auto; }
+.mj-tile {
+  position: absolute; left: 0; top: 0; width: var(--w); height: var(--h);
+  border-radius: calc(var(--w) * .11);
+  background: linear-gradient(to bottom, #fcf9ee, var(--ivory) 60%);
+  box-shadow:
+    inset 0 0 0 .5px #0000002e,
+    calc(var(--d) * .5) calc(var(--d) * .5) 0 var(--ivory-lo),
+    var(--d) var(--d) 0 #b8944d,
+    calc(var(--d) + 1px) calc(var(--d) + 2px) 3px #00000059;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: opacity .18s ease-out, filter .12s;
+}
+.mj-face { position: absolute; inset: 0; pointer-events: none; }
+.mj-face svg { display: block; width: 100%; height: 100%; font-family: var(--serif); }
+.mj-tile.gone { opacity: 0; pointer-events: none; }
+/* The tile picked up: lit in brass. A hint rings its pair the same way, and pulses. */
+.mj-tile.sel, .mj-tile.hint {
+  background: #fff3c9;
+  box-shadow:
+    inset 0 0 0 calc(var(--w) * .06) var(--brass), inset 0 0 0 calc(var(--w) * .06 + 1px) #2a1c15,
+    calc(var(--d) * .5) calc(var(--d) * .5) 0 var(--ivory-lo),
+    var(--d) var(--d) 0 #b8944d,
+    calc(var(--d) + 1px) calc(var(--d) + 2px) 3px #00000059;
+}
+.mj-tile.hint { animation: mj-hint 1.05s ease-in-out infinite; }
+@keyframes mj-hint { 50% { filter: brightness(.9); } }
+@keyframes mj-shake { 25% { margin-left: -3px; } 50% { margin-left: 2.5px; } 75% { margin-left: -1.5px; } }
+.mj-tile.shake { animation: mj-shake .3s ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mj-tile { transition: none; }
+  .mj-tile.hint, .mj-tile.shake { animation: none; }
+}
