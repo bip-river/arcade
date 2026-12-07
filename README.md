@@ -149,10 +149,10 @@ js/core/soundart.js   line drawings for the sound sheet
 js/scores/            the Scores themselves, a file for each collection (index.js lists them)
 audio/                the recordings (README.md there says where they come from)
 js/core/instruments.js the thirteen instruments and the hall, as plain arithmetic
+js/core/marble.js     a marble on a board (rolling, walls, holes) for the tilt games; steer() in motion.js feeds it
 js/core/store.js      saved games, options, statistics (localStorage)
 js/core/deals.js      deals a plain shuffle, passing over any that is provably hopeless
-js/core/motion.js     phone tilt: asks for motion, the level the player set, lean from tilt, touch or keys
-js/core/marble.js     a marble on a board: rolling, walls and holes, for the tilt games with a ball
+js/core/motion.js     phone tilt, for games to come; feeds the tilt test under About
 js/solve/             solvers: Klondike, Pyramid, Golf, Mines
 js/games/             one file per game, plus registry.js (the launcher list)
 tests/                Node tests; no browser needed
