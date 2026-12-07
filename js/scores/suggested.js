@@ -16,6 +16,7 @@ export const SUGGESTED = {
   golf: 'harbour',
   mines: 'cabinet',
   2048: 'neon',
+  mahjong: 'veranda',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it

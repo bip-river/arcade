@@ -24,7 +24,7 @@ export { SCORES };
 
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
-const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', home: 'home', clear: 'home', merge: 'home',
+const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', home: 'home', clear: 'home', merge: 'home',
   draw: 'stock', gather: 'stock', flip: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 
@@ -35,6 +35,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Mines     a wide area opening is a peal, a bell for about every five squares
 //   FreeCell  a card set aside in a free cell moves the harmony, as turning the stock does
 //   Pyramid   the move that clears a row of the pyramid rings the bells (seven in a game)
+//   Mahjong   every pair is the tune; a pair of flowers or seasons adds a bell; the pair that
+//             clears a whole layer away is a landmark (two or three in a game)
 const WAYS = {
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
@@ -42,6 +44,7 @@ const WAYS = {
   card: o => [o.cell ? 'stock' : 'place', o],
   pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
+  match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
 export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
@@ -116,6 +119,9 @@ export const SOUNDS = {
   // values: the tiles made by this move, e.g. [8, 64]. Bigger tiles are higher notes.
   merge: o => (o.values || []).slice(0, 4).map((n, k) => [k * 0.05, step(Math.log2(n)), 0.36, 2.4, -0.15 + k * 0.1]),
 
+  // Mahjong: a pair taken, two notes a little apart; the pair that clears a layer reaches higher.
+  match: (o, m) => { const a = m.walk('match', 2, 6), up = o.layer ? 5 : 3; return [[0, a, 0.36, 2.2, -0.15], [0.09, step(a + up), 0.38, 2.4, 0.15]]; },
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -143,6 +149,7 @@ export const CATALOG = [
   ['Mines: mine', 'boom'],
   ['2048: tiles slide', 'slide'],
   ['2048: tiles join', 'merge', 'joins'],
+  ['Mahjong: pair taken', 'match'],
   ['Menu button', 'tap'],
 ];
 
