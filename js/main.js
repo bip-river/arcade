@@ -11,7 +11,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { PLAY_SUGGESTED } from './scores/suggested.js';
 import { hasGuide, loadGuide } from './guides/index.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
