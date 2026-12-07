@@ -105,8 +105,12 @@ export const Cathedral = {
   },
   change(x) { this.pads(x); },
   stock(x) { x.add('low', x.t, x.C.root - 12, 0.34); },
-  answer(x, kind) { this.pads(x); if (x.stage >= 3 && kind === 'place' && x.moves % (x.stage === 5 ? 3 : 4) === 0) at(x, 0.5, w => x.add('bells', w, x.C.high[x.moves % 3], 0.16)); },
-  home(x, tone) { x.add('bells', x.t, tone, 0.34); if (x.sec >= 1) x.add('bells', x.t + 0.12, below(tone, x.C.bed.map(m => m + 12)), 0.2); },
+  answer(x, kind) { this.pads(x); if (x.stage >= 4 && kind === 'place' && x.moves % 4 === 0) at(x, 0.5, w => x.add('bells', w, x.C.high[x.moves % 3], 0.16)); },
+  // One bell for a card home; only in the last section a second under it. (Jack, 2026-12-07:
+  // "the cathedral bells feel too busy", in every game. These bells ring for six seconds.)
+  home(x, tone) { x.add('bells', x.t, tone, 0.34); if (x.sec >= 2) x.add('bells', x.t + 0.12, below(tone, x.C.bed.map(m => m + 12)), 0.2); },
+  // A new section: two bells, not the lift of four the other Scores play.
+  arrive(x) { const h = x.C.high; x.add('bells', x.t + 0.05, h[0] - 12, 0.2); x.add('bells', x.t + 0.3, h[0], 0.22); },
   flip(x, tone) { x.add('orn', x.t, tone + 12, 0.22); x.add('orn', x.t + 0.09, x.C.high[1] + 12, 0.22); },
   invalid(x) { x.add('bass', x.t, x.C.root - 12, 0.34, 0.25); },
   win(x) {

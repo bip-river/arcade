@@ -249,8 +249,9 @@ export class ScorePlayer {
         }
       } else if (this.rush && S.parts.bells) {
         // Cards flying home: one bell each, climbing through the chord and its octave.
+        // (long-ringing bells, a part with `rest`: every other card)
         const i = this.run++, m = high[i % high.length];
-        x.add('bells', t, Math.floor(i / high.length) % 2 && m + 12 <= 96 ? m + 12 : m, 0.3);
+        if (!(S.parts.bells.rest && i % 2)) x.add('bells', t, Math.floor(i / high.length) % 2 && m + 12 <= 96 ? m + 12 : m, 0.3);
       } else {
         const tone = high[((rank - 1) % high.length + high.length) % high.length];
         me.home(x, tone, rank);

@@ -227,14 +227,15 @@ test('the stock turned fast: every turn sounds, the harmony keeps its own step',
   }
 });
 
-test('cards flying home ring one bell each', () => {
+test('cards flying home ring one bell each (every other card on bells that ring long)', () => {
   for (const S of Object.values(SCORES)) {
     const { book, player } = fresh(S, 0.8);
     run(book, player, ['place', 'home'], 0.9);
     const n0 = book.notes.length;
     for (let i = 0; i < 10; i++) { book.clock += 0.12; player.event('home', { rank: i + 1 }); }
     const rung = book.notes.slice(n0);
-    assert.equal(rung.length, 10, `${S.name}: ${rung.length} notes for ten cards`);
+    const want = S.parts.bells.rest ? 5 : 10;                    // bells that ring long: every other card
+    assert.equal(rung.length, want, `${S.name}: ${rung.length} notes for ten cards`);
     assert.ok(rung.every(n => n.part === 'bells') && new Set(rung.map(n => Math.round(n.f))).size >= 3);
   }
 });
