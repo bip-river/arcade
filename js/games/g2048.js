@@ -306,6 +306,7 @@ export default class Game2048 {
     const S = this.S;
     if (this.dead || S.over) return;
     const before = JSON.stringify(S);
+    const top = maxTile(S);
     const res = slide(S, dir);
     if (!res.moved) return;
     this.prev = before;
@@ -314,9 +315,10 @@ export default class Game2048 {
     this.render(res.ghosts);
     this.refresh();
     // Tiles that join play their notes; a move that only slides plays one low note.
+    // (With a Score: every slide is the tune, a join a bell over it, a new largest tile a landmark.)
     // How far along: nothing until the 4 tile, a third at 32, two thirds at 256, all of it at 2048.
     sound.progress(Math.max(0, Math.min(1, (Math.log2(Math.max(4, maxTile(S))) - 2) / 9)));
-    if (made.length) sound.play('merge', { values: made }); else sound.play('slide');
+    if (made.length) sound.play('merge', { values: made, best: maxTile(S) > top && maxTile(S) >= 16 }); else sound.play('slide');
     if (!S.won && maxTile(S) >= 2048) {
       S.won = true;
       sound.play('win', { delay: 0.35 });

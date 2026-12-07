@@ -211,7 +211,7 @@ export default class FreeCell extends CardGame {
     this.begin();
     const P = this.state.piles, v = P[from][i];
     P[to].push(...P[from].splice(i));
-    if (to[0] === 'f') sound.play('home', { rank: rankOf(v) }); else sound.play('card');
+    if (to[0] === 'f') sound.play('home', { rank: rankOf(v) }); else sound.play('card', { cell: to[0] === 'c' });
     this.commit();
   }
 
