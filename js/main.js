@@ -4,11 +4,11 @@
 import { GAMES, UPCOMING, LAST } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
-import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES } from './core/sound.js';
+import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/sound.js';
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.8.1';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -235,7 +235,8 @@ function scoreSheet() {
   const box = el('div', { class: 'sheet sm-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sound' });
   const art = (cls, html) => { const b = el('button', { class: cls, type: 'button' }); b.innerHTML = html; return b; };
   const marks = [];
-  const redraw = () => { for (const [node, attr, on] of marks) node.setAttribute(attr, String(!!on())); $('btn-sound').textContent = soundLabel(); };
+  let drawLead = () => {};
+  const redraw = () => { for (const [node, attr, on] of marks) node.setAttribute(attr, String(!!on())); drawLead(); $('btn-sound').textContent = soundLabel(); };
   const hear = fn => () => { fn(); sound.unlock(); sound.play('deal'); redraw(); };
 
   const vol = el('div', { class: 'sm-vol', role: 'group', 'aria-label': 'Volume' });
@@ -259,6 +260,25 @@ function scoreSheet() {
     shelf.append(b);
   }
   box.append(shelf);
+
+  // The chosen Score's lead instrument, and the ones it can be swapped for.
+  const lead = el('div', { class: 'sm-lead', role: 'radiogroup', 'aria-label': 'Lead instrument' });
+  box.append(lead);
+  drawLead = () => {
+    const id = sound.score;
+    lead.hidden = !id;
+    if (!id) return;
+    const S = SCORES[id], now = sound.lead;
+    const label = el('p', {}, S.name + ' lead', el('small', { text: now ? LEADS[now].name : 'as written' }));
+    const picks = ['', ...sound.leads].map(v => {
+      const b = art('sm-pick own-sound', svg(v ? ICONS[v] : EMBLEMS[id], v ? 28 : 26));
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(v === now));
+      b.setAttribute('aria-label', v ? LEADS[v].name : 'As written');
+      b.addEventListener('click', () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); });
+      return b;
+    });
+    lead.replaceChildren(label, ...picks);
+  };
 
   box.append(el('div', { class: 'sm-sub', text: 'One instrument' }));
   const strip = el('div', { class: 'sm-strip', role: 'radiogroup', 'aria-label': 'One instrument' });
@@ -308,7 +328,7 @@ function soundSheet() {
 function listen() {
   dialog({
     title: 'Listen',
-    text: `Tap a name to hear it on the ${INSTRUMENTS[sound.instrument].name.toLowerCase()}.`,
+    text: sound.score ? `Tap a name to hear what it does in ${SCORES[sound.score].name}.` : `Tap a name to hear it on the ${INSTRUMENTS[sound.instrument].name.toLowerCase()}.`,
     center: true,
     buttons: CATALOG.map(([label, name, kind]) => ({ label, onTap: () => { sound.unlock(); sound.demo(name, kind); } })),
     actions: [{ label: 'Done', primary: true }],

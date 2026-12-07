@@ -14,6 +14,7 @@ import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, HALL_SEND, BOWL_ATTACK, BOWL_RE
 
 export { INSTRUMENTS };
 import { scoreRig, warmScore } from './scoresound.js';
+import { LOUD } from './voices.js';
 import { SCORES } from '../scores/index.js';
 export { SCORES };
 
@@ -331,11 +332,26 @@ function warm() {
 // under the version number ("Scores (early)").
 const early = () => !!store.get('opt:scores', false);
 function readScore() { const id = store.get('opt:score', ''); return early() && SCORES[id] ? id : ''; }
+// A Score's lead can be swapped for one of these. The rest of the Score stays as written.
+export const LEADS = {
+  piano: { name: 'Soft piano', voice: 'piano', len: 2.6 }, epiano: { name: 'Electric piano', voice: 'epiano', len: 3 },
+  flute: { name: 'Flute', voice: 'flute', len: 0.9 }, shakuhachi: { name: 'Shakuhachi', voice: 'shakuhachi', len: 1.1 },
+};
+function readLead(id) { const v = store.get('opt:lead:' + id, ''); return SCORES[id] && LEADS[v] && LEADS[v].voice !== SCORES[id].parts.lead.voice ? v : ''; }
+function dressed(id) {
+  const base = SCORES[id], v = readLead(id);
+  if (!v) return base;
+  const own = base.parts.lead, L = LEADS[v], S = Object.create(base);
+  // as loud as the lead it replaces
+  S.parts = { ...base.parts, lead: { pan: own.pan, voice: L.voice, len: L.len, vel: (own.vel ?? 1) * (LOUD[own.voice] || 0.15) / (LOUD[L.voice] || 0.15) } };
+  return S;
+}
 function strike_up() {
+  if (band) band.hush();              // whatever was playing lets go, so nothing piles up
   band = null;
   const id = readScore();
   if (!ctx || !id) return;
-  try { warmScore(ctx, SCORES[id]); band = scoreRig(ctx, SCORES[id], LEVELS[readLevel()]); } catch (e) { note(e); band = null; }
+  try { const S = dressed(id); warmScore(ctx, S); band = scoreRig(ctx, S, LEVELS[readLevel()]); } catch (e) { note(e); band = null; }
 }
 
 function build() {
@@ -391,6 +407,10 @@ export const sound = {
   get score() { return readScore(); },
   // '' goes back to a single instrument.
   setScore(id) { store.set('opt:score', SCORES[id] ? id : ''); strike_up(); },
+  // The chosen Score's lead: '' is its own, or one of LEADS.
+  get lead() { const id = readScore(); return id ? readLead(id) : ''; },
+  get leads() { const id = readScore(); return id ? Object.keys(LEADS).filter(v => LEADS[v].voice !== SCORES[id].parts.lead.voice) : []; },
+  setLead(v) { const id = readScore(); if (!id) return; store.set('opt:lead:' + id, LEADS[v] ? v : ''); strike_up(); },
   // How far along the game is, from 0 to 1: the music moves through its sections by this.
   progress(p) { if (band) band.player.progress(p); },
   get band() { return band ? { id: band.S.id, started: band.started, section: band.player.sec, pace: band.player.G } : null; },
@@ -410,11 +430,18 @@ export const sound = {
   },
 
   // Plays one catalog entry, with a short demonstration where a sound varies.
+  // With a Score on, an example is played by the same instruments but apart from the
+  // game's own music, so listening never disturbs a game in progress.
   demo(name, kind) {
-    if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => this.play('home', { rank, delay: i * 0.3 }));
-    else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => this.play('chain', { n, delay: i * 0.3 }));
-    else if (kind === 'joins') [[4], [16], [64, 256], [1024]].forEach((values, i) => this.play('merge', { values, delay: i * 0.45 }));
-    else this.play(name);
+    const say = (what, o) => {
+      if (!band) return this.play(what, o);
+      if (!ctx || readLevel() === 'off' || !ROLE[what]) return;
+      try { band.preview.event(ROLE[what], o || {}); } catch (e) { note(e); }
+    };
+    if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => say('home', { rank, delay: i * 0.3 }));
+    else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => say('chain', { n, delay: i * 0.3 }));
+    else if (kind === 'joins') [[4], [16], [64, 256], [1024]].forEach((values, i) => say('merge', { values, delay: i * 0.45 }));
+    else say(name);
   },
 
   get state() { return ctx ? ctx.state : 'not started'; },

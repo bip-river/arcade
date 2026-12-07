@@ -8,7 +8,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 - **On iPhone:** open that address in Safari, tap **Share**, then **Add to Home Screen**. It then opens full screen from its own icon and works with no signal.
 - Every game saves after each move, so closing the app never loses your place. Saves and statistics live on the device; the home-screen app and Safari keep separate copies.
 
-## Games in this release (0.8.0)
+## Games in this release (0.8.1)
 
 | Game | What is in it |
 | --- | --- |

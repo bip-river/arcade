@@ -2,7 +2,7 @@
 // takes a pitch in Hz, a strength, a length in seconds and the sample rate, and returns
 // the note as samples. These are the voices Jack approved by ear in the Score auditions;
 // the same arithmetic made those recordings (tools/audition/synth2.mjs and synth3.mjs).
-import { epiano } from './instruments.js';
+import { epiano, piano, flute } from './instruments.js';
 
 const TAU = 2 * Math.PI;
 
@@ -146,9 +146,17 @@ export const VOICES = {
     return ease(out, 0.02, 0.15, rate);
   },
 
-  epiano: (f, vel, dur, rate, rnd) => epiano(f, vel, dur, rate, rnd),
+  // the app's own single instruments, for when a Score's lead is swapped for one of them
+  epiano: (f, vel, dur, rate, rnd) => epiano(f, vel, dur, rate, rnd, 0.05),
+  piano: (f, vel, dur, rate, rnd) => piano(f, vel, dur, rate, rnd, 0.05),
+  flute: (f, vel, dur, rate, rnd) => flute(f, vel, dur, rate, rnd),
 };
 
 // Voices whose tone, and not only loudness, changes with strength. Every other voice is
 // worked out once per pitch and length and turned up or down as it is played.
-export const SHAPED = new Set(['epiano']);
+export const SHAPED = new Set(['epiano', 'piano', 'flute']);
+
+// How loud each voice that can lead a Score is (the same notes at the same strength,
+// measured over the first 0.6 seconds). Used to keep a swapped lead as loud as the
+// one it replaces.
+export const LOUD = { chip: 0.0355, bar: 0.1814, epiano: 0.1494, piano: 0.1571, flute: 0.2316, shakuhachi: 0.2315 };

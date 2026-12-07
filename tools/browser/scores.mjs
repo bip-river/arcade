@@ -36,7 +36,48 @@ for (const name of ['Neon', 'Bronze', 'Cabinet']) {
 }
 log('tapping a card chooses that Score and plays its opening');
 await page.screenshot({ path: `${SHOTS}/v8-sound-sheet-chosen.png` });
-await page.locator('.sm-pick').nth(1).tap();
+// the lead swap: each choice is kept for that Score, and plays
+const leads = await page.locator('.sm-lead .sm-pick').count();
+assert.ok(leads >= 4, 'no lead choices');
+await page.locator('.sm-lead .sm-pick').nth(1).tap();
+await page.waitForTimeout(900);
+const swapped = await page.evaluate(async () => { const { sound } = await import('/js/core/sound.js'); return { lead: sound.lead, started: sound.band.started, label: document.querySelector('.sm-lead small').textContent, trouble: sound.trouble }; });
+assert.ok(swapped.lead && swapped.started >= 1 && !swapped.trouble, 'swapping the lead: ' + JSON.stringify(swapped));
+await page.screenshot({ path: `${SHOTS}/v8-lead.png` });
+await page.locator('.sm-lead .sm-pick').nth(0).tap();
+await page.waitForTimeout(300);
+assert.equal(await page.evaluate(async () => (await import('/js/core/sound.js')).sound.lead), '');
+log(`the lead can be swapped (${leads - 1} choices besides its own; tried "${swapped.label}") and put back`);
+
+// "Hear each game sound" with a Score on: every entry plays, and none of them silences what follows
+await page.locator('.sm-listen').tap();
+await page.waitForTimeout(250);
+const heard = await page.evaluate(async () => {
+  const { sound } = await import('/js/core/sound.js'), sleep = ms => new Promise(r => setTimeout(r, ms));
+  const names = [...document.querySelectorAll('.dialog .pick')];
+  const counts = [];
+  for (const b of names) { const before = sound.band.started; b.click(); await sleep(60); counts.push([b.textContent, sound.band.started - before]); }
+  return { counts, trouble: sound.trouble };
+});
+const silent = heard.counts.filter(c => c[1] === 0).map(c => c[0]);
+assert.deepEqual(silent.filter(n => !/tap|button/i.test(n)), [], 'these made no sound: ' + silent.join(', '));
+assert.equal(heard.trouble, '');
+assert.ok(heard.counts.length > 15, 'the list of sounds was not found');
+log(`"Hear each game sound" with a Score on: ${heard.counts.length} entries tapped one after another, all sound (silent by design: ${silent.join(', ') || 'none'})`);
+const after = await page.evaluate(async () => {
+  const { sound } = await import('/js/core/sound.js'), sleep = ms => new Promise(r => setTimeout(r, ms));
+  const pick = text => [...document.querySelectorAll('.dialog .pick')].find(b => new RegExp(text, 'i').test(b.textContent));
+  for (let i = 0; i < 8; i++) { for (const t of ['won', 'no moves', 'stock']) { const b = pick(t); if (b) b.click(); } await sleep(40); }
+  const before = sound.band.started; pick('placed|card').click(); await sleep(60);
+  return { played: sound.band.started - before, trouble: sound.trouble };
+});
+assert.ok(after.played >= 1, 'after the endings were tapped many times, an ordinary sound was silent');
+log('tapping "won", "no moves" and the stock many times fast does not silence what follows');
+await page.locator('.dialog .btn.primary').tap();
+await page.waitForTimeout(200);
+await page.locator('#btn-sound').tap();
+await page.waitForTimeout(250);
+await page.locator('.sm-pick').last().tap();
 await page.waitForTimeout(200);
 assert.equal(await page.evaluate(async () => (await import('/js/core/sound.js')).sound.score), '');
 log('tapping an instrument goes back to one instrument');
@@ -75,5 +116,17 @@ for (const id of ['cabinet', 'bronze', 'neon']) {
   assert.ok(m.rms > 0.01 && m.rms < 0.2 && m.peak < 1, `${id}: rms ${m.rms}, peak ${m.peak}`);
   log(`${id.padEnd(8)} a 20-second game: ${m.notes} notes, loudness ${m.rms.toFixed(3)} (the single instruments sit near 0.07), peak ${m.peak.toFixed(2)}`);
 }
+// the case Jack heard as fuzz: Bronze with the stock turned fast and wins repeated. The peak must stay under the limiter.
+const pile = await page.evaluate(async () => {
+  const { scoreRig } = await import('/js/core/scoresound.js'), { SCORES } = await import('/js/scores/index.js');
+  const off = new OfflineAudioContext(2, 44100 * 14, 44100), r = scoreRig(off, SCORES.bronze, 1);
+  r.player.event('deal');
+  for (let i = 0; i < 24; i++) r.player.event(i % 6 === 5 ? 'win' : i % 2 ? 'stock' : 'home', { delay: 0.5 + i * 0.22 });
+  const L = (await off.startRendering()).getChannelData(0);
+  let peak = 0; for (let i = 0; i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]));
+  return { peak, notes: r.started };
+});
+assert.ok(pile.peak < 0.7, 'Bronze piles up: peak ' + pile.peak);
+log(`Bronze, stock and wins in quick succession: ${pile.notes} notes, peak ${pile.peak.toFixed(2)} (the limiter starts at 0.71)`);
 console.log(errors.length ? 'CONSOLE:\n' + errors.join('\n') : 'no console errors');
 await browser.close();

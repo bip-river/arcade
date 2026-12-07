@@ -307,6 +307,12 @@ input { font: inherit; }
 .sm-card[aria-checked="true"] { border-color: var(--brass); box-shadow: 0 0 0 1.5px var(--brass); background: radial-gradient(circle at 50% 30%, #fffdf5, #f1e9d2); }
 .sm-pick { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #1c191724; background: #fffdf5; color: var(--ink); }
 .sm-pick[aria-checked="true"] { background: var(--felt); border-color: var(--felt); color: var(--ivory); box-shadow: 0 0 0 2px var(--ivory), 0 0 0 3.5px var(--brass); }
+.sm-lead { display: flex; align-items: center; gap: 7px; margin-top: 10px; padding: 8px 10px 8px 12px; border-radius: 11px; background: #efe7d0; }
+.sm-lead[hidden] { display: none; }
+.sm-lead p { flex: 1; margin: 0; font-size: 15px; font-style: italic; line-height: 1.2; }
+.sm-lead p small { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-soft); }
+.sm-lead .sm-pick { flex: 0 0 40px; width: 40px; height: 40px; }
+.sm-lead .sm-pick[aria-checked="true"] { box-shadow: 0 0 0 2px #efe7d0, 0 0 0 3.5px var(--brass); }
 .sm-now { text-align: center; font-size: 15px; font-style: italic; color: var(--ink-soft); margin: 10px 0 0; min-height: 20px; }
 .sm-listen { display: block; margin: 8px auto 0; height: 30px; font-size: 14.5px; color: var(--ink-soft); }
 .sm-done { display: block; width: 100%; height: 48px; margin-top: 12px; border-radius: 10px; background: var(--felt); color: var(--ivory); font-size: 16.5px; font-weight: 700; }

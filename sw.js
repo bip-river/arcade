@@ -5,7 +5,7 @@
 // When files are added or removed, update FILES and bump VERSION
 // (tests/shell.test.mjs fails if this list drifts from the folders).
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 const CACHE = 'arcade-' + VERSION;
 const WAIT_MS = 2500;
 

@@ -6,7 +6,7 @@ import { hallImpulse, HALL_SEND } from './instruments.js';
 import { VOICES, SHAPED } from './voices.js';
 import { ScorePlayer } from './score.js';
 
-const MAX_VOICES = 28;     // notes allowed to ring at once
+const MAX_VOICES = 40;     // notes allowed to ring at once (each part also has its own, smaller limit)
 const BUDGET = 12e6;       // samples of worked-out notes kept in memory
 const LIMITER_LIFT = 1.1356;
 const kept = new Map(), halls = new Map();
@@ -75,7 +75,11 @@ export function scoreRig(ac, S, volume) {
   input.connect(out); input.connect(send); send.connect(room); room.connect(out);
   out.connect(limit); limit.connect(trim); trim.connect(ac.destination);
   const r = { ac, S, input, out, voices: [], started: 0 };
-  r.player = new ScorePlayer(S, speaker(r));
+  r.speaker = speaker(r);
+  r.player = new ScorePlayer(S, r.speaker);          // the game's music
+  r.preview = new ScorePlayer(S, r.speaker);         // "hear each game sound": the same instruments, without disturbing the game's music
+  // Lets everything go quietly, when another Score or instrument takes over.
+  r.hush = () => { try { out.gain.setTargetAtTime(0, ac.currentTime, 0.06); setTimeout(() => { try { out.disconnect(); } catch { /* gone already */ } }, 900); } catch { /* the context is closed */ } };
   return r;
 }
 
@@ -90,8 +94,8 @@ function speaker(r) {
     start(n) {
       const now = ac.currentTime, when = Math.max(n.t, now);
       r.voices = r.voices.filter(v => v.end > now);
-      while (r.voices.length >= MAX_VOICES) { const v = r.voices.shift(); v.gate.gain.setTargetAtTime(0, when, 0.03); v.stop(when + 0.25); }
-      const gate = ac.createGain(), L = LIVE[n.voice], h = { gate, end: when + n.len, t: when, len: n.len, fade: L ? L.release : 0.15, level: 1 };
+      while (r.voices.length >= MAX_VOICES) { const v = r.voices.shift(); v.gate.gain.setTargetAtTime(0, when, 0.06); v.stop(when + 0.4); }
+      const gate = ac.createGain(), L = LIVE[n.voice], h = { gate, end: when + n.len, t: when, len: n.len, fade: n.fade || (L ? L.release : 0.15), level: 1 };
       try {
         if (L) {
           // a held voice: silence, a swell to full, and a fall to silence at its end
@@ -130,7 +134,14 @@ function speaker(r) {
       h.stop(end + 0.05); h.end = end;
     },
     // A note that has not sounded yet is not to sound at all.
-    cancel(n) { const h = n.h; if (!h) return; try { h.gate.disconnect(); if (h.out) h.out.disconnect(); } catch { /* not connected */ } h.stop(0); h.end = 0; },
+    cancel(n) {
+      const h = n.h;
+      if (!h) return;
+      const now = ac.currentTime;
+      if (h.t <= now) { h.gate.gain.setTargetAtTime(0, now, 0.03); h.stop(now + 0.2); h.end = now + 0.2; return; }      // it has begun: fade it, never cut it dead
+      try { h.gate.disconnect(); if (h.out) h.out.disconnect(); } catch { /* not connected */ }
+      h.stop(0); h.end = 0;
+    },
   };
 }
 
@@ -142,7 +153,6 @@ export function warmScore(ac, S, done = () => {}) {
   const p = new ScorePlayer(S, book), order = ['place', 'place', 'flip', 'stock', 'place', 'home', 'place', 'place', 'home', 'stock', 'invalid', 'place', 'undo', 'place', 'home', 'place'];
   p.event('deal');
   for (let i = 0; i < 96; i++) { book.clock += 0.9; p.progress(i / 96); p.event(order[i % order.length]); }
-  if (S.state) Object.assign(S, S.state());              // the made-up game leaves no trace in the Score
   const list = [...want.values()].sort((a, b) => a.len - b.len);
   let i = 0;
   const next = () => {

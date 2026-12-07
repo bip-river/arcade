@@ -21,7 +21,7 @@ const Cabinet = {
   parts: {
     lead: { voice: 'chip', opt: { ...lead25, tau: 0.8 }, vel: 1.3, len: 0.7 }, harm: { voice: 'chip', opt: hollow, vel: 0.5, len: 0.5, pan: -0.25 },
     echo: { voice: 'chip', opt: lead25, vel: 0.4, len: 0.3, pan: 0.4 }, arp: { voice: 'chip', opt: hollow, vel: 0.5, len: 0.11, pan: -0.35 },
-    pad: { voice: 'chipPad', vel: 0.13, len: 3.2 }, bass: { voice: 'chipBass', vel: 0.26, len: 0.45 }, sub: { voice: 'chipBass', vel: 0.14, len: 0.45 },
+    pad: { voice: 'chipPad', vel: 0.13, len: 3.2, most: 10 }, bass: { voice: 'chipBass', vel: 0.26, len: 0.45 }, sub: { voice: 'chipBass', vel: 0.14, len: 0.45 },
     thump: { voice: 'chipThump', vel: 0.4, len: 0.12 }, bells: { voice: 'chip', opt: thin, len: 0.2, pan: 0.2 }, orn: { voice: 'chip', opt: thin, vel: 0.7, len: 0.14, pan: -0.2 },
   },
   sections: [
@@ -86,9 +86,9 @@ const GREAT = { hz: 65 };
 const Bronze = {
   id: 'bronze', name: 'Bronze', collection: 'Far places', players: 'bronze bars, gongs, flute', gain: 0.28, hz: bronze, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.4, wet: 0.34 },
   parts: {
-    lead: { voice: 'bar', len: 3 }, peking: { voice: 'bar', vel: 0.45, len: 1.2, pan: 0.3 }, deep: { voice: 'bar', vel: 0.9, len: 6, pan: -0.2 },
+    lead: { voice: 'bar', len: 3 }, peking: { voice: 'bar', vel: 0.45, len: 1.2, pan: 0.3 }, deep: { voice: 'bar', vel: 0.9, len: 6, pan: -0.2, solo: true },
     flute: { voice: 'shakuhachi', vel: 0.8, pan: 0.1 },
-    bass: { voice: 'gong', vel: 0.8, len: 5, pan: -0.15 }, big: { voice: 'gong', len: 9 },
+    bass: { voice: 'gong', vel: 0.8, len: 5, pan: -0.15, solo: true, fade: 0.4 }, big: { voice: 'gong', len: 9, solo: true, fade: 0.6 },
     bells: { voice: 'kettle', len: 2, pan: 0.25 }, orn: { voice: 'kettle', vel: 0.6, len: 1, pan: -0.25 },
   },
   sections: [[LINES.a1, LINES.a2, LINES.d1, LINES.d2], [LINES.b1, LINES.b2, LINES.c1, LINES.c2], [LINES.c1, LINES.c2, LINES.d1, LINES.d2]],
@@ -127,8 +127,8 @@ const Neon = {
   id: 'neon', name: 'Neon', collection: 'Arcade', players: 'synthesizers', gain: 0.4, sectionAt: THIRDS, hall: { room: 0.93, damp: 0.4, wet: 0.42 },
   parts: {
     lead: { voice: 'epiano', vel: 1.3, len: 3 }, voice: { voice: 'synthLead', pan: 0.1 }, echo: { voice: 'epiano', vel: 0.5, len: 2, pan: 0.45 },
-    pad: { voice: 'synthPad', len: 7 }, pluck: { voice: 'synthPluck', vel: 1, len: 0.6, pan: -0.3 },
-    bass: { voice: 'synthSub', vel: 0.7, len: 1.6 }, deep: { voice: 'synthSub', vel: 0.35, len: 1.6 },
+    pad: { voice: 'synthPad', len: 7, most: 14 }, pluck: { voice: 'synthPluck', vel: 1, len: 0.6, pan: -0.3 },
+    bass: { voice: 'synthSub', vel: 0.7, len: 1.6, solo: true, fade: 0.15 }, deep: { voice: 'synthSub', vel: 0.35, len: 1.6, solo: true, fade: 0.15 },
     bells: { voice: 'epiano', vel: 0.7, len: 3, pan: 0.3 }, orn: { voice: 'synthPluck', vel: 0.7, len: 0.5, pan: 0.3 },
   },
   sections: [
