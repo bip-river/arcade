@@ -37,6 +37,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pyramid   the move that clears a row of the pyramid rings the bells (seven in a game)
 //   Mahjong   every pair is the tune; a pair of flowers or seasons adds a bell; the pair that
 //             clears a whole layer away is a landmark (two or three in a game)
+//   Cat & Mouse  every step of the mouse is the tune; pushing three or more blocks adds a bell;
+//             each cat caught is a landmark, climbing with each one
 const WAYS = {
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
@@ -45,6 +47,9 @@ const WAYS = {
   pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
+  scurry: o => ['place', o],
+  push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
+  pen: o => ['home', { ...o, rank: 2 + (o.n || 1) * 2 }],
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
 export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
@@ -122,6 +127,12 @@ export const SOUNDS = {
   // Mahjong: a pair taken, two notes a little apart; the pair that clears a layer reaches higher.
   match: (o, m) => { const a = m.walk('match', 2, 6), up = o.layer ? 5 : 3; return [[0, a, 0.36, 2.2, -0.15], [0.09, step(a + up), 0.38, 2.4, 0.15]]; },
 
+  // Cat & Mouse: a step, a push (a longer row sounds lower and fuller), a cat caught (higher
+  // for each one).
+  scurry: (o, m) => [[0, m.walk('scurry', 3, 7), 0.3, 1.8, m.side(0.15)]],
+  push: (o, m) => { const a = m.walk('scurry', 3, 7); return [[0, a, 0.34, 2.0, -0.1], [0.06, step(a - Math.min(3, o.n || 1)), 0.3, 2.2, 0.1]]; },
+  pen: o => { const r = step(5 + (o.n || 1) * 2); return [[0, r - 2 < 0 ? 0 : step(r - 2), 0.36, 2.6, -0.15], [0.1, r, 0.42, 3.0, 0.15]]; },
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -150,6 +161,9 @@ export const CATALOG = [
   ['2048: tiles slide', 'slide'],
   ['2048: tiles join', 'merge', 'joins'],
   ['Mahjong: pair removed', 'match'],
+  ['Cat & Mouse: a step', 'scurry'],
+  ['Cat & Mouse: blocks pushed', 'push'],
+  ['Cat & Mouse: a cat caught', 'pen'],
   ['Menu button', 'tap'],
 ];
 
