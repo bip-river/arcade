@@ -84,7 +84,7 @@ export const Cathedral = {
     lead: { ...organ({ level: 0.9 }), pan: 0.1, linger: 0.25 }, second: { ...organ({ level: 0.8 }), pan: -0.2, linger: 0.25 },
     bed: { ...organ({ attack: 0.25, release: 1.2, level: 0.35 }), len: 7, most: 14 },
     bass: { ...PEDAL, len: 4 }, low: { ...PEDAL, vel: 0.6, len: 4 },
-    bells: { ...CHIMES, len: 6, pan: 0.25, most: 16 }, orn: { ...organ({ level: 0.5, release: 0.15 }), len: 0.3, pan: 0.3 },
+    bells: { ...CHIMES, len: 6, pan: 0.25, most: 16, rest: 2.4 }, orn: { ...organ({ level: 0.5, release: 0.15 }), len: 0.3, pan: 0.3 },
   },
   sections: [
     [K(48, [48, 55, 60, 64], [64, 67, 72], [67, 72, 76, 74], [76, 72, 67, 69]), K(53, [48, 53, 57, 65], [65, 69, 72], [69, 72, 77, 76], [77, 72, 69, 72]),
@@ -105,7 +105,7 @@ export const Cathedral = {
   },
   change(x) { this.pads(x); },
   stock(x) { x.add('low', x.t, x.C.root - 12, 0.34); },
-  answer(x, kind) { this.pads(x); if (x.stage >= 3 && kind === 'place' && x.moves % (x.stage === 5 ? 2 : 3) === 0) at(x, 0.5, w => x.add('bells', w, x.C.high[x.moves % 3], 0.16)); },
+  answer(x, kind) { this.pads(x); if (x.stage >= 3 && kind === 'place' && x.moves % (x.stage === 5 ? 3 : 4) === 0) at(x, 0.5, w => x.add('bells', w, x.C.high[x.moves % 3], 0.16)); },
   home(x, tone) { x.add('bells', x.t, tone, 0.34); if (x.sec >= 1) x.add('bells', x.t + 0.12, below(tone, x.C.bed.map(m => m + 12)), 0.2); },
   flip(x, tone) { x.add('orn', x.t, tone + 12, 0.22); x.add('orn', x.t + 0.09, x.C.high[1] + 12, 0.22); },
   invalid(x) { x.add('bass', x.t, x.C.root - 12, 0.34, 0.25); },

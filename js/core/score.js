@@ -102,6 +102,8 @@ export class ScorePlayer {
   }
 
   progress(p) { if (p >= 0 && p <= 1) this.p = p; }
+  // When the bells last began a note, at or before t (a time long ago if they have not).
+  lastBell(t) { let at = -99; for (const n of this.sounding.get('bells') || []) if (!n.gone && n.t <= t + 0.01 && n.t > at) at = n.t; return at; }
   // How far along the game is, 0 to 1: what the game reports, or how much has been played.
   get far() { return Math.max(this.p == null ? this.homes / 52 : this.p, Math.min(0.8, this.moves / SPAN)); }
   get stage() { return Math.min(5, Math.floor(this.far * 6)); }
@@ -213,7 +215,9 @@ export class ScorePlayer {
       if (x.crest && S.crown) { const c = S.crown, m = note + 12 > (c.top ?? 96) ? note : note + 12; x.add(c.part, t + 0.03, m, c.vel ?? 0.16, c.len); }
       // A game may ask for one bell over the tune (o.ring, a step: the higher the step, the
       // higher and a little stronger the bell): a run in Golf climbing, a larger tile in 2048.
-      if (o.ring != null && S.parts.bells) {
+      // Bells that ring long (a part with `rest`, in seconds: Cathedral's tubular bells) are
+      // given room: no such bell within that long of the part's last note.
+      if (o.ring != null && S.parts.bells && t - this.lastBell(t) >= (S.parts.bells.rest || 0)) {
         const h = x.C.high, i = Math.max(0, Math.round(o.ring));
         let m = h[i % h.length] - 12 + 12 * Math.floor(i / h.length);
         while (m > 96) m -= 12;
@@ -237,9 +241,11 @@ export class ScorePlayer {
       const high = x.C.high, rank = o.rank || this.homes;
       if (o.peal > 1 && S.parts.bells) {
         // Many things at once (a wide area opening in Mines): that many bells, climbing.
-        for (let i = 0, n = Math.min(8, Math.round(o.peal)); i < n; i++) {
+        // (long-ringing bells, a part with `rest`: half as many, twice as far apart)
+        const slow = !!S.parts.bells.rest;
+        for (let i = 0, n = Math.min(8, Math.round(o.peal)), k = slow ? Math.max(2, Math.ceil(n / 2)) : n; i < k; i++) {
           const m = high[i % high.length];
-          x.add('bells', t + i * 0.08, Math.floor(i / high.length) % 2 && m + 12 <= 96 ? m + 12 : m, Math.min(0.32, 0.2 + 0.015 * i));
+          x.add('bells', t + i * (slow ? 0.18 : 0.08), Math.floor(i / high.length) % 2 && m + 12 <= 96 ? m + 12 : m, Math.min(0.32, 0.2 + 0.015 * i));
         }
       } else if (this.rush && S.parts.bells) {
         // Cards flying home: one bell each, climbing through the chord and its octave.

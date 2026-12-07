@@ -307,6 +307,20 @@ test('a ring adds one bell over the tune, higher for a higher step; a peal rings
     assert.equal(low.length, plain + 1, `${S.name}: one bell for a ring`);
     assert.ok(Math.max(...high.map(n => n.f)) > Math.max(...low.map(n => n.f)), `${S.name}: a higher step rings higher`);
     assert.ok(high.every(n => n.f < 2200), `${S.name}: no bell above the top of the range`);
-    assert.equal(bellsOf({ peal: 5 }).length, 5, `${S.name}: five bells in a peal of five`);
+    assert.equal(bellsOf({ peal: 5 }).length, S.parts.bells.rest ? 3 : 5, `${S.name}: five bells in a peal of five (three on bells that ring long)`);
   }
+});
+
+test('bells that ring long are given room: Cathedral rings no bell on a move within its rest of the last', () => {
+  const S = SCORES.cathedral, rest = S.parts.bells.rest;
+  assert.ok(rest >= 2, 'Cathedral names a rest for its bells');
+  const book = notebook(), player = new ScorePlayer(S, book, { endings: ENDINGS });
+  book.clock += 0.4; player.event('deal'); book.clock += 4;
+  const from = book.notes.length;
+  for (let i = 0; i < 12; i++) { book.clock += 0.7; player.event('place', { ring: i % 5 }); }
+  const bells = book.notes.slice(from).filter(n => n.part === 'bells').map(n => n.t).sort((a, b) => a - b);
+  assert.ok(bells.length >= 2 && bells.length <= 5, `a bell now and then, not on every move (${bells.length} in 12 moves)`);
+  for (let i = 1; i < bells.length; i++) assert.ok(bells[i] - bells[i - 1] >= rest - 0.1, 'bells at least a rest apart');
+  const peal = (() => { const b = notebook(), p = new ScorePlayer(S, b, { endings: ENDINGS }); b.clock += 0.4; p.event('deal'); b.clock += 4; const k = b.notes.length; p.event('home', { peal: 8 }); return b.notes.slice(k).filter(n => n.part === 'bells').length; })();
+  assert.equal(peal, 4, 'a peal of eight is four on long bells');
 });
