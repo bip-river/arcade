@@ -152,6 +152,7 @@ js/core/instruments.js the thirteen instruments and the hall, as plain arithmeti
 js/core/store.js      saved games, options, statistics (localStorage)
 js/core/deals.js      deals a plain shuffle, passing over any that is provably hopeless
 js/core/motion.js     phone tilt, for games to come; feeds the tilt test under About
+js/core/realtime.js   the loop real-time games share: fixed steps, holds, beats, the Tap to go banner
 js/solve/             solvers: Klondike, Pyramid, Golf, Mines
 js/games/             one file per game, plus registry.js (the launcher list)
 tests/                Node tests; no browser needed
