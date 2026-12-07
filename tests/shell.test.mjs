@@ -44,6 +44,10 @@ test('index.html links only files that exist', () => {
   }
 });
 
+test('the page asks search engines to leave it out', () => {
+  assert.match(read('index.html'), /<meta name="robots" content="noindex, nofollow, noarchive">/);
+});
+
 test('the manifest icons exist', () => {
   const man = JSON.parse(read('manifest.webmanifest'));
   for (const icon of man.icons) assert.ok(existsSync(join(root, icon.src)), icon.src + ' is missing');
