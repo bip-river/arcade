@@ -24,8 +24,8 @@ export { SCORES };
 
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
-const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', home: 'home', clear: 'home', merge: 'home',
-  draw: 'stock', gather: 'stock', flip: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', home: 'home', clear: 'home', merge: 'home',
+  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -37,6 +37,9 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pyramid   the move that clears a row of the pyramid rings the bells (seven in a game)
 //   Mahjong   every pair is the tune; a pair of flowers or seasons adds a bell; the pair that
 //             clears a whole layer away is a landmark (two or three in a game)
+//   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
+//             through a crossing the second way rings a bell; the pipe that makes the
+//             board's length is a landmark; a board cleared is a peal
 //   Cat & Mouse  every step of the mouse is the tune; pushing three or more blocks adds a bell;
 //             each cat caught is a landmark, climbing with each one
 const WAYS = {
@@ -46,6 +49,7 @@ const WAYS = {
   card: o => [o.cell ? 'stock' : 'place', o],
   pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
+  flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
   scurry: o => ['place', o],
   push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
@@ -127,6 +131,11 @@ export const SOUNDS = {
   // Mahjong: a pair taken, two notes a little apart; the pair that clears a layer reaches higher.
   match: (o, m) => { const a = m.walk('match', 2, 6), up = o.layer ? 5 : 3; return [[0, a, 0.36, 2.2, -0.15], [0.09, step(a + up), 0.38, 2.4, 0.15]]; },
 
+  // Pipes: a piece laid; water entering a pipe, quietly; through a crossing the second
+  // way, or the pipe that makes the board's length, a brighter note.
+  lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
+  flow: (o, m) => (o.long ? [[0, 7, 0.4, 2.6, -0.1], [0.08, 9, 0.4, 2.8, 0.1]] : o.cross ? [[0, 6, 0.36, 2.4, 0]] : [[0, m.turn('flow', [0, 1]), 0.14, 1.2, 0]]),
+
   // Cat & Mouse: a step, a push (a longer row sounds lower and fuller), a cat caught (higher
   // for each one).
   scurry: (o, m) => [[0, m.walk('scurry', 3, 7), 0.3, 1.8, m.side(0.15)]],
@@ -161,6 +170,8 @@ export const CATALOG = [
   ['2048: tiles slide', 'slide'],
   ['2048: tiles join', 'merge', 'joins'],
   ['Mahjong: pair removed', 'match'],
+  ['Pipes: piece laid', 'lay'],
+  ['Pipes: water fills a pipe', 'flow'],
   ['Cat & Mouse: a step', 'scurry'],
   ['Cat & Mouse: blocks pushed', 'push'],
   ['Cat & Mouse: a cat caught', 'pen'],

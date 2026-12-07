@@ -19,9 +19,10 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | Mines | Beginner, Intermediate, Expert; first dig always safe; no board needs a guess; press and hold to flag |
 | 2048 | Swipe or arrow keys, one-step undo |
 | Mahjong | Tiles taken off in matching pairs. Four shapes of 84 tiles made for a tall phone screen (Tower, Steps, Gate, Castle), tiles drawn plainly so they read small, every deal clearable, undo all the way back, Shuffle when stuck |
+| Pipes | Lay pipe from a row of five coming pieces before the water gets there. Boards in a run, each asking for a longer pipe and giving less time: a countdown, then water that flows by itself, a little faster each board. Any interruption holds the water until you tap |
 | Cat & Mouse | Push rows of blocks to shut in the cats. Cats step on a steady beat, quicker on later boards; a cat shut into three squares or fewer is caught. Three lives a board. A series of 60 boards, then fresh ones; swipe, tap or arrow keys |
 
-Still to come: Blocks, Pipes, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
+Still to come: Blocks, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
 ## Deals
 
@@ -65,6 +66,7 @@ Every game has a **Hint** button (and the H key on a desktop).
 | Mines | A square that is safe, the number that proves it, and any square that number already proves to be a mine. For a harder step it rings the numbers beside the square and says it is safe in every way the mines can fit | The same reasoning the boards are built to need |
 | 2048 | A direction to slide | A rule of thumb: keep the board open and the biggest tile in a corner |
 | Mahjong | A pair to take, ringed, with the kind of choice it is: safe because every tile of its kind is free; one of three free, where it matters which two go; or a step on a winning line | A search that knows every tile, including the hidden ones. The line that showed the deal could be cleared is carried along from move to move, so the pair shown keeps the board clearable. If the board can no longer be cleared, it says so. |
+| Pipes | A square for the next piece, ringed, and why: it fits the end of the pipe, it replaces a dry piece that doesn’t connect, it can wait a square beyond the end, or it belongs out of the way. Once the pipe is long enough it says so | A search over the five pieces showing: lay each at the end of the pipe or set it aside, keeping the plan that makes the longest pipe still leading into open space. It doesn’t plan a whole route, and it ignores the clock. A player who only follows it at 1.5 seconds a piece clears about four boards |
 | Cat & Mouse | An arrow from the mouse: the first move of a way to shut a cat in, and about how many moves it takes; or a move that keeps out of reach | A search that tries first the positions where the cats have least room. The cats don't wait, so it is a guide |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
@@ -111,6 +113,7 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | Mines | Tap digs. Press and hold flags. Or switch the toolbar to Flag. Tap a satisfied number to open around it | Left click digs, right click flags, `F` switches mode, `H` hints |
 | 2048 | Swipe | Arrow keys or W A S D, `H` hints |
 | Mahjong | Tap two free tiles that match | Click; `U` or Ctrl+Z undoes, `N` new game, `H` hints |
+| Pipes | Tap a square to lay the next piece; tap a dry pipe to lay over it. Any pause waits for a tap | Click; `N` new game, `H` hints, `F` flow, space to go on |
 | Cat & Mouse | Swipe, or tap a square, to step that way | Arrow keys or WASD; `U` or Ctrl+Z undoes, `R` starts the board again, `H` hints |
 
 ## Publish with GitHub Pages

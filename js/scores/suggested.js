@@ -17,6 +17,7 @@ export const SUGGESTED = {
   mines: 'cabinet',
   2048: 'neon',
   mahjong: 'veranda',
+  pipes: 'musicbox',
   catmouse: 'barndance',
 };
 
