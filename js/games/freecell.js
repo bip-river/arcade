@@ -6,6 +6,7 @@ import { mk, rankOf, suitOf, isRed, SUIT_PATHS } from '../core/cards.js';
 import { sleep, fmtTime, fmtNum } from '../core/util.js';
 import { sound } from '../core/sound.js';
 import { solveFreecell } from '../solve/freecell.js';
+import { cardIds, cardCode } from '../guides/index.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6, 7].map(i => 't' + i);
 export const C = [0, 1, 2, 3].map(i => 'c' + i);
@@ -195,6 +196,32 @@ export function hintFor(S, plan = null) {
   return { kind: 'any', move: hintMove(S.piles) };
 }
 
+// Can the game still be won from here? 'win', 'lost', or 'unknown' if the search ran out
+// of room. Lessons ask this after every move.
+export function verdict(S, nodes = 200000) {
+  if (isWon(S.piles)) return 'win';
+  const r = solveFreecell(S, { nodes });
+  return r.moves ? 'win' : r.gaveUp ? 'unknown' : 'lost';
+}
+
+// A lesson's position (js/guides/freecell.js) as a state.
+export function lessonPosition(L) {
+  const ids = t => (t && t !== '--' ? cardIds(t).map(id => mk(id, true)) : []);
+  const piles = {};
+  const cells = L.cells.trim().split(/\s+/);
+  C.forEach((c, i) => { piles[c] = ids(cells[i]); });
+  F.forEach((f, i) => { piles[f] = ids(L.home[i]); });
+  T.forEach((t, i) => { piles[t] = ids(L.cols[i]); });
+  return { piles, game: L.game, seed: L.game };
+}
+
+// A name for a move, as the guides write it: the card that moved (the first of a run),
+// then where it went: "5c>home", "5c>cell", "5c>6d" (onto that card) or "5c>empty".
+export function moveName(P, from, i, to) {
+  const where = to[0] === 'f' ? 'home' : to[0] === 'c' ? 'cell' : P[to].length ? cardCode(top(P[to])) : 'empty';
+  return cardCode(P[from][i]) + '>' + where;
+}
+
 const ACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[3]}"/></svg>`;
 
 // Of the first million numbered games, these eight have no solution. They are never dealt.
@@ -255,6 +282,7 @@ export default class FreeCell extends CardGame {
   drop(from, i, to) {
     this.begin();
     const P = this.state.piles, v = P[from][i];
+    this.lastMoved = moveName(P, from, i, to);
     P[to].push(...P[from].splice(i));
     if (to[0] === 'f') sound.play('home', { rank: rankOf(v) }); else sound.play('card', { cell: to[0] === 'c' });
     this.commit();
@@ -288,7 +316,24 @@ export default class FreeCell extends CardGame {
     return null;
   }
 
+  lessonState(L) { return lessonPosition(L); }
+  lessonVerdict() { return verdict(this.state); }
+  lessonAfterMove() { return this.sendHome(); }
+
   async afterMove() {
+    const S = this.state, P = S.piles;
+    await this.sendHome();
+    if (this.dead || this.state !== S) return;
+    if (!isWon(P) && !hasMoves(P)) {
+      setTimeout(() => {
+        if (this.dead || this.state !== S || S.over) return;
+        this.gameOver('No moves left', [['Game', '#' + S.game], ['Moves', fmtNum(S.moves)]]);
+      }, 350);
+    }
+  }
+
+  // Cards that nothing still in play could need go home on their own.
+  async sendHome() {
     const S = this.state, P = S.piles;
     let m = safeAuto(P);
     if (m) {
@@ -303,13 +348,6 @@ export default class FreeCell extends CardGame {
         m = safeAuto(P);
       }
       this.table.busy = false;
-    }
-    if (this.dead || this.state !== S) return;
-    if (!isWon(P) && !hasMoves(P)) {
-      setTimeout(() => {
-        if (this.dead || this.state !== S || S.over) return;
-        this.gameOver('No moves left', [['Game', '#' + S.game], ['Moves', fmtNum(S.moves)]]);
-      }, 350);
     }
   }
 

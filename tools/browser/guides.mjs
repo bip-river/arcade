@@ -31,10 +31,10 @@ await page.locator('#btn-guides').tap();
 await page.waitForTimeout(300);
 const rows = await page.locator('.sheet .sheet-item').allTextContents();
 assert.equal(rows.length, 6);
-assert.ok(rows.some(r => r.startsWith('Golf') && r.includes('Guide and lessons')));
-assert.equal(rows.filter(r => r.includes('Coming')).length, 5);
+assert.equal(rows.filter(r => r.includes('Guide and lessons')).length, 4);
+assert.equal(rows.filter(r => /^(Klondike|2048)Guide$/.test(r)).length, 2);
 await page.screenshot({ path: `${SHOTS}/guides-library.png` });
-log('launcher library lists six games, Golf with a guide, five coming');
+log('launcher library lists six guides, four with lessons');
 
 await page.locator('.sheet-item', { hasText: 'Golf' }).tap();
 await page.waitForSelector('.dialog ol.tips');
@@ -119,6 +119,133 @@ await page.waitForTimeout(1200);
 const again = await page.evaluate(() => ({ seed: window.arcade.game.state.seed, lesson: !!window.arcade.game.lesson, bar: !document.getElementById('lesson').hidden }));
 assert.deepEqual(again, { seed: before.seed, lesson: false, bar: false });
 log('the game menu opens the same guide; leaving mid-lesson keeps the saved deal');
+
+// ---- the other games ----
+const lessonFrom = async (game, n) => {
+  await page.goto(BASE);
+  await page.waitForTimeout(400);
+  await page.locator('#btn-guides').tap();
+  await page.waitForTimeout(300);
+  await page.locator('.sheet-item', { hasText: game }).tap();
+  await page.waitForSelector('.dialog ol.tips');
+  await page.waitForTimeout(350);
+  await page.locator('.dialog .pick', { hasText: `Lesson ${n}` }).tap();
+  await page.waitForFunction(() => window.arcade?.game?.lesson);
+  await page.waitForTimeout(1300);
+};
+const next = async () => { await page.locator('.lesson-btn', { hasText: 'Next lesson' }).tap(); await page.waitForTimeout(1200); };
+
+// Pyramid: a pair is two taps
+await lessonFrom('Pyramid', 1);
+assert.equal((await bar()).title, 'Lesson 1 of 3: Who else needs it?');
+await page.screenshot({ path: `${SHOTS}/guides-pyramid1.png` });
+await card('4d').tap(); await page.waitForTimeout(200); await card('9s').tap();
+await settle();
+b = await bar();
+assert.ok(b.text.startsWith('From here the pyramid cannot be cleared. The 9 of diamonds'), b.text);
+await page.locator('.lesson-btn', { hasText: 'Undo' }).tap();
+await page.waitForTimeout(400);
+await card('4c').tap(); await page.waitForTimeout(200); await card('9s').tap();
+await settle();
+assert.ok((await bar()).good);
+await next();
+await card('4d').tap(); await page.waitForTimeout(200); await card('9s').tap();
+await settle();
+assert.ok((await bar()).good, (await bar()).text);
+await next();
+await card('3s').tap(); await page.waitForTimeout(200); await card('Ts').tap();
+await settle();
+assert.ok((await bar()).good);
+log('Pyramid: three lessons, one answered wrong first');
+
+// FreeCell: a tap sends a card to its best place, which in lesson 3 is the wrong one
+await lessonFrom('FreeCell', 1);
+assert.equal((await bar()).title, 'Lesson 1 of 3: A cell first');
+await page.screenshot({ path: `${SHOTS}/guides-freecell1.png` });
+await card('6h').tap();
+await settle();
+assert.ok((await bar()).text.startsWith('From here the game cannot be won.'));
+await page.locator('.lesson-btn', { hasText: 'Undo' }).tap();
+await page.waitForTimeout(400);
+await card('6d').tap();
+await settle();
+assert.ok((await bar()).good);
+await next();
+await card('7h').tap();
+await page.waitForTimeout(900);
+await settle();
+b = await bar();
+assert.ok(b.good, b.text);
+assert.equal(await page.evaluate(() => window.arcade.game.state.piles.t2.length), 0, 'the cards under the 7 of hearts went home');
+await page.screenshot({ path: `${SHOTS}/guides-freecell2-right.png` });
+await next();
+await card('5c').tap();
+await settle();
+assert.ok((await bar()).text.includes('The 4 of diamonds needed the 5 of clubs'));
+await page.locator('.lesson-btn', { hasText: 'Undo' }).tap();
+await page.waitForTimeout(400);
+await page.evaluate(() => { const g = window.arcade.game; g.drop('t1', g.state.piles.t1.length - 1, 't0'); });   // dragged onto the 6 of diamonds
+await settle();
+assert.ok((await bar()).good);
+await page.locator('.lesson-btn', { hasText: 'Done' }).tap();
+await page.waitForTimeout(1200);
+assert.ok(await page.evaluate(() => !window.arcade.game.lesson && window.arcade.game.state.game > 0 && Object.values(window.arcade.game.state.piles).flat().length === 52));
+log('FreeCell: three lessons; a tap that sends the 5 of clubs home is the wrong answer in the third');
+
+// Mines: a mine, a lucky square, then the square that can be proved
+await lessonFrom('Mines', 1);
+const cell = i => page.locator(`.cell[data-i="${i}"]`);
+assert.equal((await bar()).title, 'Lesson 1 of 3: No room, then full');
+assert.equal(await page.locator('.cell.why').count(), 2);
+await page.screenshot({ path: `${SHOTS}/guides-mines1.png` });
+await cell(15).tap();
+await page.waitForTimeout(250);
+assert.ok((await bar()).text.startsWith('That square hides a mine.'));
+await cell(1).tap();
+await page.waitForTimeout(250);
+assert.ok((await bar()).text.startsWith('That square is clear, but nothing showing proves it'));
+assert.equal(await page.evaluate(() => window.arcade.game.B.open[1]), 0);
+await cell(13).tap();
+await page.waitForTimeout(250);
+assert.ok((await bar()).good);
+await next();
+await cell(12).tap();
+await page.waitForTimeout(250);
+assert.ok((await bar()).good);
+await next();
+await page.screenshot({ path: `${SHOTS}/guides-mines3.png` });
+await cell(20).tap();
+await page.waitForTimeout(250);
+b = await bar();
+assert.ok(b.good && b.title.startsWith('Lesson 3'));
+await page.locator('.lesson-btn', { hasText: 'Done' }).tap();
+await page.waitForTimeout(800);
+const mb = await page.evaluate(() => ({ lesson: !!window.arcade.game.lesson, level: window.arcade.game.B.level, tools: [...document.querySelectorAll('#tools .tool')].filter(n => !n.hidden).map(n => n.textContent), stats: localStorage.getItem('arcade:stats:mines-beginner') }));
+assert.deepEqual(mb, { lesson: false, level: 'beginner', tools: ['New', 'Beginner', 'Hint'], stats: null });
+log('Mines: three lessons; a mine and an unproved square are both turned away; nothing counted');
+
+// Mines: the hint says why
+await page.evaluate(() => { const g = window.arcade.game; g.doReveal(40); });
+await page.waitForTimeout(300);
+await page.locator('.tool', { hasText: 'Hint' }).tap();
+await page.waitForTimeout(250);
+const why = await page.evaluate(() => (document.querySelector('.toast') || {}).textContent || '');
+assert.match(why, /^Safe[.:] |^Safe in every way/, why);
+log(`Mines: Hint says "${why}"`);
+
+// Klondike and 2048: principles from the game menu
+for (const [id, title] of [['klondike', 'Playing Klondike well'], ['2048', 'Playing 2048 well']]) {
+  await page.goto(BASE + '#/' + id);
+  await page.waitForTimeout(1200);
+  await page.locator('#btn-menu').tap();
+  await page.waitForTimeout(300);
+  await page.locator('.sheet-item', { hasText: 'Strategy' }).tap();
+  await page.waitForSelector('.dialog ol.tips');
+  assert.equal(await page.locator('.dialog h2').textContent(), title);
+  assert.equal(await page.locator('.dialog .pick').count(), 0);
+  assert.equal(await page.locator('.dialog ol.tips li').count(), 6);
+}
+log('Klondike and 2048: principles open from the game menu');
 
 assert.deepEqual(errors, []);
 log('no console errors');

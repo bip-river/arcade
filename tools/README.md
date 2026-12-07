@@ -35,7 +35,7 @@ Then from `tools/browser/`:
 | `deals.mjs` | No new deal in the running app is one the app can prove hopeless; time to deal; no-guess Mines; FreeCell refuses an unwinnable number |
 | `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
 | `hints.mjs` | The Hint button in every game; following hints alone to a win; Klondike's dead-end notice and the streak |
-| `guides.mjs` | Strategy guides: the library on the launcher, Golf's guide from there and from the game menu, a lesson answered wrong, undone and answered right, the next lessons, and the deal in progress coming back as it was, with nothing counted |
+| `guides.mjs` | Strategy guides: the library on the launcher and the Strategy entry in each game's menu; Golf, Pyramid, FreeCell and Mines lessons answered wrong and right; the game in progress coming back as it was, with nothing counted; the Mines hint saying why; Klondike's and 2048's principles |
 
 Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judged by eye.
 

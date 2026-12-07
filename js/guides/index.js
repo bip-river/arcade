@@ -1,15 +1,23 @@
-// The strategy guides, one per game. A game without one yet is listed as coming.
-// Each guide is a module exporting `guide` (see golf.js for its shape).
+// The strategy guides, one per game. Each is a module exporting `guide` (see golf.js for
+// its shape). `lessons` says how many it has, so the library can say so before loading it.
 
 export const GUIDES = {
-  golf: () => import('./golf.js'),
+  klondike: { load: () => import('./klondike.js'), lessons: 0 },
+  freecell: { load: () => import('./freecell.js'), lessons: 3 },
+  pyramid: { load: () => import('./pyramid.js'), lessons: 3 },
+  golf: { load: () => import('./golf.js'), lessons: 3 },
+  mines: { load: () => import('./mines.js'), lessons: 3 },
+  2048: { load: () => import('./g2048.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;
+export const lessonCount = id => (GUIDES[id] ? GUIDES[id].lessons : 0);
+// What a menu says beside a game's guide.
+export const guideHint = id => (lessonCount(id) ? 'Guide and lessons' : 'Guide');
 
 export async function loadGuide(id) {
-  const load = GUIDES[id];
-  return load ? (await load()).guide : null;
+  const g = GUIDES[id];
+  return g ? (await g.load()).guide : null;
 }
 
 // A card written as rank and suit, such as "Td" for the 10 of diamonds, as a card id.

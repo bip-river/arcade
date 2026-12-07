@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.12.0';
+const VERSION = '0.13.0';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.2';
 const WAIT_MS = 2500;
@@ -57,6 +57,11 @@ const FILES = [
   'js/solve/freecell.js',
   'js/guides/index.js',
   'js/guides/golf.js',
+  'js/guides/klondike.js',
+  'js/guides/freecell.js',
+  'js/guides/pyramid.js',
+  'js/guides/mines.js',
+  'js/guides/g2048.js',
   'js/games/registry.js',
   'js/games/klondike.js',
   'js/games/freecell.js',
