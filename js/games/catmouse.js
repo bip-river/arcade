@@ -670,7 +670,7 @@ export default class CatMouse {
       this.setHint(null);
       sound.play('invalid');
       this.flash();
-      this.shell.toast(S.lives === 1 ? 'A cat reached the mouse. One life left.' : `A cat reached the mouse. ${S.lives} lives left.`);
+      this.say(S.lives === 1 ? 'A cat reached the mouse. One life left.' : `A cat reached the mouse. ${S.lives} lives left.`);
     }
     this.pause();
   }
@@ -747,7 +747,15 @@ export default class CatMouse {
     this.setHint(h.move);
     if (h.move != null) sound.play('select');
     const words = hintWords(S, h);
-    if (words) this.shell.toast(words);
+    if (words) this.say(words);
+  }
+
+  // A message, shown at the top of the board when the mouse is near the bottom, so it
+  // never covers the mouse.
+  say(words) {
+    this.shell.toast(words);
+    const t = document.querySelector('.toast');
+    if (t && xy(this.S.mouse)[1] >= H - 5) t.classList.add('cm-high');
   }
 
   setHint(d) {

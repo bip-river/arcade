@@ -59,3 +59,6 @@
   .cm-block, .cm-mouse, .cm-cat { transition: none; }
   .cm-arrow::before, .cm-mouse[class*="bump-"] { animation: none; }
 }
+
+/* A message moved up out of the mouse's way. */
+.toast.cm-high { bottom: auto; top: calc(var(--sat) + 150px); }
