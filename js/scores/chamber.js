@@ -88,7 +88,11 @@ export const Cathedral = {
     // them and the bells go into the hall whole, so the space is still there.
     // (They are written a third stronger than before, 0.9 to 1.2 and 0.8 to 1.05, and `loud` with
     // them, to make up some of what the hall used to add: the tune still sits over the chords.)
-    lead: { ...organ({ level: 1.2 }), pan: 0.1, linger: 0.25, hall: 0.3 }, second: { ...organ({ level: 1.05 }), pan: -0.2, linger: 0.25, hall: 0.3 },
+    // The organ's notes begin a little more gently and less brightly (attack 0.1 s, nothing
+    // above 3.2 kHz), and each lingers 0.6 s into the next, not 0.25: in quick play a held
+    // pipe was ended by the next move after about 0.3 s, which a plucked lead hides and an
+    // organ does not. Jack chose this over three other renderings on 2026-12-07 ("D").
+    lead: { ...organ({ level: 1.2, attack: 0.1, soften: 3200 }), pan: 0.1, linger: 0.6, hall: 0.3 }, second: { ...organ({ level: 1.05, attack: 0.1, soften: 3200 }), pan: -0.2, linger: 0.6, hall: 0.3 },
     bed: { ...organ({ attack: 0.25, release: 1.2, level: 0.35 }), len: 7, most: 14 },
     bass: { ...PEDAL, len: 4 }, low: { ...PEDAL, vel: 0.6, len: 4 },
     bells: { ...CHIMES, len: 6, pan: 0.25, most: 16, rest: 2.4 }, orn: { ...organ({ level: 0.5, release: 0.15 }), len: 0.3, pan: 0.3 },
