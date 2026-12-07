@@ -151,8 +151,9 @@ audio/                the recordings (README.md there says where they come from)
 js/core/instruments.js the thirteen instruments and the hall, as plain arithmetic
 js/core/store.js      saved games, options, statistics (localStorage)
 js/core/deals.js      deals a plain shuffle, passing over any that is provably hopeless
-js/core/motion.js     phone tilt, for games to come; feeds the tilt test under About
+js/core/motion.js     phone tilt: asks for motion, the level the player set, lean from tilt, touch or keys
 js/core/realtime.js   the loop real-time games share: fixed steps, holds, beats, the Tap to go banner
+js/core/marble.js     a marble on a board: rolling, walls and holes, for the tilt games with a ball
 js/solve/             solvers: Klondike, Pyramid, Golf, Mines
 js/games/             one file per game, plus registry.js (the launcher list)
 tests/                Node tests; no browser needed
