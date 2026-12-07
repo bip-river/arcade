@@ -3,6 +3,7 @@
 import { store, stats } from '../core/store.js';
 import { fmtNum, fmtTime } from '../core/util.js';
 import { SUIT_PATHS } from '../core/cards.js';
+import { winsVsComputer } from '../core/opponents.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -12,6 +13,16 @@ const card = (x, y, w = 22, h = 30) => `<rect x="${x}" y="${y}" width="${w}" hei
 
 const wins = keys => keys.reduce((n, k) => n + stats.get(k).won, 0);
 const won = n => (n ? `Won ${fmtNum(n)}` : null);
+// For a game in the Opponents section: games won against the computer, at any level.
+export const vsNote = id => won(winsVsComputer(id));
+
+// The launcher's sections, in order. A game with no `section` is a solo game; a game
+// played against the computer or a friend has `section: 'opponents'` (js/core/opponents.js
+// says how such a game is put together).
+export const SECTIONS = [
+  { id: 'solo', name: 'Solo' },
+  { id: 'opponents', name: 'Opponents', sub: 'Against the computer or a friend' },
+];
 
 export const GAMES = [
   {
