@@ -200,8 +200,12 @@ export default class Pyramid extends CardGame {
   remove(piles) {
     this.begin();
     const P = this.state.piles;
+    const rows = new Set(piles.filter(p => p[0] === 'p').map(p => rowOf(+p.slice(1))));
     for (const p of piles) P.out.push(P[p].pop());
-    sound.play(piles.length === 2 ? 'pair' : 'single');
+    // A row of the pyramid cleared is a landmark in the music: `row` counts the rows gone.
+    const gone = r => { for (let k = r * (r + 1) / 2; k < (r + 1) * (r + 2) / 2; k++) if (P[pid(k)].length) return false; return true; };
+    const row = [...rows].some(gone) ? [0, 1, 2, 3, 4, 5, 6].filter(gone).length : 0;
+    sound.play(piles.length === 2 ? 'pair' : 'single', row ? { row } : undefined);
     this.commit();
   }
 

@@ -211,6 +211,14 @@ export class ScorePlayer {
       try { if (S.lead) me.lead(x, note, HELD); else x.add('lead', t, note, 0.42); } finally { this.leading = false; }
       // Near the end the tune is crowned: doubled an octave up, softly, on the Score's choice of instrument.
       if (x.crest && S.crown) { const c = S.crown, m = note + 12 > (c.top ?? 96) ? note : note + 12; x.add(c.part, t + 0.03, m, c.vel ?? 0.16, c.len); }
+      // A game may ask for one bell over the tune (o.ring, a step: the higher the step, the
+      // higher and a little stronger the bell): a run in Golf climbing, a larger tile in 2048.
+      if (o.ring != null && S.parts.bells) {
+        const h = x.C.high, i = Math.max(0, Math.round(o.ring));
+        let m = h[i % h.length] - 12 + 12 * Math.floor(i / h.length);
+        while (m > 96) m -= 12;
+        x.add('bells', t + 0.05, m, Math.min(0.32, 0.16 + 0.02 * i));
+      }
       answer('place', note);
     } else if (kind === 'stock') {
       if (t - this.lastTurn < 0.62 * this.G) {
@@ -227,7 +235,13 @@ export class ScorePlayer {
     } else if (kind === 'home') {
       this.homes++; x.homes = this.homes;
       const high = x.C.high, rank = o.rank || this.homes;
-      if (this.rush && S.parts.bells) {
+      if (o.peal > 1 && S.parts.bells) {
+        // Many things at once (a wide area opening in Mines): that many bells, climbing.
+        for (let i = 0, n = Math.min(8, Math.round(o.peal)); i < n; i++) {
+          const m = high[i % high.length];
+          x.add('bells', t + i * 0.08, Math.floor(i / high.length) % 2 && m + 12 <= 96 ? m + 12 : m, Math.min(0.32, 0.2 + 0.015 * i));
+        }
+      } else if (this.rush && S.parts.bells) {
         // Cards flying home: one bell each, climbing through the chord and its octave.
         const i = this.run++, m = high[i % high.length];
         x.add('bells', t, Math.floor(i / high.length) % 2 && m + 12 <= 96 ? m + 12 : m, 0.3);

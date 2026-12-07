@@ -10,7 +10,7 @@ import { roll, below, pad, still, THIRDS, at, fall, voices } from './shared.js';
 const CH = (root, arp, high, a, b) => ({ root, arp, high, phrases: [a, b] });
 const lead25 = { duty: 0.25, vib: 1 }, thin = { duty: 0.125 }, hollow = { duty: 0.5 };
 export const Cabinet = {
-  id: 'cabinet', name: 'Cabinet', collection: 'Arcade', players: 'game-chip voices', leadName: 'Pulse wave', loud: 0.0595, gain: 2.68, sectionAt: THIRDS, hall: { room: 0.75, damp: 0.6, wet: 0.16 },
+  id: 'cabinet', name: 'Cabinet', collection: 'Arcade', players: 'game-chip voices', leadName: 'Pulse wave', leadIcon: 'pulse', loud: 0.0595, gain: 2.68, sectionAt: THIRDS, hall: { room: 0.75, damp: 0.6, wet: 0.16 },
   crown: { part: 'bells', vel: 0.2 },
   cast: { level: [1, 1.4], keys: [48, 48, 50], chord: [['pad']], bass: [['sub', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['harm', 12, 0.8]] },
   parts: {

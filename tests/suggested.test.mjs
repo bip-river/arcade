@@ -1,0 +1,54 @@
+// A suggested Score per game, and the player's choice remembered per game.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SUGGESTED, PLAY_SUGGESTED, scoreFor, keyFor } from '../js/scores/suggested.js';
+import { SCORES } from '../js/scores/index.js';
+import { GAMES } from '../js/games/registry.js';
+
+const known = id => !!SCORES[id];
+const from = saved => (k, f) => (k in saved ? saved[k] : f);
+
+test('every game suggests a Score that exists, and nothing else is suggested', () => {
+  assert.deepEqual(Object.keys(SUGGESTED).sort(), GAMES.map(g => g.id).sort());
+  for (const id of Object.values(SUGGESTED)) assert.ok(SCORES[id], id);
+  assert.ok(['mark', 'new', 'all'].includes(PLAY_SUGGESTED));
+});
+
+test('a choice is kept for the open game, or for all games on the launcher', () => {
+  assert.equal(keyFor('golf'), 'opt:score:golf');
+  assert.equal(keyFor(''), 'opt:score');
+});
+
+test("a game's own choice wins, including one instrument", () => {
+  for (const mode of ['mark', 'new', 'all']) {
+    const get = from({ 'opt:score': 'neon', 'opt:score:golf': 'veranda', 'opt:score:mines': '' });
+    assert.equal(scoreFor('golf', get, known, mode), 'veranda');
+    assert.equal(scoreFor('mines', get, known, mode), '');
+    assert.equal(scoreFor('', get, known, mode), 'neon');
+  }
+});
+
+test('the launcher choice carries into games not set (players from 0.10.0 keep their Score)', () => {
+  const get = from({ 'opt:score': 'sunday', 'opt:scored': true });
+  for (const mode of ['mark', 'new']) for (const g of Object.keys(SUGGESTED)) assert.equal(scoreFor(g, get, known, mode), 'sunday');
+  assert.equal(scoreFor('klondike', get, known, 'all'), SUGGESTED.klondike);
+});
+
+test('a new player: piano under "mark", the suggestion under "new" and "all"', () => {
+  const get = from({});
+  assert.equal(scoreFor('freecell', get, known, 'mark'), '');
+  assert.equal(scoreFor('freecell', get, known, 'new'), SUGGESTED.freecell);
+  assert.equal(scoreFor('freecell', get, known, 'all'), SUGGESTED.freecell);
+  assert.equal(scoreFor('', get, known, 'new'), '');
+});
+
+test('"new" stops suggesting once a player has picked a Score anywhere, even if they went back to one instrument', () => {
+  const get = from({ 'opt:score': '', 'opt:scored': true });
+  assert.equal(scoreFor('pyramid', get, known, 'new'), '');
+});
+
+test('a stored Score that no longer exists is ignored (Bronze, removed in 0.10.0)', () => {
+  const get = from({ 'opt:score': 'bronze', 'opt:score:golf': 'bronze' });
+  assert.equal(scoreFor('golf', get, known, 'mark'), '');
+  assert.equal(scoreFor('golf', get, known, 'all'), SUGGESTED.golf);
+});

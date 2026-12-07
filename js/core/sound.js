@@ -18,6 +18,7 @@ export { INSTRUMENTS };
 import { scoreRig, warmScore } from './scoresound.js';
 import { LOUD } from './voices.js';
 import { SCORES } from '../scores/index.js';
+import { scoreFor, keyFor, SUGGESTED } from '../scores/suggested.js';
 import { banksOf, load, ready, keep, stockUp, index as recordingsList } from './recordings.js';
 export { SCORES };
 
@@ -25,6 +26,25 @@ export { SCORES };
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', home: 'home', clear: 'home', merge: 'home',
   draw: 'stock', gather: 'stock', flip: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+
+
+// Each game has its own way into the music, beyond the plain roles above:
+//   Golf      a run climbs: from its second card on, each card adds a bell a step higher
+//   2048      every slide carries the tune; tiles joining add a bell, higher for a larger
+//             tile; a new largest tile (16 and up) is a landmark, the Score's own bell figure
+//   Mines     a wide area opening is a peal, a bell for about every five squares
+//   FreeCell  a card set aside in a free cell moves the harmony, as turning the stock does
+//   Pyramid   the move that clears a row of the pyramid rings the bells (seven in a game)
+const WAYS = {
+  chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
+  merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
+  clear: o => ['home', o.n ? { ...o, peal: Math.max(2, Math.min(8, Math.round(o.n / 5))) } : o],
+  card: o => [o.cell ? 'stock' : 'place', o],
+  pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
+  single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
+};
+// What a game's report becomes in a Score: [the part it plays, its options].
+export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
 
 const step = i => Math.max(0, Math.min(SCALE.length - 1, Math.round(i)));
 export const pitch = i => SCALE[step(i)];
@@ -334,7 +354,9 @@ function warm() {
 
 // Scores are on for everyone since 0.10.0 (Jack, after trying them on his iPhone). A
 // player who has never chosen one hears the single instrument, as before.
-function readScore() { const id = store.get('opt:score', ''); return SCORES[id] ? id : ''; }
+// Since per-game Scores, the choice depends on which game is open (scores/suggested.js).
+let game = '';         // the game open now, '' on the launcher
+function readScore() { return scoreFor(game, (k, f) => store.get(k, f), id => !!SCORES[id]); }
 // A Score's lead can be swapped for any single instrument that is worked out in code
 // (the bowls are not: they ring too long to carry a tune). The rest of the Score stays as
 // written. `len` is how long a note it plays when the Score does not hold the note itself.
@@ -439,7 +461,18 @@ export const sound = {
   // ---- Scores ----
   get score() { return readScore(); },
   // '' goes back to a single instrument.
-  setScore(id) { store.set('opt:score', SCORES[id] ? id : ''); if (SCORES[id]) store.set('opt:scored', true); failed = ''; strike_up(); tell(); },
+  // With a game open the choice is kept for that game; on the launcher, for every game
+  // the player has not set themselves.
+  setScore(id) { store.set(keyFor(game), SCORES[id] ? id : ''); if (SCORES[id]) store.set('opt:scored', true); failed = ''; strike_up(); tell(); },
+  // Which game is open ('' for the launcher). The Score changes only if that game's differs.
+  get game() { return game; },
+  setGame(id) {
+    const was = readScore();
+    game = id || '';
+    if (readScore() !== was) { failed = ''; strike_up(); tell(); }
+  },
+  // The open game's suggested Score, or ''.
+  get suggested() { const id = SUGGESTED[game]; return id && SCORES[id] ? id : ''; },
   // The chosen Score's lead: '' is its own, or one of LEADS.
   get lead() { const id = readScore(); return id ? readLead(id) : ''; },
   get leads() { const id = readScore(); return id ? Object.keys(LEADS).filter(v => v !== ownLead(id)) : []; },
@@ -479,7 +512,7 @@ export const sound = {
   play(name, opts) {
     if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
     if (band) {
-      try { if (ROLE[name]) band.player.event(ROLE[name], opts || {}); } catch (e) { note(e); }
+      try { if (ROLE[name]) band.player.event(...way(name, opts || {})); } catch (e) { note(e); }
       return;
     }
     const make = SOUNDS[name];
@@ -497,7 +530,7 @@ export const sound = {
     const say = (what, o) => {
       if (!band) return this.play(what, o);
       if (!ctx || readLevel() === 'off' || !ROLE[what]) return;
-      try { band.preview.event(ROLE[what], o || {}); } catch (e) { note(e); }
+      try { band.preview.event(...way(what, o || {})); } catch (e) { note(e); }
     };
     if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => say('home', { rank, delay: i * (band ? 0.6 : 0.3) }));        // (with a Score on, far enough apart not to count as a run)
     else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => say('chain', { n, delay: i * (band ? 0.6 : 0.3) }));

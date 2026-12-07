@@ -93,6 +93,19 @@ export function hasMoves(P) {
 
 export const isWon = P => F.every(f => P[f].length === 13);
 
+// Cards no longer in the way: those home, and those in a column with no lower card beneath
+// them (a card on top of a lower one has to move before that card can go home). When all
+// 52 are, the game plays itself out. Cards in the cells are not counted.
+export function settled(P) {
+  let n = 0;
+  for (const f of F) n += P[f].length;
+  for (const t of T) {
+    let low = 99;
+    for (const v of P[t]) { const r = rankOf(v); if (r <= low) { n++; low = r; } }
+  }
+  return n;
+}
+
 // A move that can be made, the more useful kinds first: a card home, a card out of a
 // cell, a run that empties a column or frees a card to go home, any run onto another
 // card, then an empty column, then a cell. Returns { from, i, to } or null.
@@ -161,6 +174,16 @@ export default class FreeCell extends CardGame {
 
   resumed() { this.afterMove(); }
 
+  // How far along the game is. Cards come home late in FreeCell, mostly in one rush at the
+  // end, so this counts cards no longer in the way instead: from where the deal began
+  // (about a third of the pack is already in order) to all 52.
+  progress() {
+    const S = this.state;
+    if (!this.dealt || this.dealt.game !== S.game) this.dealt = { game: S.game, n: settled(dealFreecell(S.game).piles) };
+    const b = this.dealt.n;
+    return Math.max(0, Math.min(1, (settled(S.piles) - b) / (52 - b)));
+  }
+
   layout(W, H) {
     const g = columns(W, H, 8);
     const y0 = g.pad + 2, y1 = y0 + g.ch + Math.max(8, Math.round(g.ch * 0.16));
@@ -188,7 +211,7 @@ export default class FreeCell extends CardGame {
     this.begin();
     const P = this.state.piles, v = P[from][i];
     P[to].push(...P[from].splice(i));
-    if (to[0] === 'f') sound.play('home', { rank: rankOf(v) }); else sound.play('card');
+    if (to[0] === 'f') sound.play('home', { rank: rankOf(v) }); else sound.play('card', { cell: to[0] === 'c' });
     this.commit();
   }
 
