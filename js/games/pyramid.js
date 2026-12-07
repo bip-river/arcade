@@ -250,6 +250,8 @@ export default class Pyramid extends CardGame {
     return { lift: m.remove.map(p => [p, P[p].length - 1]), say: tell };
   }
 
+  progress() { return 1 - left(this.state.piles) / SLOTS; }
+
   async afterMove() {
     const S = this.state, P = S.piles;
     if (left(P) === 0) return;

@@ -1,0 +1,54 @@
+// The line drawings for the sound menu: one for each instrument, one for each Score (the
+// scene its name calls up), and the three volume marks. Each is drawn in a 48 by 48 box;
+// svg() wraps one for the page. First drafts, as shown to Jack in the menu mock-ups.
+
+const dot = (x, y, r = 1.1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
+const key = (x, y, h) => `<rect x="${x}" y="${y}" width="6" height="${h}" rx="1" fill="currentColor" stroke="none"/>`;
+
+export const ICONS = {
+  piano: `<rect x="8" y="12" width="32" height="24" rx="2.5"/><path d="M18.7 12v24M29.3 12v24"/>${key(15.7, 12, 14)}${key(26.3, 12, 14)}`,
+  bowls: `<path d="M9 21.500c0 9 6.500 15.500 15 15.500s15-6.500 15-15.500"/><ellipse cx="24" cy="21.500" rx="15" ry="4.300"/><path d="M34 13l7.500-6.500" stroke-width="3.200"/><path d="M17.500 41h13"/>`,
+  epiano: `<rect x="8" y="21" width="32" height="18" rx="2.500"/><path d="M18.700 21v18M29.300 21v18"/>${key(15.7, 21, 10)}${key(26.3, 21, 10)}<path d="M9.500 13h23M9.500 9h13"/><circle cx="36.500" cy="13" r="2.800"/>`,
+  flute: `<g transform="rotate(-30 24 24)"><rect x="3.500" y="21" width="41" height="6" rx="3"/>${dot(10.5, 24, 1.3)}${dot(24, 24)}${dot(29.5, 24)}${dot(35, 24)}</g>`,
+  naflute: `<g transform="rotate(-18 24 23)"><rect x="4" y="20" width="40" height="6.400" rx="3.200"/><rect x="12.500" y="16" width="6.500" height="4" rx="1"/>${dot(25, 23.2)}${dot(30, 23.2)}${dot(35, 23.2)}<path d="M15.700 26.400v6.600l-2.200 5M15.700 33l2.200 5"/></g>`,
+  shakuhachi: `<path d="M20.500 5.500h7l.600 25c.100 4.500 1.800 7.500 4.400 11H15.500c2.600-3.500 4.300-6.500 4.400-11z"/><path d="M20.300 15.500h8M20.100 25.500h8.400"/><path d="M22 5.500c.800 1.500 3.200 1.500 4 0"/>${dot(24, 20.5)}${dot(24, 30)}${dot(24, 35.5)}`,
+  harp: `<path d="M13 6.500V41"/><path d="M13 8c8-3.500 13 6 23.500 2"/><path d="M36.500 10C36 24 27 36.500 13 41"/><path d="M18 8.500v30.300M23 10.300v25.400M28 12v18.800M32.500 11.800v11.400" stroke-width="1.100"/>`,
+  handpan: `<path d="M5 27.500C5 18.500 13.500 12.500 24 12.500s19 6 19 15"/><ellipse cx="24" cy="27.500" rx="19" ry="6.500"/><ellipse cx="24" cy="17" rx="4.600" ry="1.900"/><ellipse cx="13" cy="22" rx="3.200" ry="1.400" transform="rotate(-24 13 22)"/><ellipse cx="35" cy="22" rx="3.200" ry="1.400" transform="rotate(24 35 22)"/>`,
+  dulcimer: `<g transform="rotate(35 24 24)"><path d="M24 3.500c-2.600 0-3.600 2-3.600 4.600 0 4-4 5.200-4 10 0 3.600 2.600 4.400 2.600 7.400s-3.600 4.200-3.600 9.200c0 5 3.600 8.800 8.600 8.800s8.600-3.800 8.600-8.800c0-5-3.600-6.200-3.600-9.200s2.600-3.800 2.600-7.400c0-4.800-4-6-4-10 0-2.600-1-4.600-3.600-4.600z"/><path d="M22.800 5.500v36M25.200 5.500v36" stroke-width="1.100"/>${dot(19.6, 18.5, 0.9)}${dot(28.4, 18.5, 0.9)}${dot(19, 35.5)}${dot(29, 35.5)}</g>`,
+  kalimba: `<rect x="10" y="6.500" width="28" height="35" rx="5.500"/><path d="M13.500 15.500h21"/><path d="M16 10.500v15M20 10.500v19.500M24 10.500v23.500M28 10.500v19.500M32 10.500v15" stroke-width="2"/>${dot(24, 38, 1.2)}`,
+  koto: `<g transform="rotate(-20 24 24)"><path d="M3 20.500c9-1.600 33-1.600 42 0v7c-9 1.600-33 1.600-42 0z"/><path d="M4.500 22.300h39M4.500 24h39M4.500 25.700h39" stroke-width=".800"/><path d="M11 20.800v3M17.500 22.500v3M24 21.300v3M30.500 23v3M37 21.800v3" stroke-width="2.200"/></g>`,
+  guitar: `<g transform="rotate(35 24 24)"><path d="M24 21c-4.600 0-6.600 2.600-6.100 5.600.3 1.800-.2 3-1.500 4.800-2.800 4-.4 11.100 7.600 11.100s10.400-7.100 7.600-11.100c-1.300-1.800-1.800-3-1.500-4.800.5-3-1.500-5.600-6.100-5.600z"/><circle cx="24" cy="30.500" r="2.700"/><path d="M21 38h6"/><path d="M22.600 21V9h2.800v12"/><rect x="21.400" y="3.500" width="5.200" height="5.500" rx="1.200"/></g>`,
+  glass: `<path d="M4.500 24h39"/><path d="M10.500 11.500a4.600 12.500 0 0 0 0 25"/><path d="M16.500 13a4.200 11 0 0 0 0 22"/><path d="M22.300 14.500a3.800 9.500 0 0 0 0 19"/><path d="M27.800 16a3.300 8 0 0 0 0 16"/><path d="M32.800 17.500a2.800 6.500 0 0 0 0 13"/><path d="M37.300 19a2.300 5 0 0 0 0 10"/>`,
+};
+
+const speaker = '<path d="M8.500 19.500h6.500l8-6.500v22l-8-6.500H8.500z"/>';
+export const VOLUME = {
+  on: speaker + '<path d="M28.500 18.500c2.600 3.200 2.600 7.800 0 11M33.500 14c5 6 5 14 0 20"/>',
+  quiet: speaker + '<path d="M28.500 18.500c2.600 3.200 2.600 7.800 0 11"/>',
+  off: speaker + '<path d="M29.500 19.500l9 9M38.500 19.500l-9 9"/>',
+};
+
+export const svg = (inner, size = 48) => `<svg viewBox="0 0 48 48" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+
+export const INSTRUMENTS = [
+  ['piano', 'Soft piano'], ['bowls', 'Singing bowls'], ['epiano', 'Electric piano'], ['flute', 'Flute'],
+  ['naflute', 'Native American-style flute'], ['shakuhachi', 'Shakuhachi'], ['harp', 'Harp'], ['handpan', 'Handpan'],
+  ['dulcimer', 'Mountain dulcimer'], ['kalimba', 'Kalimba'], ['koto', 'Koto'], ['guitar', 'Classical guitar'], ['glass', 'Glass armonica'],
+];
+
+// ---- one for each Score ----
+const thin = 'stroke-width="1.100"';
+export const EMBLEMS = {
+  parlour: `<path d="M17 9h14l5 14H12z"/><path d="M24 23v12"/><path d="M18 40c0-3 2.500-5 6-5s6 2 6 5z"/>`,
+  cabinet: `<path d="M13 42V8c0-1.500 1-2.500 2.500-2.500h17c1.500 0 2.500 1 2.500 2.500v34"/><rect x="17" y="10" width="14" height="11" rx="1.500"/><path d="M13 26h22M11 42h26"/><path d="M20 26v-2.500"/><circle cx="20" cy="22.500" r="1"/><circle cx="27" cy="30" r="0.900"/><circle cx="30.500" cy="30" r="0.900"/>`,
+  musicbox: `<rect x="8" y="25" width="30" height="14" rx="1.500"/><path d="M8 25l4-13h26v13"/><path d="M38 32h5v-5"/><circle cx="43" cy="25.500" r="1.300"/><path d="M22 20.500v-5.500l5-1.200v5" ${thin}/><ellipse cx="20.400" cy="20.500" rx="1.700" ry="1.300" ${thin}/><ellipse cx="25.400" cy="19" rx="1.700" ry="1.300" ${thin}/>`,
+  barndance: `<path d="M9 41V22l6-9 9-5 9 5 6 9v19z"/><path d="M18 41V28h12v13"/><path d="M18 28l12 13M30 28 18 41" ${thin}/><path d="M21.500 19.500h5"/>`,
+  overture: `<path d="M8 41V16c0-6 7-10 16-10s16 4 16 10v25"/><path d="M8 16c4 6 5 14 5 25M40 16c-4 6-5 14-5 25"/><path d="M12 11.500c4 5 20 5 24 0" ${thin}/><path d="M5 41h38"/>`,
+  bronze: `<path d="M10 42V9h28v33"/><path d="M7 42h8M33 42h8"/><path d="M19 9v6.500M29 9v6.500" ${thin}/><circle cx="24" cy="26.500" r="11"/><circle cx="24" cy="26.500" r="3.500"/>`,
+  cathedral: `<path d="M12 42V22C12 13 18 8 24 5c6 3 12 8 12 17v20z"/><path d="M24 21v21"/><path d="M12 25c6-1 10-3.500 12-7.500 2 4 6 6.500 12 7.500" ${thin}/><circle cx="24" cy="12.500" r="2.500" ${thin}/>`,
+  harbour: `<path d="M23 7v25"/><path d="M23 9c7 5 11 12 12 21H23"/><path d="M20 13c-4 5-7 10-8 17h8z"/><path d="M9 34h30c-1.500 4-5 6-9 6H17c-4 0-6.500-2-8-6z"/><path d="M5 44.500c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0 3-1 5-1" ${thin}/>`,
+  sunday: `<path d="M10 33a14 14 0 0 1 28 0"/><path d="M4 33h40"/><path d="M24 13V7.500M12.500 19 9 15.500M35.500 19l3.500-3.500M7 27l-4-1.500M41 27l4-1.500"/><path d="M12 38h24M17 42.500h14" ${thin}/>`,
+  veranda: `<path d="M10 6v36M6 8h36"/><path d="M10 32h32M10 42h32"/><path d="M17 32v10M24 32v10M31 32v10M38 32v10" ${thin}/><path d="M29 8v5"/><path d="M25.500 13h7l1.500 8h-10z"/><path d="M26.500 21v2.500h5V21"/>`,
+  neon: `<rect x="6" y="14" width="36" height="22" rx="11"/><path d="M13 25c2.500-6 5-6 7.500 0s5 6 7.500 0 4-4.500 7-2"/><path d="M16 14V7M32 14V7" ${thin}/>`,
+  nocturne: `<path d="M30 7a17.500 17.500 0 1 0 11 27A15 15 0 0 1 30 7z"/><path d="M38 12.500v5M35.500 15h5M33.500 22v3.400M31.800 23.700h3.400" ${thin}/>`,
+};

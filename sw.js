@@ -5,7 +5,7 @@
 // When files are added or removed, update FILES and bump VERSION
 // (tests/shell.test.mjs fails if this list drifts from the folders).
 
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 const CACHE = 'arcade-' + VERSION;
 const WAIT_MS = 2500;
 
@@ -24,6 +24,11 @@ const FILES = [
   'js/core/cardgame.js',
   'js/core/winfx.js',
   'js/core/sound.js',
+  'js/core/soundart.js',
+  'js/core/score.js',
+  'js/core/scoresound.js',
+  'js/core/voices.js',
+  'js/scores/index.js',
   'js/core/instruments.js',
   'js/core/deals.js',
   'js/core/motion.js',

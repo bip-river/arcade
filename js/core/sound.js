@@ -13,6 +13,14 @@ import { store } from './store.js';
 import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, HALL_SEND, BOWL_ATTACK, BOWL_RELEASE, BOWL_STEP, hallImpulse } from './instruments.js';
 
 export { INSTRUMENTS };
+import { scoreRig, warmScore } from './scoresound.js';
+import { SCORES } from '../scores/index.js';
+export { SCORES };
+
+// With a Score chosen, what a game reports becomes a part in the music (core/score.js).
+// Menu taps make no sound then: only play does.
+const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', home: 'home', clear: 'home', merge: 'home',
+  draw: 'stock', gather: 'stock', flip: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 const step = i => Math.max(0, Math.min(SCALE.length - 1, Math.round(i)));
 export const pitch = i => SCALE[step(i)];
@@ -286,6 +294,7 @@ let stale = false;     // set when the app goes to the background
 let level = null;
 let instrument = null;
 let warming = 0;
+let band = null;       // the Score being played, if one is chosen: its rig and its player
 let trouble = '';      // the last thing that went wrong, shown under About
 const note = e => { trouble = String((e && e.message) || e); };
 const memory = makeMemory();
@@ -318,6 +327,17 @@ function warm() {
   setTimeout(next, 40);
 }
 
+// Scores are being built in stages; until all twelve are in, they are behind a switch
+// under the version number ("Scores (early)").
+const early = () => !!store.get('opt:scores', false);
+function readScore() { const id = store.get('opt:score', ''); return early() && SCORES[id] ? id : ''; }
+function strike_up() {
+  band = null;
+  const id = readScore();
+  if (!ctx || !id) return;
+  try { warmScore(ctx, SCORES[id]); band = scoreRig(ctx, SCORES[id], LEVELS[readLevel()]); } catch (e) { note(e); band = null; }
+}
+
 function build() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
@@ -328,7 +348,8 @@ function build() {
     ctx = new AC({ latencyHint: 'interactive' });
     live = rig(ctx, readInstrument(), LEVELS[readLevel()]);
     warm();
-  } catch (e) { note(e); ctx = null; live = null; }
+    strike_up();
+  } catch (e) { note(e); ctx = null; live = null; band = null; }
 }
 
 export const sound = {
@@ -339,6 +360,7 @@ export const sound = {
     level = v in LEVELS ? v : 'on';
     store.set('opt:sound', level);
     if (live) live.out.gain.value = INSTRUMENTS[live.id].gain * LEVELS[level];
+    if (band) band.out.gain.value = band.S.gain * LEVELS[level];
   },
 
   // Notes already ringing finish on the old instrument; new ones use the new.
@@ -355,7 +377,7 @@ export const sound = {
   // in the background, so a fresh one is made the first time it is touched again.
   unlock() {
     if (readLevel() === 'off') return;
-    if (ctx && stale) { try { ctx.close(); } catch { /* already closed */ } ctx = null; live = null; }
+    if (ctx && stale) { try { ctx.close(); } catch { /* already closed */ } ctx = null; live = null; band = null; }
     stale = false;
     if (!ctx) build();
     if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* try again on the next touch */ } }
@@ -363,8 +385,22 @@ export const sound = {
 
   background() { if (ctx) stale = true; },
 
+  // ---- Scores ----
+  get early() { return early(); },
+  setEarly(v) { store.set('opt:scores', !!v); strike_up(); },
+  get score() { return readScore(); },
+  // '' goes back to a single instrument.
+  setScore(id) { store.set('opt:score', SCORES[id] ? id : ''); strike_up(); },
+  // How far along the game is, from 0 to 1: the music moves through its sections by this.
+  progress(p) { if (band) band.player.progress(p); },
+  get band() { return band ? { id: band.S.id, started: band.started, section: band.player.sec, pace: band.player.G } : null; },
+
   play(name, opts) {
     if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
+    if (band) {
+      try { if (ROLE[name]) band.player.event(ROLE[name], opts || {}); } catch (e) { note(e); }
+      return;
+    }
     const make = SOUNDS[name];
     if (!make) return;
     try {

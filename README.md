@@ -8,7 +8,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 - **On iPhone:** open that address in Safari, tap **Share**, then **Add to Home Screen**. It then opens full screen from its own icon and works with no signal.
 - Every game saves after each move, so closing the app never loses your place. Saves and statistics live on the device; the home-screen app and Safari keep separate copies.
 
-## Games in this release (0.7.0)
+## Games in this release (0.8.0)
 
 | Game | What is in it |
 | --- | --- |
@@ -35,6 +35,15 @@ Deals are plain shuffles. They are not picked for being winnable, so they are no
 Until version 0.6.0 only deals with a known win were dealt. That leaned towards easier deals, because a deal whose win was found quickly was the one kept.
 
 The solvers are in `js/solve/`; `js/core/deals.js` deals. `tools/deals/dealt.mjs` measures what the rule lets through.
+
+## Scores (early)
+
+A Score is several instruments sharing the music the player makes: a placed card is the next note of the tune, the stock moves the harmony, a card going home rings bells, and the band keeps time at the player's own pace. Twelve were approved by ear from recordings (see `tools/audition/scores.mjs`); they are being built into the app in stages.
+
+- In this release: the engine (`js/core/score.js`, `js/core/scoresound.js`), the instruments built in code (`js/core/voices.js`), and the three Scores that need no recordings of real instruments (`js/scores/index.js`): Cabinet, Neon and Bronze.
+- **Switched off unless asked for.** Tap the version number on the launcher, then "Scores (early)". With it on, the Sound sheet shows a shelf of Scores above the single instruments.
+- With a Score on, menu taps make no sound, and the games report how far along they are so the music can move through its three sections.
+- Still to come: the nine Scores that use recordings (5.5 MB in all, measured by `tools/audio/pack.mjs`), nine more single instruments, and swapping a Score's lead.
 
 ## Hints
 
@@ -120,6 +129,11 @@ js/core/cards.js      card model and the table: layout, animation, tap and drag
 js/core/cardgame.js   what all solitaires share: deal, undo, save, clock, stats, win
 js/core/winfx.js      the bouncing-cards win effect
 js/core/sound.js      the notes each sound plays, and the player
+js/core/score.js      Scores: decides which notes sound for what a game reports (no sound of its own)
+js/core/scoresound.js Scores: turns those notes into sound
+js/core/voices.js     instruments built in code for the Scores
+js/core/soundart.js   line drawings for the sound sheet
+js/scores/            the Scores themselves
 js/core/instruments.js the four instruments and the hall, as plain arithmetic
 js/core/store.js      saved games, options, statistics (localStorage)
 js/core/deals.js      deals a plain shuffle, passing over any that is provably hopeless

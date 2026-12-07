@@ -131,6 +131,8 @@ export default class Golf extends CardGame {
     return { lift: [[m.play, P[m.play].length - 1]], aim: ['waste'], say };
   }
 
+  progress() { return 1 - left(this.state.piles) / 35; }
+
   canDrop(from, i, to) {
     const P = this.state.piles;
     return to === 'waste' && from[0] === 't' && plays(P[from][i], P.waste[P.waste.length - 1], this.state.wrap);

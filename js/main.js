@@ -4,10 +4,11 @@
 import { GAMES, UPCOMING, LAST } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
-import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG } from './core/sound.js';
+import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES } from './core/sound.js';
+import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -226,7 +227,67 @@ function soundLabel() { return `Sound: ${LEVEL_NAMES[sound.level]}`; }
 // Sound settings: how loud, which instrument, and a way to hear each sound.
 // The sheet stays open while choosing, and each choice plays a chord, so the
 // instruments can be compared one after another.
+// The sound sheet with Scores: a shelf of Scores to swipe through, then single
+// instruments in a row (the layout Jack chose, "Menu F"). Until all twelve Scores are in,
+// it is shown only when "Scores (early)" is switched on under the version number.
+function scoreSheet() {
+  const s = scrim(false);
+  const box = el('div', { class: 'sheet sm-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sound' });
+  const art = (cls, html) => { const b = el('button', { class: cls, type: 'button' }); b.innerHTML = html; return b; };
+  const marks = [];
+  const redraw = () => { for (const [node, attr, on] of marks) node.setAttribute(attr, String(!!on())); $('btn-sound').textContent = soundLabel(); };
+  const hear = fn => () => { fn(); sound.unlock(); sound.play('deal'); redraw(); };
+
+  const vol = el('div', { class: 'sm-vol', role: 'group', 'aria-label': 'Volume' });
+  for (const k of Object.keys(LEVEL_NAMES)) {
+    const b = art('', svg(VOLUME[k], 26));
+    b.setAttribute('aria-label', LEVEL_NAMES[k]);
+    marks.push([b, 'aria-pressed', () => sound.level === k]);
+    b.addEventListener('click', hear(() => sound.setLevel(k)));
+    vol.append(b);
+  }
+  box.append(el('div', { class: 'sm-head' }, el('h2', { class: 'sm-title', text: 'Sound' }), vol));
+
+  box.append(el('div', { class: 'sm-sub', text: 'Scores' }));
+  const shelf = el('div', { class: 'sm-shelf', role: 'radiogroup', 'aria-label': 'Scores' });
+  for (const S of Object.values(SCORES)) {
+    const b = art('sm-card own-sound', svg(EMBLEMS[S.id], 64) + '<p></p>');
+    b.setAttribute('role', 'radio');
+    b.querySelector('p').append(S.name, el('small', { text: S.players }));
+    marks.push([b, 'aria-checked', () => sound.score === S.id]);
+    b.addEventListener('click', hear(() => sound.setScore(S.id)));
+    shelf.append(b);
+  }
+  box.append(shelf);
+
+  box.append(el('div', { class: 'sm-sub', text: 'One instrument' }));
+  const strip = el('div', { class: 'sm-strip', role: 'radiogroup', 'aria-label': 'One instrument' });
+  for (const k of Object.keys(INSTRUMENTS)) {
+    const b = art('sm-pick own-sound', svg(ICONS[k], 30));
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-label', INSTRUMENTS[k].name);
+    marks.push([b, 'aria-checked', () => !sound.score && sound.instrument === k]);
+    b.addEventListener('click', hear(() => { sound.setScore(''); sound.setInstrument(k); }));
+    strip.append(b);
+  }
+  box.append(strip);
+  const now = el('div', { class: 'sm-now' });
+  marks.push([now, 'data-on', () => { now.textContent = sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name; return true; }]);
+  box.append(now);
+
+  const hearAll = el('button', { class: 'sm-listen', type: 'button', text: 'Hear each game sound' });
+  hearAll.addEventListener('click', () => { closeNode(s); listen(); });
+  box.append(hearAll);
+  const done = el('button', { class: 'sm-done', type: 'button', text: 'Done' });
+  done.addEventListener('click', () => closeNode(s));
+  box.append(done);
+  redraw();
+  s.append(box);
+  const chosen = shelf.querySelector('[aria-checked="true"]');
+  if (chosen) requestAnimationFrame(() => { shelf.scrollLeft = Math.max(0, chosen.offsetLeft - 16); });
+}
+
 function soundSheet() {
+  if (sound.early) return scoreSheet();
   const heard = fn => () => {
     fn();
     sound.unlock();
@@ -280,7 +341,8 @@ function about() {
       ['Pixel ratio', window.devicePixelRatio || 1],
     ],
     fine: navigator.userAgent,
-    buttons: [{ label: 'Tilt test', onTap: tiltTest }],
+    buttons: [{ label: 'Tilt test', onTap: tiltTest },
+      { label: `Scores (early): ${sound.early ? 'on' : 'off'}`, onTap: () => { sound.setEarly(!sound.early); toast(sound.early ? 'Scores are on. Open Sound to choose one.' : 'Scores are off.'); } }],
     actions: [{ label: 'Close', primary: true }],
   });
 }

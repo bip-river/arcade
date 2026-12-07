@@ -289,3 +289,24 @@ input { font: inherit; }
   .hand.dealing .game-card, .scrim, .sheet, .dialog, .toast { animation: none; }
   .game-card { transition: none; }
 }
+
+/* ---- the sound sheet with Scores (the shelf) ---- */
+.sm-sheet { padding: 14px 16px calc(var(--sab) + 14px); border-radius: 16px 16px 0 0; }
+.sm-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 2px 10px; }
+.sm-title { font-size: 21px; font-style: italic; font-weight: 400; margin: 0; }
+.sm-vol { display: flex; gap: 6px; }
+.sm-vol button { width: 44px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: var(--ink-soft); border: 1px solid #1c191726; }
+.sm-vol button[aria-pressed="true"] { background: var(--felt); border-color: var(--felt); color: var(--ivory); }
+.sm-sub { font-size: 13px; font-style: italic; color: var(--ink-soft); margin: 10px 2px 5px; }
+.sm-shelf, .sm-strip { display: flex; gap: 9px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.sm-shelf::-webkit-scrollbar, .sm-strip::-webkit-scrollbar { display: none; }
+.sm-shelf { scroll-snap-type: x proximity; scroll-padding: 0 16px; }
+.sm-card { flex: 0 0 128px; scroll-snap-align: start; padding: 10px 8px 9px; border-radius: 13px; border: 1px solid #1c19171f; background: #fffdf5; display: grid; justify-items: center; gap: 2px; text-align: center; color: var(--ink); }
+.sm-card p { margin: 0; font-size: 16px; font-style: italic; line-height: 1.15; }
+.sm-card p small { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
+.sm-card[aria-checked="true"] { border-color: var(--brass); box-shadow: 0 0 0 1.5px var(--brass); background: radial-gradient(circle at 50% 30%, #fffdf5, #f1e9d2); }
+.sm-pick { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; border: 1px solid #1c191724; background: #fffdf5; color: var(--ink); }
+.sm-pick[aria-checked="true"] { background: var(--felt); border-color: var(--felt); color: var(--ivory); box-shadow: 0 0 0 2px var(--ivory), 0 0 0 3.5px var(--brass); }
+.sm-now { text-align: center; font-size: 15px; font-style: italic; color: var(--ink-soft); margin: 10px 0 0; min-height: 20px; }
+.sm-listen { display: block; margin: 8px auto 0; height: 30px; font-size: 14.5px; color: var(--ink-soft); }
+.sm-done { display: block; width: 100%; height: 48px; margin-top: 12px; border-radius: 10px; background: var(--felt); color: var(--ivory); font-size: 16.5px; font-weight: 700; }

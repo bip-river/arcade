@@ -11,7 +11,7 @@ await page.evaluate(() => navigator.serviceWorker.ready);
 await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
 const cached = await page.evaluate(async () => { const keys = await caches.keys(); const c = await caches.open(keys[0]); return { keys, n: (await c.keys()).length }; });
 console.log('  ok  service worker active; cache', cached.keys.join(','), 'holds', cached.n, 'files');
-assert.equal(cached.n, 37);
+assert.equal(cached.n, 42);
 
 // Take the server away entirely, then reload and open games that were never visited.
 own.kill('SIGKILL');

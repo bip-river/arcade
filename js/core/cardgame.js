@@ -283,9 +283,14 @@ export class CardGame {
     } else this.newGame();
   }
 
+  // How far along the game is, from 0 to 1 (a Score moves through its sections by this).
+  // Here: the share of the pack on the foundations. Games without foundations say their own.
+  progress() { const P = this.state.piles; let n = 0; for (const f of ['f0', 'f1', 'f2', 'f3']) n += P[f] ? P[f].length : 0; return n / 52; }
+
   refresh() {
     this.refreshStatus();
     const S = this.state;
+    sound.progress(this.progress());
     this.shell.tool('undo', { disabled: !this.undoStack.length || S.won });
     this.shell.tool('hint', { disabled: !!(S.won || S.over) });
     this.refreshTools();
