@@ -24,6 +24,7 @@ const saved = () => storage({
   'arcade:2048:stats': JSON.stringify({ played: 3, wins: 1, bestTile: 2048 }),
   'arcade:open': JSON.stringify('freecell'),
   'arcade:audio:pack': JSON.stringify(2),
+  'arcade:opt:silenced': JSON.stringify(true),
   'other-site:thing': 'x',
 });
 
@@ -41,7 +42,7 @@ test('a backup holds every saved entry of this app, and nothing kept to the devi
 test('a backup written out and read back restores the same saves', () => {
   const from = saved();
   const text = JSON.stringify(makeBackup(from, { version: '0.10.0' }));
-  const to = storage({ 'arcade:opt:sound': '"off"', 'arcade:save:mines': '{}', 'arcade:audio:pack': '1', 'arcade:open': '"mines"', 'other-site:thing': 'y' });
+  const to = storage({ 'arcade:opt:sound': '"off"', 'arcade:save:mines': '{}', 'arcade:audio:pack': '1', 'arcade:open': '"mines"', 'arcade:opt:silenced': 'false', 'other-site:thing': 'y' });
   const got = readBackup(text);
   assert.ok(got.ok);
   assert.ok(restoreBackup(to, got.backup));
@@ -52,6 +53,7 @@ test('a backup written out and read back restores the same saves', () => {
   assert.ok(!('arcade:save:mines' in after), 'what the backup does not hold is cleared');
   assert.equal(after['arcade:audio:pack'], '1', 'the recordings this device has stay known');
   assert.equal(after['arcade:open'], '"mines"');
+  assert.equal(after['arcade:opt:silenced'], 'false', 'this device keeps its own silent-switch choice');
   assert.equal(after['other-site:thing'], 'y', 'other sites are left alone');
 });
 

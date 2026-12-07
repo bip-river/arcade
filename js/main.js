@@ -12,7 +12,7 @@ import { PLAY_SUGGESTED } from './scores/suggested.js';
 import { hasGuide, loadGuide, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.13.2';
+export const VERSION = '0.13.3';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -373,6 +373,17 @@ function soundSheet() {
     return true;
   }]);
   box.append(now);
+
+  // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
+  // whatever else is playing; offered only where Safari can do it.
+  if (sound.canPlaySilenced) {
+    const knob = el('span', { class: 'sm-knob' });
+    const through = el('button', { class: 'sm-through', type: 'button', role: 'switch' },
+      el('span', { class: 'sm-through-text' }, 'Play when silenced', el('small', { text: 'Pauses other audio, like podcasts' })), knob);
+    marks.push([through, 'aria-checked', () => sound.playSilenced]);
+    through.addEventListener('click', hear(() => sound.setPlaySilenced(!sound.playSilenced)));
+    box.append(through);
+  }
 
   const hearAll = el('button', { class: 'sm-listen', type: 'button', text: 'Hear each game sound' });
   hearAll.addEventListener('click', () => { closeNode(s); listen(); });
