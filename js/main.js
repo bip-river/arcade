@@ -255,16 +255,19 @@ function soundSheet() {
   }
   box.append(el('div', { class: 'sm-head' }, el('h2', { class: 'sm-title', text: 'Sound' }), vol));
 
-  const shelf = el('div', { class: 'sm-shelf', role: 'radiogroup', 'aria-label': 'Scores' });
+  // With a game open, the Scores are chosen for that game, and its suggested one is marked.
+  const here = current ? current.def.name : '', tip = sound.suggested;
+  const shelf = el('div', { class: 'sm-shelf', role: 'radiogroup', 'aria-label': here ? `Scores for ${here}` : 'Scores' });
   for (const S of Object.values(SCORES)) {
     const b = art('sm-card own-sound', svg(EMBLEMS[S.id], 64) + '<p></p>');
     b.setAttribute('role', 'radio');
     b.querySelector('p').append(S.name, el('small', { text: S.players }));
+    if (S.id === tip) { b.classList.add('sm-suggested'); b.prepend(el('span', { class: 'sm-tag', text: 'Suggested' })); }
     marks.push([b, 'aria-checked', () => sound.score === S.id]);
     b.addEventListener('click', hear(() => sound.setScore(S.id)));
     shelf.append(b);
   }
-  box.append(el('div', { class: 'sm-sub', text: 'Scores' }), shelf);
+  box.append(el('div', { class: 'sm-sub', text: here ? `Scores for ${here}` : 'Scores for every game you haven’t set' }), shelf);
 
   // The chosen Score's lead instrument, and the ones it can be swapped for. The first is
   // the one the Score was written for.
@@ -323,7 +326,7 @@ function soundSheet() {
   redraw();
   s.append(box);
   requestAnimationFrame(() => {
-    for (const row of [shelf, leadRow, strip]) { const on = row.querySelector('[aria-checked="true"]'); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 16); }
+    for (const row of [shelf, leadRow, strip]) { const on = row.querySelector('[aria-checked="true"]') || (row === shelf && row.querySelector('.sm-suggested')); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 16); }
   });
 }
 
@@ -451,6 +454,7 @@ function showHome() {
   ++loadToken;
   closeCurrent();
   store.del('open');
+  sound.setGame('');
   play.hidden = true;
   home.hidden = false;
   document.title = 'Arcade';
@@ -463,6 +467,7 @@ async function openGame(def) {
   home.hidden = true;
   play.hidden = false;
   $('play-title').textContent = def.name;
+  sound.setGame(def.id);
   document.title = `${def.name} – Arcade`;
   statusEl.replaceChildren();
   toolsEl.replaceChildren();
