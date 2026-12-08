@@ -22,6 +22,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | Pipes | Lay pipe from a row of five coming pieces before the water gets there. Boards in a run, each asking for a longer pipe and giving less time: a countdown, then water that flows by itself, a little faster each board. Any interruption holds the water until you tap |
 | Blocks | Shapes of two, three and four squares fall into a well nine wide; a full row clears. Three shapes to come are shown, Keep sets one aside, and the game speeds up every eight rows. The first real-time game: any interruption pauses it until you tap |
 | Labyrinth | Tilt the phone to roll a steel marble through a maple board with walnut walls, past the holes, into the cup. Boards in a numbered ladder, each made from its number, so board 12 is the same for everyone. A fall starts the board again with the clock running. Without tilt, drag on the board or use the arrow keys |
+| Cat & Mouse | Push rows of blocks to shut in the cats. Cats step on a steady beat, quicker on later boards; a cat shut into three squares or fewer is caught. Three lives a board. A series of 60 boards, then fresh ones; swipe, tap or arrow keys |
 
 Still to come: Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
@@ -35,6 +36,7 @@ Deals are plain shuffles. They are not picked for being winnable, so they are no
 - **The check is given a moment** (150 thousandths of a second). If it runs out, the next shuffle is dealt unchecked.
 - **Mines.** After the first dig, a board never needs a guess. Most squares fall to what a careful player uses (a number whose mines are all found, two neighbouring numbers compared, counting the mines left), but boards are also allowed that need longer chains of thought: a square counts as workable if it is clear in every arrangement of mines that fits the numbers showing. About 1 expert board in 4 has such a step; on the smaller levels, about 1 in 20 to 1 in 40.
 - **Mahjong.** The one game where every deal is known to be clearable. Tiles are laid by a plain shuffle (four each of 21 of the 36 kinds), and the shuffle is kept if a quick search finds a way to clear it; about 9 shuffles in 10 are kept. Nearly all the rest are not shown to be lost, only not settled in the moment allowed, so the deals lean very slightly towards boards whose way through is quicker to find. `tools/deals/mahjong.mjs` measures it.
+- **Cat & Mouse.** Boards are laid at random and kept only if a search finds a way to catch every cat. The search plays at a fixed pace (two moves of the mouse to each step of the cats), so on the beat its way through is a guide, not a promise. `tools/deals/catmouse.mjs` makes the tables: the series of 60, and 240 fresh boards (about 1 layout in 6 of the hardest kind is kept).
 - **FreeCell.** Of the first million numbered games, eight cannot be won (11982, 146692, 186216, 455889, 495505, 512118, 517776, 781948). They are never dealt, and are refused if chosen by number.
 
 Until version 0.6.0 only deals with a known win were dealt. That leaned towards easier deals, because a deal whose win was found quickly was the one kept.
@@ -69,6 +71,7 @@ Every game has a **Hint** button (and the H key on a desktop).
 | Pipes | A square for the next piece, ringed, and why: it fits the end of the pipe, it replaces a dry piece that doesn’t connect, it can wait a square beyond the end, or it belongs out of the way. Once the pipe is long enough it says so | A search over the five pieces showing: lay each at the end of the pipe or set it aside, keeping the plan that makes the longest pipe still leading into open space. It doesn’t plan a whole route, and it ignores the clock. A player who only follows it at 1.5 seconds a piece clears about four boards |
 | Blocks | A place for the falling shape, outlined, and why: it completes rows, it sits flat, it covers no gap, or it leaves the fewest gaps | Every place a straight drop can reach, weighed by the stack it leaves (rows cleared, covered gaps, height, bumps) and by the best place the next shape would then have. It ignores Keep, slides under an overhang and the clock. A player who only follows it, with no clock, never fills the well: about 790 rows in 2,000 shapes (`tools/deals/blocks.mjs`) |
 | Labyrinth | Route: the way through, dotted, for five seconds | The shortest way across the board's squares, bent around any hole that sits on it. A test follows it with a simple steady hand on boards 1 to 40 and reaches the cup without a fall |
+| Cat & Mouse | An arrow from the mouse: the first move of a way to shut a cat in, and about how many moves it takes; or a move that keeps out of reach | A search that tries first the positions where the cats have least room. The cats don't wait, so it is a guide |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
 - When every line has been tried and none wins, the hint says the deal cannot be won from here. If the deal could not be won even before a card was played, it says that instead, since Undo would not help.
@@ -117,6 +120,7 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | Pipes | Tap a square to lay the next piece; tap a dry pipe to lay over it. Any pause waits for a tap | Click; `N` new game, `H` hints, `F` flow, space to go on |
 | Blocks | Drag sideways to slide, tap to turn, drag down to lower, swipe down to drop. Any pause waits for a tap | Arrow keys or W A S D (up turns, down lowers), space drops, `K` keeps, `H` hints, `P` pauses, `N` new game |
 | Labyrinth | Tilt; or drag on the board to lean it. Any pause waits for a tap | Arrow keys or `W` `A` `S` `D` to lean; space to start, `R` restart, `H` route |
+| Cat & Mouse | Swipe, or tap a square, to step that way | Arrow keys or WASD; `U` or Ctrl+Z undoes, `R` starts the board again, `H` hints |
 
 ## Publish with GitHub Pages
 

@@ -48,6 +48,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             Turning a shape is a soft ornament
 //   Labyrinth each new square of the way is the tune, so the music moves only as the marble
 //             gets farther; a wall is a soft ornament; the cup is a peal
+//   Cat & Mouse  every step of the mouse is the tune; pushing three or more blocks adds a bell;
+//             each cat caught is a landmark, climbing with each one
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
@@ -59,6 +61,9 @@ const WAYS = {
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
+  scurry: o => ['place', o],
+  push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
+  pen: o => ['home', { ...o, rank: 2 + (o.n || 1) * 2 }],
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
 export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
@@ -155,6 +160,11 @@ export const SOUNDS = {
   // Tic-tac-toe: your mark, then the other side's a little lower, like a question and its answer.
   mark: (o, m) => [[0, m.walk('mark', 5, 9), 0.4, 2.2, -0.15]],
   reply: (o, m) => [[0, m.walk('reply', 0, 4), 0.36, 2.4, 0.15]],
+  // Cat & Mouse: a step, a push (a longer row sounds lower and fuller), a cat caught (higher
+  // for each one).
+  scurry: (o, m) => [[0, m.walk('scurry', 3, 7), 0.3, 1.8, m.side(0.15)]],
+  push: (o, m) => { const a = m.walk('scurry', 3, 7); return [[0, a, 0.34, 2.0, -0.1], [0.06, step(a - Math.min(3, o.n || 1)), 0.3, 2.2, 0.1]]; },
+  pen: o => { const r = step(5 + (o.n || 1) * 2); return [[0, r - 2 < 0 ? 0 : step(r - 2), 0.36, 2.6, -0.15], [0.1, r, 0.42, 3.0, 0.15]]; },
 
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
@@ -195,6 +205,9 @@ export const CATALOG = [
   ['Labyrinth: marble drops into a hole', 'drop'],
   ['Tic-tac-toe: your mark', 'mark'],
   ['Tic-tac-toe: the other side’s mark', 'reply'],
+  ['Cat & Mouse: a step', 'scurry'],
+  ['Cat & Mouse: blocks pushed', 'push'],
+  ['Cat & Mouse: a cat caught', 'pen'],
   ['Menu button', 'tap'],
 ];
 
@@ -608,6 +621,13 @@ export const sound = {
   },
   // How far along the game is, from 0 to 1: the music moves through its sections by this.
   progress(p) { if (band) band.player.progress(p); },
+  // The music's beat, for a game that moves in time with it: the length of an eighth note
+  // in seconds, and how long ago the last one fell. Null with no Score playing.
+  get beat() {
+    if (!band) return null;
+    const p = band.player, E = p.E, since = p.out.now() - p.zero;
+    return { eighth: E, since: ((since % E) + E) % E, count: Math.floor(since / E) };
+  },
   get band() { return band ? { id: band.S.id, started: band.started, section: band.player.sec, pace: band.player.G } : null; },
 
   play(name, opts) {
