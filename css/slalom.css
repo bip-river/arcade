@@ -1,0 +1,7 @@
+/* Slalom: one canvas of snow filling the stage. */
+
+.sl-wrap {
+  position: absolute; inset: 0; overflow: hidden; background: #e6ecf1;
+  display: flex; justify-content: center; touch-action: none; cursor: ew-resize;
+}
+.sl-canvas { display: block; flex: none; }

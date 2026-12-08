@@ -20,8 +20,9 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | 2048 | Swipe or arrow keys, one-step undo |
 | Mahjong | Tiles taken off in matching pairs. Four shapes of 84 tiles made for a tall phone screen (Tower, Steps, Gate, Castle), tiles drawn plainly so they read small, every deal clearable, undo all the way back, Shuffle when stuck |
 | Pipes | Lay pipe from a row of five coming pieces before the water gets there. Boards in a run, each asking for a longer pipe and giving less time: a countdown, then water that flows by itself, a little faster each board. Any interruption holds the water until you tap |
+| Slalom | A skier heads down a snowy slope, steered by sliding a thumb, between the two flags of each gate and around trees and rocks. Six set courses on a clock, where a missed gate adds three seconds, and an open hill that never ends and allows three misses or falls. Any interruption holds the run until you tap |
 
-Still to come: Blocks, Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
+Still to come: Blocks, Cat & Mouse, Walls, Sliding blocks, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
 ## Deals
 
@@ -65,6 +66,7 @@ Every game has a **Hint** button (and the H key on a desktop).
 | 2048 | A direction to slide | A rule of thumb: keep the board open and the biggest tile in a corner |
 | Mahjong | A pair to take, ringed, with the kind of choice it is: safe because every tile of its kind is free; one of three free, where it matters which two go; or a step on a winning line | A search that knows every tile, including the hidden ones. The line that showed the deal could be cleared is carried along from move to move, so the pair shown keeps the board clearable. If the board can no longer be cleared, it says so. |
 | Pipes | A square for the next piece, ringed, and why: it fits the end of the pipe, it replaces a dry piece that doesn’t connect, it can wait a square beyond the end, or it belongs out of the way. Once the pipe is long enough it says so | A search over the five pieces showing: lay each at the end of the pipe or set it aside, keeping the plan that makes the longest pipe still leading into open space. It doesn’t plan a whole route, and it ignores the clock. A player who only follows it at 1.5 seconds a piece clears about four boards |
+| Slalom | A dotted line through the next four gates, and which flag of the next gate to pass near | The line a racer takes: through each gate on the side the following gate is on, so the next turn starts sooner. It doesn’t steer |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
 - When every line has been tried and none wins, the hint says the deal cannot be won from here. If the deal could not be won even before a card was played, it says that instead, since Undo would not help.
@@ -111,6 +113,7 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | 2048 | Swipe | Arrow keys or W A S D, `H` hints |
 | Mahjong | Tap two free tiles that match | Click; `U` or Ctrl+Z undoes, `N` new game, `H` hints |
 | Pipes | Tap a square to lay the next piece; tap a dry pipe to lay over it. Any pause waits for a tap | Click; `N` new game, `H` hints, `F` flow, space to go on |
+| Slalom | Slide a thumb left or right anywhere on the snow; the skier follows. Any pause waits for a tap | Left and right arrows steer; `N` new run, `H` hints, space to go on |
 
 ## Publish with GitHub Pages
 
