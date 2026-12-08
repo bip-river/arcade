@@ -172,16 +172,19 @@ function speaker(r) {
       n.h = h; r.voices.push(h); r.started++;
     },
     // Let a note go early: it fades over its own release (or the time given) and stops.
-    release(n, at, fade) {
+    // (exact: fade over exactly `fade`, not the instrument's own release if that is longer: a legato hand-over begins when the next note does)
+    release(n, at, fade, exact) {
       const h = n.h;
       if (!h || at >= h.end) return;
-      const now = ac.currentTime, end = Math.max(at, now + 0.02), from = Math.max(now, h.t, end - Math.max(fade || 0, h.fade)), g = h.gate.gain;
+      const now = ac.currentTime, end = Math.max(at, now + 0.02), from = Math.max(now, h.t, end - (exact ? fade : Math.max(fade || 0, h.fade))), g = h.gate.gain;
       // where the note's loudness will be when the fade begins (it may still be swelling in,
       // or already fading from an earlier call)
       const was = h.let, level = was && from >= was.from ? was.level * Math.max(0, 1 - (from - was.from) / Math.max(0.001, was.end - was.from)) : h.level * h.at(from);
       try {
         if (g.cancelAndHoldAtTime && !was) g.cancelAndHoldAtTime(from); else { g.cancelScheduledValues(from); g.setValueAtTime(level, from); }
-        g.linearRampToValueAtTime(0, end);
+        // an equal-loudness fade (a quarter of a cosine), so a note handing over to the next does not dip between them
+        if (r.player.smooth && end - from > 0.06) for (let k = 1; k <= 8; k++) g.linearRampToValueAtTime(level * Math.cos(Math.PI / 2 * k / 8), from + (end - from) * k / 8);
+        else g.linearRampToValueAtTime(0, end);
       } catch { /* leave it to end by itself */ }
       h.let = { from, end, level };
       h.stop(end + 0.05); h.end = end;
