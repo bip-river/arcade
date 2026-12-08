@@ -670,7 +670,7 @@ export default class Pipes {
       ...(OFFERED.length < 2 ? [] : OFFERED).map(id => ({ label: MODES[id], hint: id === 'steps' ? 'No clock' : 'Water flows by itself', checked: id === this.mode, onTap: () => this.setMode(id) })),
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Pipes', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('pipes', 'Pipes', this.rules, { mode: this.S ? this.S.mode : this.mode }) },
       { label: 'Strategy', hint: guideHint('pipes'), onTap: () => this.shell.guide('pipes') },
     ];
   }

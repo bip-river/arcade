@@ -389,12 +389,12 @@ export const valid = S => S && Array.isArray(S.cells) && S.cells.length === W * 
 // ---------- screen ----------
 
 // The pieces, drawn on a 40 by 40 square. Colors come from the look's CSS variables.
-const MOUSE_SVG = `<svg viewBox="0 0 40 40"><path d="M20 30q2 7 9 6" fill="none" stroke="var(--cm-mouse-ink)" stroke-width="1.6" stroke-linecap="round"/>
+export const MOUSE_SVG = `<svg viewBox="0 0 40 40"><path d="M20 30q2 7 9 6" fill="none" stroke="var(--cm-mouse-ink)" stroke-width="1.6" stroke-linecap="round"/>
 <circle cx="12.5" cy="12" r="6" fill="var(--cm-mouse)" stroke="var(--cm-mouse-ink)" stroke-width="1.4"/><circle cx="27.5" cy="12" r="6" fill="var(--cm-mouse)" stroke="var(--cm-mouse-ink)" stroke-width="1.4"/>
 <circle cx="12.5" cy="12" r="2.8" fill="#e3a3a0"/><circle cx="27.5" cy="12" r="2.8" fill="#e3a3a0"/>
 <path d="M20 11c7 0 10 6 10 11s-4 9-10 9-10-4-10-9 3-11 10-11z" fill="var(--cm-mouse)" stroke="var(--cm-mouse-ink)" stroke-width="1.4"/>
 <circle cx="16.5" cy="20" r="1.5" fill="var(--cm-mouse-ink)"/><circle cx="23.5" cy="20" r="1.5" fill="var(--cm-mouse-ink)"/><circle cx="20" cy="26" r="1.8" fill="#c9605a"/></svg>`;
-const CAT_SVG = `<svg viewBox="0 0 40 40" class="awake"><path d="M8 17 7 5l9 6zM32 17l1-12-9 6z" fill="var(--cm-cat)" stroke="var(--cm-cat-ink)" stroke-width="1.3" stroke-linejoin="round"/>
+export const CAT_SVG = `<svg viewBox="0 0 40 40" class="awake"><path d="M8 17 7 5l9 6zM32 17l1-12-9 6z" fill="var(--cm-cat)" stroke="var(--cm-cat-ink)" stroke-width="1.3" stroke-linejoin="round"/>
 <ellipse cx="20" cy="21" rx="13" ry="12" fill="var(--cm-cat)" stroke="var(--cm-cat-ink)" stroke-width="1.3"/>
 <ellipse cx="14.5" cy="19" rx="2.2" ry="3" fill="var(--cm-cat-ink)"/><ellipse cx="25.5" cy="19" rx="2.2" ry="3" fill="var(--cm-cat-ink)"/>
 <path d="M18.5 25h3l-1.5 2z" fill="var(--cm-cat-ink)"/><path d="M3 24l9 1M3 28l9-1M37 24l-9 1M37 28l-9-1" stroke="var(--cm-cat-ink)" stroke-width="1" stroke-linecap="round"/></svg>
@@ -795,7 +795,7 @@ export default class CatMouse {
       { label: 'Start this board again', onTap: () => this.askRestart() },
       { label: 'Boards', hint: `Board ${this.S.board}`, onTap: () => this.pickBoard() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Cat & Mouse', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('catmouse', 'Cat & Mouse', this.rules) },
       { label: 'Strategy', hint: guideHint('catmouse'), onTap: () => this.shell.guide('catmouse') },
     ];
   }
