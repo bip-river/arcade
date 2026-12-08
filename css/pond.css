@@ -128,3 +128,100 @@
   .ring { animation: none; }
   .pond .card.hint:not(.down) .card-in, .pond .card.aim .card-in, .pond .slot.aim { animation: none; box-shadow: 0 0 0 .5px #2a3a4c66, 0 0 0 4px #2f6f7766, 0 0 0 9px #2f6f7733; }
 }
+
+/* the win: a wide slow ring where the koi gather */
+.ring.win { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-width: 1.6px; animation-name: ring-win; animation-duration: 4.8s; }
+@keyframes ring-win { 10% { opacity: .5; } 100% { opacity: 0; transform: scale(8) scaleY(.55); } }
+
+/* the mini game: food on the water, and a koi that has died, belly up */
+.pellet { fill: #b8743a; stroke: #7a4a22; stroke-width: .6; }
+.koi .koi-body, .koi .koi-tail, .koi .koi-fin { transition: fill 1.4s ease, opacity 1.4s ease; }
+.koi g[clip-path], .koi .koi-back { transition: opacity 1.2s ease; }
+.koi.dead { --koi-body: #f3eee6; --koi-fin: #e6ddd0; }
+.koi.dead g[clip-path] { opacity: 0; }
+.koi.dead .koi-back { opacity: 0; }
+.koi.dead .koi-edge { opacity: .5; }
+@media (prefers-color-scheme: dark) {
+  .pellet { fill: #c98a4a; stroke: #5a3417; }
+  .koi.dead { --koi-body: #d9d4cb; --koi-fin: #c9c1b4; }
+}
+
+/* ---- round two: what the water holds ---- */
+.ring.trace { width: 12px; height: 12px; margin: -6px 0 0 -6px; animation-name: ring-faint; animation-duration: 2.2s; }
+.ring.rain { width: 8px; height: 8px; margin: -4px 0 0 -4px; animation-name: ring-rain; animation-duration: 1.5s; }
+.pond-top .ring.rain { animation-name: ring-rain-top; }
+@keyframes ring-rain { 8% { opacity: .32; } 100% { opacity: 0; transform: scale(4) scaleY(.55); } }
+@keyframes ring-rain-top { 8% { opacity: .2; } 100% { opacity: 0; transform: scale(3) scaleY(.55); } }
+
+/* a koi's name and age, held under a finger */
+.pond-tag {
+  position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 12px; white-space: nowrap;
+  font-size: 13px; color: #17233f; background: #fbf6e8e6; box-shadow: 0 1px 4px #0a1a2a33; pointer-events: none;
+  animation: pond-tag 2.8s ease forwards;
+}
+@keyframes pond-tag { 0% { opacity: 0; margin-top: 6px; } 12%, 80% { opacity: 1; margin-top: 0; } 100% { opacity: 0; } }
+
+/* visitors */
+.koi-ghost { --koi-body: #e4eef8; --koi-fin: #f1f7fd; --koi-edge: #9fc0d8; opacity: .42; }
+.koi-golden { --koi-body: #e9b730; --koi-fin: #f6d77a; --koi-edge: #7a5a12; }
+.koi-golden .koi-body { filter: drop-shadow(0 0 4px #ffd96a99); }
+
+/* petals on a win streak */
+.petal { fill: #f3bcc4; stroke: #d98c99; stroke-width: .5; }
+
+/* lotus, lanterns, the turtle */
+.lotus-pad { fill: #4f7d4a; opacity: .8; }
+.lotus-petal { fill: #f6d6dc; stroke: #d98c99; stroke-width: .6; }
+.lotus-in { fill: #fbeef0; stroke: #e2a6b0; stroke-width: .5; }
+.lotus-heart { fill: #e9c04a; }
+.lantern-glow { fill: #ffc96a; opacity: .28; }
+.lantern-box { fill: #fbe2b0; stroke: #c9703a; stroke-width: 1; }
+.turtle { opacity: 0; }
+.turtle-shell { fill: #5c6b3c; stroke: #2e3a1e; stroke-width: 1; }
+.turtle-mark { fill: none; stroke: #2e3a1e; stroke-width: 1; opacity: .6; }
+.turtle-limb { fill: #7f8c55; }
+
+/* the dragonfly on the king of hearts */
+.pond-fly { position: absolute; width: 40px; height: 40px; pointer-events: none; z-index: 2; }
+.pond-fly svg { width: 100%; height: 100%; overflow: visible; }
+.pond-fly .wings ellipse { fill: #e6f2f4aa; stroke: #2f6f77; stroke-width: .5; }
+.pond-fly .fly-body { stroke: #2f6f77; stroke-width: 2.6; stroke-linecap: round; }
+.pond-fly .fly-head { fill: #1f2d5a; }
+.pond-fly .wings { transform-origin: 0 -3px; }
+.pond-fly.flying .wings { animation: fly-wings .07s linear infinite alternate; }
+.pond-fly:not(.flying) .wings { animation: fly-rest 5s ease-in-out infinite; }
+@keyframes fly-wings { to { transform: scaleX(.55); } }
+@keyframes fly-rest { 0%, 90%, 100% { transform: none; } 94% { transform: scaleX(.8); } }
+
+/* losses: ink blooming up, fog coming down */
+.pond-ink, .pond-fog { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; pointer-events: none; }
+.pond-ink { background: radial-gradient(#1a2233d0, #1a223380 45%, #1a223300 70%); animation: pond-ink 6s ease-out forwards; }
+@keyframes pond-ink { 0% { opacity: 0; transform: scale(1); } 15% { opacity: 1; } 70% { opacity: .85; transform: scale(60) scaleY(.7); } 100% { opacity: 0; transform: scale(70) scaleY(.7); } }
+.pond-fog { background: radial-gradient(#f4f1ea, #f4f1eacc 40%, #f4f1ea00 70%); animation: pond-fog 5.5s ease-in-out forwards; }
+@keyframes pond-fog { 0% { opacity: 0; transform: scale(90); } 25%, 60% { opacity: .92; transform: scale(110); } 100% { opacity: 0; transform: scale(120); } }
+
+/* the moon's reflection: there only at night */
+.pond-moon { display: none; position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; pointer-events: none; }
+
+@media (prefers-color-scheme: dark) {
+  .pond-moon {
+    display: block; transform: scaleY(.5);
+    background: radial-gradient(#fff8e0e0, #fff3cc80 40%, #fff3cc00 70%);
+    animation: moon-shimmer 7s ease-in-out infinite;
+  }
+  .pond-moon.shiver { animation: moon-shiver .6s ease-out, moon-shimmer 7s ease-in-out infinite; }
+  .pond-tag { color: #d8ecee; background: #0c1824e6; }
+  .koi-ghost { --koi-body: #cfe3f6; --koi-fin: #e4f0fb; opacity: .5; }
+  .koi-ghost .koi-body { filter: drop-shadow(0 0 5px #bfe0ffaa); }
+  .petal { fill: #e7a9b3; }
+  .lotus-pad { fill: #2f5a35; }
+  .lantern-glow { opacity: .45; }
+  .turtle-shell { fill: #3e4a2a; stroke: #121a0c; }
+  .pond-fly .wings ellipse { fill: #9fd0d855; stroke: #9fd0d8; }
+  .pond-fly .fly-body { stroke: #9fd0d8; }
+  .pond-fly .fly-head { fill: #d8ecee; }
+  .pond-fog { background: radial-gradient(#3a4c5c, #3a4c5ccc 40%, #3a4c5c00 70%); }
+  .pond-ink { background: radial-gradient(#02060cdd, #02060c88 45%, #02060c00 70%); }
+}
+@keyframes moon-shimmer { 0%, 100% { opacity: .85; } 50% { opacity: .6; } }
+@keyframes moon-shiver { 0% { transform: scaleY(.5) scaleX(1); } 30% { transform: scaleY(.42) scaleX(1.18); } 100% { transform: scaleY(.5) scaleX(1); } }

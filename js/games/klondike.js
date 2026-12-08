@@ -3,7 +3,7 @@
 import { CardGame, columns } from '../core/cardgame.js';
 import { mk, isUp, rankOf, suitOf, isRed, faceUp, faceDown, freshDeck, cardWords, SUIT_PATHS } from '../core/cards.js';
 import { shuffle, mulberry32, sleep, fmtTime, fmtNum } from '../core/util.js';
-import { store } from '../core/store.js';
+import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { dealSeed } from '../core/deals.js';
 import { solveKlondike } from '../solve/klondike.js';
@@ -216,12 +216,22 @@ export default class Klondike extends CardGame {
   get theme() { return 'pond'; }
 
   start() {
-    this.pond = new Pond(this.table);
+    this.pond = new Pond(this.table, this);
     super.start();
   }
 
   // A card was picked up: the pond keeps a ring where it was.
   lifted(c) { if (this.pond) this.pond.lifted(c); }
+  // The pond's small game: a press on open water, a card carried over it, a new deal, a
+  // lost game, and Hint (a koi swims under the card to move) are the pond's to play with.
+  openPress(e) { if (this.pond) this.pond.press(e); }
+  dragging(c, dx, dy) { if (this.pond) this.pond.carried(c, dx, dy); }
+  dropped() { if (this.pond) this.pond.carried(null); }
+  gameOver(...a) { super.gameOver(...a); if (this.pond) this.pond.lose(); }
+  newGame(o) { const before = this.state; super.newGame(o); if (this.pond && this.state !== before) this.pond.dealt(); }
+  showHint() { super.showHint(); if (this.pond && this.table.hinted) this.pond.hint(this.table.hinted); }
+  streak() { return stats.get(this.statsKey()).streak; }
+  celebrate(order) { return (this.pond && this.pond.celebrate(order)) || super.celebrate(order); }
 
   destroy() {
     if (this.pond) this.pond.destroy();
