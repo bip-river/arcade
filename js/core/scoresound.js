@@ -82,7 +82,7 @@ export function scoreRig(ac, S, volume, ambience = 1) {
   input.connect(out); input.connect(send); send.connect(room); room.connect(out);
   const amb = ac.createGain();
   amb.gain.value = ambience; amb.connect(input);
-  out.connect(limit); limit.connect(trim); trim.connect(ac.destination);
+  out.connect(limit); limit.connect(trim); trim.connect(ac.fader || ac.destination);       // (ac.fader: sound.js fades everything out when the app is left)
   const r = { ac, S, input, out, send, amb, voices: [], started: 0 };
   r.speaker = speaker(r);
   r.player = new ScorePlayer(S, r.speaker, { endings: ENDINGS, timed: true });          // the game's music
