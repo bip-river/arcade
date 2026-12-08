@@ -8,7 +8,11 @@
 //   const input = steer({ target: boardElement });   // once, when the game is made
 //   startButton.onclick = async () => {
 //     const how = await input.ask();     // MUST be the first thing in the tap: iPhones only
-//                                        // share motion when asked from inside one
+//                                        // share motion when asked from inside one, and the
+//                                        // tap must be finished: listen for click (or
+//                                        // pointerup/touchend), never pointerdown/touchstart.
+//                                        // tapToGo() in realtime.js fires on pointerdown, so
+//                                        // don't make the first ask from it.
 //     // how is 'tilt', or 'touch' if the phone has no motion sensor or the player said no
 //     input.setLevel();                  // "however you're holding it now is level"
 //     loop.go();
