@@ -12,7 +12,7 @@ import { PLAY_SUGGESTED } from './scores/suggested.js';
 import { hasGuide, loadGuide, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.17.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
