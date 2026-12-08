@@ -20,8 +20,8 @@ export const SUGGESTED = {
   pipes: 'musicbox',
   blocks: 'barndance',
   labyrinth: 'harbour',
-  tictactoe: 'barndance',
-  catmouse: 'barndance',
+  tictactoe: 'pizzicato',
+  catmouse: 'silentpicture',
   slide: 'sunday',
   bubbles: 'barndance',
   slalom: 'barndance',
@@ -31,9 +31,9 @@ export const SUGGESTED = {
   escape: 'cathedral',
   dominoes: 'sunday',
   checkers: 'barndance',
-  liarsdice: 'barndance',
-  chess: 'nocturne',
-  go: 'nocturne',
+  liarsdice: 'tavern',
+  chess: 'invention',
+  go: 'stillwater',
   backgammon: 'parlour',
 };
 

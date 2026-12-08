@@ -62,5 +62,11 @@ export const EMBLEMS = {
   sunday: `<path d="M10 33a14 14 0 0 1 28 0"/><path d="M4 33h40"/><path d="M24 13V7.500M12.500 19 9 15.500M35.500 19l3.500-3.500M7 27l-4-1.500M41 27l4-1.500"/><path d="M12 38h24M17 42.500h14" ${thin}/>`,
   veranda: `<path d="M10 6v36M6 8h36"/><path d="M10 32h32M10 42h32"/><path d="M17 32v10M24 32v10M31 32v10M38 32v10" ${thin}/><path d="M29 8v5"/><path d="M25.500 13h7l1.500 8h-10z"/><path d="M26.500 21v2.500h5V21"/>`,
   neon: `<rect x="6" y="14" width="36" height="22" rx="11"/><path d="M13 25c2.500-6 5-6 7.500 0s5 6 7.500 0 4-4.500 7-2"/><path d="M16 14V7M32 14V7" ${thin}/>`,
+  // The Scores added after 0.16.0.
+  stillwater: `<ellipse cx="24" cy="27" rx="4.500" ry="1.800"/><ellipse cx="24" cy="27" rx="11" ry="4.500"/><ellipse cx="24" cy="27" rx="18" ry="7.500" ${thin}/><path d="M24 7v9"/><path d="M24 20.500c-1.800-2.300-1.800-3.500 0-6 1.800 2.500 1.800 3.700 0 6z"/>`,
+  pizzicato: `<path d="M8 10h32M8 38h32"/><path d="M14 10v28M34 10v28" ${thin}/><path d="M24 10c0 8 7 10 7 14s-7 6-7 14"/><path d="M31 24h8"/><circle cx="41" cy="24" r="1.700"/>`,
+  invention: `<path d="M6 16c6-8 12 8 18 0s12-8 18 0"/><path d="M6 32c6 8 12-8 18 0s12 8 18 0"/><circle cx="6" cy="16" r="1.400"/><circle cx="6" cy="32" r="1.400"/><path d="M24 20v8" ${thin}/>`,
+  silentpicture: `<rect x="6" y="15" width="36" height="24" rx="2"/><path d="M6 21h36M6 33h36" ${thin}/><path d="M11 15v6M17 15v6M23 15v6M29 15v6M35 15v6M11 33v6M17 33v6M23 33v6M29 33v6M35 33v6" ${thin}/><path d="M21 24.500v5l5-2.500z"/><path d="M14 15V9h20v6" ${thin}/>`,
+  tavern: `<path d="M12 14h20v24c0 2-1.500 3-3 3H15c-1.500 0-3-1-3-3z"/><path d="M32 19h4c3 0 5 2 5 5v5c0 3-2 5-5 5h-4"/><path d="M12 14c0-3 2-5 5-5 1 0 2 .400 2.700 1 1-2 3-3 5-3 3 0 5.300 2 5.300 5 1.200 0 2 .800 2 2"/><path d="M18 21v13M22 21v13M26 21v13" ${thin}/>`,
   nocturne: `<path d="M30 7a17.500 17.500 0 1 0 11 27A15 15 0 0 1 30 7z"/><path d="M38 12.500v5M35.500 15h5M33.500 22v3.400M31.800 23.700h3.400" ${thin}/>`,
 };

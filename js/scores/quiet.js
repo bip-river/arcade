@@ -1,5 +1,5 @@
-// Quiet rooms: Parlour.
-import { roll, pad, still, THIRDS, at, fall, voices, fills, HARP, CPIZZ, SECTION, SINGING } from './shared.js';
+// Quiet rooms: Parlour and Still Water.
+import { roll, pad, still, THIRDS, at, fall, voices, fills, rec, wind, HARP, CPIZZ, SECTION, SINGING } from './shared.js';
 
 // ============================== Parlour ==============================
 // 1  soft piano over low strings, a harp on the stock and the cards going home
@@ -77,5 +77,75 @@ export const Parlour = {
     const end = fall(x, 'lead', [78, 74, 71, 66].map(m => m + up), { vel: 0.32, len: 4 });
     x.add('low', end, 35 + up, 0.26); x.add('bass', end, 47 + up, 0.24); x.add('lead', end + 0.02, 54 + up, 0.2, 4);
     x.add('bells', end + 1.2, 83 + up, 0.14);
+  },
+};
+
+// ============================== Still Water ==============================
+// A handpan over singing bowls, in a five-note scale on E flat. Nothing keeps time, and
+// there is a lot of room between the notes.
+// 1  the handpan alone carries the tune; a bowl is struck under it now and then
+// 2  to C minor: low strings come in very quietly, a glass armonica shadows the tune
+// 3  back in E flat: a flute holds the tune over the handpan, higher; the bowls ring in fuller chords
+// Lost: the handpan comes down to rest on C, a low bowl under it, and one high glass note.
+const SW = (root, bed, high, a, b) => ({ root, bed, high, phrases: [a, b] });
+const DEEP = rec('low strings', { attack: 0.9, release: 2, level: 0.45, soften: 2200 });
+export const StillWater = {
+  id: 'stillwater', bpm: 72, amb: { level: 1.57 }, name: 'Still Water', collection: 'Quiet rooms', players: 'handpan, singing bowls, flute', leadName: 'Handpan', leads: ['glass', 'concertflute'], leadIcon: 'handpan', loud: 0.2339, gain: 0.48, sectionAt: THIRDS, hall: { room: 0.92, damp: 0.4, wet: 0.36 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 94 },
+  cast: { level: [1.38, 1.35], keys: [51, 51, 51], chord: [['bed']], rolled: 0.09, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['glass', 12, 0.6], ['flute', 31, 0.6]], top: 94 },
+  parts: {
+    lead: { voice: 'handpan', len: 2.8 }, bells: { voice: 'handpan', vel: 0.6, len: 2.2, pan: 0.25, most: 20 }, orn: { voice: 'handpan', vel: 0.5, len: 1.2, pan: 0.2 },
+    bed: { voice: 'bowl', vel: 0.5, len: 8, most: 12, pan: -0.1 }, glass: { voice: 'glass', vel: 0.45, len: 4, pan: 0.15 },
+    low: { ...DEEP, len: 8, most: 6 }, bass: { ...HARP, vel: 0.7, len: 4.5, pan: -0.2 }, flute: { ...wind('flute', 2.2), pan: 0.1 },
+  },
+  sections: [
+    [SW(51, [51, 58, 63, 67], [75, 79, 82], [70, 72, 75, 72], [75, 72, 70, 67]), SW(48, [48, 55, 60, 63], [72, 75, 79], [67, 70, 72, 75], [72, 70, 67, 65]),
+      SW(44, [56, 60, 63, 67], [75, 79, 84], [72, 75, 79, 75], [79, 75, 72, 70]), SW(46, [46, 53, 58, 63], [75, 77, 82], [65, 70, 72, 70], [72, 70, 67, 63])],
+    [SW(48, [48, 55, 60, 63], [72, 75, 79], [72, 75, 79, 77], [79, 75, 72, 70]), SW(44, [56, 60, 63, 67], [75, 79, 84], [75, 79, 82, 79], [77, 75, 72, 70]),
+      SW(43, [55, 58, 63, 67], [75, 79, 82], [70, 75, 79, 75], [82, 79, 75, 72]), SW(46, [46, 53, 58, 62], [74, 77, 82], [70, 74, 77, 74], [77, 74, 72, 70])],
+    [SW(51, [51, 58, 63, 67], [75, 79, 82], [75, 79, 82, 79], [82, 79, 75, 77]), SW(48, [48, 55, 60, 63], [72, 75, 79], [79, 75, 72, 75], [72, 75, 79, 84]),
+      SW(44, [56, 60, 63, 67], [75, 79, 84], [84, 79, 75, 79], [75, 72, 70, 72]), SW(46, [46, 53, 58, 63], [75, 77, 82], [77, 75, 70, 72], [70, 72, 75, 79])],
+  ],
+  state: () => ({ under: still(), deep: still() }),
+  pads(x) {
+    pad(x, this.under, 'bed', voices(x, x.C.bed), 0.26, 8);
+    if (x.sec >= 1) pad(x, this.deep, 'low', [x.C.root, x.C.root + 7], 0.2, 8);
+  },
+  intro(x) { x.add('bed', x.t, 51, 0.3); x.add('bed', x.t + 0.5, 58, 0.24); roll(x, 'lead', x.t + 1, [63, 67, 70, 75], 0.3, 0.28); },
+  lead(x, note, held) {
+    x.add('lead', x.t, note, 0.42);
+    if (x.sec === 1) x.add('glass', x.t + 0.04, note, 0.14, held);
+    if (x.sec === 2) { x.add('flute', x.t, note, 0.26, held); x.add('glass', x.t + 0.04, note + 12 > 94 ? note : note + 12, 0.1, held); }
+  },
+  change(x) { this.pads(x); },
+  stock(x) { x.add('bass', x.t, x.C.root - 12, 0.28); x.add('bed', x.t + 0.3, x.C.bed[1], 0.2); },
+  answer(x, kind) {
+    this.pads(x);
+    if (kind === 'stock' || x.moves < 2) return;
+    const C = x.C;
+    if (x.sec === 0) { if (x.stage >= 1 || x.moves % 2 === 0) at(x, 0.5, w => x.add('bells', w, C.high[x.moves % 3] - 12, 0.14)); return; }
+    [C.bed[2], C.bed[3], C.high[0]].slice(0, fills(x)).forEach((m, j, all) => at(x, (j + 1) / (all.length + 1), w => x.add('bells', w, m, 0.14)));
+  },
+  home(x, tone) { x.add('bells', x.t, tone - 12, 0.3); x.add('bells', x.t + 0.14, tone, 0.24); x.add('glass', x.t + 0.1, x.C.high[1], 0.12); },
+  flip(x, tone) { x.add('orn', x.t, x.C.high[0] - 12, 0.2); x.add('orn', x.t + 0.11, tone, 0.22); },
+  invalid(x) { x.add('lead', x.t, x.C.root, 0.28, 0.18); },
+  win(x) {
+    const t = x.t, home = t + 1.6;
+    for (const b of this.under.notes) b.dur = Math.min(b.dur, t - b.t + 1.8);
+    for (const m of [46, 53, 58, 62]) x.add('bed', t, m, 0.24, 3);                                   // B flat: the way home
+    roll(x, 'lead', t + 0.1, [58, 63, 65, 67, 70, 75, 77, 79], 0.17, j => 0.22 + j * 0.012);
+    roll(x, 'bed', home, [39, 51, 58, 63, 67], 0.12, 0.3, 9);
+    x.add('bass', home, 39, 0.34, 6); x.add('low', home, 51, 0.24, 7); x.add('low', home, 58, 0.2, 7);
+    roll(x, 'lead', home + 0.1, [63, 70, 75, 79, 82], 0.2, 0.32, 5);
+    x.add('flute', home + 0.6, 75, 0.24, 5); x.add('glass', home + 1, 87, 0.14, 5); x.add('glass', home + 1, 82, 0.12, 5);
+    x.add('bells', home + 1.6, 87, 0.22, 4);
+  },
+  over(x) {
+    this.under = still(); this.deep = still();
+    for (const m of [48, 55, 60]) x.add('bed', x.t + 0.15, m, 0.24, 7);
+    const end = fall(x, 'lead', [75, 72, 70, 67], { vel: 0.32, gap: 0.6, len: 4 });
+    x.add('bass', end, 36, 0.26); x.add('lead', end + 0.03, 60, 0.22, 4);
+    if (x.sec >= 1) x.add('low', end, 48, 0.2, 5);
+    x.add('glass', end + 1.4, 79, 0.1, 3);
   },
 };

@@ -1,5 +1,5 @@
-// Roots: Barn Dance and Harbour.
-import { roll, below, THIRDS, at, fall, fills, rec, hit, UPRIGHT, CPIZZ, SECTION, FIDDLE, K } from './shared.js';
+// Roots: Barn Dance, Harbour, Silent Picture and Tavern.
+import { roll, below, THIRDS, at, fall, fills, rec, hit, wind, UPRIGHT, CPIZZ, SECTION, FIDDLE, K } from './shared.js';
 
 // ============================== Barn Dance ==============================
 // 1  a banjo leads and rolls; upright bass on root and fifth, a mandolin chops off the beat
@@ -143,5 +143,161 @@ export const Harbour = {
     const end = fall(x, 'lead', minor ? [79, 76, 74, 71] : [78, 76, 74, 71], { vel: 0.34, len: 3.5 });
     x.add('bass', end, minor ? 40 : 47, 0.26);
     if (x.sec >= 1) { x.add('whistle', end + 0.05, 71, 0.2, 2.6); x.add('drum', end, TAP, 0.2); }
+  },
+};
+
+// ============================== Silent Picture ==============================
+// Ragtime, as a pianist played under a silent film: the left hand strides (a low note,
+// then a chord), the right hand skips ahead of the beat.
+// 1  C: the piano alone, the tune in octaves, a string bass under the left hand
+// 2  to F, as a rag's trio goes: a clarinet takes the tune and holds it; the piano fills between
+// 3  back in C: clarinet and piano together, the right hand an octave up, every off-beat filled
+// Lost: the film runs out. The tune tumbles down to A minor, slowing; the clarinet holds the last note.
+const UPRIGHT_PIANO = rec('grand', { release: 0.25, level: 1.1 });
+const C_MAJOR = [60, 62, 64, 65, 67, 69, 71];
+const RAG = (root, fifth, pah, high, a, b) => ({ root, fifth, pah, high, phrases: [a, b] });
+const RG = {
+  C: (a, b) => RAG(36, 43, [60, 64, 67], [76, 79, 84], a, b), G7: (a, b) => RAG(43, 38, [59, 62, 65], [74, 77, 79], a, b),
+  D7: (a, b) => RAG(38, 45, [60, 62, 66], [74, 78, 81], a, b), F: (a, b) => RAG(41, 36, [60, 65, 69], [77, 81, 84], a, b),
+  C7: (a, b) => RAG(36, 43, [58, 60, 64], [76, 79, 82], a, b), Bb: (a, b) => RAG(34, 41, [58, 62, 65], [74, 77, 82], a, b),
+};
+export const SilentPicture = {
+  id: 'silentpicture', bpm: 100, amb: { level: 3.1, hold: null, arp: 'pah', arpNotes: 'pah', arpDown: 0, low: 'bass' }, name: 'Silent Picture', collection: 'Roots', players: 'ragtime piano, clarinet', leadName: 'Grand piano', leads: ['clarinet', 'banjo'], leadIcon: 'piano', loud: 0.0892, gain: 1.43, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.18 }, most: 14,
+  crown: { part: 'bells', vel: 0.14 },
+  cast: { level: [1.3, 1.8], keys: [48, 53, 48], chord: [['pah']], rolled: 0.012, bass: [['bass', -12], ['bass2', 0]], sing: [['lead']], ring: [['bells']], hold: [['clar', 12, 0.9]] },
+  parts: {
+    lead: { ...UPRIGHT_PIANO, len: 1.6 }, under: { ...UPRIGHT_PIANO, vel: 0.55, len: 1.4 }, orn: { ...UPRIGHT_PIANO, vel: 0.7, len: 0.5, pan: 0.2 },
+    pah: { ...UPRIGHT_PIANO, vel: 0.42, len: 0.35, pan: -0.2, most: 16, pulse: true }, oom: { ...UPRIGHT_PIANO, vel: 0.6, len: 0.7, pan: -0.25, pulse: true },
+    bass: { ...UPRIGHT, vel: 0.5, len: 0.9, pan: -0.1, pulse: true }, bass2: { ...CPIZZ, vel: 0.6, len: 0.8, pan: -0.1, pulse: true },
+    clar: { ...wind('clarinet', 1.7), pan: 0.2 }, bells: { ...UPRIGHT_PIANO, vel: 0.6, len: 1.2, pan: 0.25, most: 24 },
+  },
+  sections: [
+    [RG.C([76, 79, 84, 79], [81, 79, 76, 72]), RG.G7([74, 77, 79, 77], [83, 79, 77, 74]), RG.C([72, 76, 79, 76], [84, 79, 76, 79]), RG.D7([78, 81, 74, 78], [81, 78, 74, 72])],
+    [RG.F([77, 81, 84, 81], [72, 77, 81, 77]), RG.C7([76, 79, 82, 79], [84, 82, 79, 76]), RG.Bb([74, 77, 82, 77], [82, 77, 74, 70]), RG.C7([72, 76, 79, 82], [79, 76, 72, 70])],
+    [RG.C([84, 79, 76, 79], [76, 79, 84, 88]), RG.F([81, 84, 89, 84], [84, 81, 77, 81]), RG.C([79, 84, 88, 84], [88, 84, 79, 76]), RG.G7([79, 83, 86, 83], [86, 83, 79, 77])],
+  ],
+  state: () => ({ n: 0 }),
+  // the left hand's low note: the piano's, with the string bass under it an octave below where a phone can sound it
+  boom(x, when, m, vel) { x.add('oom', when, m + 12, vel); x.add('bass', when, m, vel * 0.9); x.add('bass2', when, m + 12, vel * 0.7); },
+  intro(x) { roll(x, 'lead', x.t, [67, 69, 71, 72, 76, 79, 84], 0.085, j => 0.24 + j * 0.012); this.boom(x, x.t + 0.75, 36, 0.3); roll(x, 'pah', x.t + 1.05, [60, 64, 67], 0.008, 0.26); },
+  lead(x, note, held) {
+    if (x.sec === 1) { x.add('clar', x.t, note - 12, 0.44, held); x.add('lead', x.t, note, 0.24); return; }
+    x.add('lead', x.t, note, 0.42); x.add('under', x.t, note - 12, 0.26);
+    if (x.sec === 2) x.add('clar', x.t, note - 12, 0.3, held);
+  },
+  stock(x) { this.boom(x, x.t, x.C.root, 0.26); at(x, 0.25, w => x.add('oom', w, x.C.root + 16, 0.2)); },
+  answer(x, kind) {
+    const C = x.C, n = this.n++;
+    if (kind !== 'stock') this.boom(x, x.t, n % 2 ? C.fifth : C.root, 0.3);
+    at(x, 0.5, w => roll(x, 'pah', w, C.pah, 0.008, 0.28));
+    at(x, 1, w => this.boom(x, w, n % 2 ? C.root : C.fifth, 0.22)); at(x, 1.5, w => roll(x, 'pah', w, C.pah, 0.008, 0.2));
+    // the right hand between the beats: ragtime's skip
+    if (x.stage >= 1 || x.homes >= 1) at(x, 0.75, w => x.add('orn', w, C.high[n % 3], 0.2));
+    if (x.sec === 2 || x.stage >= 4) at(x, 0.25, w => x.add('orn', w, C.high[(n + 1) % 3] - 12, 0.18));
+  },
+  home(x, tone) { x.add('bells', x.t, tone - 1, 0.2, 0.12); x.add('bells', x.t + 0.06, tone, 0.3); x.add('bells', x.t + 0.06, tone + 12 > 96 ? tone - 12 : tone + 12, 0.2); },       // a crushed note into an octave
+  flip(x, tone) { x.add('orn', x.t, below(tone, C_MAJOR), 0.2, 0.12); x.add('orn', x.t + 0.06, tone, 0.26); },
+  invalid(x) { x.add('oom', x.t, x.C.root + 12, 0.3, 0.12); x.add('bass2', x.t, x.C.root + 12, 0.26, 0.1); },
+  win(x) {
+    const t = x.t, home = t + 1.2;
+    this.boom(x, t, 43, 0.32); roll(x, 'pah', t + 0.3, [59, 62, 65], 0.008, 0.26);
+    roll(x, 'lead', t, [67, 69, 71, 72, 74, 76, 77, 79, 81, 83], 0.1, j => 0.26 + j * 0.012, 0.5);
+    x.add('clar', t, 62, 0.3, 1.1); x.add('clar', t, 65, 0.26, 1.1);
+    this.boom(x, home, 36, 0.32); roll(x, 'lead', home, [72, 76, 79, 84], 0.012, 0.28, 1.2); roll(x, 'pah', home, [60, 64, 67], 0.008, 0.24, 1);
+    x.add('clar', home, 76, 0.34, 2.9); x.add('clar', home, 67, 0.28, 2.9);
+    roll(x, 'pah', home + 0.3, [60, 64, 67], 0.008, 0.26); this.boom(x, home + 0.6, 43, 0.3); roll(x, 'pah', home + 0.9, [59, 62, 65], 0.008, 0.26);
+    roll(x, 'bells', home + 0.3, [84, 88, 91, 96], 0.075, j => 0.22 + j * 0.02);
+    // the button: two chords, short and together
+    this.boom(x, home + 1.5, 43, 0.28); roll(x, 'lead', home + 1.5, [71, 74, 77, 79], 0.008, 0.24, 0.3);
+    this.boom(x, home + 2.1, 36, 0.32); roll(x, 'lead', home + 2.1, [64, 67, 72, 76, 84], 0.008, 0.26, 2.5); roll(x, 'pah', home + 2.1, [48, 55, 60, 64], 0.008, 0.22, 2.5);
+  },
+  over(x) {
+    const t = x.t, up = x.sec === 1 ? 5 : 0;                    // A minor; D minor in the trio
+    const end = fall(x, 'lead', [81, 79, 76, 72, 69].map(m => m + up), { from: 0.2, gap: 0.26, slow: 1.34, vel: 0.32 });
+    this.boom(x, t + 0.2, 40 + up, 0.26); this.boom(x, end, 33 + up, 0.28);
+    roll(x, 'pah', end + 0.02, [57, 60, 64].map(m => m + up), 0.03, 0.2, 2.5);
+    if (x.sec >= 1) x.add('clar', end, 57 + up, 0.24, 3.2);
+    x.add('bells', end + 1.3, 88 + up, 0.12);
+  },
+};
+
+// ============================== Tavern ==============================
+// A back room with a fire going: a fiddle, a whistle, a mandolin and a hand drum, in the
+// old minor scale with a raised sixth (D dorian), so it is dark without being sad.
+// 1  the fiddle carries the tune over a held fifth, the drum on the player's moves
+// 2  to A minor: the whistle takes the tune, the fiddle holds a note under it; a mandolin strums off the beat
+// 3  back to D: fiddle and whistle an octave apart, the mandolin on every beat, the drum on and off it
+// Lost: the tune comes down to A and stays there, unresolved, over the held fifth; one drum stroke.
+const REED = rec('recorder', { attack: 0.04, release: 0.25, level: 1.2, soften: 3000 });
+const D_DORIAN = [62, 64, 65, 67, 69, 71, 72];
+const TV = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const TC = {
+  Dm: (a, b) => TV(50, [62, 65, 69], [74, 77, 81], a, b), C: (a, b) => TV(48, [60, 64, 67], [72, 76, 79], a, b),
+  G: (a, b) => TV(43, [59, 62, 67], [71, 74, 79], a, b), Am: (a, b) => TV(45, [60, 64, 69], [72, 76, 81], a, b),
+};
+const STROKE = { which: 0 }, TAPPED = { which: 1 };
+export const Tavern = {
+  id: 'tavern', bpm: 120, touch: { part: 'bells', vel: 0.14, len: 0.3 }, amb: { level: 0.9, hold: 'drone', notes: 'chord', arp: 'strum', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Tavern', collection: 'Roots', players: 'fiddle, whistle, mandolin, drum', leadName: 'Fiddle', leads: ['whistle', 'mandolin'], leadIcon: 'violin', loud: 0.0866, gain: 1.47, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.2 }, most: 12,
+  crown: { part: 'bells', vel: 0.16, top: 93 },
+  cast: { level: [0.78, 0.86], keys: [53, 48, 53], chord: [['strum']], rolled: 0.014, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['whistle', 24, 0.8], ['lead', 12, 0.9]], top: 86 },
+  parts: {
+    lead: { ...FIDDLE, pan: -0.15 }, whistle: { ...REED, pan: 0.15 }, orn: { ...REED, vel: 0.7, len: 0.16, pan: 0.2 },
+    strum: { voice: 'mandolin', vel: 0.5, len: 0.9, pan: 0.25, most: 16, pulse: true }, bells: { voice: 'mandolin', vel: 0.7, len: 0.6, pan: 0.3, most: 24 },
+    bass: { ...CPIZZ, vel: 0.8, len: 1, pan: -0.1, pulse: true }, drum: { ...hit('framedrum', { level: 0.9 }), len: 2, pan: -0.05, pulse: true },
+    drone: { ...SECTION, vel: 0.5, len: 7 },
+  },
+  sections: [
+    [TC.Dm([69, 74, 77, 76], [77, 74, 72, 69]), TC.C([67, 72, 76, 72], [76, 72, 71, 67]), TC.G([71, 74, 79, 74], [74, 71, 69, 67]), TC.Dm([65, 69, 74, 72], [69, 67, 65, 62])],
+    [TC.Am([76, 81, 79, 76], [72, 76, 74, 72]), TC.C([76, 79, 84, 79], [79, 76, 72, 74]), TC.G([74, 79, 83, 79], [79, 74, 71, 74]), TC.Am([72, 76, 81, 79], [76, 74, 72, 69])],
+    [TC.Dm([74, 77, 81, 77], [81, 77, 74, 76]), TC.G([79, 83, 79, 74], [71, 74, 79, 83]), TC.C([84, 79, 76, 79], [76, 72, 76, 79]), TC.Dm([77, 74, 69, 74], [74, 77, 81, 86])],
+  ],
+  state: () => ({ n: 0, held: [], humSec: -1, until: 0 }),
+  hum(x) {                                             // the held fifth, renewed while the player plays
+    if (this.humSec === x.sec && x.t < this.until - 2.5) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.7);
+    this.held = (x.sec === 1 ? [45, 52] : [50, 57]).map(m => x.add('drone', x.t, m, 0.26));
+    this.humSec = x.sec; this.until = x.t + 7;
+  },
+  intro(x) { this.hum(x); x.add('drum', x.t, STROKE, 0.3); roll(x, 'strum', x.t + 0.25, [50, 57, 62, 69], 0.02, 0.26); x.add('drum', x.t + 0.5, TAPPED, 0.2); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.38, held);
+    else if (x.sec === 1) { x.add('whistle', x.t, note, 0.44, held); x.add('lead', x.t, below(note - 2, x.C.chord), 0.24, held); }
+    else { x.add('lead', x.t, note - 12, 0.42, held); x.add('whistle', x.t, note, 0.38, held); }
+  },
+  change(x) { this.hum(x); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); x.add('drum', x.t, TAPPED, 0.22); },
+  answer(x, kind) {
+    this.hum(x);
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('drum', x.t, STROKE, 0.3); x.add('bass', x.t, C.root, 0.3);
+    if (x.sec >= 1 || x.stage >= 1) at(x, 0.5, w => roll(x, 'strum', w, C.chord, 0.014, 0.24));
+    if (x.sec === 2) at(x, 0.25, w => x.add('bells', w, C.chord[n % 3] + 12, 0.2));
+    at(x, 1, w => { x.add('drum', w, TAPPED, 0.2); x.add('bass', w, C.root + 7, 0.22); });
+    if (x.sec === 2) at(x, 1.5, w => roll(x, 'strum', w, C.chord, 0.014, 0.2));
+  },
+  home(x, tone) { const m = tone > 76 ? tone - 12 : tone; for (let j = 0; j < 6; j++) x.add('bells', x.t + j * 0.06, m, 0.3 - j * 0.02); x.add('bells', x.t, below(m, x.C.chord), 0.18); },       // a mandolin's tremolo, kept out of its thin top octave
+  flip(x, tone) { x.add('orn', x.t, below(tone + 3, D_DORIAN), 0.22); x.add('orn', x.t + 0.07, tone, 0.26, 0.22); },       // cut from the note above, as a whistle player does
+  invalid(x) { x.add('drum', x.t, STROKE, 0.3); x.add('bass', x.t, x.C.root, 0.26, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.0;
+    roll(x, 'lead', t, [62, 64, 65, 67, 69, 71, 72, 74], 0.11, j => 0.3 + j * 0.01, 0.14);
+    x.add('drum', t, STROKE, 0.3); x.add('drum', t + 0.5, TAPPED, 0.24); x.add('drum', t + 0.75, TAPPED, 0.26);
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 1.0);
+    for (const m of [50, 57, 62]) x.add('drone', home, m, 0.3, 6);
+    x.add('drum', home, STROKE, 0.4); x.add('bass', home, 50, 0.36, 3); x.add('bass', home, 38, 0.3, 3);
+    roll(x, 'strum', home, [50, 57, 62, 69, 74], 0.016, 0.32, 3);                                    // an open fifth: neither major nor minor
+    x.add('lead', home, 74, 0.38, 4.2); x.add('lead', home, 69, 0.32, 4.2); x.add('whistle', home, 86, 0.28, 3.8);
+    for (let j = 0; j < 18; j++) x.add('bells', home + 0.1 + j * 0.06, j % 2 ? 69 : 74, 0.26 - j * 0.008);
+    x.add('drum', home + 1.5, TAPPED, 0.24); x.add('drum', home + 2, STROKE, 0.36); roll(x, 'strum', home + 2, [50, 57, 62, 69], 0.016, 0.28, 3);
+  },
+  over(x) {
+    const up = x.sec === 1 ? -5 : 0;                              // rests on A; on E in the middle section
+    this.held = []; this.until = 0; this.humSec = -1;
+    for (const m of x.sec === 1 ? [45, 52] : [50, 57]) x.add('drone', x.t + 0.1, m, 0.26, 6.5);
+    const end = fall(x, 'lead', [77, 74, 72, 69].map(m => m + up), { vel: 0.24, len: 1.5 });
+    x.add('lead', end + 0.02, 69 + up, 0.18, 3.5);
+    x.add('bass', end, 45 + up, 0.26, 3); x.add('drum', end, TAPPED, 0.22);
+    if (x.sec >= 1) x.add('whistle', end + 0.05, 76 + up, 0.18, 2.6);
   },
 };

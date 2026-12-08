@@ -117,7 +117,7 @@ const fresh = (S, far = 0.5) => { const book = notebook(), player = new ScorePla
 const run = (book, player, kinds, gap) => { for (const k of kinds) { book.clock += gap; player.event(k, { rank: 3 }); } };
 
 test('the eleven Scores are here, each with what the sound menu, the lead swap and the endings need', () => {
-  assert.deepEqual(Object.keys(SCORES), ['parlour', 'overture', 'nocturne', 'musicbox', 'cathedral', 'barndance', 'harbour', 'sunday', 'veranda', 'cabinet', 'neon']);
+  assert.deepEqual(Object.keys(SCORES), ['parlour', 'stillwater', 'overture', 'nocturne', 'pizzicato', 'musicbox', 'cathedral', 'invention', 'barndance', 'harbour', 'silentpicture', 'tavern', 'sunday', 'veranda', 'cabinet', 'neon']);
   for (const [id, S] of Object.entries(SCORES)) {
     assert.equal(S.id, id);
     assert.ok(S.name && S.collection && S.players && S.leadName, `${id}: a name is missing`);

@@ -20,6 +20,7 @@ import { perform, sound } from '../audition/scores.mjs';
 import { usage, bank, SAMPLES } from '../audition/sampler.mjs';
 import { SCORES } from '../../js/scores/index.js';
 import { RECORDED } from '../../js/core/recordings.js';
+import { LEADS, dress } from '../../js/core/sound.js';
 
 export const PACK = 2;
 const out = process.argv[2] || fileURLToPath(new URL('../../audio', import.meta.url)), rate = process.argv[3] || '72';
@@ -45,6 +46,8 @@ for (const S of Object.values(SCORES)) {
   // every ending, in every section it can be heard in
   for (let which = 0; which < 5; which++) for (const p of [0.1, 0.5, 0.95]) for (const kind of ['win', 'over']) games.push([[0.4, 'deal', 0, p], [2, 'place', 0, p], [3, 'place', 0, p], [4, 'stock', 0, p], [5, 'place', 0, p], [7, kind, 0, p, which]]);
   for (const ev of games) for (const note of perform(S, ev)) if (RECORDED.has(note.voice)) { sound({ ...note, end: undefined }); notes++; }      // working the note out marks the recording it came from
+  // and with each of the other leads it offers that is a recording (a saxophone an octave down, a section of violins)
+  for (const v of S.leads || []) if (RECORDED.has(LEADS[v].part.voice)) for (const ev of games.slice(0, 2)) for (const note of perform(dress(S, v), ev)) if (note.part === 'lead') { sound({ ...note, end: undefined }); notes++; }
 }
 
 rmSync(out, { recursive: true, force: true });

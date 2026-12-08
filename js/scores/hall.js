@@ -1,5 +1,5 @@
-// Concert hall: Overture and Nocturne. Every instrument here is a recording.
-import { roll, below, pad, still, THIRDS, at, voices, fills, rec, wind, HARP, UPRIGHT, CPIZZ, SECTION, SINGING, HORN, VIOLIN, K } from './shared.js';
+// Concert hall: Overture, Nocturne and Pizzicato. Every instrument here is a recording.
+import { roll, below, pad, still, THIRDS, at, fall, voices, fills, rec, wind, HARP, UPRIGHT, CPIZZ, SECTION, SINGING, HORN, VIOLIN, K } from './shared.js';
 
 // ============================== Overture ==============================
 // An orchestra that the player conducts by playing. Every placed card is the next note of
@@ -175,5 +175,72 @@ export const Nocturne = {
     x.add('low', t + 2.5, 38, 0.24); x.add('bass', t + 2.5, 50, 0.2, 3);
     roll(x, 'bells', t + 2.7, [50, 57, 62, 65], 0.22, j => 0.18 - j * 0.02);
     if (x.sec >= 1) x.add('cello', t + 2.5, 38, 0.18, 3.6);
+  },
+};
+
+// ============================== Pizzicato ==============================
+// A string orchestra with the bows put down: everything is plucked, on tiptoe.
+// 1  plucked violins carry the tune over plucked cellos, a second desk answering off the beat
+// 2  to E minor: a harp doubles the tune an octave down, the inner strings fill every eighth note
+// 3  back in G: violins in thirds, the harp above them, the basses walking
+// Lost: the violins come down, slowing, to a soft E minor chord on the harp.
+const PLUCK = rec('violinpizz', { release: 0.2, level: 1.5 });
+const G_MAJOR = [55, 57, 59, 60, 62, 64, 66];
+const PZ = (root, inner, high, a, b) => ({ root, inner, high, phrases: [a, b] });
+const PZ_CHORD = {
+  G: (a, b) => PZ(43, [59, 62, 67], [74, 79, 83], a, b), Em: (a, b) => PZ(40, [59, 64, 67], [76, 79, 83], a, b),
+  C: (a, b) => PZ(48, [60, 64, 67], [76, 79, 84], a, b), D7: (a, b) => PZ(50, [60, 62, 66], [74, 78, 81], a, b),
+  Am: (a, b) => PZ(45, [60, 64, 69], [76, 81, 84], a, b), B7: (a, b) => PZ(47, [59, 63, 66], [75, 78, 83], a, b),
+  GD: (a, b) => PZ(50, [59, 62, 67], [74, 79, 83], a, b),
+};
+export const Pizzicato = {
+  id: 'pizzicato', bpm: 132, touch: { part: 'orn', vel: 0.12, len: 0.3 }, amb: { level: 1.8, hold: null, arp: 'inner', arpNotes: 'inner', low: 'bass' }, name: 'Pizzicato', collection: 'Concert hall', players: 'plucked strings, harp', leadName: 'Plucked violins', leads: ['harp', 'kalimba'], leadIcon: 'violin', loud: 0.1232, gain: 1.16, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.24 }, most: 12,
+  crown: { part: 'bells', vel: 0.14 },
+  cast: { level: [1.3, 1.16], keys: [55, 55, 55], chord: [['inner']], rolled: 0.012, bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['harp', 12, 0.8]], top: 93 },
+  parts: {
+    lead: { ...PLUCK, len: 1.2 }, second: { ...PLUCK, vel: 0.7, len: 1, pan: 0.2 }, inner: { ...PLUCK, vel: 0.5, len: 0.8, pan: -0.25, most: 16, pulse: true },
+    orn: { ...PLUCK, vel: 0.6, len: 0.5, pan: 0.2 },
+    bass: { ...CPIZZ, vel: 0.9, len: 1, pan: -0.1, pulse: true }, low: { ...UPRIGHT, vel: 0.5, len: 1, pulse: true },
+    bells: { ...HARP, vel: 0.8, len: 2.5, pan: 0.25, most: 24 }, harp: { ...HARP, vel: 0.7, len: 3, pan: 0.15 },
+  },
+  sections: [
+    [PZ_CHORD.G([67, 71, 74, 71], [74, 71, 67, 62]), PZ_CHORD.Em([64, 67, 71, 67], [76, 71, 67, 64]), PZ_CHORD.C([72, 76, 79, 76], [72, 67, 64, 67]), PZ_CHORD.D7([66, 69, 72, 69], [74, 72, 69, 66])],
+    [PZ_CHORD.Em([71, 76, 79, 76], [79, 76, 71, 67]), PZ_CHORD.Am([72, 76, 81, 76], [69, 72, 76, 72]), PZ_CHORD.B7([66, 71, 75, 71], [78, 75, 71, 69]), PZ_CHORD.Em([67, 71, 76, 79], [76, 71, 67, 64])],
+    [PZ_CHORD.G([74, 79, 74, 71], [67, 71, 74, 79]), PZ_CHORD.C([76, 79, 76, 72], [79, 76, 72, 76]), PZ_CHORD.GD([79, 74, 71, 74], [71, 74, 79, 81]), PZ_CHORD.D7([78, 74, 72, 69], [66, 69, 72, 78])],
+  ],
+  state: () => ({ n: 0 }),
+  intro(x) { roll(x, 'lead', x.t, [55, 59, 62, 67], 0.12, 0.3); x.add('bass', x.t + 0.6, 43, 0.3); },
+  lead(x, note) {
+    x.add('lead', x.t, note, 0.44);
+    if (x.sec === 1) x.add('harp', x.t + 0.01, note - 12, 0.24);
+    if (x.sec === 2) { x.add('second', x.t, below(note, x.C.inner), 0.3); x.add('harp', x.t + 0.01, note + 12, 0.18); }
+  },
+  stock(x) { x.add('low', x.t, x.C.root - (x.C.root >= 46 ? 12 : 0), 0.3); roll(x, 'bells', x.t + 0.1, [x.C.inner[0], x.C.inner[1], x.C.inner[2]], 0.07, 0.2); },
+  answer(x, kind) {
+    const C = x.C, n = this.n++;
+    if (kind !== 'stock') { x.add('bass', x.t, C.root, 0.32); if (x.sec === 2) x.add('low', x.t, C.root - (C.root >= 46 ? 12 : 0), 0.24); }
+    at(x, 0.5, w => { x.add('inner', w, C.inner[1], 0.3); x.add('inner', w, C.inner[2], 0.26); });
+    if (x.stage >= 1 || x.homes >= 1) at(x, 0.25, w => x.add('second', w, C.inner[n % 3] + 12, 0.2));
+    if (x.sec >= 1) at(x, 0.75, w => x.add('second', w, C.inner[(n + 1) % 3] + 12, 0.2));
+    at(x, 1, w => x.add('bass', w, C.root + 7, 0.24)); at(x, 1.5, w => { x.add('inner', w, C.inner[0], 0.24); x.add('inner', w, C.inner[2], 0.22); });
+  },
+  home(x, tone) { roll(x, 'bells', x.t, [below(below(tone, x.C.inner), x.C.inner), below(tone, x.C.inner), tone], 0.07, j => 0.22 + j * 0.04); },
+  flip(x, tone) { x.add('orn', x.t, below(tone, G_MAJOR), 0.22); x.add('orn', x.t + 0.07, tone, 0.28); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.3, 0.1); x.add('low', x.t, x.C.root - (x.C.root >= 46 ? 12 : 0), 0.26, 0.1); },
+  win(x) {
+    const t = x.t, home = t + 1.1;
+    x.add('bass', t, 50, 0.32); x.add('low', t, 38, 0.3);
+    roll(x, 'lead', t, [62, 64, 66, 67, 69, 71, 72, 74, 76, 78], 0.09, j => 0.26 + j * 0.012);
+    roll(x, 'inner', t + 0.45, [60, 62, 66], 0.01, 0.26);
+    x.add('low', home, 31, 0.3, 3); x.add('bass', home, 43, 0.32, 3);
+    roll(x, 'lead', home, [55, 62, 67, 71, 74, 79], 0.012, 0.28, 2.5); roll(x, 'inner', home, [55, 59, 62, 67], 0.012, 0.22, 2);
+    roll(x, 'harp', home + 0.05, [55, 59, 62, 67, 71, 74, 79, 83, 86, 91], 0.05, j => 0.16 + j * 0.008, 4);
+    x.add('bass', home + 0.9, 50, 0.26); x.add('bass', home + 1.35, 43, 0.3, 3); roll(x, 'lead', home + 1.35, [59, 67, 74, 79], 0.012, 0.24, 2.5);
+  },
+  over(x) {
+    const end = fall(x, 'lead', [79, 76, 72, 71], { vel: 0.32, gap: 0.42 });
+    x.add('bass', x.t + 0.25, 45, 0.26); x.add('bass', end, 40, 0.28, 3);
+    roll(x, 'harp', end + 0.05, [52, 59, 64, 67], 0.06, 0.2, 4);
+    x.add('bells', end + 1.3, 83, 0.14);
   },
 };

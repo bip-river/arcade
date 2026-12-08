@@ -1,5 +1,5 @@
-// Chamber: Music Box and Cathedral.
-import { roll, below, pad, still, THIRDS, at, voices, rec, wind, organ, HARP, SECTION, K } from './shared.js';
+// Chamber: Music Box, Cathedral and Invention.
+import { roll, below, pad, still, THIRDS, at, fall, voices, rec, wind, organ, HARP, CPIZZ, SECTION, K } from './shared.js';
 
 // ============================== Music Box ==============================
 // 1  the box alone: the tune high up, the comb answering with two notes underneath
@@ -140,5 +140,81 @@ export const Cathedral = {
     x.add('low', t, 33, 0.3, 6.5); x.add('bass', t, 45, 0.24, 6.5);
     [[0, 76, 0.85], [0.75, 74, 0.95], [1.6, 72, 1.15], [2.65, 69, 4]].forEach(([d, m, len], j) => x.add('lead', t + d, m, 0.36 - j * 0.02, len));
     x.add('bells', t + 3.4, 64, 0.2, 6);
+  },
+};
+
+// ============================== Invention ==============================
+// Two lines chasing each other, as in a two-part invention: whatever the player's hand
+// plays, a second hand plays a beat later and an octave lower.
+// 1  D minor: a grand piano, the second hand following it, plucked cellos under both
+// 2  to F: a violin holds the tune over the piano; the second hand fills in the steps between
+// 3  back in D minor: violin and piano together, the second hand running, quiet strings
+//    under them. A won game ends in D major.
+// Lost: the tune comes down toward home and lands instead on B flat, the chord that
+// surprises (a deceptive cadence), held softly.
+const KEYS = rec('grand', { release: 0.35, level: 1.1 });
+const D_MINOR = [50, 52, 53, 55, 57, 58, 60, 61];        // with both C and C sharp, as the minor key uses them
+export const Invention = {
+  id: 'invention', bpm: 92, amb: { level: 0.6, arp: 'left', arpNotes: 'bed', arpDown: 0 }, name: 'Invention', collection: 'Chamber', players: 'grand piano, violin, plucked cellos', leadName: 'Grand piano', leads: ['violin', 'harp'], leadIcon: 'piano', loud: 0.082, gain: 1.53, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.24 }, most: 12,
+  crown: { part: 'bells', vel: 0.14 },
+  cast: { level: [1.3, 1.68], keys: [53, 53, 53], chord: [['bed']], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['violin', 12, 0.9]] },
+  parts: {
+    lead: { ...KEYS, len: 2.4 }, left: { ...KEYS, vel: 0.7, len: 1.6, pan: -0.25, most: 10 }, orn: { ...KEYS, vel: 0.7, len: 0.5, pan: 0.2 },
+    bells: { ...KEYS, vel: 0.6, len: 2, pan: 0.25, most: 24 },
+    violin: { ...rec('fiddle', { attack: 0.07, release: 0.4, level: 1.1, soften: 2000 }), pan: 0.15 }, bass: { ...CPIZZ, vel: 0.9, len: 1.4, pan: -0.2 }, bed: { ...SECTION, vel: 0.7, len: 7, most: 12 },
+  },
+  sections: [
+    [K(50, [50, 57, 62, 65], [74, 77, 81], [74, 72, 70, 69], [70, 69, 67, 65]), K(43, [55, 58, 62, 67], [74, 79, 82], [67, 70, 74, 72], [70, 74, 79, 77]),
+      K(45, [57, 61, 64, 67], [73, 76, 81], [76, 73, 69, 73], [76, 79, 77, 76]), K(50, [50, 57, 62, 65], [74, 77, 81], [77, 74, 69, 74], [72, 70, 69, 62])],
+    [K(53, [53, 57, 60, 65], [72, 77, 81], [72, 74, 76, 77], [81, 79, 77, 72]), K(46, [58, 62, 65, 70], [74, 77, 82], [74, 77, 82, 81], [79, 77, 74, 70]),
+      K(48, [55, 58, 60, 64], [72, 76, 79], [76, 79, 82, 79], [77, 76, 74, 72]), K(53, [53, 57, 60, 65], [72, 77, 81], [69, 72, 77, 76], [77, 72, 69, 65])],
+    [K(50, [50, 57, 62, 65], [74, 77, 81], [74, 77, 81, 79], [77, 76, 74, 81]), K(43, [55, 58, 62, 67], [74, 79, 82], [82, 79, 74, 79], [77, 74, 70, 74]),
+      K(45, [57, 61, 64, 67], [73, 76, 81], [73, 76, 79, 81], [79, 76, 73, 69]), K(50, [50, 57, 62, 65], [74, 77, 81], [74, 69, 65, 69], [62, 65, 69, 74])],
+  ],
+  state: () => ({ prev: null, n: 0, under: still() }),
+  intro(x) { roll(x, 'lead', x.t, [62, 65, 69, 74], 0.16, 0.3); roll(x, 'left', x.t + 0.32, [50, 53, 57, 62], 0.16, 0.24); },
+  lead(x, note, held) {
+    const was = this.prev; this.prev = note;
+    x.add('lead', x.t, note, x.sec === 1 ? 0.34 : 0.42);
+    if (x.sec >= 1) x.add('violin', x.t, note > 74 ? note - 12 : note, x.sec === 1 ? 0.36 : 0.3, held);       // kept in the violin's warm middle: an octave down when the tune climbs
+    if (was == null) return;
+    // the second hand: the note before this one, an octave down, a beat behind
+    at(x, 0.5, w => x.add('left', w, was - 12, 0.3));
+    if (x.sec >= 1 && Math.abs(note - was) > 2) at(x, 0.75, w => x.add('left', w, below(Math.max(note, was) - 12, D_MINOR.concat(x.C.bed)), 0.22));       // a step on the way
+    if (x.sec === 2) at(x, 0.25, w => x.add('left', w, below(was - 12, x.C.bed), 0.2));
+  },
+  change(x) { if (x.sec === 2) pad(x, this.under, 'bed', voices(x, x.C.bed), 0.18); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); roll(x, 'left', x.t + 0.12, [x.C.bed[1], x.C.bed[2], x.C.bed[3]], 0.1, 0.2); },
+  answer(x, kind) {
+    if (x.sec === 2) pad(x, this.under, 'bed', voices(x, x.C.bed), 0.18);
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('bass', x.t, n % 4 === 2 ? C.bed[1] - (C.bed[1] - C.root > 12 ? 12 : 0) : C.root, 0.28);      // the cellos walk: root, root, fifth or third, root
+    if (x.stage >= 3) at(x, 1, w => x.add('bass', w, C.root + 12 > 62 ? C.root : C.root + 12, 0.18));
+  },
+  // a short trill, as a harpsichord player ornaments a held note
+  home(x, tone) { const up = tone + (D_MINOR.some(m => (m - tone - 1) % 12 === 0) ? 1 : 2); [tone, up, tone, up, tone].forEach((m, j) => x.add('bells', x.t + j * 0.075, m, j === 4 ? 0.3 : 0.2, j === 4 ? 2 : 0.2)); },
+  flip(x, tone) { x.add('orn', x.t, tone, 0.2, 0.12); x.add('orn', x.t + 0.07, below(tone, D_MINOR), 0.18, 0.12); x.add('orn', x.t + 0.14, tone, 0.24); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.3, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.5;
+    for (const b of this.under.notes) b.dur = Math.min(b.dur, t - b.t + 1.4);
+    x.add('bass', t, 45, 0.32, 1.4); for (const m of [57, 61, 64, 67]) x.add('bed', t, m, 0.22, 1.9);      // the dominant
+    roll(x, 'lead', t, [69, 71, 73, 74, 76, 77, 79, 81], 0.09, j => 0.26 + j * 0.012, 0.5);
+    roll(x, 'left', t + 0.045, [57, 59, 61, 62, 64, 65, 67, 69], 0.09, 0.2, 0.5);
+    x.add('lead', t + 0.9, 79, 0.3, 0.5); x.add('lead', t + 1.15, 76, 0.3, 0.5); x.add('left', t + 0.9, 61, 0.24, 0.6);
+    // D major: the bright third at the end of a piece in the minor
+    roll(x, 'lead', home, [50, 57, 62, 66, 69, 74], 0.03, 0.34, 6); roll(x, 'left', home, [38, 45, 50], 0.03, 0.3, 6);
+    for (const m of [50, 57, 62, 66]) x.add('bed', home, m, 0.24, 7);
+    x.add('bass', home, 38, 0.36, 4); x.add('violin', home, 66, 0.3, 5.5); x.add('violin', home, 69, 0.24, 5.5);
+    [78, 81, 86].forEach((m, j) => x.add('bells', home + 0.25 + j * 0.16, m, 0.24 - j * 0.02, 4));
+  },
+  over(x) {
+    this.under = still();
+    x.add('bass', x.t + 0.25, 45, 0.26, 1.6);
+    const end = fall(x, 'lead', [76, 74, 73, 70], { vel: 0.32, len: 4 });
+    for (const m of [46, 53, 58, 62]) x.add('bed', end, m, 0.2, 6);
+    x.add('bass', end, 46, 0.26, 3); x.add('left', end + 0.03, 58, 0.2, 4);
+    if (x.sec >= 1) x.add('violin', end + 0.05, 65, 0.2, 3.5);
   },
 };
