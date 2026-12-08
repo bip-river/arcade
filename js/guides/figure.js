@@ -194,7 +194,7 @@ function goView(board, spec) {
 // A board drawn once, with pieces on it that can glide, change, fade or be ringed. A game
 // builds these from its own drawing code (see checkers.js in this folder for one).
 //   view    [x, y, w, h]: the part of the drawing to show
-//   ground  SVG text drawn under everything (the board)
+//   ground  SVG text drawn under everything (the board); bg, a CSS background for around it
 //   items   { name: { svg, at: [x, y], r, hide } }  svg is drawn around 0,0; r is its ring's size
 //   step    { set: { name: { at, svg, hide } }, ring, bad, ok: [names], tap: [x, y], marks: SVG text }
 //           set carries over to later steps; ring, bad, ok, tap and marks are for that step only
@@ -205,6 +205,7 @@ function sceneView(board, spec) {
   svg.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`);
   svg.setAttribute('aria-hidden', 'true');
   svg.style.maxWidth = (spec.maxW || 320) + 'px';
+  if (spec.bg) board.style.background = spec.bg;            // the game's own table, in place of the felt
   svg.innerHTML = `<g>${spec.ground || ''}</g>`;
   const marks = document.createElementNS(NS, 'g');
   // Pieces that move at some point are drawn last, so they pass over the others.

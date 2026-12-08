@@ -100,6 +100,7 @@ const FILES = [
   'js/guides/labyrinth.js',
   'js/guides/tictactoe.js',
   'js/games/tictactoe.js',
+  'js/games/tictactoeart.js',
   'js/guides/catmouse.js',
   'js/guides/slide.js',
   'js/guides/bubbles.js',
