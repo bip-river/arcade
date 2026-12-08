@@ -4,6 +4,7 @@ import { store, stats } from '../core/store.js';
 import { fmtNum, fmtTime } from '../core/util.js';
 import { SUIT_PATHS } from '../core/cards.js';
 import { winsVsComputer } from '../core/opponents.js';
+import { EMBLEM as DICE } from './liarsdiceart.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -258,13 +259,19 @@ export const GAMES = [
       `<circle cx="41" cy="20.500" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="4.200" stroke-width="1"/>` +
       `<circle cx="19" cy="42.500" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="4.200" stroke-width="1"/>`),
   },
+  {
+    id: 'liarsdice', name: 'Liar’s Dice', blurb: 'Bid, bluff, call', section: 'opponents',
+    load: () => import('./liarsdice.js'),
+    note: () => vsNote('liarsdice'),
+    emblem: svg(DICE(INK, RED, PAPER)),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
   ['Solo', []],
-  ['Against the computer or a friend', ['Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
+  ['Against the computer or a friend', ['Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', []],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];
