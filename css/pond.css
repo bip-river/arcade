@@ -12,29 +12,30 @@
 .pond-top { z-index: 5000; }
 
 /* ---- koi and ripples ---- */
-.koi {
-  position: absolute; left: 0; top: 0; width: 74px; height: 32px; margin: -16px 0 0 -37px;
-  transition-property: transform, none; transition-timing-function: ease-in-out;
-  will-change: transform; opacity: .92;
-}
-.koi svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.koi path { fill: var(--koi, #d6402b); }
-.koi .fin { opacity: .75; }
-.koi-a { --koi: #d6402b; } .koi-b { --koi: #fffdf6; } .koi-c { --koi: #e98a3a; }
-@keyframes koi-sway { 50% { transform: skewY(7deg) translateY(1px); } }
-.koi-sway { transform-origin: 20px 0; animation: koi-sway 1.5s ease-in-out infinite; transform-box: fill-box; }
-.koi-b .koi-sway { animation-duration: 1.9s; } .koi-c .koi-sway { animation-duration: 1.2s; }
+.pond-koi { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.koi { opacity: .93; --koi-fin: #fbf6e8; --koi-edge: #2b4a55; }
+.koi-kohaku { --koi-body: #fbf6e8; }
+.koi-tancho { --koi-body: #f4efe2; }
+.koi-ogon { --koi-body: #e98a3a; --koi-fin: #f3c58c; }
+.koi-body { fill: var(--koi-body); }
+.koi-tail, .koi-fin { fill: var(--koi-fin); opacity: .55; }
+.koi-edge { fill: none; stroke: var(--koi-edge); stroke-width: .6; opacity: .35; }
+.koi-back { fill: none; stroke: var(--koi-edge); stroke-width: 1.4; stroke-linecap: round; opacity: .16; }
+.koi-fin { opacity: .62; }
+.m-r { stop-color: #d6402b; stop-opacity: .95; } .m-r.mid { stop-opacity: .8; } .m-r.out { stop-opacity: 0; }
+.m-k { stop-color: #1b2233; stop-opacity: .85; } .m-k.mid { stop-opacity: .6; } .m-k.out { stop-opacity: 0; }
+.m-p { stop-color: #fff1d6; stop-opacity: .8; } .m-p.mid { stop-opacity: .5; } .m-p.out { stop-opacity: 0; }
 
 .ring {
   position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
-  border: 1.5px solid var(--pond-line); opacity: 0; transform: scale(.2) scaleY(.55);
-  animation: ring 2.4s ease-out forwards;
+  border: 1.2px solid var(--pond-line); opacity: 0; transform: scale(.2) scaleY(.55);
+  animation: ring 3s ease-out forwards;
 }
-.ring.strong { border-width: 2px; animation-duration: 3s; }
-.pond-top .ring { border-color: #ffffffd0; mix-blend-mode: soft-light; animation-duration: 1.5s; }
-@keyframes ring { 12% { opacity: .55; } 100% { opacity: 0; transform: scale(6) scaleY(.55); } }
-.ring.strong { animation-name: ring-big; }
-@keyframes ring-big { 12% { opacity: .7; } 100% { opacity: 0; transform: scale(9) scaleY(.55); } }
+.ring.faint { animation-name: ring-faint; animation-duration: 3.6s; }
+.pond-top .ring { border-color: #ffffffc0; mix-blend-mode: soft-light; animation-name: ring-soft; animation-duration: 1.6s; }
+@keyframes ring { 12% { opacity: .4; } 100% { opacity: 0; transform: scale(6) scaleY(.55); } }
+@keyframes ring-faint { 15% { opacity: .22; } 100% { opacity: 0; transform: scale(7) scaleY(.55); } }
+@keyframes ring-soft { 12% { opacity: .35; } 100% { opacity: 0; transform: scale(4.5) scaleY(.55); } }
 
 /* ---- cards ---- */
 .pond .card-in { box-shadow: 0 0 0 .5px #2a3a4c66, 0 2px 6px #0a1a2a4d; }
@@ -85,8 +86,10 @@
     background-color: #12283a; background-image: url("../assets/img/pond/water-night.webp");
   }
   .pond .slot { border-color: #9fd0d855; background: #9fd0d80f; color: #9fd0d855; }
-  .koi-a { --koi: #e8642f; } .koi-b { --koi: #f4eddc; } .koi-c { --koi: #f0a04a; }
-  .koi { opacity: .85; }
+  .koi { opacity: .88; --koi-edge: #0c1824; --koi-fin: #e8e2d0; }
+  .koi-kohaku { --koi-body: #efe6d2; } .koi-tancho { --koi-body: #e9e2d2; }
+  .koi-ogon { --koi-body: #e07a32; --koi-fin: #d9a46a; }
+  .m-r { stop-color: #e8642f; }
   .play:has(.board.pond) { background: #12283a; }
   .play:has(.board.pond) .bar { background: linear-gradient(#0c1824, #12283a); border-bottom-color: #9fd0d838; }
   .play:has(.board.pond) .bar-btn, .play:has(.board.pond) .bar-title { color: #d8ecee; }
@@ -99,5 +102,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .koi-sway, .ring { animation: none; }
+  .ring { animation: none; }
 }
