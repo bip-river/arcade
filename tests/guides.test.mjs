@@ -287,3 +287,15 @@ test('Checkers figures: every move shown is one the game allows, and each ends w
   assert.throws(() => ckFig({ rows: board('r b2, w c3'), script: [{ go: 'b2 a3' }] }), /Not a legal move/);  // a jump must be taken
   assert.throws(() => board('r a2'), /Not a dark square/);
 });
+
+test('Chess figures: every move is legal, and the mate and the fork are what they say', async () => {
+  const m = await import('../js/guides/chess.js');
+  const { outcome } = await import('../js/games/chessrules.js');
+  const end = head => [...m.howto.panels, ...m.guide.tips].find(t => t.head === head).fig.end;
+  assert.equal(outcome(end('Checkmate')).over, 'mate');
+  assert.match(end('Attack two things at once.').fen(), /^N7\//);            // the knight took the rook
+  assert.match(end('New queen').fen(), /^4Q3\//);
+  assert.match(end('Castle').fen(), /5RK1 b/);
+  const { chFig } = await import('../js/guides/chessfig.js');
+  assert.throws(() => chFig({ fen: '4k3/8/8/8/8/8/8/4K2R w - - 0 1', script: [{ go: 'e1 g1' }] }), /Not a legal move/);  // no right to castle
+});

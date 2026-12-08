@@ -614,7 +614,7 @@ export default class Chess {
       { label: 'New game', hint: setupLabel(this.setup), onTap: () => this.askNew() },
       ...(this.over || !this.pos.moveCount() ? [] : [{ label: 'Resign', onTap: () => this.resign() }]),
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Chess', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('chess', 'Chess', this.rules) },
       { label: 'Strategy', hint: guideHint('chess'), onTap: () => this.shell.guide('chess') },
     ];
   }

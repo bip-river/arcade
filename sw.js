@@ -114,6 +114,7 @@ const FILES = [
   'js/guides/checkersfig.js',
   'js/guides/liarsdice.js',
   'js/guides/chess.js',
+  'js/guides/chessfig.js',
   'js/guides/go.js',
   'js/guides/backgammon.js',
   'js/games/registry.js',
