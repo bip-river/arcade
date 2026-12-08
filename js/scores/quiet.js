@@ -377,12 +377,13 @@ export const GardenAtDusk = {
 //   - The pond's own sounds, from the Score's own instruments: a card landing is heard at
 //     once as a soft high drop (the touch); a card sent home is a koi coming up, a bowl
 //     and a two-note breath on the shakuhachi, its shape different each time.
-//   - Voices (Jack, 2026-12-08: "both, building as the game goes on"): real singers, the
-//     choir and soprano of VocalSet. None while the water is still. When the koi stir, the
-//     choir hums ("oo") under each new section and under every third koi. In the evening a
-//     soprano sings the theme with the koto, the choir under her; near the end the choir
-//     opens to "ah". The win is the whole choir on "ah" with the soprano on the theme; a
-//     loss, the choir alone and low.
+//   - Voices (Jack, 2026-12-08: "both, building as the game goes on"): a choir of real
+//     singers (VocalSet) and CHiAKi, a sung voice made by DiffSinger. None while the water is
+//     still. When the koi stir, the choir hums ("oo") under each new section and under every
+//     third koi. In the evening CHiAKi sings the theme on "ah" with the koto, the choir under
+//     her; near the end the choir opens to "ah". Words only at the win (Jack's "1c"): the
+//     whole choir on "ah" and CHiAKi singing the theme's last line, "bring me home, bring me
+//     home". A loss: the choir alone and low.
 const night = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 const P = (root, bed, high, a, b) => ({ root, bed, high, phrases: [a, b] });
 // The koi's breath: two notes, the second held, in three shapes taken in turn.
@@ -398,7 +399,8 @@ export const Pond = {
     shaku: { voice: 'shakuhachi', vel: 0.45, len: 2.4, pan: 0.12, solo: true, fade: 0.35 },
     choir: { ...rec('choir', { attack: 0.9, release: 1.4, level: 1.8, soften: 3600 }), vel: 0.5, len: 6, pan: -0.05, most: 8 },
     choirah: { ...rec('choir ah', { attack: 0.7, release: 1.8, level: 1.6, soften: 3800 }), vel: 0.5, len: 7, pan: 0.05, most: 10 },
-    voice: { ...rec('soprano', { attack: 0.14, release: 0.45, level: 2.2, soften: 4200, vibrato: [5.1, 26, 0.35] }), vel: 0.5, len: 2, pan: 0.08, solo: true, most: 2 },
+    voice: { ...rec('chiaki', { attack: 0.12, release: 0.45, level: 2.2, soften: 6000, vibrato: [5.2, 18, 0.4] }), vel: 0.5, len: 2, pan: 0.08, solo: true, most: 2 },
+    sung: { ...hit('chiakiwin', { level: 2.4, release: 0.6 }), len: 8.4, pan: 0.05 },
   },
   // The koi's theme: up a fourth, a step more, and back (D G A F). It is the first phrase of
   // the game, sequenced down the first section, raised and turned in the second, and back
@@ -482,10 +484,9 @@ export const Pond = {
     roll(x, 'bed', home, [50, 57, 64, 69, 74], 0.13, 0.3, 9);                                          // D, open fifths: no third, still water
     x.add('bass', home, 50, 0.32, 6); x.add('low', home, dark ? 38 : 62, dark ? 0.16 : 0.2, 7);
     roll(x, 'lead', home + 0.1, [62, 69, 74, 76, 81], 0.22, 0.32, 5);
-    roll(x, 'lead', home + 1.6, [74, 79, 81, 77], 0.45, j => 0.3 - j * 0.02, 3);                   // the koi's theme, once more, an octave up
-    x.add('shaku', home + 0.6, 69, 0.24, 2.4); x.add('shaku', home + 3, 74, 0.22, 4);
+    x.add('shaku', home + 0.6, 69, 0.24, 2.4);
     [50, 57, 62, 69, 74].forEach((m, j) => x.add('choirah', home - 0.4 + j * 0.12, m, [0.36, 0.32, 0.3, 0.3, 0.26][j], 9));   // the whole choir, open, on "ah"
-    [74, 79, 81, 74].forEach((m, j) => x.add('voice', home + 0.9 + j * 0.75, m, 0.36 - j * 0.02, j === 3 ? 3.2 : 0.95));       // the soprano: the koi's theme, come home
+    x.add('sung', home + 0.9, { which: 0 }, 0.4);                                                      // "bring me home, bring me home": the theme's last line, sung
     if (dark) x.add('drop', home + 1.6, 74, 0.16); else { x.add('bells', home + 1.6, 86, 0.2, 4); x.add('drop', home + 2.2, 93, 0.12); }
   },
   over(x) {

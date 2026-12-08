@@ -76,7 +76,8 @@ for n in C3 E3 C4 E4 G4 C5 E5 G5 C6; do take VCSL harmonica "$n" "Aerophones/Fre
 # from two GitHub copies:
 #   a choir: github.com/thepok/epic-choir (3 to 10 VocalSet singers summed per note; one
 #     release zip per part, ~170 MB each, of which only "oo" sung softly and "ah" at mf are kept)
-#   one soprano: singer f4's long tones on "ah", from github.com/mblackman/vocalset-vowel-voicebanks
+#   one soprano: singer f4's long tones on "ah", from github.com/mblackman/vocalset-vowel-voicebanks (unused since
+#     CHiAKi took the solo in Pond; kept for Scores to come)
 choirpart() {   # choirpart <S|A|T|B> <bank name for "oo"> <bank name for "ah">
   local zip="$SAMPLES/src/epic-choir-$1.zip"
   [ -d "$SAMPLES/$2" ] && [ -d "$SAMPLES/$3" ] && return 0
@@ -99,3 +100,5 @@ if [ ! -d "$SAMPLES/soprano" ]; then
   git -C VVB checkout -q HEAD -- source/vocalset/f4_long_straight_a.wav source/vocalset/LICENSE-vocalset.txt
   node "$HERE/split-tones.mjs" VVB/source/vocalset/f4_long_straight_a.wav "$SAMPLES/soprano" C4 C5 F5
 fi
+# CHiAKi, a sung voice (Pond): made, not fetched; see chiaki.sh (needs an 830 MB download).
+[ -d "$SAMPLES/chiaki" ] || echo "no CHiAKi recordings yet: run tools/audition/chiaki.sh"

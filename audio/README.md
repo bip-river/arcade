@@ -1,7 +1,7 @@
 # Recordings
 
 Single recorded notes of real instruments, used by the Scores that need them
-(`js/scores/`, played by `js/core/recordings.js`). 223 notes, about 11 MB.
+(`js/scores/`, played by `js/core/recordings.js`). 228 notes, about 11 MB.
 
 **Where they come from.** Two sample libraries by Versilian Studios, both released
 under Creative Commons 0 (public domain: free to use, change and redistribute, in
@@ -21,9 +21,14 @@ credit). Credit, as given in the app's About box:
 > Dataset. ISMIR 2018. https://doi.org/10.5281/zenodo.1442513
 
 The choir notes come from epic-choir (https://github.com/thepok/epic-choir, same licence:
-3 to 10 VocalSet singers summed per note); the soprano is VocalSet singer f4's held notes
-on "ah" (via https://github.com/mblackman/vocalset-vowel-voicebanks). Changes: notes cut,
-shortened, made mono, level-matched and compressed, as below.
+3 to 10 VocalSet singers summed per note). Changes: notes cut, shortened, made mono,
+level-matched and compressed, as below.
+
+**CHiAKi** (Pond's sung voice, from 0.29): a neural singing voice (DiffSinger), rendered
+once by `tools/audition/chiaki.sh` with the official OpenUtau-Chiaki build. Her terms
+(https://chiaki.ch/character/chiaki) allow songs made with her in games and apps, paid
+ones too, with the credit "Vocal: CHiAKi (DiffSinger)", given in the About box. The words
+of Pond's sung line are our own.
 
 **What was done to them.** Each note was cut to the length the Scores can need (at most
 12 seconds), made mono, and compressed (AAC, 72 kbit/s). `manifest.json` lists every
@@ -53,4 +58,5 @@ so phones fetch the new files.
 | vibraphone | vibraphone, soft mallets | VCSL |
 | choirsop, choiralto, choirtenor, choirbass | choir sections singing "oo", softly | VocalSet via epic-choir (CC BY 4.0) |
 | choirsopah, choiraltoah, choirtenorah, choirbassah | the same sections on "ah" | VocalSet via epic-choir (CC BY 4.0) |
-| soprano | one soprano on "ah" | VocalSet (CC BY 4.0) |
+| chiaki | CHiAKi holding "ah" | CHiAKi (DiffSinger), rendered by tools/audition/chiaki.sh |
+| chiakiwin | CHiAKi singing Pond's last line, "bring me home, bring me home" | the same |
