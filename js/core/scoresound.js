@@ -181,7 +181,9 @@ function speaker(r) {
       const was = h.let, level = was && from >= was.from ? was.level * Math.max(0, 1 - (from - was.from) / Math.max(0.001, was.end - was.from)) : h.level * h.at(from);
       try {
         if (g.cancelAndHoldAtTime && !was) g.cancelAndHoldAtTime(from); else { g.cancelScheduledValues(from); g.setValueAtTime(level, from); }
-        g.linearRampToValueAtTime(0, end);
+        // an equal-loudness fade (a quarter of a cosine), so a note handing over to the next does not dip between them
+        if (r.player.smooth && end - from > 0.06) for (let k = 1; k <= 8; k++) g.linearRampToValueAtTime(level * Math.cos(Math.PI / 2 * k / 8), from + (end - from) * k / 8);
+        else g.linearRampToValueAtTime(0, end);
       } catch { /* leave it to end by itself */ }
       h.let = { from, end, level };
       h.stop(end + 0.05); h.end = end;

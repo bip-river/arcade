@@ -78,6 +78,15 @@ export const NEAR = 0.035;               // a move this soon after an eighth not
 const LATE = 0.03;                       // music this long after a move: the touch sound plays first
 const TIMED = new Set(['place', 'home', 'stock', 'flip', 'deal', 'win', 'over']);
 const TOUCHED = new Set(['place', 'home', 'stock', 'flip']);
+// Fast play, smoothed (prototype, 2026-12-08). Jack: notes triggered by taps "must transition
+// smoothly when they overlap". The tune's own notes:
+//   - a held note hands over to the next: it stays full until the next note begins, then fades
+//     over HANDOFF (plus the part's `linger`), on an equal-loudness curve (core/scoresound.js)
+//   - no more than TUNE_MOST notes of one part ring at once; the oldest fades over 0.45 s
+//   - a note on the pitch already ringing takes over from it (the old one fades in 0.12 s)
+//   - in quick succession each note is a little softer, so a run does not pile up louder
+//   - the touch sound sounds once to an eighth note, not once to a tap
+const HANDOFF = 0.3, TUNE_MOST = 3, DENSE = 0.5;
 export const BPM = 108;                  // a Score's tempo, unless it names its own
 // The quiet sound of a touch: a short soft note of the chord, high up, on one of the Score's
 // own instruments (Jack, 2026-12-07: a knock shared by every Score "sounds mismatched").
@@ -120,7 +129,7 @@ export class ScorePlayer {
   // out: { now() -> seconds, start(note), release(note, at, fade), cancel(note) }
   // endings: the shared endings (scores/endings.js), if the Score has a cast for them
   constructor(S, out, { endings = null, rnd = Math.random, timed = false } = {}) {
-    this.S = S; this.out = out; this.endings = endings; this.rnd = rnd; this.timed = timed;
+    this.S = S; this.out = out; this.endings = endings; this.rnd = rnd; this.timed = timed; this.smooth = timed && S.smooth !== false && !globalThis.ARCADE_ROUGH;
     this.E = 30 / (S.bpm || BPM);                // an eighth note, in seconds
     this.swing = S.swing || 0.5;                 // where the eighth note off the beat falls (see slot())
     this.per = 2 * (S.beats || 4);               // eighth notes to the bar: eight, or six for a waltz (`beats: 3`)
@@ -202,7 +211,13 @@ export class ScorePlayer {
     // damps the last (solo). And no part may pile up more than a few notes at once.
     const alive = (this.sounding.get(part) || []).filter(n => !n.gone && n.t + n.len > when);
     if (P.solo) for (const n of alive.splice(0)) out.release(n, Math.max(when, n.t) + (P.fade ?? 0.3));
-    while (alive.length >= (P.most ?? S.most ?? 6)) out.release(alive.shift(), when + 0.35, 0.3);
+    if (this.leading && this.smooth) {
+      const recent = alive.filter(n => n.t > when - DENSE && n.t <= when).length;
+      if (recent) note.vel *= Math.max(0.7, 1 / Math.sqrt(1 + 0.35 * recent));
+      for (let i = alive.length - 1; i >= 0; i--) { const n = alive[i]; if (n.f && Math.abs(n.f / note.f - 1) < 0.01 && n.t < when) { out.release(n, Math.max(when, n.t) + 0.12, 0.12); alive.splice(i, 1); } }
+    }
+    const most = this.leading && this.smooth ? Math.min(TUNE_MOST, P.most ?? S.most ?? 6) : (P.most ?? S.most ?? 6);
+    while (alive.length >= most) { const n = alive.shift(); out.release(n, Math.max(when, n.t) + (this.smooth ? 0.45 : 0.35), this.smooth ? 0.45 : 0.3); }
     alive.push(note); this.sounding.set(part, alive);
     if (P.fade) note.fade = P.fade;
     out.start(note);
@@ -313,7 +328,8 @@ export class ScorePlayer {
     this.pending = this.pending.filter(n => n.t > raw && !n.gone);
     if (kind === 'place' || kind === 'undo' || kind === 'win' || kind === 'over') {
       // (a part may ask to linger a little into the next note, as an organist's fingers do)
-      for (const n of this.held) out.release(n, Math.max(t + 0.15 + (S.parts[n.part].linger || 0), n.t + 0.6), 0.3);
+      if (this.smooth) for (const n of this.held) { const end = Math.max(t + HANDOFF + (S.parts[n.part].linger || 0), n.t + 0.6); out.release(n, end, end - Math.max(t, n.t)); }
+      else for (const n of this.held) out.release(n, Math.max(t + 0.15 + (S.parts[n.part].linger || 0), n.t + 0.6), 0.3);
       this.held = [];
     }
     const self = this, me = this.me;
@@ -328,7 +344,8 @@ export class ScorePlayer {
     // A new section is announced: a short lift on the bells, up the new chord.
     const arrive = moved => { if (!moved) return; if (S.arrive) me.arrive(x); else if (S.parts.bells && x.C.high) { const h = x.C.high; [h[0] - 12, h[1] - 12, h[2] - 12, h[0]].forEach((m, j) => x.add('bells', t + 0.05 + j * 0.08, m, 0.2 + j * 0.02)); } };
     // Heard at once: the touch, when the music of the move is still to come.
-    if (this.timed && TOUCHED.has(kind) && o.tapped !== false && t - raw > LATE && !this.ended) {        // (not for what the game does by itself: water flowing, cards flying home)
+    if (this.timed && TOUCHED.has(kind) && o.tapped !== false && t - raw > LATE && !this.ended && !(this.smooth && raw - (this.lastTouch ?? -9) < 0.9 * this.E)) {
+      this.lastTouch = raw;        // (not for what the game does by itself: water flowing, cards flying home)
       const C = this.chord, top = (C.high || [C.root + 24])[0];
       let m = top; while (m < 79) m += 12; while (m > 91) m -= 12;
       const T = S.touch || {}, part = T.part || ['orn', 'bells'].find(p => S.parts[p]) || 'touch';
