@@ -87,6 +87,69 @@ export function nextTurn(G) {
   return -1;
 }
 
+// ---------- The map ----------
+
+// The long game is played on a map: the "where" cards (category 1) are places joined by
+// paths. A player walks up to STEPS paths a turn, or stays, and can ask only about the
+// place they stand in. Everyone starts at START.
+export const WHERE = 1, STEPS = 2;
+export const MAP = {
+  places: 9, start: 7,
+  // Three rows of three; the middle column sits a little lower on screen.
+  links: [[0, 1], [1, 2], [0, 3], [1, 4], [2, 5], [3, 4], [4, 5], [3, 6], [4, 7], [5, 8], [6, 7], [7, 8]],
+};
+export const MAP_SIZES = [6, MAP.places, 6];
+const NEAR = Array.from({ length: MAP.places }, (_, a) => MAP.links.filter(l => l.includes(a)).map(l => (l[0] === a ? l[1] : l[0])));
+// Paths between every two places.
+export const DIST = Array.from({ length: MAP.places }, (_, a) => {
+  const d = new Array(MAP.places).fill(-1); d[a] = 0;
+  for (const q = [a]; q.length;) { const x = q.shift(); for (const y of NEAR[x]) if (d[y] < 0) { d[y] = d[x] + 1; q.push(y); } }
+  return d;
+});
+export const neighbors = place => NEAR[place];
+export const reach = (from, steps = STEPS) => DIST[from].map((d, i) => (d <= steps ? i : -1)).filter(i => i >= 0);
+
+// Put a dealt game on the map.
+export function onMap(G) { G.map = true; G.at = new Array(G.players).fill(MAP.start); return G; }
+export const placeCard = (G, place) => G.cats[WHERE][place];
+export function walk(G, player, to) {
+  if (DIST[G.at[player]][to] > STEPS) throw new Error('too far to walk in one turn');
+  const ev = { type: 'walk', player, from: G.at[player], to };
+  G.at[player] = to; G.log.push(ev);
+  return ev;
+}
+
+// Where a computer player walks: to a place it still has something to learn about.
+export function chooseWalk(sheet, G, rnd = Math.random) {
+  const me = sheet.me, here = G.at[me], near = reach(here);
+  const card = pl => sheet.cats[WHERE][pl];
+  if (sheet.level === 0) {
+    // Easy wanders, but not into a place it has already crossed off when another is in reach.
+    const open = near.filter(pl => sheet.get(card(pl), sheet.ANSWER) !== NO);
+    return pick(open.length ? open : near, rnd);
+  }
+  const blank = c => { let n = 0; for (let p = 0; p < sheet.players; p++) if (sheet.get(c, p) === UNKNOWN) n++; return n; };
+  const solved = sheet.known(WHERE) >= 0;
+  // What a place is worth standing in.
+  const worth = pl => {
+    const c = card(pl);
+    if (solved) return sheet.get(c, me) === YES ? 3 : sheet.get(c, sheet.ANSWER) === YES ? 2 : 0;
+    if (sheet.get(c, sheet.ANSWER) === NO) return sheet.get(c, me) === YES ? 0.4 : 0;
+    return 2 + blank(c) + (sheet.level >= 2 && sheet.maybe(c, (me + 1) % sheet.players) ? 0.5 : 0);
+  };
+  let best = here, bestScore = -1;
+  for (let pl = 0; pl < MAP.places; pl++) {
+    const w = worth(pl);
+    if (w <= 0) continue;
+    // A place out of reach counts for less the further it is; walk toward it.
+    const turns = Math.max(1, Math.ceil(DIST[here][pl] / STEPS));
+    const score = w / turns + rnd() * 0.3;
+    if (score > bestScore) { bestScore = score; best = pl; }
+  }
+  if (DIST[here][best] <= STEPS) return best;
+  return near.slice().sort((a, b) => DIST[a][best] - DIST[b][best] || rnd() - 0.5)[0];
+}
+
 // ---------- A player's notebook ----------
 
 export class Sheet {
@@ -196,9 +259,11 @@ export class Sheet {
 const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
 
 // The three cards a computer player asks about.
-export function chooseAsk(sheet, rnd = Math.random) {
+// On the map the "where" card is the place the player stands in: pass it as `where`.
+export function chooseAsk(sheet, rnd = Math.random, where = -1) {
   const { cats, me, ANSWER } = sheet;
-  if (sheet.level === 0) return cats.map((_, i) => pick(sheet.open(i), rnd));
+  const fix = trio => { if (where >= 0) trio[WHERE] = where; return trio; };
+  if (sheet.level === 0) return fix(cats.map((_, i) => pick(sheet.open(i), rnd)));
   const mine = cat => cats[cat].filter(c => sheet.get(c, me) === YES);
   // Squares of the notebook a card could still fill in.
   const blank = c => { let n = 0; for (let p = 0; p < sheet.players; p++) if (sheet.get(c, p) === UNKNOWN) n++; return n; };
@@ -208,13 +273,14 @@ export function chooseAsk(sheet, rnd = Math.random) {
     if (open.length === 1) { const own = mine(i); return own.length ? own : open; }
     return open;
   });
+  if (where >= 0) choices[WHERE] = [where];
   if (sheet.level === 1) return choices.map(ch => pick(ch, rnd));
   // Hard: the cards with the most left to learn about, and one of its own now and then to
   // force an answer from the other two categories.
   const unsolved = cats.map((_, i) => sheet.open(i).length > 1);
   let best = null, bestScore = -1;
   for (let tries = 0; tries < 60; tries++) {
-    const trio = choices.map((ch, i) => (unsolved[i] && rnd() < 0.18 && mine(i).length ? pick(mine(i), rnd) : pick(ch, rnd)));
+    const trio = fix(choices.map((ch, i) => (unsolved[i] && rnd() < 0.18 && mine(i).length ? pick(mine(i), rnd) : pick(ch, rnd))));
     let score = rnd() * 0.5;
     trio.forEach((c, i) => {
       if (!unsolved[i]) return;
@@ -240,14 +306,17 @@ export function chooseShow(sheet, asker, can, rnd = Math.random) {
 
 // Play a whole game between computer players; used by the tests and to measure the levels.
 export function playOut(seed, levels, opts = {}) {
-  const G = deal(seed, { players: levels.length, ...opts });
+  const { map = false, ...rest } = opts;
+  const G = deal(seed, { players: levels.length, ...(map ? { sizes: MAP_SIZES } : {}), ...rest });
+  if (map) onMap(G);
   const rnd = mulberry32(seed ^ 0x5bd1e995);
   const sheets = levels.map((lv, p) => new Sheet(G, p, lv));
   G.turn = Math.floor(rnd() * G.players);
   for (let turns = 1; turns < 400; turns++) {
     const p = G.turn, s = sheets[p];
     if (s.solved()) { solve(G, p, s.solution()); return { G, turns, winner: G.winner, sheets }; }
-    const trio = chooseAsk(s, rnd);
+    if (map) walk(G, p, chooseWalk(s, G, rnd));
+    const trio = chooseAsk(s, rnd, map ? placeCard(G, G.at[p]) : -1);
     const a = answerers(G, p, trio);
     const card = a.shower >= 0 ? chooseShow(sheets[a.shower], p, a.can, rnd) : null;
     const ev = ask(G, p, trio, card);

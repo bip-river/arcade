@@ -141,3 +141,42 @@ test('Hard beats Medium beats Easy over many games', () => {
   assert.ok(me[0] > 210, `Medium against two Easy won ${me[0]} of 400`);
   assert.ok(he[0] > me[0], `Hard ${he[0]}, Medium ${me[0]} against two Easy`);
 });
+
+// ---------- the map ----------
+import { MAP, MAP_SIZES, DIST, reach, neighbors, onMap, walk, placeCard, chooseWalk, STEPS, WHERE } from '../js/solve/mystery.js';
+
+test('the map joins nine places and every place can be reached', () => {
+  assert.equal(MAP.places, 9);
+  for (let a = 0; a < 9; a++) for (let b = 0; b < 9; b++) { assert.ok(DIST[a][b] >= 0); assert.equal(DIST[a][b], DIST[b][a]); }
+  assert.equal(Math.max(...DIST.flat()), 4);
+  assert.deepEqual(neighbors(4).slice().sort(), [1, 3, 5, 7]);
+  assert.deepEqual(reach(7).sort((a, b) => a - b), [1, 3, 4, 5, 6, 7, 8]);
+});
+
+test('a player walks at most two paths and asks about where they stand', () => {
+  const G = onMap(deal(3, { sizes: MAP_SIZES }));
+  assert.deepEqual(G.at, [7, 7, 7]);
+  assert.ok(G.hands.every(h => h.length === 6));
+  assert.throws(() => walk(G, 0, 0));
+  walk(G, 0, 4);
+  assert.equal(G.at[0], 4);
+  assert.equal(G.catOf[placeCard(G, 4)], WHERE);
+  for (const level of [0, 1, 2]) {
+    const s = new Sheet(G, 1, level);
+    const to = chooseWalk(s, G);
+    assert.ok(DIST[G.at[1]][to] <= STEPS);
+    assert.equal(chooseAsk(s, Math.random, placeCard(G, to))[WHERE], placeCard(G, to));
+  }
+});
+
+test('map games between computers end with the right answer and Hard still leads', () => {
+  const w = [0, 0, 0];
+  for (let seed = 1; seed <= 300; seed++) {
+    const r = playOut(seed * 7919, [2, 1, 0], { map: true });
+    assert.ok(r.winner >= 0 && r.turns < 150, `seed ${seed}`);
+    w[r.winner]++;
+  }
+  assert.ok(w[0] > w[1] && w[1] > w[2], `wins ${w}`);
+  const G4 = deal(8, { players: 4, sizes: MAP_SIZES });
+  assert.equal(G4.spare.length, 2);
+});
