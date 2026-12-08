@@ -24,8 +24,8 @@ export { SCORES };
 
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
-const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', home: 'home', clear: 'home', merge: 'home',
-  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', stud: 'place', ring: 'home', home: 'home', clear: 'home', merge: 'home',
+  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', knock: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -40,7 +40,10 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
 //             through a crossing the second way rings a bell; the pipe that makes the
 //             board's length is a landmark; a board cleared is a peal
+//   Marble run  every stud rolled over is the tune; a wall or peg struck is a soft ornament;
+//             a ring reached rings a bell, higher down the course; the last ring is a landmark
 const WAYS = {
+  ring: o => ['home', { ...o, rank: o.last ? 6 : Math.min(5, 1 + (o.i || 1)) }],
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
   clear: o => ['home', o.n ? { ...o, peal: Math.max(2, Math.min(8, Math.round(o.n / 5))) } : o],
@@ -131,6 +134,12 @@ export const SOUNDS = {
   lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
   flow: (o, m) => (o.long ? [[0, 7, 0.4, 2.6, -0.1], [0.08, 9, 0.4, 2.8, 0.1]] : o.cross ? [[0, 6, 0.36, 2.4, 0]] : [[0, m.turn('flow', [0, 1]), 0.14, 1.2, 0]]),
 
+  // Marble run: a stud rolled over; a ring reached, two notes rising; a knock on a rail
+  // or a peg, low and short.
+  stud: (o, m) => [[0, m.walk('stud', 2, 7), 0.3, 1.8, m.side(0.15)]],
+  ring: o => [[0, step(4 + (o.i || 1)), 0.36, 2.4, -0.1], [0.09, step(6 + (o.i || 1)), 0.38, 2.6, 0.1]],
+  knock: o => [[0, o.hard ? 1 : 0, o.hard ? 0.2 : 0.13, 1.0, 0]],
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -161,6 +170,9 @@ export const CATALOG = [
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
   ['Pipes: water fills a pipe', 'flow'],
+  ['Marble run: stud', 'stud'],
+  ['Marble run: ring reached', 'ring'],
+  ['Marble run: knock on a rail', 'knock'],
   ['Menu button', 'tap'],
 ];
 
