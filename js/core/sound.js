@@ -27,7 +27,7 @@ export { SCORES };
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
-  stick: 'flip' };
+  stick: 'flip', gate: 'place', spill: 'invalid' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -55,6 +55,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             getting nearer the gap than ever before on the level is a landmark
 //   Bubbles   every shot is the tune; a pop is a bell, higher for a bigger group; bubbles
 //             dropping with it are a peal; the ceiling coming down moves the harmony
+//   Slalom    every gate made is the tune; every fifth gate in a row adds a bell, higher
+//             the longer the row; a course's last gate is a landmark
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
@@ -64,6 +66,7 @@ const WAYS = {
   card: o => [o.cell ? 'stock' : 'place', o],
   pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
+  gate: o => (o.last ? ['home', { ...o, rank: 6 }] : ['place', o.streak && o.streak % 5 === 0 ? { ...o, ring: Math.min(4, o.streak / 5) } : o]),
   flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
   shift: o => (o.reach ? ['home', { ...o, rank: o.reach * 3 }] : ['place', o.red ? { ...o, ring: 1 } : o]),
   pop: o => ['home', o.drop ? { ...o, peal: Math.min(8, 1 + o.drop) } : { ...o, rank: Math.max(1, (o.n || 3) - 2) }],
@@ -185,6 +188,11 @@ export const SOUNDS = {
   ],
   lower: () => [[0, 2, 0.3, 2.2, 0], [0.14, 0, 0.3, 2.6, 0]],
 
+  // Slalom: a gate made, from the side of the slope it is on; every fifth in a row, and a
+  // course's last gate, reach higher. A fall: two low notes, close together.
+  gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
+  spill: () => [[0, 2, 0.3, 1.4, 0], [0.11, 0, 0.3, 1.8, 0]],
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -232,6 +240,8 @@ export const CATALOG = [
   ['Bubbles: bubble stays', 'stick'],
   ['Bubbles: group pops', 'pop'],
   ['Bubbles: ceiling comes down', 'lower'],
+  ['Slalom: gate made', 'gate'],
+  ['Slalom: a fall', 'spill'],
   ['Menu button', 'tap'],
 ];
 

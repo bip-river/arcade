@@ -24,6 +24,7 @@ export const SUGGESTED = {
   catmouse: 'barndance',
   slide: 'sunday',
   bubbles: 'barndance',
+  slalom: 'barndance',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it

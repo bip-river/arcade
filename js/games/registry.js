@@ -173,12 +173,27 @@ export const GAMES = [
       `<circle cx="29" cy="34" r="10" fill="#2f6fae"/>` +
       `<path d="M30 55 36 46" stroke-dasharray="1 4.500" stroke-width="2.200"/><circle cx="22" cy="52" r="5.500" fill="#dcb04c"/>`),
   },
+  {
+    id: 'slalom', name: 'Slalom', blurb: 'Through the gates',
+    load: () => import('./slalom.js'),
+    note: () => {
+      const n = [1, 2, 3, 4, 5, 6].filter(c => stats.get('slalom-c' + c).bestTime != null).length;
+      const open = stats.get('slalom-open').bestScore;
+      return n ? `${n} of 6 courses` : open ? `Best ${fmtNum(open)} gates` : null;
+    },
+    emblem: svg(
+      `<path d="M22 4C22 18 44 20 40 32S18 42 24 56" stroke="#a9bccd" stroke-width="3.4"/>` +
+      `<path d="M11 24V11" stroke-width="2"/><path d="M11 11l9 3.200-9 3.600Z" fill="${RED}" stroke="${RED}"/>` +
+      `<path d="M33 24V11" stroke-width="2"/><path d="M33 11l-9 3.200 9 3.600Z" fill="${RED}" stroke="${RED}"/>` +
+      `<path d="M28 50V37" stroke-width="2"/><path d="M28 37l9 3.200-9 3.600Z" fill="#213a5c" stroke="#213a5c"/>` +
+      `<path d="M50 50V37" stroke-width="2"/><path d="M50 37l-9 3.200 9 3.600Z" fill="#213a5c" stroke="#213a5c"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', ['Walls', 'Slalom']],
+  ['Solo', ['Walls']],
   ['Against the computer or a friend', ['Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
