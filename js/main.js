@@ -85,7 +85,19 @@ function dialog(opts) {
   const s = scrim(true, opts.dismissable !== false);
   const box = el('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
   box.append(el('h2', { text: opts.title }));
-  if (opts.text) box.append(el('p', { class: opts.center ? 'c' : '', text: opts.text }));
+  // Text with line breaks is a list of short lines: each starts on its own, a blank line
+  // starts a new group, and a lead-in label ("Goal:") is set in bold so lines can be told apart.
+  if (opts.text && opts.text.includes('\n')) {
+    const lines = el('div', { class: 'lines' + (opts.center ? ' c' : '') });
+    let gap = false;
+    for (const line of opts.text.split('\n')) {
+      if (!line.trim()) { gap = true; continue; }
+      const m = /^([A-Z][A-Za-z ]{0,20}): (.+)$/.exec(line);
+      lines.append(el('p', { class: gap ? 'gap' : '' }, ...(m ? [el('b', { text: m[1] + ':' }), ' ' + m[2]] : [line])));
+      gap = false;
+    }
+    box.append(lines);
+  } else if (opts.text) box.append(el('p', { class: opts.center ? 'c' : '', text: opts.text }));
   const addRows = rows => {
     const dl = el('dl');
     for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: String(v) }));
