@@ -26,7 +26,7 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
-  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
+  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', move: 'place', bear: 'home', dice: 'flip' };
@@ -220,6 +220,8 @@ export const SOUNDS = {
   // course's last gate, reach higher. A fall: two low notes, close together.
   gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
   spill: () => [[0, 2, 0.3, 1.4, 0], [0.11, 0, 0.3, 1.8, 0]],
+  // Off a ramp: two quick notes going up.
+  jump: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
 
   // Powder: a new turn, heard on the side it goes to; a close pass, one bright note;
   // a landmark down the hill, two.
@@ -304,6 +306,7 @@ export const CATALOG = [
   ['Bubbles: ceiling comes down', 'lower'],
   ['Slalom: gate made', 'gate'],
   ['Slalom: a fall', 'spill'],
+  ['Slalom: off a ramp', 'jump'],
   ['Powder: a new turn', 'carve'],
   ['Powder: close pass', 'close'],
   ['Powder: landmark', 'milepost'],
