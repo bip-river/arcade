@@ -90,7 +90,7 @@ export const Parlour = {
 const SW = (root, bed, high, a, b) => ({ root, bed, high, phrases: [a, b] });
 const DEEP = rec('low strings', { attack: 0.9, release: 2, level: 0.45, soften: 2200 });
 export const StillWater = {
-  id: 'stillwater', bpm: 72, amb: { level: 1.57 }, name: 'Still Water', collection: 'Quiet rooms', players: 'handpan, singing bowls, flute', leadName: 'Handpan', leads: ['glass', 'concertflute'], leadIcon: 'handpan', loud: 0.2339, gain: 0.48, sectionAt: THIRDS, hall: { room: 0.92, damp: 0.4, wet: 0.36 }, most: 12,
+  id: 'stillwater', bpm: 72, amb: { level: 1.57 }, name: 'Still Water', collection: 'Quiet rooms', players: 'handpan, singing bowls, flute', leadName: 'Handpan', leads: ['glass', 'concertflute'], leadTrim: { concertflute: 0.58 }, leadIcon: 'handpan', loud: 0.2339, gain: 0.48, sectionAt: THIRDS, hall: { room: 0.92, damp: 0.4, wet: 0.36 }, most: 12,
   crown: { part: 'bells', vel: 0.12, top: 94 },
   cast: { level: [1.38, 1.35], keys: [51, 51, 51], chord: [['bed']], rolled: 0.09, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['glass', 12, 0.6], ['flute', 31, 0.6]], top: 94 },
   parts: {

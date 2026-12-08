@@ -194,7 +194,7 @@ const PZ_CHORD = {
   GD: (a, b) => PZ(50, [59, 62, 67], [74, 79, 83], a, b),
 };
 export const Pizzicato = {
-  id: 'pizzicato', bpm: 132, touch: { part: 'orn', vel: 0.12, len: 0.3 }, amb: { level: 1.8, hold: null, arp: 'inner', arpNotes: 'inner', low: 'bass' }, name: 'Pizzicato', collection: 'Concert hall', players: 'plucked strings, harp', leadName: 'Plucked violins', leads: ['harp', 'kalimba'], leadIcon: 'violin', loud: 0.1232, gain: 1.16, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.24 }, most: 12,
+  id: 'pizzicato', bpm: 132, touch: { part: 'orn', vel: 0.12, len: 0.3 }, amb: { level: 1.8, hold: null, arp: 'inner', arpNotes: 'inner', low: 'bass' }, name: 'Pizzicato', collection: 'Concert hall', players: 'plucked strings, harp', leadName: 'Plucked violins', leads: ['harp', 'kalimba'], leadTrim: { harp: 0.4, kalimba: 0.67 }, leadIcon: 'violin', loud: 0.1232, gain: 1.16, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.24 }, most: 12,
   crown: { part: 'bells', vel: 0.14 },
   cast: { level: [1.3, 1.16], keys: [55, 55, 55], chord: [['inner']], rolled: 0.012, bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['harp', 12, 0.8]], top: 93 },
   parts: {

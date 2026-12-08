@@ -155,7 +155,7 @@ export const Cathedral = {
 const KEYS = rec('grand', { release: 0.35, level: 1.1 });
 const D_MINOR = [50, 52, 53, 55, 57, 58, 60, 61];        // with both C and C sharp, as the minor key uses them
 export const Invention = {
-  id: 'invention', bpm: 92, amb: { level: 0.6, arp: 'left', arpNotes: 'bed', arpDown: 0 }, name: 'Invention', collection: 'Chamber', players: 'grand piano, violin, plucked cellos', leadName: 'Grand piano', leads: ['violin', 'harp'], leadIcon: 'piano', loud: 0.082, gain: 1.53, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.24 }, most: 12,
+  id: 'invention', bpm: 92, amb: { level: 0.6, arp: 'left', arpNotes: 'bed', arpDown: 0 }, name: 'Invention', collection: 'Chamber', players: 'grand piano, violin, plucked cellos', leadName: 'Grand piano', leads: ['violin', 'harp'], leadTrim: { violin: 0.57, harp: 0.55 }, leadIcon: 'piano', loud: 0.082, gain: 1.53, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.24 }, most: 12,
   crown: { part: 'bells', vel: 0.14 },
   cast: { level: [1.3, 1.68], keys: [53, 53, 53], chord: [['bed']], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['violin', 12, 0.9]] },
   parts: {

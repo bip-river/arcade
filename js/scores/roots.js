@@ -162,7 +162,7 @@ const RG = {
   C7: (a, b) => RAG(36, 43, [58, 60, 64], [76, 79, 82], a, b), Bb: (a, b) => RAG(34, 41, [58, 62, 65], [74, 77, 82], a, b),
 };
 export const SilentPicture = {
-  id: 'silentpicture', bpm: 100, amb: { level: 3.1, hold: null, arp: 'pah', arpNotes: 'pah', arpDown: 0, low: 'bass' }, name: 'Silent Picture', collection: 'Roots', players: 'ragtime piano, clarinet', leadName: 'Grand piano', leads: ['clarinet', 'banjo'], leadIcon: 'piano', loud: 0.0892, gain: 1.43, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.18 }, most: 14,
+  id: 'silentpicture', bpm: 100, amb: { level: 3.1, hold: null, arp: 'pah', arpNotes: 'pah', arpDown: 0, low: 'bass' }, name: 'Silent Picture', collection: 'Roots', players: 'ragtime piano, clarinet', leadName: 'Grand piano', leads: ['clarinet'], leadTrim: { clarinet: 0.53 }, leadIcon: 'piano', loud: 0.0892, gain: 1.43, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.18 }, most: 14,
   crown: { part: 'bells', vel: 0.14 },
   cast: { level: [1.3, 1.8], keys: [48, 53, 48], chord: [['pah']], rolled: 0.012, bass: [['bass', -12], ['bass2', 0]], sing: [['lead']], ring: [['bells']], hold: [['clar', 12, 0.9]] },
   parts: {
@@ -237,7 +237,7 @@ const TC = {
 };
 const STROKE = { which: 0 }, TAPPED = { which: 1 };
 export const Tavern = {
-  id: 'tavern', bpm: 120, touch: { part: 'bells', vel: 0.14, len: 0.3 }, amb: { level: 0.9, hold: 'drone', notes: 'chord', arp: 'strum', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Tavern', collection: 'Roots', players: 'fiddle, whistle, mandolin, drum', leadName: 'Fiddle', leads: ['whistle', 'mandolin'], leadIcon: 'violin', loud: 0.0866, gain: 1.47, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.2 }, most: 12,
+  id: 'tavern', bpm: 120, touch: { part: 'bells', vel: 0.14, len: 0.3 }, amb: { level: 0.9, hold: 'drone', notes: 'chord', arp: 'strum', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Tavern', collection: 'Roots', players: 'fiddle, whistle, mandolin, drum', leadName: 'Fiddle', leads: ['whistle', 'mandolin'], leadTrim: { mandolin: 1.6 }, leadIcon: 'violin', loud: 0.0866, gain: 1.47, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.2 }, most: 12,
   crown: { part: 'bells', vel: 0.16, top: 93 },
   cast: { level: [0.78, 0.86], keys: [53, 48, 53], chord: [['strum']], rolled: 0.014, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['whistle', 24, 0.8], ['lead', 12, 0.9]], top: 86 },
   parts: {

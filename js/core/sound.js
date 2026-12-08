@@ -559,7 +559,6 @@ const single = (id, len) => ({ name: INSTRUMENTS[id].name, icon: id, len, loud: 
 export const LEADS = {
   piano: single('piano', 2.6), epiano: single('epiano', 3), flute: single('flute', 0.9), harp: single('harp', 3),
   kalimba: single('kalimba', 1.6), guitar: single('guitar', 2.6), glass: single('glass', 1),
-  banjo: { name: 'Banjo', icon: 'banjo', len: 1.4, loud: LEAD_LOUD.banjo, part: { voice: 'banjo' } },
   mandolin: { name: 'Mandolin', icon: 'mandolin', len: 1.4, loud: LEAD_LOUD.mandolin, part: { voice: 'mandolin' } },
   hollow: { name: 'Hollow wave', icon: 'hollow', len: 0.7, loud: LEAD_LOUD.hollow, part: { voice: 'chip', opt: { duty: 0.5, vib: 1, tau: 0.8 } } },
   synth: { name: 'Synth', icon: 'synth', loud: LEAD_LOUD.synth, part: { voice: 'synthLead' } },
