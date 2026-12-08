@@ -1,7 +1,7 @@
 // Walls: the rules, with no screen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, newBoard, startWall, tick, fence, tryWall, hint, clone, valid, boardRules, solidAt, fencedPart, progress, at, COLS, ROWS, DT, R, TARGET, LIVES } from '../js/games/walls.js';
+import { cutPanes, hintWords, newGame, newBoard, startWall, tick, fence, tryWall, hint, clone, valid, boardRules, solidAt, fencedPart, progress, at, COLS, ROWS, DT, R, TARGET } from '../js/games/walls.js';
 
 const run = (S, secs) => { const out = []; for (let n = 0; n < secs / DT; n++) out.push(...tick(S)); return out; };
 // One ball, placed and aimed by hand.
@@ -16,7 +16,7 @@ test('a new game is fair, and boards get harder', () => {
     const S = newGame(seed);
     assert.ok(valid(S));
     assert.equal(S.balls.length, 2);
-    assert.equal(S.lives, LIVES);
+    assert.equal(S.lives, 3);
     for (const b of S.balls) assert.ok(Math.abs(b.vx) > 1 && Math.abs(b.vy) > 1, 'no ball runs nearly straight');
   }
   assert.ok(boardRules(5).balls > boardRules(1).balls && boardRules(5).speed > boardRules(1).speed);
@@ -43,7 +43,7 @@ test('a wall that reaches both sides fences off the part with no ball', () => {
   const built = ev.filter(e => e.built != null);
   assert.equal(built.length, 2);
   assert.equal(S.wall, null);
-  assert.equal(S.lives, LIVES);
+  assert.equal(S.lives, 3);
   for (let c = 0; c < COLS; c++) assert.ok(solidAt(S, c, 15));
   assert.ok(solidAt(S, 5, 25), 'below the wall is fenced');
   assert.ok(!solidAt(S, 5, 5), 'the ball keeps its part');
@@ -62,6 +62,7 @@ test('a wall that reaches both sides fences off the part with no ball', () => {
   newBoard(S);
   assert.equal(S.board, 2);
   assert.equal(S.balls.length, 3);
+  assert.equal(S.lives, 4, 'a life more than the balls');
   assert.equal(S.solid, 0);
 });
 
@@ -71,7 +72,7 @@ test('a ball breaks the end it hits; the other end still builds', () => {
   startWall(S, 10, 15, 'h');
   const ev = run(S, 2);
   assert.deepEqual(ev.filter(e => e.broke != null).map(e => e.broke), [1]);
-  assert.equal(S.lives, LIVES - 1);
+  assert.equal(S.lives, 2);
   assert.ok(S.balls[0].vy < 0, 'it bounces back');
   for (let c = 0; c <= 10; c++) assert.ok(solidAt(S, c, 15), 'left end and the touched square are wall');
   for (let c = 11; c < COLS; c++) assert.ok(!solidAt(S, c, 15), 'right end is gone');
@@ -147,4 +148,21 @@ test('progress climbs with the part fenced and the boards cleared', () => {
   assert.ok(p > 0.1 && p < 0.2);
   S.cleared = 7;
   assert.equal(progress(S), 1);
+});
+
+test('fenced squares are cut into panes that cover each square once', () => {
+  const S = one(3, 3, 0.5, 0.25);
+  startWall(S, 10, 15, 'h');
+  const ev = run(S, 2).filter(e => e.built != null && e.cells.length);
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].dir, 'h');
+  const panes = cutPanes(ev[0].cells);
+  const seen = new Set();
+  for (const [c, r, w, h, k] of panes) {
+    assert.ok(k >= 0 && k < 6 && w >= 1 && h >= 1);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = at(c + x, r + y); assert.ok(!seen.has(i)); seen.add(i); }
+  }
+  assert.deepEqual([...seen].sort((a, b) => a - b), ev[0].cells.slice().sort((a, b) => a - b));
+  assert.match(hintWords({ dir: 'h', gain: 300 }), /across.*45%/);
+  assert.match(hintWords(null), /No wall is safe/);
 });

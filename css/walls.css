@@ -1,0 +1,14 @@
+/* Walls: a stained glass window on the felt. The window itself is drawn on a canvas. */
+
+.wl-wrap {
+  position: absolute; inset: 0; overflow: hidden; padding: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.wl-field {
+  display: block; flex: none; border-radius: 3px; background: #141a26;
+  box-shadow: 0 0 0 2px #15120f, 0 6px 22px #0008;
+  touch-action: none; -webkit-tap-highlight-color: transparent; cursor: crosshair;
+}

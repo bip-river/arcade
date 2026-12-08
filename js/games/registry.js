@@ -95,12 +95,26 @@ export const GAMES = [
       `<path d="M8 20H30A12 12 0 0 1 38.5 23.5" stroke="#2f6fae" stroke-width="5"/>` +
       `<circle cx="11" cy="20" r="7" fill="#c9a55b" stroke="#5c3d1c" stroke-width="2"/><circle cx="11" cy="20" r="4.2" fill="#2f6fae" stroke="none"/>`),
   },
+  {
+    id: 'walls', name: 'Walls', blurb: 'Fence the balls in',
+    load: () => import('./walls.js'),
+    note: () => {
+      const s = stats.get('walls');
+      return s.bestScore == null ? null : `Best ${fmtNum(s.bestScore)}`;
+    },
+    emblem: svg(
+      `<rect x="8" y="6" width="44" height="48" fill="#141a26" stroke="#15120f" stroke-width="2.4"/>` +
+      `<g stroke="#15120f" stroke-width="1.4"><rect x="9.500" y="7.500" width="14" height="13" fill="#1f4f9c"/><rect x="9.500" y="20.500" width="14" height="18" fill="#a3262a"/><rect x="9.500" y="38.500" width="14" height="14" fill="#d9a02b"/>` +
+      `<rect x="26.500" y="38.500" width="12" height="14" fill="#2b7d55"/><rect x="38.500" y="38.500" width="12" height="14" fill="#6b3a8c"/></g>` +
+      `<path d="M25 8V52M26 37H51" stroke="#3d3c3f" stroke-width="3"/>` +
+      `<circle cx="39" cy="22" r="6.500" fill="#f3c552" stroke="none" opacity=".45"/><circle cx="39" cy="22" r="3.200" fill="#fffbe0" stroke="none"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', ['Blocks', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
+  ['Solo', ['Blocks', 'Cat & Mouse', 'Sliding blocks', 'Slalom', 'Bubbles']],
   ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
