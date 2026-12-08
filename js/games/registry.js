@@ -239,13 +239,22 @@ export const GAMES = [
       `<circle cx="18" cy="42" r="5.5" fill="#f3d48a"/>` +
       `<g stroke="#a52a21" stroke-width="2.4"><circle cx="38" cy="15.500" r="3"/><path d="M41 15.500h7M46 15.500v3"/></g>`),
   },
+  {
+    id: 'dominoes', name: 'Dominoes', blurb: 'Computer or a friend', section: 'opponents',
+    load: () => import('./dominoes.js'),
+    note: () => vsNote('dominoes'),
+    emblem: svg(
+      `<g transform="rotate(-14 30 30)"><rect x="9" y="19" width="42" height="22" rx="4" fill="#b8944d" stroke="none"/><rect x="9" y="17" width="42" height="22" rx="4" fill="${PAPER}"/>` +
+      `<path d="M30 21v14" stroke-width="1"/>` +
+      [[15, 23], [25, 33], [20, 28], [35, 23], [45, 23], [35, 33], [45, 33], [40, 28]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.1" fill="${INK}" stroke="none"/>`).join('') + `</g>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
   ['Solo', []],
-  ['Against the computer or a friend', ['Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
+  ['Against the computer or a friend', ['Checkers', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', []],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];

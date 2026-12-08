@@ -27,7 +27,7 @@ export { SCORES };
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
-  stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip' };
+  stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -41,6 +41,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             clears a whole layer away is a landmark (two or three in a game)
 //   Tic-tac-toe  X and O answer each other: your marks are the tune (X's, between friends),
 //             and each of the other side's moves the harmony on, as turning the stock does
+//   Dominoes  every tile played is the tune; a double adds a bell; a play that scores (in the
+//             fives game) rings higher for a larger score; the last tile of a hand is a landmark
 //   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
 //             through a crossing the second way rings a bell; the pipe that makes the
 //             board's length is a landmark; a board cleared is a peal
@@ -77,6 +79,7 @@ const WAYS = {
   pop: o => ['home', o.drop ? { ...o, peal: Math.min(8, 1 + o.drop) } : { ...o, rank: Math.max(1, (o.n || 3) - 2) }],
   close: o => ['home', { ...o, rank: 2 }],
   milepost: o => ['home', { ...o, rank: 6 }],
+  domino: o => (o.out ? ['home', { ...o, rank: 6 }] : o.scored ? ['home', { ...o, rank: Math.min(8, o.scored / 5) }] : ['place', o.double ? { ...o, ring: 2 } : o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
   scurry: o => ['place', o],
   push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
@@ -157,6 +160,9 @@ export const SOUNDS = {
 
   // Mahjong: a pair taken, two notes a little apart; the pair that clears a layer reaches higher.
   match: (o, m) => { const a = m.walk('match', 2, 6), up = o.layer ? 5 : 3; return [[0, a, 0.36, 2.2, -0.15], [0.09, step(a + up), 0.38, 2.4, 0.15]]; },
+
+  // Dominoes: a tile played; a double is two notes; the last tile of a hand reaches up.
+  domino: (o, m) => { const a = m.walk('domino', 2, 6); return o.out ? [[0, a, 0.38, 2.4, -0.1], [0.09, step(a + 3), 0.4, 2.8, 0.1]] : o.double ? [[0, a, 0.34, 2.2, -0.12], [0.08, a, 0.3, 2.2, 0.12]] : [[0, a, 0.36, 2.2, m.side(0.15)]]; },
 
   // Pipes: a piece laid; water entering a pipe, quietly; through a crossing the second
   // way, or the pipe that makes the board's length, a brighter note.
@@ -241,6 +247,7 @@ export const CATALOG = [
   ['2048: tiles join', 'merge', 'joins'],
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
+  ['Dominoes: tile played', 'domino'],
   ['Pipes: water fills a pipe', 'flow'],
   ['Blocks: shape set down', 'land'],
   ['Blocks: rows cleared', 'rows'],
