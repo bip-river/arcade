@@ -25,7 +25,7 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', home: 'home', clear: 'home', merge: 'home',
-  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', move: 'place', bear: 'home', roll: 'flip', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -40,7 +40,11 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
 //             through a crossing the second way rings a bell; the pipe that makes the
 //             board's length is a landmark; a board cleared is a peal
+//   Backgammon  every checker moved is the tune; a hit adds a bell; each checker taken off
+//             rings one bell, climbing; the dice are a soft ornament
 const WAYS = {
+  move: o => ['place', o.hit ? { ...o, ring: 2 } : o],
+  bear: o => ['home', { ...o, rank: o.n }],
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
   clear: o => ['home', o.n ? { ...o, peal: Math.max(2, Math.min(8, Math.round(o.n / 5))) } : o],
@@ -130,6 +134,11 @@ export const SOUNDS = {
   // way, or the pipe that makes the board's length, a brighter note.
   lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
   flow: (o, m) => (o.long ? [[0, 7, 0.4, 2.6, -0.1], [0.08, 9, 0.4, 2.8, 0.1]] : o.cross ? [[0, 6, 0.36, 2.4, 0]] : [[0, m.turn('flow', [0, 1]), 0.14, 1.2, 0]]),
+  // Backgammon: a checker moved walks the tune (a hit adds a note above it); each checker
+  // taken off is a step higher; the dice are two quick, quiet notes.
+  move: (o, m) => { const a = m.walk('move', 2, 7); return o.hit ? [[0, a, 0.36, 2.0, m.side(0.15)], [0.08, step(a + 4), 0.4, 2.4, 0]] : [[0, a, 0.34, 2.0, m.side(0.15)]]; },
+  bear: o => { const r = step(((o.n || 1) - 1) % 8 + 2); return [[0, r, 0.42, 2.6, -0.2 + r * 0.04]]; },
+  roll: () => [[0, 4, 0.14, 1.0, -0.2], [0.06, 6, 0.14, 1.0, 0.2]],
 
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
@@ -161,6 +170,9 @@ export const CATALOG = [
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
   ['Pipes: water fills a pipe', 'flow'],
+  ['Backgammon: checker moved', 'move'],
+  ['Backgammon: checker taken off', 'bear'],
+  ['Backgammon: dice', 'roll'],
   ['Menu button', 'tap'],
 ];
 

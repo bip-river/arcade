@@ -106,13 +106,23 @@ export const GAMES = [
       `<path d="M8 20H30A12 12 0 0 1 38.5 23.5" stroke="#2f6fae" stroke-width="5"/>` +
       `<circle cx="11" cy="20" r="7" fill="#c9a55b" stroke="#5c3d1c" stroke-width="2"/><circle cx="11" cy="20" r="4.2" fill="#2f6fae" stroke="none"/>`),
   },
+  {
+    id: 'backgammon', name: 'Backgammon', blurb: 'Computer or a friend', section: 'opponents',
+    load: () => import('./backgammon.js'),
+    note: () => vsNote('backgammon'),
+    emblem: svg(
+      `<rect x="6" y="9" width="48" height="42" rx="4" fill="#1e5a43" stroke="#3b2416" stroke-width="3"/>` +
+      `<g stroke="none"><path d="M10 12h8l-4 16z" fill="#cdb27a"/><path d="M20 12h8l-4 16z" fill="#2d1d14"/><path d="M32 12h8l-4 16z" fill="#cdb27a"/><path d="M42 12h8l-4 16z" fill="#2d1d14"/>` +
+      `<path d="M10 48h8l-4-16z" fill="#2d1d14"/><path d="M20 48h8l-4-16z" fill="#cdb27a"/><path d="M32 48h8l-4-16z" fill="#2d1d14"/><path d="M42 48h8l-4-16z" fill="#cdb27a"/></g>` +
+      `<circle cx="14" cy="43" r="4.2" fill="${PAPER}" stroke-width="1.2"/><circle cx="46" cy="17" r="4.2" fill="${RED}" stroke-width="1.2"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
   ['Solo', ['Blocks', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
-  ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
+  ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];
