@@ -25,12 +25,15 @@ const GAP = 5, PAD = 9;
 //   span    width of the layout, in cards
 //   piles   [{ cards: '7h 6c' (top first), x, y, fan: 'down' | 'right' | 'none', slot }]
 //           x counts cards across, y counts card heights down; '#1' is a face-down card
-//   step    { move: [[card, pile]], add: [[card, pile]], ring, bad, ok: [cards], num: { card: n } }
+//   step    { move: [[card, pile]], add: [[card, pile]], flip: [['#1', card]], drop: [cards],
+//             ring, bad, ok: [cards], num: { card: n }, tap: card }
+//           flip turns a face-down card over where it lies; drop takes cards off the table;
+//           tap shows a finger's tap on a card, where it stood before this step
 function cardsView(board, spec) {
   const list = t => (t ? t.trim().split(/\s+/) : []);
   const piles = spec.piles.map(p => ({ ...p, start: list(p.cards) }));
   const codes = new Set(piles.flatMap(p => p.start));
-  for (const s of spec.steps) for (const [c] of s.add || []) codes.add(c);
+  for (const s of spec.steps) for (const [c] of [...(s.add || []), ...(s.flip || []).map(f => [f[1]])]) codes.add(c);
 
   const at = i => {                                   // every pile's cards after step i
     const L = piles.map(p => p.start.slice());
@@ -38,6 +41,14 @@ function cardsView(board, spec) {
     for (let k = 0; k <= i; k++) {
       const s = spec.steps[k];
       for (const [c, to] of s.add || []) { L[to].push(c); here.add(c); }
+      for (const [down, up] of s.flip || []) {          // a face-down card turned over, in place
+        const p = L.findIndex(l => l.includes(down));
+        L[p][L[p].indexOf(down)] = up; here.delete(down); here.add(up);
+      }
+      for (const c of s.drop || []) {                   // a card taken off the table
+        const p = L.findIndex(l => l.includes(c));
+        L[p].splice(L[p].indexOf(c), 1); here.delete(c);
+      }
       for (const [c, to] of s.move || []) {
         const from = L.findIndex(l => l.includes(c));
         L[from].splice(L[from].indexOf(c), 1);
@@ -59,6 +70,8 @@ function cardsView(board, spec) {
     board.append(n);
   }
 
+  const tapEl = el('div', { class: 'fig-tapdot' });
+  board.append(tapEl);
   let cw = 0, ch = 0, where = new Map();
   const fit = () => {
     const W = board.clientWidth - PAD * 2;
@@ -96,6 +109,17 @@ function cardsView(board, spec) {
       if (moved) setTimeout(() => { n.style.zIndex = String(j + 1); }, 420);
     }));
     where = now;
+    // A finger's tap on a card (step.tap: a card): a ring over the middle of it.
+    // With motion off the ring sits on the card where it ends up, or is left out if the card has gone.
+    const still = !!board.closest('.fig.still');
+    if (step.tap && nodes.has(step.tap) && !(still && !here.has(step.tap))) {
+      const B = still ? L : at(i - 1).L, k = B.findIndex(l => l.includes(step.tap)), p = piles[k], j = B[k].indexOf(step.tap);
+      const x = PAD + p.x * (cw + GAP) + (p.fan === 'right' ? j * fan(p) : 0), y = PAD + p.y * ch + (p.fan === 'right' ? 0 : j * fan(p));
+      // A card with others lying on it shows only a strip: the ring goes there.
+      const strip = p.fan !== 'right' && p.fan !== 'none' && j < B[k].length - 1 ? Math.max(fan(p) / 2, 11) : ch / 2;
+      tapEl.style.left = x + cw / 2 - 15 + 'px'; tapEl.style.top = y + strip - 15 + 'px';
+      tapEl.classList.remove('on'); void tapEl.offsetWidth; tapEl.classList.add('on');
+    } else tapEl.classList.remove('on');
     for (const [c, n] of nodes) {
       n.style.opacity = here.has(c) ? '1' : '0';
       n.classList.toggle('hint', (step.ring || []).includes(c));
@@ -111,8 +135,8 @@ function cardsView(board, spec) {
 }
 
 // ---- Mines -----------------------------------------------------------------
-//   board   rows of '#' closed, '.' open and empty, a digit for an open number
-//   step    { flag, ring, why, must, safe: [square], ... } squares counted left to right, top to bottom
+//   board   rows of '#' closed, '.' open and empty, a digit for an open number, '*' a mine shown
+//   step    { board (rows, if squares have opened), tap: square, flag, ring, why, must, safe: [square], ... } squares counted left to right, top to bottom
 function minesView(board, spec) {
   const rows = spec.board.length, cols = spec.board[0].length;
   const grid = el('div', { class: 'mines-board' });
@@ -124,8 +148,9 @@ function minesView(board, spec) {
   const show = i => {
     fit();
     const s = spec.steps[i] || {};
+    const rowsNow = s.board || spec.board;
     cells.forEach((c, k) => {
-      const ch = spec.board[(k / cols) | 0][k % cols], open = ch !== '#';
+      const ch = rowsNow[(k / cols) | 0][k % cols], open = ch !== '#';
       let cls = 'cell';
       if (open) cls += ' open' + (ch !== '.' ? ' n' + ch : '');
       if ((s.flag || []).includes(k)) cls += ' flag';
@@ -133,8 +158,10 @@ function minesView(board, spec) {
       if ((s.why || []).includes(k)) cls += ' why';
       if ((s.must || []).includes(k)) cls += ' must';
       if ((s.safe || []).includes(k)) cls += ' fig-safe';
+      if (s.tap === k) cls += ' fig-tapped';
+      if (ch === '*') cls += ' mine hit';
       c.className = cls;
-      c.textContent = open && ch !== '.' ? ch : '';
+      c.textContent = open && ch !== '.' && ch !== '*' ? ch : '';
     });
   };
   return { show, fit };
@@ -143,6 +170,7 @@ function minesView(board, spec) {
 // ---- 2048 ------------------------------------------------------------------
 //   board   16 values, row by row (0 is empty)
 //   step    { ring: [square], num: { square: n } }
+//   or tiles and steps with { set, swipe: 'left' | 'right' | 'up' | 'down' } (see showKept)
 function tilesView(board, spec) {
   const grid = el('div', { class: 'g2048-board' });
   for (let i = 0; i < 16; i++) grid.append(el('span', { class: 'g2048-slot' }));
@@ -156,7 +184,32 @@ function tilesView(board, spec) {
     const s = grid.style;
     s.setProperty('--gap', gap + 'px'); s.setProperty('--cell', cell + 'px'); s.setProperty('--size', cell * 4 + gap * 5 + 'px');
   };
-  const show = i => {
+  // With `tiles` ({ name: { v, at } }) the tiles are kept from step to step, so they slide
+  // and join as in the game: a step's `set` gives { name: { at, v, gone, hide } }.
+  const kept = new Map();
+  const showKept = (i, animate) => {
+    fit();
+    layer.classList.toggle('no-anim', !animate);
+    const S = {};
+    for (const k in spec.tiles) S[k] = { ...spec.tiles[k] };
+    for (let j = 0; j <= i; j++) for (const [k, v] of Object.entries(spec.steps[j].set || {})) S[k] = { ...S[k], ...v };
+    for (const [k, t] of Object.entries(S)) {
+      let n = kept.get(k);
+      if (!n) { n = el('div', {}, el('div', { class: 'tile-in' })); kept.set(k, n); layer.append(n); }
+      n.className = `tile v${t.v} d${Math.min(String(t.v).length, 5)}`;
+      n.firstChild.textContent = String(t.v);
+      n.style.transform = `translate(${gap + (t.at % 4) * (cell + gap)}px,${gap + ((t.at / 4) | 0) * (cell + gap)}px)`;
+      n.style.opacity = t.gone || t.hide ? '0' : '1';
+      n.style.zIndex = t.gone ? '1' : '2';
+    }
+    const st = spec.steps[i] || {};
+    arrow.textContent = st.swipe ? { left: '←', right: '→', up: '↑', down: '↓' }[st.swipe] : '';
+    arrow.className = 'fig-swipe' + (st.swipe ? ' on ' + st.swipe : '');
+  };
+  const arrow = el('div', { class: 'fig-swipe' });
+  if (spec.tiles) grid.append(arrow);
+  const show = (i, animate = true) => {
+    if (spec.tiles) { showKept(i, animate); return; }
     fit();
     const s = spec.steps[i] || {};
     layer.replaceChildren(...spec.board.map((v, k) => {
@@ -251,7 +304,7 @@ function sceneView(board, spec) {
       g.classList.toggle('ok', (st.ok || []).includes(k));
     }
     let m = st.marks || '';
-    if (st.tap) m += `<g class="fig-tap" style="transform:translate(${st.tap[0]}px,${st.tap[1]}px)"><circle r="${spec.tapR || 34}"/></g>`;
+    if (st.tap) m += `<g class="fig-tap${st.tapQuiet ? ' quiet' : ''}" style="transform:translate(${st.tap[0]}px,${st.tap[1]}px)"><circle r="${spec.tapR || 34}"/></g>`;
     marks.innerHTML = m;
     if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => { for (const g of nodes.values()) g.classList.remove('no-anim'); }));
   };

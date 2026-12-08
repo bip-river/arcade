@@ -337,7 +337,7 @@ export class CardGame {
         { label: 'Leave the lesson', onTap: () => this.endLesson() },
         { label: 'Restart the lesson', onTap: () => this.restart() },
         ...guide,
-        { label: 'How to play', onTap: () => this.shell.dialog({ title: this.ctx.def.name, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+        { label: 'How to play', onTap: () => this.shell.howto(this.ctx.def.id, this.ctx.def.name, this.rules, this.howtoOpts ? this.howtoOpts() : {}) },
       ];
     }
     return [
@@ -345,7 +345,7 @@ export class CardGame {
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Restart this deal', onTap: () => this.restart() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: this.ctx.def.name, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto(this.ctx.def.id, this.ctx.def.name, this.rules, this.howtoOpts ? this.howtoOpts() : {}) },
       ...guide,
     ];
   }
