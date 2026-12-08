@@ -2,8 +2,8 @@
 // as the game says, the open hill ends after three chances, and a saved run carries on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newCourse, newRun, step, steer, follow, line, total, passed, chancesLeft, progress, valid, fmtRun, gatesIn,
-  COURSES, PENALTY, CHANCES, WIDE } from '../js/games/slalom.js';
+import { newCourse, newRun, newDaily, step, steer, follow, line, total, passed, chancesLeft, progress, valid, fmtRun, gatesIn, featuresOf,
+  under, par, medal, medalTime, dayOf, FEATURES, COURSES, PENALTY, CHANCES, WIDE } from '../js/games/slalom.js';
 
 const DT = 1 / 60;
 // Skis a run the way the hint line goes. Stops after `limit` seconds.
@@ -25,7 +25,7 @@ test('every gate and everything in the way is on the slope, and nothing stands i
   for (let n = 1; n <= COURSES; n++) {
     const S = newCourse(n);
     for (const g of S.gates) assert.ok(g.x - g.w / 2 > 3 && g.x + g.w / 2 < WIDE - 3, `course ${n} gate ${g.n}`);
-    for (const o of S.obs) {
+    for (const o of S.obs.filter(o => o.kind !== 'log')) {
       assert.ok(o.x >= 3 && o.x <= 97 && o.y >= 28);
       for (const g of S.gates) assert.ok(Math.hypot(o.x - g.x, o.y - g.y) > g.w / 2 + 4, `course ${n}: something stands in gate ${g.n}`);
     }
@@ -143,4 +143,113 @@ test('progress and times read as they should', () => {
   assert.equal(fmtRun(31.416), '0:31.42');
   assert.equal(fmtRun(75.5), '1:15.50');
   assert.equal(fmtRun(null), '–');
+});
+
+// ----- the new things (courses 7 to 12 and the course of the day) -----
+
+test('courses 1 to 6 are exactly the courses they were before the new things came', () => {
+  const was = { 1: [16, 22, 9341.6, 11440.2, 961.4], 2: [18, 33, 11605.4, 20186.8, 1117.7], 3: [20, 55, 14416.3, 36805.2, 1288.8],
+    4: [22, 83, 17760.8, 63011.3, 1440.9], 5: [24, 101, 20788.3, 87231.8, 1587.9], 6: [26, 127, 25093.2, 116598.7, 1762.6] };
+  for (let n = 1; n <= 6; n++) {
+    const S = newCourse(n);
+    assert.deepEqual([S.gates.length, S.obs.length, +S.gates.reduce((a, g) => a + g.x + g.y + g.w, 0).toFixed(1), +S.obs.reduce((a, o) => a + o.x + o.y, 0).toFixed(1), S.finish], was[n], 'course ' + n);
+    assert.deepEqual(featuresOf(n), []);
+    assert.equal(S.patches.length + S.ramps.length + S.gates.filter(g => g.kind).length, 0);
+  }
+});
+
+test('courses 7 to 11 each bring one new thing, and course 12 has them all', () => {
+  const has = S => ({
+    single: S.gates.some(g => g.kind === 'single'), deep: S.patches.some(p => p.kind === 'deep'), ice: S.patches.some(p => p.kind === 'ice'),
+    tight: S.gates.some((g, i) => i && g.y - S.gates[i - 1].y < 40), jump: S.ramps.length > 0 && S.obs.some(o => o.kind === 'log'),
+  });
+  const order = Object.keys(FEATURES);
+  for (let n = 7; n <= 11; n++) {
+    assert.deepEqual(featuresOf(n), [order[n - 7]]);
+    const h = has(newCourse(n));
+    for (const f of order) assert.equal(h[f], f === order[n - 7], `course ${n} ${f}`);
+  }
+  assert.deepEqual(featuresOf(12), order);
+  assert.ok(Object.values(has(newCourse(12))).every(Boolean), JSON.stringify(has(newCourse(12))));
+});
+
+test('a single flag is made on the side its pennant points to', () => {
+  const pass = off => {
+    const S = newCourse(7), i = S.gates.findIndex(g => g.kind === 'single'), g = S.gates[i];
+    S.obs = [];
+    S.next = i; S.y = g.y - 30; S.x = g.pole + off; steer(S, S.x);
+    let ev = [];
+    while (!ev.length) ev = step(S, 1 / 60);
+    return { made: ev[0].made, side: g.pass };
+  };
+  const { side } = pass(0);
+  assert.equal(pass(side * 4).made, true);
+  assert.equal(pass(side * 25).made, true, 'wide of it still counts');
+  assert.equal(pass(-side * 4).made, false);
+  assert.equal(pass(0).made, false, 'over the flag is a miss');
+});
+
+test('deep snow slows the skier; ice is quick and hardly turns', () => {
+  const across = kind => {
+    const S = newCourse(1);
+    S.obs = []; S.gates.forEach(g => { g.y += 5000; });
+    S.patches = kind ? [{ kind, x: 50, y: 120, rx: 45, ry: 60 }] : [];
+    let sawOn = false;
+    for (let i = 0; i < 60 * 10; i++) { if (S.y > 100) steer(S, 90); step(S, 1 / 60); if (under(S) === kind) sawOn = true; if (S.y > 125) break; }
+    return { S, sawOn };
+  };
+  const plain = across(null).S, deep = across('deep'), ice = across('ice');
+  assert.ok(deep.sawOn && ice.sawOn);
+  assert.ok(deep.S.speed < plain.speed * 0.7, 'deep snow is slow');
+  assert.ok(deep.S.time > plain.time);
+  assert.ok(ice.S.x < plain.x - 5, `ice turns less: ${ice.S.x} against ${plain.x}`);
+  assert.ok(ice.S.time < plain.time, 'ice is quick');
+});
+
+test('a ramp carries the skier over the log; missing the ramp means hitting it', () => {
+  const S = newCourse(11), r = S.ramps[0], log = S.obs.find(o => o.kind === 'log');
+  assert.ok(log.y > r.y && log.y < r.y + 25 && Math.abs(log.x - r.x) < log.half);
+  const run = off => {
+    const T = newCourse(11), ev = [];
+    T.obs = T.obs.filter(o => o.kind === 'log');
+    while (T.y < log.y + 30 && !T.falls) { steer(T, T.y < r.y - 40 ? follow(T) : r.x + off); ev.push(...step(T, 1 / 60)); if (T.air > 0) { const vx = T.vx; steer(T, 5); step(T, 1 / 60); assert.equal(T.vx, vx, 'no steering in the air'); } }
+    return { T, ev };
+  };
+  const over = run(0);
+  assert.equal(over.T.falls, 0);
+  assert.ok(over.ev.some(e => e.jump) && over.ev.some(e => e.land));
+  const beside = run((log.x < r.x ? -1 : 1) * 7.5);
+  assert.equal(beside.T.falls, 1, 'beside the ramp, into the log');
+  assert.ok(!beside.ev.some(e => e.jump));
+});
+
+test('the course of the day is the same all day, changes with the day, and can be run clean', () => {
+  assert.deepEqual(newDaily(20261208), newDaily(20261208));
+  assert.notDeepEqual(newDaily(20261208).gates, newDaily(20261209).gates);
+  assert.equal(dayOf(new Date(2026, 11, 8)), 20261208);
+  const seen = new Set();
+  for (let d = 20270101; d <= 20270131; d++) {
+    const S = newDaily(d);
+    assert.ok(S.feat.length >= 2 && S.feat.length <= 3 && S.gates.length >= 18 && S.gates.length <= 26);
+    S.feat.forEach(f => seen.add(f));
+    ski(S);
+    assert.ok(S.ended && !S.missed && !S.falls, `${d}: ${S.missed} missed, ${S.falls} falls`);
+    assert.equal(S.jumps, S.ramps.length, `${d}: every ramp taken`);
+    assert.ok(valid(JSON.parse(JSON.stringify(S))));
+  }
+  assert.equal(seen.size, Object.keys(FEATURES).length, 'a month of days uses every new thing');
+});
+
+test('medals: the line’s own time is gold, and slower times earn less', () => {
+  for (const S of [newCourse(1), newCourse(9), newCourse(12), newDaily(20261208)]) {
+    const p = par(S);
+    assert.ok(p > 15 && p < 60);
+    assert.equal(medal(S, p), 3);
+    assert.equal(medal(S, p + 2), 2);
+    assert.equal(medal(S, p + 6), 1);
+    assert.equal(medal(S, p + 9), 0);
+    assert.equal(medal(S, null), 0);
+    assert.ok(medalTime(S, 3) < medalTime(S, 2) && medalTime(S, 2) < medalTime(S, 1));
+    assert.equal(medal(S, medalTime(S, 1)), 1);
+  }
 });

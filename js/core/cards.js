@@ -7,6 +7,7 @@
 
 import { el, reducedMotion } from './util.js';
 import { sound } from './sound.js';
+import { haptics } from './haptics.js';
 
 export const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 export const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'];
@@ -117,7 +118,7 @@ export class CardTable {
     this.board.addEventListener('pointercancel', this.onUp);
     this.board.addEventListener('contextmenu', e => e.preventDefault());
     // Keeps iOS from reading a drag that starts at the screen edge as "go back".
-    this.board.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.board.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
 
     this.ro = new ResizeObserver(() => {
       if (stage.clientWidth !== this.W || stage.clientHeight !== this.H) this.relayout();

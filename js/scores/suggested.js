@@ -32,6 +32,7 @@ export const SUGGESTED = {
   dominoes: 'sunday',
   checkers: 'barndance',
   liarsdice: 'tavern',
+  blueribbon: 'barndance',
   chess: 'invention',
   go: 'stillwater',
   backgammon: 'parlour',

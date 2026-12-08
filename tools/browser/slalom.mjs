@@ -55,7 +55,7 @@ await page.screenshot({ path: `${SHOTS}/slalom-menu.png` });
 await page.click('.sheet-item >> text=Courses');
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${SHOTS}/slalom-courses.png` });
-ok(await G(() => document.querySelectorAll('.sheet-item').length) === 7, 'six courses and the open hill are offered');
+ok(await G(() => document.querySelectorAll('.sheet-item').length) === 14, 'today’s course, twelve courses and the open hill are offered');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
 ok(await G(() => !document.querySelector('.scrim')), 'the sheet closed');

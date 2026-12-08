@@ -13,6 +13,7 @@
 import { el, fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import { bubbleUrl, NAMES } from './bubblesart.js';
@@ -359,7 +360,7 @@ export default class Bubbles {
       if (a != null) this.shoot(a);
     });
     this.wrap.addEventListener('pointercancel', e => { if (e.pointerId === this.pointer) { this.pointer = null; this.setAim(null); } });
-    this.wrap.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
 
     // The loop only carries a shot through the air. The shot was settled when it was
     // fired, so if anything holds the loop, the bubble simply arrives.

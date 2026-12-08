@@ -12,6 +12,7 @@
 import { el, fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
 import { squareSvg, channels, N, E, S as SOUTH, W } from './pipesart.js';
 
@@ -304,7 +305,7 @@ export default class Pipes {
       if (c) { e.preventDefault(); this.tap(+c.dataset.i); }
     });
     this.banner.addEventListener('pointerdown', e => { e.preventDefault(); this.go(); });
-    this.wrap.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
 
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(this.stage);

@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="css/labyrinth.css">
 <link rel="stylesheet" href="css/dominoes.css">
 <link rel="stylesheet" href="css/liarsdice.css">
+<link rel="stylesheet" href="css/blueribbon.css">
 <link rel="stylesheet" href="css/chess.css">
 <link rel="stylesheet" href="css/backgammon.css">
 <link rel="stylesheet" href="css/opponents.css">
@@ -52,6 +53,7 @@
     <div class="rail" aria-hidden="true"></div>
     <div class="home-scroll">
     <header class="home-head">
+      <button id="btn-settings" class="home-gear" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.2v2.6M12 18.2v2.6M3.2 12h2.6M18.2 12h2.6M5.8 5.8l1.8 1.8M16.4 16.4l1.8 1.8M18.2 5.8l-1.8 1.8M7.6 16.4l-1.8 1.8"/><circle cx="12" cy="12" r="6.4"/></svg></button>
       <h1 class="home-title">Arcade</h1>
       <p class="home-sub">Pick a game. Each one saves your place.</p>
     </header>
@@ -64,8 +66,7 @@
       </div>
     </section>
     <p id="install-tip" class="home-tip" hidden>To play full screen, tap Share, then Add to Home Screen.</p>
-    <p class="home-foot"><button id="btn-sound" class="home-btn" type="button"></button> · <button id="btn-guides" class="home-btn" type="button">Guides</button> · <button id="btn-backup" class="home-btn" type="button">Backup</button></p>
-    <p class="home-foot home-fine">Works offline. <button id="btn-about" class="home-btn" type="button"></button></p>
+    <p class="home-foot home-fine">Works offline. <span id="home-version"></span></p>
     </div>
   </main>
 
