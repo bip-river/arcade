@@ -12,7 +12,7 @@ import { PLAY_SUGGESTED } from './scores/suggested.js';
 import { hasGuide, loadGuide, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.14.1';
+export const VERSION = '0.15.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -85,7 +85,19 @@ function dialog(opts) {
   const s = scrim(true, opts.dismissable !== false);
   const box = el('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
   box.append(el('h2', { text: opts.title }));
-  if (opts.text) box.append(el('p', { class: opts.center ? 'c' : '', text: opts.text }));
+  // Text with line breaks is a list of short lines: each starts on its own, a blank line
+  // starts a new group, and a lead-in label ("Goal:") is set in bold so lines can be told apart.
+  if (opts.text && opts.text.includes('\n')) {
+    const lines = el('div', { class: 'lines' + (opts.center ? ' c' : '') });
+    let gap = false;
+    for (const line of opts.text.split('\n')) {
+      if (!line.trim()) { gap = true; continue; }
+      const m = /^([A-Z][A-Za-z ]{0,20}): (.+)$/.exec(line);
+      lines.append(el('p', { class: gap ? 'gap' : '' }, ...(m ? [el('b', { text: m[1] + ':' }), ' ' + m[2]] : [line])));
+      gap = false;
+    }
+    box.append(lines);
+  } else if (opts.text) box.append(el('p', { class: opts.center ? 'c' : '', text: opts.text }));
   const addRows = rows => {
     const dl = el('dl');
     for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: String(v) }));
@@ -373,6 +385,15 @@ function soundSheet() {
     return true;
   }]);
   box.append(now);
+
+  // Ambience: how loud the Score's soft bed is, under the tune (0 is none). Only a Score
+  // has one, so it shows with a Score chosen.
+  const ambRange = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Ambience' });
+  ambRange.value = String(sound.ambience);
+  ambRange.addEventListener('input', () => { sound.unlock(); sound.setAmbience(ambRange.value); });
+  const amb = el('label', { class: 'sm-amb' }, el('span', { class: 'sm-through-text' }, 'Ambience', el('small', { text: 'Soft music under the tune' })), ambRange);
+  marks.push([amb, 'data-on', () => { amb.hidden = !sound.score; return true; }]);
+  box.append(amb);
 
   // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
   // whatever else is playing; offered only where Safari can do it.

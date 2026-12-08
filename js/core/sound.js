@@ -440,7 +440,27 @@ function strike_up() {
   waiting = null;
   if (need.length) keep(need);                                     // the last Score's recordings give their memory back
   if (!ctx) return;
-  try { const S = dressed(id); warmScore(ctx, S); band = scoreRig(ctx, S, LEVELS[readLevel()]); } catch (e) { note(e); band = null; }
+  try { const S = dressed(id); warmScore(ctx, S); band = scoreRig(ctx, S, LEVELS[readLevel()], ambGain()); } catch (e) { note(e); band = null; }
+}
+
+// ---- ambience (0.15.0): the Score's soft bed, all the time (core/score.js ambient()) ----
+// Ambience slider: 0 to 100, 70 is as written. In a game it fades once the player has
+// done nothing for IDLE seconds (Jack, 2026-12-07: "perhaps 10-15 seconds") and comes back
+// with the next move; on the launcher it plays on for MENU_IDLE seconds after the last
+// touch. Nothing plays while the app is in the background or the sound is off, and once
+// it has faded the audio is paused altogether until the next touch, to spare the battery.
+export const AMB_DEFAULT = 70;
+const IDLE = 12, MENU_IDLE = 180, AHEAD = 0.9;
+let ambience = null, touched = 0, ticker = null;
+function readAmbience() { if (ambience == null) { const v = Number(store.get('opt:ambience', AMB_DEFAULT)); ambience = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : AMB_DEFAULT; } return ambience; }
+const ambGain = () => readAmbience() / AMB_DEFAULT;
+const nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+function tick() {
+  if (!ctx || !band || ctx.state !== 'running' || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
+  const quiet = nowS() - touched;
+  if (quiet > (game ? IDLE : MENU_IDLE) + 8) { try { ctx.suspend(); } catch { /* leave it running */ } return; }       // faded: rest until the next touch
+  if (!readAmbience()) return;
+  try { band.player.ambient(ctx.currentTime + AHEAD, { rest: quiet > (game ? IDLE : MENU_IDLE) }); } catch (e) { note(e); }
 }
 
 // How the sound sits with the iPhone's silent switch. "ambient" (the default) mixes
@@ -463,6 +483,7 @@ function build() {
     live = rig(ctx, readInstrument(), LEVELS[readLevel()]);
     warm();
     strike_up();
+    if (!ticker) ticker = setInterval(tick, 250);
   } catch (e) { note(e); ctx = null; live = null; band = null; }
 }
 
@@ -490,6 +511,7 @@ export const sound = {
   // called from those. iOS can also leave a context silent after the app has been
   // in the background, so a fresh one is made the first time it is touched again.
   unlock() {
+    touched = nowS();
     if (readLevel() === 'off') return;
     if (ctx && stale) { try { ctx.close(); } catch { /* already closed */ } ctx = null; live = null; band = null; }
     stale = false;
@@ -498,6 +520,14 @@ export const sound = {
   },
 
   background() { if (ctx) stale = true; },
+
+  // The Ambience slider, 0 to 100.
+  get ambience() { return readAmbience(); },
+  setAmbience(v) {
+    ambience = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    store.set('opt:ambience', ambience);
+    if (band) try { band.amb.gain.setTargetAtTime(ambGain(), band.ac.currentTime, 0.05); } catch { band.amb.gain.value = ambGain(); }
+  },
 
   // "Play when silenced": offered only where the browser can do it (iPhone and iPad Safari).
   get canPlaySilenced() { return canSilence(); },
@@ -563,7 +593,7 @@ export const sound = {
   play(name, opts) {
     if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
     if (band) {
-      try { if (ROLE[name]) band.player.event(...way(name, opts || {})); } catch (e) { note(e); }
+      try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
       return;
     }
     const make = SOUNDS[name];
