@@ -287,7 +287,7 @@ class Koi {
       if (!going && !via) v *= Math.min(1, dist / (quick ? 70 : 50));
       this.v += (v - this.v) * Math.min(1, dt * (this.mode === 'flee' ? 4 : quick ? 1.6 : 0.8));
       if (via && dist < 16) this.target = this.path.shift();            // on to the next point of its way
-      else if (!going && this.mode !== 'follow' && (dist < 5 || (this.mode === 'swim' && Math.random() < dt * 0.04))) {
+      else if (!going && this.mode !== 'follow' && (dist < (this.guide ? 12 : 5) || (this.mode === 'swim' && Math.random() < dt * 0.04))) {
         // arrived, or simply lost interest on the way
         this.mode = 'rest';
         this.guide = false;
@@ -676,10 +676,11 @@ export class Pond {
     const k = pool[0], [W, H] = this.size(), top = this.openTop();
     const sy = Math.min(H - k.L * 0.4, top + k.L * 0.45), x = Math.max(k.L * 0.5, Math.min(W - k.L * 0.5, sx));
     const dir = Math.atan2(ty - sy, tx - x);
-    // come at it from behind, so it arrives facing the way the card goes
-    const way = this.inWater(k, x - Math.cos(dir) * k.L * 0.9, sy - Math.sin(dir) * k.L * 0.9);
-    k.visit(way[0], way[1]);
-    k.path = [[x, sy]];
+    // come at it from below and a little behind, so it arrives nose up, leaning the way the
+    // card goes
+    const way = this.inWater(k, x - Math.cos(dir) * k.L * 0.6, sy + k.L * 1.2);
+    if (Math.hypot(k.x - x, k.y - sy) < k.L * 2) { k.visit(x, sy); k.path = []; }    // already close: straight there
+    else { k.visit(way[0], way[1]); k.path = [[x, sy]]; }
     k.guide = true;                                   // shows the way: it does not give up when others are near
     k.cruise = rand(55, 70);
     k.turn = 2.6;
