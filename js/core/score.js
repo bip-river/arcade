@@ -53,6 +53,8 @@
 //   - moves faster than that merge: the tune moves on by each, but one eighth note sounds
 //     one tune note, the latest. The tune keeps pace with the player and never queues.
 //   - the band's figures between moves (shared.js at()) fall on eighth notes too.
+//   - a Score may swing (`swing`: where the eighth note off the beat falls, 0.5 to 0.67) or
+//     count three beats to the bar (`beats: 3`, a waltz); see slot() and down().
 //   - ambient(): a soft bed in the Score's key plays all the time, a bar at a time, and
 //     thickens as the game goes on (held chord, then a low note, then a gentle pulse). With
 //     nobody moving the harmony moves on by itself every few bars. Before a game (the
@@ -120,14 +122,24 @@ export class ScorePlayer {
   constructor(S, out, { endings = null, rnd = Math.random, timed = false } = {}) {
     this.S = S; this.out = out; this.endings = endings; this.rnd = rnd; this.timed = timed;
     this.E = 30 / (S.bpm || BPM);                // an eighth note, in seconds
+    this.swing = S.swing || 0.5;                 // where the eighth note off the beat falls (see slot())
+    this.per = 2 * (S.beats || 4);               // eighth notes to the bar: eight, or six for a waltz (`beats: 3`)
     this.zero = out.now();                       // where the eighth notes are counted from
     this.bar = null; this.bars = 0; this.hushUntil = -9;
     this.reset();
   }
+  // Where the k-th eighth note falls. In a Score that swings, the eighth note off the beat
+  // comes late: `swing` is how far through the beat it falls (a half is even time, two
+  // thirds a triplet's swing).
+  slot(k) { const b = Math.floor(k / 2); return this.zero + b * 2 * this.E + (k - 2 * b ? 2 * this.E * this.swing : 0); }
+  // The eighth notes around t: the beat before it, the one off the beat, and the next beat.
+  around(t) { const b = Math.floor((t - this.zero) / (2 * this.E) + 1e-9); return [this.slot(2 * b), this.slot(2 * b + 1), this.slot(2 * b + 2)]; }
   // The first eighth note at or after t (or t itself, if it is only just past one).
-  snap(t) { const k = Math.ceil((t - this.zero - NEAR) / this.E - 1e-9); return Math.max(t, this.zero + k * this.E); }
+  snap(t) { return Math.max(t, this.around(t).find(g => g >= t - NEAR - 1e-9)); }
   // The nearest eighth note to t.
-  near(t) { return this.zero + Math.round((t - this.zero) / this.E) * this.E; }
+  near(t) { return this.around(t).reduce((a, g) => (Math.abs(g - t) < Math.abs(a - t) - 1e-9 ? g : a)); }
+  // The first bar line at or after t.
+  down(t) { const len = this.per * this.E; return this.zero + Math.ceil((t - this.zero) / len - 1e-9) * len; }
 
   reset() {
     Object.assign(this, { sec: 0, c: 0, k: 0, homes: 0, moves: 0, G: 0.9, last: null, p: null, ended: false, closing: false, rush: false, run: 0, trem: 0, ev: 0,
@@ -209,7 +221,7 @@ export class ScorePlayer {
   // arpDown, arpVel }: the part that holds the chord and which of the chord's notes, the part
   // for the low note, and the part and notes of the pulse. null for a part leaves it out.
   ambient(until, { rest = false } = {}) {
-    const now = this.out.now(), len = 8 * this.E;
+    const now = this.out.now(), len = this.per * this.E;
     if (this.bar == null || this.bar < now) this.bar = this.zero + Math.ceil((now - this.zero) / len) * len;
     if (rest) {
       if (!this.dozing) { this.dozing = true; for (const n of this.ambNotes) if (!n.gone && n.t + n.len > now) { if (n.t > now) { n.gone = true; this.out.cancel(n); } else this.out.release(n, now + 4, 4); } this.ambChord = null; this.ambNotes = []; }
@@ -249,9 +261,11 @@ export class ScorePlayer {
       // a gentle pulse in the chord's notes, on the beats (eighth notes near the end)
       const arp = pick('arp', ['comb', 'arp', 'bells']);
       if (arp) {
-        const slots = hold ? [[], [], [2, 6], [2, 6], [0, 2, 4, 6], [0, 2, 4, 6, 3, 7]][s] : [[0, 4], [0, 4], [0, 2, 4, 6], [0, 2, 4, 6], [0, 2, 4, 6, 3, 7], [0, 2, 4, 6, 3, 7]][s];
+        const slots = this.per === 6      // three beats to the bar: the second and third beats, then all three, then the eighth notes between
+          ? (hold ? [[], [], [2, 4], [2, 4], [0, 2, 4], [0, 2, 4, 3, 5]][s] : [[0], [0], [0, 2, 4], [0, 2, 4], [0, 2, 4, 3, 5], [0, 2, 4, 3, 5]][s])
+          : hold ? [[], [], [2, 6], [2, 6], [0, 2, 4, 6], [0, 2, 4, 6, 3, 7]][s] : [[0, 4], [0, 4], [0, 2, 4, 6], [0, 2, 4, 6], [0, 2, 4, 6, 3, 7], [0, 2, 4, 6, 3, 7]][s];
         const tones = C[A.arpNotes || ''] || C.comb || C.arp || C.high, down = A.arpDown ?? (tones === C.high ? 12 : 0);
-        for (const k of slots) add(arp, t0 + k * E, tones[this.arpI++ % tones.length] - down, (A.arpVel ?? 0.12) * (k % 2 ? 0.7 : 1));
+        for (const k of slots) add(arp, t0 + (k - k % 2) * E + (k % 2 ? 2 * E * this.swing : 0), tones[this.arpI++ % tones.length] - down, (A.arpVel ?? 0.12) * (k % 2 ? 0.7 : 1));
       }
     } finally { this.amb = false; }
   }
@@ -307,6 +321,8 @@ export class ScorePlayer {
       add: (part, when, pitch, vel, dur) => self.add(now, t, part, when, pitch, vel, dur), room: () => true,
       // a moment between this move and the next, on an eighth note when the player is timed
       grid: self.timed ? w => Math.max(t + self.E, self.near(w)) : null,
+      // the next bar line after this move (a waltz's low note falls there), and the length of an eighth note
+      down: self.timed ? () => self.down(t + 0.5 * self.E) : null, E: self.E, per: self.per,
       get C() { return self.chord; }, get c() { return self.c; }, get sec() { return self.sec; } };
     const answer = (...a) => { if (S.answer) { this.answering = true; try { me.answer(x, ...a); } finally { this.answering = false; } } };
     // A new section is announced: a short lift on the bells, up the new chord.

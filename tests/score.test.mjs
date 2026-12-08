@@ -424,3 +424,30 @@ test('a player that is not timed plays as before: on the move, no touch sound, n
   assert.ok(book.notes.some(n => n.part === 'lead' && Math.abs(n.t - book.clock) < 0.01));
   assert.ok(!book.notes.some(n => n.touch || n.amb));
 });
+
+test('a Score may swing, or count three beats to the bar', () => {
+  const base = SCORES.parlour, E = 30 / base.bpm;
+  // swing: the eighth note off the beat falls two thirds of the way through it
+  const { book, player } = timed(Object.assign(Object.create(base), { swing: 2 / 3 }));
+  const z = player.zero;
+  assert.ok(Math.abs(player.slot(1) - (z + 2 * E * 2 / 3)) < 1e-9 && Math.abs(player.slot(2) - (z + 2 * E)) < 1e-9 && Math.abs(player.slot(5) - (z + 4 * E + 2 * E * 2 / 3)) < 1e-9);
+  assert.ok(Math.abs(player.snap(z + E) - player.slot(1)) < 1e-9, 'a move at the even eighth waits for the swung one');
+  assert.ok(Math.abs(player.snap(z + 1.6 * E) - player.slot(2)) < 1e-9, 'a move after the swung eighth lands on the beat');
+  assert.ok(Math.abs(player.snap(z + 0.01) - (z + 0.01)) < 1e-9, 'a move just after a beat counts as on it');
+  assert.ok(Math.abs(player.near(z + 1.1 * E) - player.slot(1)) < 1e-9);
+  player.event('deal'); book.clock = z + 3 * E + 0.05; player.event('place', { rank: 1 });
+  const tune = book.notes.filter(n => n.part === 'lead' && !n.touch).pop();
+  const off = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => Math.abs(player.slot(k) - tune.t));
+  assert.ok(Math.min(...off) < 1e-6, 'the tune lands on a swung eighth note');
+  // even time is unchanged
+  const even = timed(base).player;
+  for (const t of [1.01, 1.2, 1.37, 2.5]) assert.ok(Math.abs(((even.snap(t) - even.zero) / E) % 1) < 1e-6 || Math.abs(even.snap(t) - t) < 1e-9 || Math.abs((((even.snap(t) - even.zero) / E) % 1) - 1) < 1e-6);
+  // a waltz: six eighth notes to the bar, and the ambience keeps to them
+  const w = timed(Object.assign(Object.create(base), { beats: 3 }));
+  assert.equal(w.player.per, 6);
+  assert.ok(Math.abs(w.player.down(w.player.zero + 0.1) - (w.player.zero + 6 * E)) < 1e-9);
+  w.player.progress(0.9); w.player.ambient(w.player.zero + 40 * E);
+  const amb = w.book.notes.filter(n => n.amb);
+  assert.ok(amb.length > 4, 'the ambience plays');
+  for (const n of amb) { const k = (n.t - w.player.zero) / E; assert.ok(Math.abs(k - Math.round(k)) < 1e-6, 'an ambience note off the eighth notes'); }
+});
