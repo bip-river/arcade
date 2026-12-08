@@ -12,6 +12,8 @@ export const LOOKS = {
     a: { face: '#a52a21', edge: '#c9a55b', groove: '#c9574c', mark: '#f3e3b4', rim: '#c9a55b' }, b: { face: '#f6efdc', edge: '#c9a55b', groove: '#cdbf9a', mark: '#8a6a2a', rim: '#c9a55b' } },
 };
 export const LOOK = 'walnut';
+// How a king is drawn: Jack chose a crown on the one piece (2026-12-07).
+export const KING = 'crown';
 
 const CROWN = 'M-9 6h18l2.4-11.5-6.4 5L0-9l-5 8.500-6.400-5Z';
 

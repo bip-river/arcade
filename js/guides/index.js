@@ -39,6 +39,13 @@ export async function loadGuide(id) {
   return g ? (await g.load()).guide : null;
 }
 
+// A game's How to play in pictures, where its guide module has one (`howto`: a title,
+// `panels` of { head, fig }, and `fine` print); null where it has only words so far.
+export async function loadHowto(id) {
+  const g = GUIDES[id];
+  return g ? (await g.load()).howto || null : null;
+}
+
 // A card written as rank and suit, such as "Td" for the 10 of diamonds, as a card id.
 const RANKS = 'A23456789TJQK', SUITS = 'cdhs';
 export function cardId(code) {

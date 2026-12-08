@@ -9,7 +9,8 @@
 //   start  what the caption says before the first step, in 'play' and 'steps'
 //   alt    what the picture is, for a screen reader
 //
-// With Reduce Motion on, an animation shows its last step instead and does not loop.
+// With Reduce Motion on, an animation becomes a step-through the reader taps along, with
+// nothing gliding between pictures.
 // Nothing here is saved or counted, and nothing here touches the game in progress.
 
 import { el } from '../core/util.js';
@@ -189,7 +190,65 @@ function goView(board, spec) {
   return { show, fit() {} };
 }
 
-const VIEWS = { cards: cardsView, mines: minesView, tiles: tilesView, go: goView };
+// ---- scene: any game drawn in SVG -------------------------------------------
+// A board drawn once, with pieces on it that can glide, change, fade or be ringed. A game
+// builds these from its own drawing code (see checkers.js in this folder for one).
+//   view    [x, y, w, h]: the part of the drawing to show
+//   ground  SVG text drawn under everything (the board)
+//   items   { name: { svg, at: [x, y], r, hide } }  svg is drawn around 0,0; r is its ring's size
+//   step    { set: { name: { at, svg, hide } }, ring, bad, ok: [names], tap: [x, y], marks: SVG text }
+//           set carries over to later steps; ring, bad, ok, tap and marks are for that step only
+const NS = 'http://www.w3.org/2000/svg';
+function sceneView(board, spec) {
+  const [vx, vy, vw, vh] = spec.view;
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.maxWidth = (spec.maxW || 320) + 'px';
+  svg.innerHTML = `<g>${spec.ground || ''}</g>`;
+  const marks = document.createElementNS(NS, 'g');
+  // Pieces that move at some point are drawn last, so they pass over the others.
+  const movers = new Set(spec.steps.flatMap(s => Object.keys(s.set || {}).filter(k => s.set[k].at)));
+  const names = Object.keys(spec.items).sort((a, b) => movers.has(a) - movers.has(b));
+  const nodes = new Map();
+  for (const k of names) {
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'fig-item');
+    nodes.set(k, g);
+    svg.append(g);
+  }
+  svg.append(marks);
+  board.append(svg);
+  const at = i => {
+    const S = {};
+    for (const k of names) S[k] = { ...spec.items[k] };
+    for (let j = 0; j <= i; j++) for (const [k, v] of Object.entries(spec.steps[j].set || {})) Object.assign(S[k], v);
+    return S;
+  };
+  const show = (i, animate = true) => {
+    const S = at(i), st = spec.steps[i] || {};
+    for (const [k, g] of nodes) {
+      const it = S[k];
+      g.classList.toggle('no-anim', !animate);
+      if (g.dataset.svg !== it.svg) {
+        g.dataset.svg = it.svg;
+        g.innerHTML = `<circle class="fig-ring-c" r="${it.r || 44}"/>` + it.svg;
+      }
+      g.style.transform = `translate(${it.at[0]}px,${it.at[1]}px)`;
+      g.style.opacity = it.hide ? '0' : '1';
+      g.classList.toggle('ring', (st.ring || []).includes(k));
+      g.classList.toggle('bad', (st.bad || []).includes(k));
+      g.classList.toggle('ok', (st.ok || []).includes(k));
+    }
+    let m = st.marks || '';
+    if (st.tap) m += `<g class="fig-tap" style="transform:translate(${st.tap[0]}px,${st.tap[1]}px)"><circle r="${spec.tapR || 34}"/></g>`;
+    marks.innerHTML = m;
+    if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => { for (const g of nodes.values()) g.classList.remove('no-anim'); }));
+  };
+  return { show, fit() {} };
+}
+
+const VIEWS = { cards: cardsView, mines: minesView, tiles: tilesView, go: goView, scene: sceneView };
 
 // ---- the figure ------------------------------------------------------------
 
@@ -205,6 +264,7 @@ export function makeFigure(spec) {
   say.style.minHeight = `calc(1.45em * ${Math.ceil(longest / 36)})`;
 
   let at = -1, width = 0, timer = 0, visible = true, started = false, animate = false;
+  if (reduced()) root.classList.add('still');
   const go = (i, anim = true) => {
     at = i;
     view.show(i, anim && animate);
@@ -230,8 +290,19 @@ export function makeFigure(spec) {
     timer = setTimeout(tick, 1400);
   }
   const start = () => {
-    if (mode === 'still' || (mode === 'play' && reduced())) { still(); return; }
-    if (mode === 'play') { ctl.append(button('Replay', loop)); loop(); return; }
+    if (mode === 'still') { still(); return; }
+    // With Reduce Motion on, an animation becomes a step-through: the same pictures, but
+    // the reader moves on with Next, and nothing glides.
+    if (mode === 'play' && !reduced()) {
+      // Replay sits in the picture's corner, out of the way of the words under it.
+      const again = button('', loop);
+      again.className = 'fig-replay';
+      again.setAttribute('aria-label', 'Replay');
+      again.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      board.append(again);
+      loop();
+      return;
+    }
     const next = button('Next', () => { go(at + 1); sync(); }, true), back = button('Back', () => { go(at - 1); sync(); });
     const sync = () => { next.disabled = at >= n - 1; back.disabled = at < 0; };
     ctl.append(next, back);
@@ -242,7 +313,7 @@ export function makeFigure(spec) {
   const ro = new ResizeObserver(() => {
     if (!board.clientWidth || board.clientWidth === width) return;
     width = board.clientWidth;
-    if (!started) { started = true; start(); animate = true; } else go(at, false);
+    if (!started) { started = true; start(); animate = !reduced(); } else go(at, false);
   });
   ro.observe(board);
   if (typeof IntersectionObserver === 'function') new IntersectionObserver(e => { visible = e[e.length - 1].isIntersecting; }).observe(board);

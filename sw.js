@@ -110,6 +110,7 @@ const FILES = [
   'js/guides/escape.js',
   'js/guides/dominoes.js',
   'js/guides/checkers.js',
+  'js/guides/checkersfig.js',
   'js/guides/liarsdice.js',
   'js/guides/chess.js',
   'js/guides/go.js',
