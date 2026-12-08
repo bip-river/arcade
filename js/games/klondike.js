@@ -202,7 +202,9 @@ export const deadEnd = S => {
 };
 
 const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.6 3.2v4.4h-4.4M6.4 20.8v-4.4h4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const ACE = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[3]}"/></svg>`;
+// An empty home shows all four suits: any suit's ace can start it.
+const ACE = '<svg class="four" viewBox="0 0 100 100" aria-hidden="true">' +
+  [[3, 4, 4], [2, 54, 4], [0, 4, 54], [1, 54, 54]].map(([s, x, y]) => `<path class="su su${s}" transform="translate(${x} ${y}) scale(.42)" d="${SUIT_PATHS[s]}"/>`).join('') + '</svg>';
 
 export default class Klondike extends CardGame {
   constructor(ctx) {

@@ -34,10 +34,10 @@ function rnd(seed) { let a = seed; return () => (a = (a * 1664525 + 1013904223) 
 
 function motif(u, col) {
   switch (u) {
-    case 's': return `<path d="M-60 80 L-25 30 L-5 58 L28 0 L70 80Z" fill="${col}" opacity=".16"/><path d="M-60 80 L-25 30 L-5 58 L28 0" fill="none" stroke="${col}" stroke-width="2" opacity=".35"/>`;
-    case 'c': return [[-44, 60], [-30, 70], [-18, 62]].map(([x, y], i) => `<path d="M${x} ${y} L${x} ${y - 120}" stroke="${col}" stroke-width="${6 - i}" opacity=".3"/>${[20, 50, 80].map(k => `<path d="M${x - 4} ${y - k} h8" stroke="#fbf6e8" stroke-width="1.5"/>`).join('')}`).join('') + `<path d="M-18 10 q22 -14 40 -4 q-20 14 -40 4z M-24 -20 q-22 -16 -40 -6 q20 16 40 6z" fill="${col}" opacity=".28"/>`;
-    case 'h': return [0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-16" rx="11" ry="17" fill="${col}" opacity=".24" transform="translate(-40 40) rotate(${a}) scale(1.2)"/>`).join('') + `<circle cx="-40" cy="40" r="4" fill="${col}" opacity=".5"/>` + [0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-9" rx="6" ry="9" fill="${col}" opacity=".2" transform="translate(40 -50) rotate(${a})"/>`).join('');
-    case 'd': return `<circle cx="38" cy="-48" r="22" fill="${col}" opacity=".24"/><g fill="none" stroke="${col}" stroke-width="1.6" opacity=".35"><path d="M-70 62 q20 -8 40 0 t40 0 t40 0"/><path d="M-60 74 q18 -7 36 0 t36 0 t36 0"/></g>`;
+    case 's': return `<path d="M-60 80 L-25 30 L-5 58 L28 0 L70 80Z" fill="${col}" opacity=".09"/><path d="M-60 80 L-25 30 L-5 58 L28 0" fill="none" stroke="${col}" stroke-width="2" opacity=".22"/>`;
+    case 'c': return [[-44, 60], [-30, 70], [-18, 62]].map(([x, y], i) => `<path d="M${x} ${y} L${x} ${y - 120}" stroke="${col}" stroke-width="${6 - i}" opacity=".18"/>${[20, 50, 80].map(k => `<path d="M${x - 4} ${y - k} h8" stroke="#fbf6e8" stroke-width="1.5"/>`).join('')}`).join('') + `<path d="M-18 10 q22 -14 40 -4 q-20 14 -40 4z M-24 -20 q-22 -16 -40 -6 q20 16 40 6z" fill="${col}" opacity=".16"/>`;
+    case 'h': return [0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-16" rx="11" ry="17" fill="${col}" opacity=".14" transform="translate(-40 40) rotate(${a}) scale(1.2)"/>`).join('') + `<circle cx="-40" cy="40" r="4" fill="${col}" opacity=".32"/>` + [0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-9" rx="6" ry="9" fill="${col}" opacity=".12" transform="translate(40 -50) rotate(${a})"/>`).join('');
+    case 'd': return `<circle cx="38" cy="-48" r="22" fill="${col}" opacity=".14"/><g fill="none" stroke="${col}" stroke-width="1.6" opacity=".22"><path d="M-70 62 q20 -8 40 0 t40 0 t40 0"/><path d="M-60 74 q18 -7 36 0 t36 0 t36 0"/></g>`;
   }
 }
 
@@ -52,7 +52,7 @@ function face(u, court) {
   const g = court ? 'translate(58.5 163) scale(.33)' : 'translate(31 104) scale(.87)';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="210" viewBox="0 0 150 210">${DEFS}
 <rect width="150" height="210" fill="#fbf6e8"/><rect width="150" height="210" filter="url(#fib)"/>
-<g transform="translate(80 120)" filter="url(#bloom)"><ellipse cx="0" cy="22" rx="58" ry="62" fill="${col}" opacity=".30"/><ellipse cx="-22" cy="40" rx="34" ry="30" fill="${col}" opacity=".22"/></g>
+<g transform="translate(80 120)" filter="url(#bloom)"><ellipse cx="0" cy="22" rx="52" ry="56" fill="${col}" opacity=".17"/><ellipse cx="-22" cy="40" rx="30" ry="26" fill="${col}" opacity=".12"/></g>
 <g transform="translate(75 120)" filter="url(#wash)">${motif(u, col)}</g>
 <g filter="url(#ink)" fill="${col}">${spl}<g transform="${g}"><path d="${PATHS[i]}"/></g></g>
 <g filter="url(#ink)"><rect x="121" y="171" width="19" height="23" rx="2" fill="${col}" opacity=".85"/><g transform="translate(125 177) scale(.11)" fill="#fbf6e8"><path d="${PATHS[i]}"/></g></g>

@@ -61,6 +61,11 @@
 
 /* ---- the four homes and the stock ---- */
 .pond .slot { border: 1.5px solid #2f6f77aa; background: #ffffff33; box-shadow: none; color: #2f6f7766; }
+.pond .slot svg.four { width: 66%; }
+.pond .slot .su { fill: currentColor; opacity: .75; }
+.pond .slot .su0, .pond .slot .su3 { fill: #1f2d5a; }
+.pond .slot .su1, .pond .slot .su2 { fill: #cf3f2c; }
+.pond .slot .su { fill-opacity: .42; }
 .pond .pile-count { color: var(--pond-text); }
 
 /* ---- the game screen around the pond ---- */
