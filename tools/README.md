@@ -38,6 +38,7 @@ Then from `tools/browser/`:
 | `guides.mjs` | Strategy guides: the library on the launcher and the Strategy entry in each game's menu; Golf, Pyramid, FreeCell and Mines lessons answered wrong and right; the game in progress coming back as it was, with nothing counted; the Mines hint saying why; Klondike's and 2048's principles |
 | `figures.mjs` | The pictures in the strategy guides: each draws inside its box at phone size, plays or steps through, and shows its last picture at once with Reduce Motion on; screenshots of each |
 | `opponents.mjs` | The shared parts of the Opponents games (`js/core/opponents.js`): the launcher's sections, the "New game" sheet (computer or a friend, Easy / Medium / Hard, a game's own choices), the cover for handing the phone over, and the statistics; screenshots of each |
+| `chess.mjs` | Chess: the New game sheet for a first-time player, tap-tap and drag, the computer answering from its worker, Hint, Undo, promotion, a mate counted, a saved game coming back, and the three ways the board sits for two players; screenshots of each |
 
 Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judged by eye.
 

@@ -1,0 +1,70 @@
+/* Chess: a board on the felt, a row for each player above and below it. */
+
+.ch-wrap {
+  --cell: 44px;
+  position: absolute; inset: 0; overflow: hidden; padding: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.ch-row {
+  flex: none; width: calc(var(--cell) * 8); min-height: 26px; display: flex; align-items: center; gap: 8px;
+  color: var(--ivory); font-size: 14.5px; opacity: .72; transition: opacity .3s ease;
+}
+.ch-row.turn { opacity: 1; }
+.ch-row.far { transform: rotate(180deg); }
+.ch-row b { font-weight: 400; font-style: italic; }
+.ch-row em { font-style: normal; font-size: 12px; color: var(--brass); letter-spacing: .02em; }
+.ch-taken { display: flex; flex-wrap: wrap; margin-left: auto; padding: 2px 5px; min-height: 22px; border-radius: 8px; background: #00000026; }
+.ch-taken:empty { background: none; }
+.ch-taken svg { width: 20px; height: 20px; margin-right: -6px; }
+.ch-taken svg:last-child { margin-right: 0; }
+.ch-lead { font-size: 12.5px; color: var(--brass); min-width: 18px; }
+
+.ch-board {
+  position: relative; flex: none; width: calc(var(--cell) * 8); height: calc(var(--cell) * 8);
+  background: repeating-conic-gradient(var(--ch-dark) 0 25%, var(--ch-light) 0 50%) 0 0 / 25% 25%;
+  box-shadow: 0 0 0 5px var(--ch-frame), 0 0 0 6px #00000055, 0 8px 18px #00000066;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.ch-marks, .ch-pieces { position: absolute; inset: 0; pointer-events: none; }
+.ch-marks i, .ch-marks u, .ch-piece { position: absolute; left: 0; top: 0; width: var(--cell); height: var(--cell); }
+.ch-marks i.last { background: #c9a55b61; }
+.ch-marks i.sel { box-shadow: inset 0 0 0 3px var(--brass); background: #c9a55b40; }
+.ch-marks i.hint { box-shadow: inset 0 0 0 3px var(--ivory), inset 0 0 0 5px var(--navy); }
+.ch-marks i.check { background: radial-gradient(circle, #a52a21b8 0%, #a52a2150 55%, #a52a2100 78%); }
+.ch-marks i.dot::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 28%; height: 28%; margin: -14%;
+  border-radius: 50%; background: #1c191752;
+}
+.ch-marks i.take { box-shadow: inset 0 0 0 4px #1c191752; border-radius: 50%; }
+.ch-marks u { text-decoration: none; font-size: 9px; line-height: 1; color: var(--ch-dark); pointer-events: none; }
+.ch-marks u.d { color: var(--ch-light); }
+.ch-marks u.r { padding: 2px 0 0 2px; }
+.ch-marks u.f { display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 2px 1px 0; box-sizing: border-box; }
+
+.ch-piece { transition: transform .36s cubic-bezier(.3, .7, .2, 1), opacity .3s ease; will-change: transform; }
+.ch-piece svg { display: block; width: 100%; height: 100%; }
+.ch-piece.far svg { transform: rotate(180deg); }
+.ch-piece.gone { opacity: 0; z-index: 0; }
+.ch-piece.drag { transition: none; z-index: 5; filter: drop-shadow(0 6px 6px #00000055); }
+.ch-piece.still, .ch-pieces.still .ch-piece { transition: none; }
+
+.ch-promo {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8;
+  display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-radius: 14px;
+  background: var(--ivory); box-shadow: 0 8px 24px #00000080, 0 0 0 1px #00000030;
+}
+.ch-promo[hidden] { display: none; }
+.ch-promo.far { transform: translate(-50%, -50%) rotate(180deg); }
+.ch-promo p { margin: 0 4px 0 2px; font-size: 14px; font-style: italic; color: var(--ink); white-space: nowrap; }
+.ch-promo button {
+  width: calc(var(--cell) * 1.15); height: calc(var(--cell) * 1.15); padding: 2px; border: 0; border-radius: 10px;
+  background: var(--ch-dark); cursor: pointer;
+}
+.ch-promo button svg { display: block; width: 100%; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-piece, .ch-row { transition: none; }
+}
