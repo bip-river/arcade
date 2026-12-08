@@ -202,6 +202,18 @@ export const GAMES = [
       `<path d="M25 8V52M26 37H51" stroke="#3d3c3f" stroke-width="3"/>` +
       `<circle cx="39" cy="22" r="6.500" fill="#f3c552" stroke="none" opacity=".45"/><circle cx="39" cy="22" r="3.200" fill="#fffbe0" stroke="none"/>`),
   },
+  {
+    id: 'powder', name: 'Powder', blurb: 'Tilt to ski or board',
+    load: () => import('./powder.js'),
+    note: () => {
+      const b = Math.max(stats.get('powder-endless-skis').bestScore || 0, stats.get('powder-endless-board').bestScore || 0);
+      return b ? `Best ${fmtNum(b)} m` : null;
+    },
+    emblem: svg(
+      `<path d="M4 50 24 16 34 30 41 21 56 50Z" fill="#b9c8d6"/><path d="M24 16 18.500 25.500 23 23.500 26 27 29.500 23.500Z" fill="${PAPER}" stroke-width="1.2"/>` +
+      `<path d="M4 50H56" /><g stroke="#a9bccd" stroke-width="1.4"><path d="M27 32Q20 38 29 42T26 50"/><path d="M30 32Q23 38 32 42T29 50"/></g>` +
+      `<path d="M46 50V39M46 34 50.500 44H41.500Z" stroke="#17493a" fill="#1e5a43" stroke-width="1.2"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
@@ -209,6 +221,6 @@ export const GAMES = [
 export const COMING = [
   ['Solo', []],
   ['Against the computer or a friend', ['Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
-  ['Steered by tilting the phone', ['a marble run', 'skiing and snowboarding', 'a maze escape']],
+  ['Steered by tilting the phone', ['a marble run', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];

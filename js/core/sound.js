@@ -27,7 +27,7 @@ export { SCORES };
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
-  stick: 'flip', gate: 'place', spill: 'invalid' };
+  stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -57,6 +57,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             dropping with it are a peal; the ceiling coming down moves the harmony
 //   Slalom    every gate made is the tune; every fifth gate in a row adds a bell, higher
 //             the longer the row; a course's last gate is a landmark
+//   Powder    every new turn is the tune; a close pass by a tree or rock rings a bell;
+//             every 250 meters down the hill is a landmark
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
@@ -70,6 +72,8 @@ const WAYS = {
   flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
   shift: o => (o.reach ? ['home', { ...o, rank: o.reach * 3 }] : ['place', o.red ? { ...o, ring: 1 } : o]),
   pop: o => ['home', o.drop ? { ...o, peal: Math.min(8, 1 + o.drop) } : { ...o, rank: Math.max(1, (o.n || 3) - 2) }],
+  close: o => ['home', { ...o, rank: 2 }],
+  milepost: o => ['home', { ...o, rank: 6 }],
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
   scurry: o => ['place', o],
   push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
@@ -193,6 +197,12 @@ export const SOUNDS = {
   gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
   spill: () => [[0, 2, 0.3, 1.4, 0], [0.11, 0, 0.3, 1.8, 0]],
 
+  // Powder: a new turn, heard on the side it goes to; a close pass, one bright note;
+  // a landmark down the hill, two.
+  carve: (o, m) => [[0, m.walk('carve', 2, 7), 0.3, 1.9, (o.dir || 0) * 0.3]],
+  close: o => [[0, 9, 0.3, 2.2, (o.dir || 0) * 0.4]],
+  milepost: () => [[0, 7, 0.38, 2.6, -0.1], [0.09, 10, 0.38, 2.8, 0.1]],
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -242,6 +252,9 @@ export const CATALOG = [
   ['Bubbles: ceiling comes down', 'lower'],
   ['Slalom: gate made', 'gate'],
   ['Slalom: a fall', 'spill'],
+  ['Powder: a new turn', 'carve'],
+  ['Powder: close pass', 'close'],
+  ['Powder: landmark', 'milepost'],
   ['Menu button', 'tap'],
 ];
 
