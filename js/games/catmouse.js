@@ -21,6 +21,7 @@
 import { el, mulberry32, fmtTime, fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
 
 export const W = 11, H = 15;
@@ -458,7 +459,7 @@ export default class CatMouse {
       this.step(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
     });
     this.wrap.addEventListener('pointercancel', () => { this.swipe = null; });
-    this.wrap.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
 
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(this.stage);

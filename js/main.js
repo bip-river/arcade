@@ -4,6 +4,7 @@
 import { GAMES, COMING, SECTIONS } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
+import { haptics } from './core/haptics.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/sound.js';
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
@@ -406,6 +407,16 @@ function soundSheet() {
     box.append(through);
   }
 
+  // A tick under the finger, offered only where the device can give one.
+  if (haptics.available) {
+    const feel = el('button', { class: 'sm-through', type: 'button', role: 'switch' },
+      el('span', { class: 'sm-through-text' }, 'Vibrate on taps', el('small', { text: 'A light tick when a piece lands' })), el('span', { class: 'sm-knob' }));
+    marks.push([feel, 'aria-checked', () => haptics.on]);
+    feel.addEventListener('click', () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); });
+    haptics.cover(feel);
+    box.append(feel);
+  }
+
   const hearAll = el('button', { class: 'sm-listen', type: 'button', text: 'Hear every game sound' });
   hearAll.addEventListener('click', () => { closeNode(s); listen(); });
   box.append(hearAll);
@@ -736,6 +747,7 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
 
+haptics.start($('stage'));
 setupHome();
 // Relaunched from the home screen while a game was open: go straight back to it.
 const reopen = standalone && !location.hash.replace(/^#\/?/, '') ? store.get('open') : null;

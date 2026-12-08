@@ -13,6 +13,7 @@
 // Nothing here runs at import time, so game-rule modules stay testable in Node.
 
 import { store } from './store.js';
+import { haptics } from './haptics.js';
 import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, HALL_SEND, BOWL_ATTACK, BOWL_RELEASE, BOWL_STEP, hallImpulse } from './instruments.js';
 
 export { INSTRUMENTS };
@@ -693,6 +694,7 @@ export const sound = {
   setGame(id) {
     const was = readScore();
     game = id || '';
+    haptics.setGame(game);
     if (readScore() !== was) { failed = ''; strike_up(); tell(); }
   },
   // The open game's suggested Score, or ''.
@@ -755,6 +757,7 @@ export const sound = {
   },
 
   play(name, opts) {
+    haptics.heard(name);
     if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
     if (band) {
       try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
