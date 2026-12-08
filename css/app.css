@@ -256,7 +256,7 @@ input { font: inherit; }
   animation: pop .18s cubic-bezier(.2, .8, .3, 1);
 }
 .dialog h2 { margin: 0 0 10px; font-size: 26px; line-height: 1.1; font-weight: 400; font-style: italic; }
-.dialog p { margin: 8px 0 0; font-size: 15px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
+.dialog p { white-space: pre-line; margin: 8px 0 0; font-size: 15px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
 .dialog p.c { text-align: center; }
 .dialog h3 { margin: 18px 4px 0; padding-bottom: 5px; border-bottom: 1px solid #1c191726; font-size: 15px; font-weight: 400; font-style: italic; text-align: left; }
 .dialog h3 + dl { margin-top: 9px; }

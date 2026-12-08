@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.14.0';
+const VERSION = '0.14.1';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.2';
 const WAIT_MS = 2500;
@@ -25,6 +25,7 @@ const FILES = [
   'css/g2048.css',
   'css/guides.css',
   'css/mahjong.css',
+  'css/pipes.css',
   'js/main.js',
   'js/core/util.js',
   'js/core/store.js',
@@ -67,6 +68,7 @@ const FILES = [
   'js/guides/mines.js',
   'js/guides/g2048.js',
   'js/guides/mahjong.js',
+  'js/guides/pipes.js',
   'js/games/registry.js',
   'js/games/klondike.js',
   'js/games/freecell.js',
@@ -76,6 +78,8 @@ const FILES = [
   'js/games/g2048.js',
   'js/games/mahjong.js',
   'js/games/mahjongart.js',
+  'js/games/pipes.js',
+  'js/games/pipesart.js',
   'assets/fonts/libre-caslon-text-latin-400-normal.woff2',
   'assets/fonts/libre-caslon-text-latin-400-italic.woff2',
   'assets/fonts/libre-caslon-text-latin-700-normal.woff2',

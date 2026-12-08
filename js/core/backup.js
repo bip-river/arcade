@@ -49,19 +49,19 @@ export function backupName(now = new Date()) {
 export function readBackup(text) {
   let b;
   try { b = JSON.parse(String(text).replace(/^﻿/, '')); } catch {
-    return { ok: false, why: 'This file is not an Arcade backup. Choose a file whose name starts with arcade-backup.' };
+    return { ok: false, why: 'This isn’t an Arcade backup. Choose a file whose name starts with “arcade-backup”.' };
   }
   if (!b || typeof b !== 'object' || b.kind !== KIND) {
-    return { ok: false, why: 'This file is not an Arcade backup. Choose a file whose name starts with arcade-backup.' };
+    return { ok: false, why: 'This isn’t an Arcade backup. Choose a file whose name starts with “arcade-backup”.' };
   }
   if (!Number.isInteger(b.format) || b.format < 1) {
-    return { ok: false, why: 'This backup is damaged and cannot be read.' };
+    return { ok: false, why: 'This backup is damaged and can’t be read.' };
   }
   if (b.format > FORMAT) {
-    return { ok: false, why: 'This backup was made by a newer version of Arcade. Open the app with a connection so it updates, then try again.' };
+    return { ok: false, why: 'This backup is from a newer version of Arcade. Connect to the internet so the app can update, then try again.' };
   }
   if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) {
-    return { ok: false, why: 'This backup is damaged and cannot be read.' };
+    return { ok: false, why: 'This backup is damaged and can’t be read.' };
   }
   return { ok: true, backup: upgrade(b) };
 }

@@ -207,12 +207,12 @@ export class CardGame {
     setTimeout(() => {
       if (this.dead || this.state !== S0) return;
       this.shell.dialog({
-        title: 'You won',
+        title: 'You won!',
         rows: [
-          ['Time', fmtTime(S.time) + (rec.newBestTime ? '  (best yet)' : '')],
+          ['Time', fmtTime(S.time) + (rec.newBestTime ? ' · New best!' : '')],
           ['Moves', fmtNum(S.moves)],
           ...rows,
-          ['Winning streak', fmtNum(rec.stats.streak)],
+          ['Win streak', fmtNum(rec.stats.streak)],
         ],
         actions: [
           { label: 'Close' },
@@ -283,7 +283,7 @@ export class CardGame {
     this.sel = null;
     this.table.select(null);
     this.table.hint(h);
-    if (!h) { this.shell.toast('Nothing to suggest'); return; }
+    if (!h) { this.shell.toast('No move to suggest'); return; }
     if ((h.lift && h.lift.length) || (h.aim && h.aim.length)) sound.play('select');
     if (h.say) this.shell.toast(h.say);
   }
@@ -306,7 +306,7 @@ export class CardGame {
     if (S && S.counted && !S.won && !S.over && S.moves > 3) {
       this.shell.dialog({
         title: 'Deal a new game?',
-        text: 'This deal will count as a loss.',
+        text: 'This one will count as a loss.',
         center: true,
         actions: [{ label: 'Keep playing' }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
       });
@@ -335,7 +335,7 @@ export class CardGame {
     if (this.lesson) {
       return [
         { label: 'Leave the lesson', onTap: () => this.endLesson() },
-        { label: 'Start the lesson over', onTap: () => this.restart() },
+        { label: 'Restart the lesson', onTap: () => this.restart() },
         ...guide,
         { label: 'How to play', onTap: () => this.shell.dialog({ title: this.ctx.def.name, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
       ];
@@ -343,7 +343,7 @@ export class CardGame {
     return [
       ...this.extraMenu(),
       { label: 'New game', onTap: () => this.askNew() },
-      { label: 'Start this deal over', onTap: () => this.restart() },
+      { label: 'Restart this deal', onTap: () => this.restart() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.dialog({ title: this.ctx.def.name, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
       ...guide,
@@ -409,11 +409,11 @@ export class CardGame {
           ],
         });
       } else if (v === 'lost') {
-        this.shell.lesson({ title: this.lessonTitle(), text: (L.wrong && L.wrong[moved]) || 'From here this deal cannot be cleared. Undo and try again.', actions: [undo] });
+        this.shell.lesson({ title: this.lessonTitle(), text: (L.wrong && L.wrong[moved]) || 'Now the deal can’t be won. Undo and try again.', actions: [undo] });
       } else if (v === 'win') {
-        this.shell.lesson({ title: this.lessonTitle(), text: L.other || 'The deal can still be cleared, but that is not the move this lesson is about. Undo and try again.', actions: [undo] });
+        this.shell.lesson({ title: this.lessonTitle(), text: L.other || 'The deal can still be won, but this lesson is about a different move. Undo and try again.', actions: [undo] });
       } else {
-        this.shell.lesson({ title: this.lessonTitle(), text: 'The check ran out of time, so the app cannot say. Undo and try again.', actions: [undo] });
+        this.shell.lesson({ title: this.lessonTitle(), text: 'The check took too long to give an answer. Undo and try again.', actions: [undo] });
       }
     }, 60);
   }
@@ -435,7 +435,7 @@ export class CardGame {
       ['Won', `${fmtNum(s.won)} (${pct})`],
       ['Streak', fmtNum(s.streak)],
       ['Longest streak', fmtNum(s.bestStreak)],
-      ['Fastest win', s.bestTime == null ? '–' : fmtTime(s.bestTime)],
+      ['Best time', s.bestTime == null ? '–' : fmtTime(s.bestTime)],
     ];
   }
 

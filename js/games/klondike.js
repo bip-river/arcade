@@ -210,7 +210,7 @@ export default class Klondike extends CardGame {
   }
 
   get rules() {
-    return 'Build the four foundations up from ace to king, one suit each. On the table, build down in alternating colors; only a king may fill an empty column. Tap the stock to turn cards. Tap a card to send it to the best place, or drag it yourself. Deals are plain shuffles, so some cannot be won; only a deal that is certain to be hopeless from the start is passed over. Hint shows a move on a winning line when there is one; it is worked out knowing every card, including the ones face down. Scoring is the standard timed kind: 10 for a card to a foundation, 5 for a card from the waste to the table or for turning one over, and a bonus for finishing fast.';
+    return 'Goal: Move every card to the four foundations, ace to king, one suit each.\nTable: Build down in alternating colors. Only a king can go in an empty column.\nPlay: Tap the stock to turn cards. Tap a card to send it to its best spot, or drag it.\nScoring: 10 points for each card moved to a foundation. 5 for each card moved from the waste to the table or turned face up. Bonus points for finishing fast.\n\nDeals are random, so some can’t be won. Hint can see every card, even face-down ones.';
   }
 
   statsKey() { return 'klondike-' + (this.state ? this.state.draw : this.draw); }
@@ -296,14 +296,14 @@ export default class Klondike extends CardGame {
   hint() {
     const S = this.state, P = S.piles, h = hintFor(S, this.plan);
     this.plan = h.line || null;
-    if (h.kind === 'finish') return { say: 'Every card is face up. Tap Finish.' };
+    if (h.kind === 'finish') return { say: 'Every card is face up. Tap Finish to win!' };
     if (h.kind === 'lost') {
       const never = this.lostFromStart(() => hintFor(dealKlondike(S.seed, S.draw)).kind === 'lost');
-      return { say: never ? 'This deal cannot be won. Tap New for another.' : 'This deal cannot be won from here. Undo to go back.' };
+      return { say: never ? 'This deal can’t be won. Tap New for another.' : 'This deal can’t be won from here. Undo to try another way.' };
     }
     const m = h.move;
     if (!m) return null;
-    const say = h.kind === 'any' ? 'No winning line found. This is one move you can make.' : '';
+    const say = h.kind === 'any' ? 'No sure win found, but this move is open.' : '';
     if (m.turn) return { aim: ['stock'], say };
     const home = v => F.find(f => toFoundation(P, v, f));
     if (m.talon != null) {
@@ -403,7 +403,7 @@ export default class Klondike extends CardGame {
     this.draw = n;
     store.set('opt:klondike:draw', n);
     this.newGame();
-    this.shell.toast(n === 3 ? 'Dealing three at a time' : 'Dealing one at a time');
+    this.shell.toast(n === 3 ? 'New deal, drawing three at a time' : 'New deal, drawing one at a time');
   }
 
   extraMenu() {

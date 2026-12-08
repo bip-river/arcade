@@ -13,28 +13,28 @@ export const guide = {
   game: 'golf',
   title: 'Playing Golf well',
   tips: [
-    { head: 'Don’t play everything that plays.', text: 'Each card left at the foot of a column is a landing spot for a stock card you haven’t seen yet. Turning the stock while a play is still available is often right.' },
+    { head: 'Don’t play every card you can.', text: 'Each card at the bottom of a column is a place for a future stock card to land. It’s often right to turn the stock even when you have a play.' },
     { head: 'Follow each run to its end before you tap.', text: 'A run upward that reaches a king stops dead, because nothing plays on a king.', lesson: 0 , fig: {
       kind: 'cards', mode: 'play', span: 5, alt: 'A run of cards climbing from an eight to a king',
       piles: [
         { cards: '4c 9s', x: 0, y: 0 }, { cards: '6d Ts', x: 1, y: 0 }, { cards: '3h Jd', x: 2, y: 0 },
         { cards: '5s Qc', x: 3, y: 0 }, { cards: '7c Kh', x: 4, y: 0 }, { cards: '8h', x: 2, y: 1.75, fan: 'none' },
       ],
-      start: 'The 8 of hearts is showing. Each card at the foot of a column plays on its neighbour in rank.',
+      start: 'The 8 of hearts is showing. Each card at the bottom of a column plays on the next rank up.',
       steps: [
         { say: 'The 9 plays on the 8,', move: [['9s', 5]] },
         { say: 'the 10,', move: [['Ts', 5]] },
         { say: 'the jack,', move: [['Jd', 5]] },
         { say: 'the queen,', move: [['Qc', 5]] },
-        { say: 'and the king. <b>Nothing plays on a king</b>, so this run is over, however many cards you hoped to take.', move: [['Kh', 5]], bad: ['Kh'] },
+        { say: 'and the king. <b>Nothing plays on a king</b>, so the run ends here.', move: [['Kh', 5]], bad: ['Kh'] },
       ],
     } },
-    { head: 'Take kings last in a run.', text: 'A king needs a queen showing, and it ends whatever run it is in. Play one when nothing else will.', lesson: 1 },
-    { head: 'Look at what each card uncovers.', text: 'When two cards of the same rank play, the one with a useful card beneath it is usually the one to take.', lesson: 2 },
+    { head: 'Take kings last in a run.', text: 'A king needs a queen showing, and it ends any run it’s in. Play one only when nothing else will.', lesson: 1 },
+    { head: 'Look at what each card uncovers.', text: 'When two cards of the same rank can play, take the one with a useful card under it.', lesson: 2 },
     { head: 'Keep a spread of ranks showing,', text: 'so that most stock cards have somewhere to go.' },
-    { head: 'When a deal can’t be cleared, play on.', text: 'Your score is the number of cards left, so every card still counts.' },
+    { head: 'When a deal can’t be cleared, keep playing.', text: 'Your score is the number of cards left, so every card still counts.' },
   ],
-  fine: 'Lessons use the classic rules and do not count in your statistics. Whether a deal can still be cleared is checked by the same search the hints use.',
+  fine: 'Lessons use the classic rules and don’t count in your statistics. Deals are random. A deal the app can prove hopeless from the start is skipped. Lessons and hints use the same search to check whether a deal can still be cleared.',
   lessons: [
     {
       title: 'Follow each run',
@@ -43,11 +43,11 @@ export const guide = {
       waste: '8d',
       ask: 'The 8 of diamonds is showing, and two cards play on it: the 7 of diamonds and the 9 of spades. Follow each run in your head, then play the one that keeps this deal winnable.',
       answer: '7d',
-      right: 'Right. The 7 of diamonds heads down, and the run can keep going. The 9 of spades would climb 10, jack, queen and stop dead on the king of hearts. From there this deal cannot be cleared.',
+      right: 'Right! The 7 of diamonds heads down, and the run can keep going. The 9 of spades would climb 10, jack, queen and stop on the king of hearts. From there this deal cannot be cleared.',
       wrong: {
-        '9s': 'From here this deal cannot be cleared. Follow the run up from the 9 of spades: 10, jack, queen, then the king of hearts, where nothing plays. Undo and try the other card.',
+        '9s': 'Now the deal can’t be cleared. Follow the run up from the 9 of spades: 10, jack, queen, then the king of hearts, where nothing plays. Undo and try the other card.',
       },
-      other: 'The deal can still be cleared, but turning skips the choice this lesson is about. Undo, then pick one of the two cards that play.',
+      other: 'The deal can still be cleared, but turning skips the choice this lesson is about. Undo, then pick one of the two cards that can play.',
     },
     {
       title: 'Take kings last',
@@ -56,10 +56,10 @@ export const guide = {
       waste: 'Qc',
       ask: 'The queen of clubs is showing. The jack of hearts and the king of hearts both play on it. Which one keeps this deal winnable?',
       answer: 'Jh',
-      right: 'Right. The jack of hearts starts a run of six: jack, 10, 9, 8, 7, 6. A king ends a run, because nothing plays on it, so play a king only when nothing else will.',
+      right: 'Right! The jack of hearts starts a run of six: jack, 10, 9, 8, 7, 6. A king ends a run, because nothing plays on it, so play a king only when nothing else will.',
       wrong: {
-        Kh: 'From here this deal cannot be cleared. Nothing plays on a king, so the run stopped after one card. Undo and try the jack.',
-        stock: 'From here this deal cannot be cleared. Turning gave up two cards that played. Undo and choose between them.',
+        Kh: 'Now the deal can’t be cleared. Nothing plays on a king, so the run stopped after one card. Undo and try the jack.',
+        stock: 'Now the deal can’t be cleared. Turning gave up two cards that played. Undo and choose between them.',
       },
     },
     {
@@ -69,10 +69,10 @@ export const guide = {
       waste: 'Ts',
       ask: 'The 10 of spades is showing, and two jacks play on it. Look at the card under each jack before you choose.',
       answer: 'Jc',
-      right: 'Right. Under the jack of clubs is the 10 of hearts, which plays straight back onto it, and then the jack of spades plays too: three cards instead of one.',
+      right: 'Right! Under the jack of clubs is the 10 of hearts, which plays straight back onto it, and then the jack of spades plays too: three cards instead of one.',
       wrong: {
-        Js: 'From here this deal cannot be cleared. The jack of spades uncovered the 4 of diamonds, which does not play on a jack, and the 10 of hearts stayed buried. Undo and try the other jack.',
-        stock: 'From here this deal cannot be cleared. Turning gave up both jacks. Undo and choose between them.',
+        Js: 'Now the deal can’t be cleared. The jack of spades uncovered the 4 of diamonds, which does not play on a jack, and the 10 of hearts stayed buried. Undo and try the other jack.',
+        stock: 'Now the deal can’t be cleared. Turning gave up both jacks. Undo and choose between them.',
       },
     },
   ],

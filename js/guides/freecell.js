@@ -12,8 +12,8 @@ export const guide = {
   game: 'freecell',
   title: 'Playing FreeCell well',
   tips: [
-    { head: 'Look before the first move.', text: 'Every card is face up. Find the aces and twos, see what lies on top of them, and plan how to dig them out.' },
-    { head: 'Keep the cells empty.', text: 'With no empty column, the run you may move is one card longer than the number of empty cells, so every card parked shortens it. When a card can leave a cell, that is usually the move.', lesson: 0 , fig: {
+    { head: 'Look before the first move.', text: 'Every card is face up. Find the aces and 2s, see what’s on top of them, and plan how to dig them out.' },
+    { head: 'Keep the cells empty.', text: 'With no empty column, you can move a run one card longer than your number of empty cells. Every card you park shortens it. When a card can leave a cell, that’s usually the move.', lesson: 0 , fig: {
       kind: 'cards', mode: 'steps', span: 4, alt: 'Moving three cards onto a column with two free cells',
       piles: [
         { cards: '', x: 0, y: 0, slot: 1, fan: 'none' }, { cards: '', x: 1, y: 0, slot: 1, fan: 'none' },
@@ -29,12 +29,12 @@ export const guide = {
         { say: 'then the 5. Three cards moved. <b>With one cell full, it would have been two.</b>', move: [['5c', 5]] },
       ],
     } },
-    { head: 'Before you park a card, know how it gets out.', text: 'A card in a cell should have somewhere to go within a few moves. If you cannot see where, look for another way.' },
+    { head: 'Before you park a card, know how it gets out.', text: 'A card in a cell should have somewhere to go within a few moves. If you can’t see where, look for another way.' },
     { head: 'Look at what a move uncovers.', text: 'When two cards could make the same move, take the one with something useful beneath it.', lesson: 1 },
-    { head: 'Don’t hurry cards home.', text: 'A card on the table can hold a lower card of the other color. Once it has gone home, that lower card has one place fewer to go. Tapping a card sends it home when it can go, so drag it when you want it elsewhere.', lesson: 2 },
-    { head: 'An empty column is worth more than a cell.', text: 'It doubles the run you can move. Do not fill one with a single low card unless that wins something at once.' },
+    { head: 'Don’t rush cards home.', text: 'A card on the table can hold a lower card of the other color. Once it goes home, that lower card has one less place to go. Tapping a card sends it home when it can go, so drag it when you want it somewhere else.', lesson: 2 },
+    { head: 'An empty column is worth more than a cell.', text: 'It doubles the run you can move. Don’t fill one with a single low card unless it gains you something right away.' },
   ],
-  fine: 'Lessons do not count in your statistics. Whether a game can still be won is checked by the same search the hints use.',
+  fine: 'Lessons don’t count in your statistics. Of the first million numbered games, eight can’t be won, so they’re never dealt. Lessons and hints use the same search to check whether a game can still be won.',
   lessons: [
     {
       title: 'A cell first',
@@ -44,9 +44,9 @@ export const guide = {
       cols: ['9h Kd', 'Jh Qc Ts 7h', '8d 2h 5c Ks', '6c Td 5h 4c 3d', '4h Qh Th 8h 8c Jd Tc 9d 8s 7d', 'Jc 9c 2d 7c', '3h 4d Qs 6h', 'Kc Qd Js'],
       ask: 'All four cells are full. Two red 6s could go onto the 7 of clubs: the 6 of diamonds from its cell, or the 6 of hearts from its column. Which keeps this game winnable?',
       answer: '6d>7c',
-      right: 'Right. Moving the 6 of diamonds empties a cell, and with a cell free the game opens up again. The 6 of hearts would have left all four cells full and the game stuck.',
+      right: 'Right! Moving the 6 of diamonds empties a cell, and with a cell free the game opens up again. The 6 of hearts would have left all four cells full and the game stuck.',
       wrong: {
-        '6h>7c': 'From here the game cannot be won. All four cells are still full. Only the queen of spades can move, and what it uncovers has nowhere to go. Undo and move the 6 from the cell.',
+        '6h>7c': 'Now the game can’t be won. All four cells are still full. Only the queen of spades can move, and what it uncovers has nowhere to go. Undo and move the 6 from the cell.',
       },
     },
     {
@@ -55,11 +55,11 @@ export const guide = {
       cells: '4h 9h Kc 5h',
       home: ['Ah', 'As 2s 3s', 'Ac 2c 3c 4c 5c 6c 7c', 'Ad 2d'],
       cols: ['7s Qh 9c Th 8s', '6h 5s 4d', '2h 3d 7h', '3h Jh', '8d Td Ts Tc Kh Qs Jd', '8h 8c 6d Kd 6s 5d', 'Jc 9d Qc 9s 4s 7d', 'Ks Qd Js'],
-      ask: 'All four cells are full. Two red 7s could go onto the 8 of spades: the 7 of hearts and the 7 of diamonds. Look at what lies under each before you choose.',
+      ask: 'All four cells are full. Two red 7s could go onto the 8 of spades: the 7 of hearts and the 7 of diamonds. Look at what’s under each before you choose.',
       answer: '7h>8s',
-      right: 'Right. Under the 7 of hearts were the 3 of diamonds and the 2 of hearts, and both went straight home. That leaves an empty column, which is worth more than a cell.',
+      right: 'Right! Under the 7 of hearts were the 3 of diamonds and the 2 of hearts, and both went straight home. That leaves an empty column, which is worth more than a cell.',
       wrong: {
-        '7d>8s': 'From here the game cannot be won. The 7 of diamonds uncovered only the 4 of spades. That can go home, but under it is the 9 of spades, which fits nowhere, and with four full cells nothing else can move. Undo and try the other 7.',
+        '7d>8s': 'Now the game can’t be won. The 7 of diamonds uncovered only the 4 of spades. That can go home, but under it is the 9 of spades, which fits nowhere, and with four full cells nothing else can move. Undo and try the other 7.',
       },
     },
     {
@@ -68,11 +68,11 @@ export const guide = {
       cells: 'Kc 9c Kd 4d',
       home: ['As 2s 3s 4s 5s 6s', 'Ac 2c 3c 4c', 'Ah 2h', 'Ad 2d'],
       cols: ['9d 6d', 'Js 3h 7c 6h 5c', 'Jc Th 9s 8h', '8s 4h 7h Ts Jh Tc 9h 8c', '5h 7s Td Jd 8d 7d 6c 5d', 'Kh Qc', '3d Qd Qs', 'Ks Qh'],
-      ask: 'All four cells are full. The 5 of clubs can go home, and a tap would send it there. Before you do, look at the 4 of diamonds in its cell and ask what it is waiting for. To move a card somewhere other than home, drag it.',
+      ask: 'All four cells are full. The 5 of clubs can go home, and a tap would send it there. Before you do, look at the 4 of diamonds in its cell and ask what it’s waiting for. To move a card somewhere other than home, drag it.',
       answer: ['5c>6d', '4d>5c'],
-      right: 'Right. The 4 of diamonds can only leave its cell onto a black 5, and the 5 of clubs is the only one showing. Kept on the table, it lets a cell come free.',
+      right: 'Right! The 4 of diamonds can only leave its cell onto a black 5, and the 5 of clubs is the only one showing. Kept on the table, it lets a cell come free.',
       wrong: {
-        '5c>home': 'From here the game cannot be won. The 4 of diamonds needed the 5 of clubs to sit on. With that 5 gone home, all four cells stay full and no card fits on another. Undo, and keep the 5 on the table.',
+        '5c>home': 'Now the game can’t be won. The 4 of diamonds needed the 5 of clubs to sit on. With that 5 gone home, all four cells stay full and no card fits on another. Undo, and keep the 5 on the table.',
       },
     },
   ],
