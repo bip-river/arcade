@@ -11,19 +11,23 @@ import { sound } from '../core/sound.js';
 import { loadSetup, askSetup, isNew, makeSeats, Turns, turnText, handOff, outcome, record, statsGroups, LEVEL_NAMES } from '../core/opponents.js';
 import { newGame, bid, call, nextRound, legalBid, lowestBid, canCall, canSpot, countIn, counts, totalDice, choose, hint, bidWords, numWord } from './liarsdicerules.js';
 import { dieSvg, cupSvg } from './liarsdiceart.js';
+import { rattle } from './liarsdicesound.js';
 
 const ID = 'liarsdice';
 
-// What is built in more than one way until Jack chooses (options sheet, 2026-12-07).
+// Jack's choices from the options sheet (2026-12-07): ivory dice on the felt, 1s always wild,
+// "Spot on" with every other player losing a die, a table of 2 to 4, the cups lifting all
+// at once with the total, and a soft rattle at each roll. The other ways stay in the code:
 //   look    'felt' | 'wood' | 'bold'
-//   spot    'none' | 'others' | 'back': the "Spot on" call
-//   reveal  'counted' (dice counted out; a tap skips to the total) | 'once'
-export const OFFERED = { look: 'felt', spot: 'none', reveal: 'counted' };
-const OWN = { players: '4', wild: 'yes' };
+//   spot    'none' | 'others' | 'back'
+//   reveal  'once' | 'counted' (dice counted out one by one; a tap skips to the total)
+//   wild    true | false
+export const OFFERED = { look: 'felt', spot: 'others', reveal: 'once', wild: true, rattle: true };
+const OWN = { players: '4' };
 const OPTIONS = [
   { key: 'players', label: 'Players at the table', choices: [['2', '2'], ['3', '3'], ['4', '4']] },
-  { key: 'wild', label: '1s are wild', choices: [['yes', 'Yes'], ['no', 'No']] },
 ];
+const roll = n => { sound.play('deal'); if (OFFERED.rattle) sound.noise(rate => rattle(n, rate), 0.5); };
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const isYou = name => name === 'You';
@@ -45,7 +49,10 @@ export default class LiarsDice {
     this.bidEl = el('div', { class: 'ld-bid', 'aria-live': 'polite' });
     this.mineEl = el('div', { class: 'ld-mine' });
     this.pickEl = el('div', { class: 'ld-pick' });
-    this.wrap = el('div', { class: 'ld ' + OFFERED.look }, this.oppsEl, this.bidEl, this.mineEl, this.pickEl);
+    // The hint is written over the cups at the top, clear of the buttons it is about.
+    this.hintEl = el('p', { class: 'ld-hint', role: 'status', hidden: true });
+    this.hintEl.addEventListener('click', () => { this.hintEl.hidden = true; });
+    this.wrap = el('div', { class: 'ld ' + OFFERED.look }, this.oppsEl, this.bidEl, this.mineEl, this.pickEl, this.hintEl);
     this.stage.append(this.wrap);
     this.buildPicker();
   }
@@ -103,6 +110,7 @@ export default class LiarsDice {
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     this.G = G; this.setup = setup;
+    this.hintEl.hidden = true;
     this.seats = makeSeats(setup, { count: G.players.length, human: 0 });
     this.turns = new Turns(this.seats, { first: G.turn });
     this.friends = setup.mode === 'friend';
@@ -129,10 +137,10 @@ export default class LiarsDice {
   newGame(setup) {
     const count = Math.max(2, Math.min(4, Number(setup.players) || 4));
     const seats = makeSeats(setup, { count, human: 0 });
-    const G = newGame(seats.map(s => ({ name: s.name, kind: s.kind, level: s.level })), { wild: setup.wild !== 'no', spot: OFFERED.spot });
+    const G = newGame(seats.map(s => ({ name: s.name, kind: s.kind, level: s.level })), { wild: OFFERED.wild, spot: OFFERED.spot });
     this.adopt(G, setup);
     store.del('save:' + ID);
-    sound.play('deal');
+    roll(5);
     sound.progress(0);
     this.begin(true);
   }
@@ -167,6 +175,7 @@ export default class LiarsDice {
   act(c) {
     const G = this.G;
     if (!G || G.done || G.reveal) return;
+    this.hintEl.hidden = true;
     const who = this.seats[G.turn];
     if (c.kind === 'bid') {
       if (!bid(G, c.q, c.f)) { sound.play('invalid'); return; }
@@ -319,7 +328,7 @@ export default class LiarsDice {
     const total = el('p', { class: 'ld-total', 'aria-live': 'polite' });
     const next = el('button', { class: 'ld-next', type: 'button', hidden: true });
     const box = el('div', { class: 'ld-reveal ' }, el('h2', { text: `${caller} called ${said} on ${bidWords(R.q, R.f)}` }), rows.map(r => r.row), total, next,
-      el('span', { class: 'ld-skip', text: 'Tap to skip the count' }));
+      OFFERED.reveal === 'counted' ? el('span', { class: 'ld-skip', text: 'Tap to skip the count' }) : null);
     this.revealEl = box;
     this.wrap.append(box);
 
@@ -341,11 +350,12 @@ export default class LiarsDice {
       nextRound(G);
       box.remove(); this.revealEl = null;
       this.view = this.friends ? -1 : 0;
-      sound.play('deal');
+      roll(Math.max(...G.players.map(p => p.n)));
       this.begin(true);
     });
     box.addEventListener('click', () => finish());
-    if (!animate || OFFERED.reveal === 'once' || reducedMotion()) { finish(); return; }
+    if (animate && OFFERED.reveal === 'once') { this.later(350, () => { sound.play('home', { rank: Math.max(1, Math.min(13, R.actual)) }); finish(); }); return; }
+    if (!animate || reducedMotion()) { finish(); return; }
     // Counted out: one cup at a time, each die that counts lit with a bell a step higher.
     let t = 350;
     for (const r of rows) {
@@ -424,7 +434,8 @@ export default class LiarsDice {
     if (!h) return;
     sound.play('select');
     if (h.kind === 'bid') { this.pick = { q: h.q, f: h.f }; this.drawPicker(); }
-    this.shell.toast(h.text);
+    this.hintEl.textContent = h.text;
+    this.hintEl.hidden = false;
   }
 
   menu() {

@@ -70,9 +70,16 @@
 .ld-face[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--go); }
 .ld-face small { position: absolute; left: 0; right: 0; top: 100%; font-size: 10.5px; font-style: italic; color: var(--soft); }
 .ld-acts { display: flex; gap: 10px; }
-.ld-act { flex: 1; height: 48px; border-radius: 12px; border: 2px solid var(--go); font-size: 17px; color: var(--text); white-space: nowrap; }
-.ld-act.primary { flex: 1.5; background: var(--go); color: var(--go-text); font-weight: 700; }
+.ld-act { flex: 1; height: 48px; padding: 0 4px; border-radius: 12px; border: 2px solid var(--go); font-size: 16px; color: var(--text); white-space: nowrap; }
+.ld-act.primary { flex: 1.6; background: var(--go); color: var(--go-text); font-weight: 700; }
 .ld-act:active { filter: brightness(.9); }
+
+/* The hint, written over the cups, clear of the buttons it talks about. A tap puts it away. */
+.ld-hint {
+  position: absolute; z-index: 1; left: 12px; right: 12px; top: 8px; margin: 0; padding: 12px 16px;
+  border-radius: 14px; border: 1px solid var(--brass); background: var(--walnut); color: var(--ivory);
+  font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; box-shadow: 0 6px 18px #0006;
+}
 
 /* The cups lifted: everyone's dice, the ones that count lit. */
 .ld-reveal {

@@ -202,3 +202,14 @@ test('the guide, the dice and the cup', () => {
   assert.match(EMBLEM('#000', '#a00', '#fff'), /<rect/);
   startRound(newGame(seats(2)), 0);
 });
+
+test('the rattle is short, soft and never clips', async () => {
+  const { rattle } = await import('../js/games/liarsdicesound.js');
+  const d = rattle(5, 44100, mulberry32(9));
+  assert.equal(d.length, 22050);
+  let peak = 0, sum = 0;
+  for (const v of d) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
+  assert.ok(peak > 0.05 && peak <= 0.9, 'peak ' + peak);
+  assert.ok(Math.abs(d[d.length - 1]) < 0.01, 'it has died away by the end');
+  assert.ok(Math.sqrt(sum / d.length) < 0.2);
+});

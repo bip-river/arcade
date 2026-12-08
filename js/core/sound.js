@@ -7,7 +7,8 @@
 // What keeps it calm:
 //   1. One five-note scale. Whatever overlaps is in tune.
 //   2. Soft instruments, heard in a small hall.
-//   3. No noises. A refused move is two low notes, not a buzz.
+//   3. No noises. A refused move is two low notes, not a buzz. (One exception, chosen by
+//      Jack: the dice in Liar's Dice rattle. A game brings such a sound to noise() below.)
 //
 // Nothing here runs at import time, so game-rule modules stay testable in Node.
 
@@ -545,6 +546,20 @@ export const sound = {
   // How far along the game is, from 0 to 1: the music moves through its sections by this.
   progress(p) { if (band) band.player.progress(p); },
   get band() { return band ? { id: band.S.id, started: band.started, section: band.player.sec, pace: band.player.G } : null; },
+
+  // A sound that is not a note, made by the game as samples at ctx's rate: `make(rate)`
+  // returns a Float32Array. Played dry and quietly beside the music, at the chosen volume.
+  noise(make, gain = 0.5) {
+    if (!ctx || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
+    try {
+      const data = make(ctx.sampleRate), buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      buf.getChannelData(0).set(data);
+      const src = ctx.createBufferSource(), g = ctx.createGain();
+      src.buffer = buf; g.gain.value = gain * LEVELS[readLevel()];
+      src.connect(g); g.connect(ctx.destination);
+      src.start();
+    } catch (e) { note(e); }
+  },
 
   play(name, opts) {
     if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;

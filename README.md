@@ -20,7 +20,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | 2048 | Swipe or arrow keys, one-step undo |
 | Mahjong | Tiles taken off in matching pairs. Four shapes of 84 tiles made for a tall phone screen (Tower, Steps, Gate, Castle), tiles drawn plainly so they read small, every deal clearable, undo all the way back, Shuffle when stuck |
 | Pipes | Lay pipe from a row of five coming pieces before the water gets there. Boards in a run, each asking for a longer pipe and giving less time: a countdown, then water that flows by itself, a little faster each board. Any interruption holds the water until you tap |
-| Liar’s Dice | Against one to three computer players (Easy, Medium, Hard) or with friends on one phone, where a cover hides the dice while the phone changes hands. Bid on all the dice at the table, raise or call “Liar!”; a wrong call costs a die and the last player with dice wins. 1s wild or not. No stakes of any kind. Hint gives a move and the odds behind it |
+| Liar’s Dice | Against one to three computer players (Easy, Medium, Hard) or with friends on one phone, where a cover hides the dice while the phone changes hands. Bid on all the dice at the table, raise or call “Liar!”; a wrong call costs a die and the last player with dice wins. 1s are wild. “Spot on” says the bid is exactly right: right, and every other player loses a die. Dice rattle in the cup at each roll. No stakes of any kind. Hint gives a move and the odds behind it |
 
 Still to come: Blocks, Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 

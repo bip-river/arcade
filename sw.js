@@ -87,6 +87,7 @@ const FILES = [
   'js/games/liarsdice.js',
   'js/games/liarsdicerules.js',
   'js/games/liarsdiceart.js',
+  'js/games/liarsdicesound.js',
   'assets/fonts/libre-caslon-text-latin-400-normal.woff2',
   'assets/fonts/libre-caslon-text-latin-400-italic.woff2',
   'assets/fonts/libre-caslon-text-latin-700-normal.woff2',
