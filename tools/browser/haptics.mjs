@@ -128,7 +128,7 @@ const done = async (g, name) => { if (g.errors.length) fail.push(`${name} consol
 // The setting: shown in Sound, turns ticks off and on, and ticks itself when turned on.
 {
   const g = await open('');
-  await g.page.click('#btn-sound');
+  await g.page.click('#btn-settings');
   const row = g.page.getByRole('switch', { name: /Vibrate on taps/ });
   ok(await row.getAttribute('aria-checked') === 'true', 'setting: on to begin with');
   ok(await g.tap(row) === 0 && await row.getAttribute('aria-checked') === 'false', 'setting: turning it off is still');
@@ -138,7 +138,7 @@ const done = async (g, name) => { if (g.errors.length) fail.push(`${name} consol
 // Where there is nothing to feel (a desktop browser), the setting is not offered.
 {
   const g = await open('', { mode: 'none' });
-  await g.page.click('#btn-sound');
+  await g.page.click('#btn-settings');
   ok(await g.page.getByRole('switch', { name: /Vibrate on taps/ }).count() === 0, 'no haptics: the setting is not offered');
   ok(await g.page.locator('.hx-root').count() === 0, 'no haptics: the game area is left alone');
   await done(g, 'none');
