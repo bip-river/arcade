@@ -77,8 +77,10 @@ const LATE = 0.03;                       // music this long after a move: the to
 const TIMED = new Set(['place', 'home', 'stock', 'flip', 'deal', 'win', 'over']);
 const TOUCHED = new Set(['place', 'home', 'stock', 'flip']);
 export const BPM = 108;                  // a Score's tempo, unless it names its own
-// The quiet sound of a touch: a short soft knock on a high note of the chord. A Score may
-// name its own `touch` part.
+// The quiet sound of a touch: a short soft note of the chord, high up, on one of the Score's
+// own instruments (Jack, 2026-12-07: a knock shared by every Score "sounds mismatched").
+// A Score names it with `touch`: { part, vel, len }; otherwise its ornament part, or its
+// bells. The built-in knock is only for a Score with neither.
 const TOUCH = { voice: 'touch', vel: 1, len: 0.3 };
 
 // Which ending comes next for a Score: all five in a shuffled order, then again, never
@@ -158,7 +160,7 @@ export class ScorePlayer {
   // instrument's first three entries in a game are eased in.
   swell(part, P, when) {
     if (this.amb) return 0.85 + 0.25 * (this.ended ? 0 : this.far);
-    if (part === 'touch') return 1;
+    if (this.touching || part === 'touch') return 1;
     if (this.closing || this.kind === 'deal') { if (!this.seen.has(part)) this.seen.set(part, { n: 3, at: when }); return 1; }
     const lead = part === 'lead', far = this.far;
     let s = this.seen.get(part);
@@ -313,7 +315,9 @@ export class ScorePlayer {
     if (this.timed && TOUCHED.has(kind) && t - raw > LATE && !this.ended) {
       const C = this.chord, top = (C.high || [C.root + 24])[0];
       let m = top; while (m < 79) m += 12; while (m > 91) m -= 12;
-      this.add(now, raw, 'touch', raw, m, 0.5);
+      const T = S.touch || {}, part = T.part || ['orn', 'bells'].find(p => S.parts[p]) || 'touch';
+      this.touching = true;
+      try { const n = this.add(now, raw, part, raw, m, T.vel ?? (part === 'touch' ? 0.5 : 0.16), T.len ?? (part === 'touch' ? undefined : 0.4)); n.touch = true; } finally { this.touching = false; }
     }
     if (kind === 'deal') { this.kind = 'deal'; this.hushUntil = t + 8 * this.E; me.intro(x); }
     else if (kind === 'place') {

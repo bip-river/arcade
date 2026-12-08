@@ -77,7 +77,7 @@ export const MusicBox = {
 const PEDAL = rec('pedal', { attack: 0.06, release: 0.6, level: 0.7 });
 const CHIMES = rec('chimes', { release: 1.5, level: 0.5, soften: 3000 });                         // tubular bells
 export const Cathedral = {
-  id: 'cathedral', bpm: 96, amb: { level: 1.9, arp: null, low: 'low' }, name: 'Cathedral', collection: 'Chamber', players: 'organ, bells', leadName: 'Organ', leadIcon: 'organ', loud: 0.0633, gain: 0.98, sectionAt: THIRDS, hall: { room: 0.95, damp: 0.35, wet: 0.5 }, most: 10,
+  id: 'cathedral', bpm: 96, touch: { part: 'orn', vel: 0.12, len: 0.3 }, amb: { level: 1.9, arp: null, low: 'low' }, name: 'Cathedral', collection: 'Chamber', players: 'organ, bells', leadName: 'Organ', leadIcon: 'organ', loud: 0.0633, gain: 0.98, sectionAt: THIRDS, hall: { room: 0.95, damp: 0.35, wet: 0.5 }, most: 10,
   crown: { part: 'second', vel: 0.12, top: 88 },
   cast: { level: [1, 1.65], keys: [48, 48, 48], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells', -12]], hold: [['second', 28, 0.5]] },
   parts: {

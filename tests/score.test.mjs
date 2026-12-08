@@ -368,7 +368,7 @@ test('a timed player lands every tune note on an eighth note of the Score\'s tem
     for (let i = 0; i < 40; i++) {
       book.clock += 0.53 + (i % 5) * 0.137;
       const k = book.notes.length; player.event('place');
-      const mine = book.notes.slice(k), lead = mine.find(n => n.part === 'lead' && n.tune), touch = mine.find(n => n.part === 'touch');
+      const mine = book.notes.slice(k), lead = mine.find(n => n.part === 'lead' && n.tune), touch = mine.find(n => n.touch);
       const off = ((lead.t - player.zero) / player.E) % 1;
       assert.ok(lead.t === book.clock || Math.min(off, 1 - off) < 1e-6, `${S.name}: a tune note off the eighth notes`);
       assert.ok(lead.t - (book.clock) <= player.E + 0.01, `${S.name}: a tune note waited longer than an eighth note`);
@@ -413,5 +413,5 @@ test('a player that is not timed plays as before: on the move, no touch sound, n
   book.clock = 1.1; player.event('deal');
   book.clock += 0.93; player.event('place');
   assert.ok(book.notes.some(n => n.part === 'lead' && Math.abs(n.t - book.clock) < 0.01));
-  assert.ok(!book.notes.some(n => n.part === 'touch' || n.amb));
+  assert.ok(!book.notes.some(n => n.touch || n.amb));
 });

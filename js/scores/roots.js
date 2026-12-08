@@ -81,7 +81,7 @@ const WHISTLE = rec('recorder', { attack: 0.04, release: 0.25, level: 1.2, softe
 // drum, and a muted tap on the small one.)
 const OPEN = { which: 0 }, TAP = { which: 1 };
 export const Harbour = {
-  id: 'harbour', bpm: 112, amb: { hold: 'drone' }, name: 'Harbour', collection: 'Roots', players: 'harp, whistle, fiddle', leadName: 'Folk harp', leadIcon: 'harp', loud: 0.1015, gain: 1.13, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.26 }, most: 12,
+  id: 'harbour', bpm: 112, touch: { part: 'bells' }, amb: { hold: 'drone' }, name: 'Harbour', collection: 'Roots', players: 'harp, whistle, fiddle', leadName: 'Folk harp', leadIcon: 'harp', loud: 0.1015, gain: 1.13, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.26 }, most: 12,
   crown: { part: 'arp', vel: 0.2 },
   cast: { level: [1.1, 1.28], keys: [50, 55, 50], chord: [['drone'], ['arp']], rolled: 0.05, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['fiddle', 12, 1], ['whistle', 24, 0.8]] },
   parts: {
