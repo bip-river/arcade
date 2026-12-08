@@ -12,7 +12,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { hasGuide, loadGuide, loadHowto, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.29.0';
+export const VERSION = '0.29.1';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -653,13 +653,19 @@ window.addEventListener('keydown', e => {
   if (current && current.game.onKey) current.game.onKey(e);
 });
 
+// Leaving the app (another app, the Home Screen, a locked screen, another window on a
+// computer) fades all sound out; coming back fades it in again (core/sound.js leave/focus).
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) sound.background();
+  if (document.hidden) sound.leave(true);
+  else if (!document.hasFocus || document.hasFocus()) sound.focus();
   if (!current) return;
   const g = current.game;
   if (document.hidden) { if (g.pause) g.pause(); } else if (g.resume) g.resume();
 });
-window.addEventListener('pagehide', () => { if (current && current.game.pause) current.game.pause(); });
+window.addEventListener('pagehide', () => { sound.leave(true); if (current && current.game.pause) current.game.pause(); });
+window.addEventListener('pageshow', () => { if (!document.hidden) sound.focus(); });
+window.addEventListener('blur', () => sound.leave(false));
+window.addEventListener('focus', () => { if (!document.hidden) sound.focus(); });
 
 // iOS only shows :active press states when a touch listener exists.
 document.addEventListener('touchstart', () => {}, { passive: true });

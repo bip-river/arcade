@@ -453,7 +453,7 @@ function rig(ac, id, volume) {
   trim.gain.value = 1 / LIMITER_LIFT;
   input.connect(out);
   input.connect(send); send.connect(room); room.connect(out);
-  out.connect(limit); limit.connect(trim); trim.connect(ac.destination);
+  out.connect(limit); limit.connect(trim); trim.connect(ac.fader || ac.destination);
   return { ac, id, input, out, voices: [], recent: new Map() };
 }
 
@@ -642,7 +642,7 @@ function readAmbience() { if (ambience == null) { const v = Number(store.get('op
 const ambGain = () => readAmbience() / AMB_DEFAULT;
 const nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
 function tick() {
-  if (!ctx || !band || ctx.state !== 'running' || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
+  if (!ctx || !band || ctx.state !== 'running' || readLevel() === 'off' || gone()) return;
   // A move counts as much as a touch: a game steered by one long slide of a thumb, or by
   // tilting, goes a whole run without a new touch.
   const quiet = nowS() - Math.max(touched, played);
@@ -662,12 +662,35 @@ function session() {
   try { if (navigator.audioSession) navigator.audioSession.type = readThrough() ? 'playback' : 'ambient'; } catch { /* not supported */ }
 }
 
+// ---- leaving the app (0.29.1): Jack, 2026-12-08: sound fades out when the app is no
+// longer in focus and fades back in when it is. Every sound goes through ctx.fader.
+const FADE_OUT = 0.6, FADE_IN = 1.5;      // seconds: out quickly enough to finish before iOS stops the page, back in gently
+let away = false, resumeOnReturn = false, fading = 0, aim = 1;
+const gone = () => away || (typeof document !== 'undefined' && document.hidden);
+// A smooth S-shaped glide of the fader from where it is now to `to` (no click, no step),
+// worked out by the audio itself, so it finishes even if the page is frozen half way.
+function fadeTo(to, secs, done) {
+  if (!ctx || !ctx.fader) { if (done) done(); return; }
+  const g = ctx.fader.gain, t = ctx.currentTime, from = g.value;
+  clearTimeout(fading);
+  aim = to;
+  try {
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(from, t);
+    for (let i = 1; i <= 16; i++) { const k = i / 16; g.linearRampToValueAtTime(from + (to - from) * (0.5 - 0.5 * Math.cos(Math.PI * k)), t + k * secs); }
+  } catch { g.value = to; }
+  fading = setTimeout(() => { fading = 0; if (done) done(); }, (secs + 0.05) * 1000);
+}
+
 function build() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   session();
   try {
     ctx = new AC({ latencyHint: 'interactive' });
+    ctx.fader = ctx.createGain();
+    ctx.fader.connect(ctx.destination);
+    aim = 1;
     live = rig(ctx, readInstrument(), LEVELS[readLevel()]);
     warm();
     strike_up();
@@ -701,13 +724,38 @@ export const sound = {
   unlock() {
     touched = nowS();
     if (readLevel() === 'off') return;
-    if (ctx && stale) { try { ctx.close(); } catch { /* already closed */ } ctx = null; live = null; band = null; }
+    away = false;
+    // Back from the background: a context that came back to life by itself (see focus())
+    // keeps playing where it was; one iOS left stopped is replaced.
+    if (ctx && stale && ctx.state !== 'running') { try { ctx.close(); } catch { /* already closed */ } ctx = null; live = null; band = null; }
     stale = false;
+    if (ctx && ctx.fader && aim !== 1) fadeTo(1, FADE_IN);
     if (!ctx) build();
     if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* try again on the next touch */ } }
   },
 
-  background() { if (ctx) stale = true; },
+  // The app has been left (another app, the Home Screen, the screen locked, or on a
+  // computer another window): everything fades out, then the audio is paused. `hidden` is
+  // true when the page itself was put away, not just another window brought forward.
+  leave(hidden = true) {
+    if (hidden && ctx) stale = true;
+    if (away) return;
+    away = true;
+    if (!ctx || ctx.state !== 'running') { resumeOnReturn = false; return; }
+    resumeOnReturn = true;
+    fadeTo(0, FADE_OUT, () => { if (away && ctx) { try { const p = ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch { /* it is silent anyway */ } } });
+  },
+  // Back in the app: the sound picks up where it stopped and fades back in. Where the
+  // browser will not start audio without a touch, the first touch does it (unlock()).
+  focus() {
+    if (!away) return;
+    away = false;
+    if (!ctx || !resumeOnReturn || readLevel() === 'off') return;
+    const p = (() => { try { return ctx.resume(); } catch { return null; } })();
+    const after = () => { if (away || !ctx) return; if (ctx.state === 'running') stale = false; fadeTo(1, FADE_IN); };
+    if (p && p.then) p.then(after, () => {}); else after();
+  },
+  background() { this.leave(true); },
 
   // The Ambience slider, 0 to 100.
   get ambience() { return readAmbience(); },
@@ -789,20 +837,20 @@ export const sound = {
   // A sound that is not a note, made by the game as samples at ctx's rate: `make(rate)`
   // returns a Float32Array. Played dry and quietly beside the music, at the chosen volume.
   noise(make, gain = 0.5) {
-    if (!ctx || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!ctx || readLevel() === 'off' || gone()) return;
     try {
       const data = make(ctx.sampleRate), buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
       buf.getChannelData(0).set(data);
       const src = ctx.createBufferSource(), g = ctx.createGain();
       src.buffer = buf; g.gain.value = gain * LEVELS[readLevel()];
-      src.connect(g); g.connect(ctx.destination);
+      src.connect(g); g.connect(ctx.fader || ctx.destination);
       src.start();
     } catch (e) { note(e); }
   },
 
   play(name, opts) {
     haptics.heard(name);
-    if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!ctx || !live || readLevel() === 'off' || gone()) return;
     if (name !== 'tap' && (ROLE[name] || SOUNDS[name])) {
       played = nowS();
       // Rested after a long quiet spell, and play has started again without a touch.
