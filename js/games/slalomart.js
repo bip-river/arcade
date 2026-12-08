@@ -44,9 +44,11 @@ function flag(g, u, color, dir, fade) {
   g.globalAlpha = 1;
 }
 
-function skier(g, u, turn, down) {
+// lift: 0 on the snow, up to 1 at the top of a jump (the shadow falls away and the skier looms).
+function skier(g, u, turn, down, lift = 0) {
   g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse(1.1 * u, 1.0 * u, 2.6 * u, 1.5 * u, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse((1.1 + lift * 2.4) * u, (1.0 + lift * 4.2) * u, 2.6 * u, 1.5 * u, 0, 0, 7); g.fill();
+  if (lift) { g.translate(0, -lift * 1.6 * u); g.scale(1 + lift * 0.28, 1 + lift * 0.28); }
   g.save();
   g.lineCap = 'round';
   if (down) {
@@ -70,6 +72,76 @@ function skier(g, u, turn, down) {
   g.restore();
 }
 
+// A single flag: taller than a gate's, with a long pennant pointing to the side to pass on
+// and three marks in the snow on that side.
+function single(g, u, color, dir, fade) {
+  g.globalAlpha = fade;
+  g.fillStyle = SHADE;
+  g.beginPath(); g.ellipse(0.9 * u, 0.4 * u, 1.7 * u, 0.55 * u, 0, 0, 7); g.fill();
+  g.strokeStyle = color; g.lineWidth = 0.5 * u; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const k of [0, 1, 2]) {
+    const x = dir * (2.6 + k * 2.1) * u;
+    g.globalAlpha = fade * (0.75 - k * 0.2);
+    g.beginPath(); g.moveTo(x, -1.1 * u); g.lineTo(x + dir * 1.0 * u, 0); g.lineTo(x, 1.1 * u); g.stroke();
+  }
+  g.globalAlpha = fade;
+  g.strokeStyle = INK; g.lineWidth = 0.5 * u;
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -7.4 * u); g.stroke();
+  g.fillStyle = color;
+  g.beginPath(); g.moveTo(0, -7.4 * u); g.lineTo(dir * 5.2 * u, -6.0 * u); g.lineTo(0, -4.6 * u); g.closePath(); g.fill();
+  g.globalAlpha = 1;
+}
+
+// A log lying across the line, snow along its top. `half` is half its length in units.
+function log(g, u, half) {
+  const w = half * u, h = 1.5 * u;
+  g.fillStyle = SHADE;
+  g.beginPath(); g.ellipse(0.6 * u, 1.2 * u, w + 0.6 * u, 1.3 * u, 0, 0, 7); g.fill();
+  g.fillStyle = '#6b4526'; g.strokeStyle = INK; g.lineWidth = 0.3 * u;
+  g.beginPath(); g.roundRect(-w, -h, 2 * w, 2 * h, h); g.fill(); g.stroke();
+  g.fillStyle = '#c9a877';
+  g.beginPath(); g.ellipse(w - 0.9 * u, 0, 0.8 * u, 1.2 * u, 0, 0, 7); g.fill(); g.stroke();
+  g.strokeStyle = '#fbfaf5'; g.lineWidth = 0.9 * u; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-w + 1.6 * u, -h + 0.2 * u); g.lineTo(w - 2.6 * u, -h + 0.2 * u); g.stroke();
+}
+
+// A ramp of packed snow: wide at the top, its lip (the lower edge) casting a shadow.
+function ramp(g, u, half, used) {
+  const w = half * u;
+  g.fillStyle = 'rgba(126,150,172,.5)';
+  g.beginPath(); g.moveTo(-w, 0); g.lineTo(w, 0); g.lineTo(w * 0.86, 1.6 * u); g.lineTo(-w * 0.86, 1.6 * u); g.closePath(); g.fill();
+  const face = g.createLinearGradient(0, -6.5 * u, 0, 0);
+  face.addColorStop(0, '#eef2f5'); face.addColorStop(1, '#ffffff');
+  g.fillStyle = face; g.strokeStyle = 'rgba(28,25,23,.55)'; g.lineWidth = 0.3 * u; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(-w * 0.72, -6.5 * u); g.lineTo(w * 0.72, -6.5 * u); g.lineTo(w, 0); g.lineTo(-w, 0); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = used ? 'rgba(165,42,33,.35)' : RED; g.lineWidth = 0.55 * u; g.lineCap = 'round';
+  for (const y of [-4.6, -2.4]) { g.beginPath(); g.moveTo(-1.5 * u, y * u); g.lineTo(0, (y + 1.3) * u); g.lineTo(1.5 * u, y * u); g.stroke(); }
+}
+
+// Deep snow (soft, heaped, dotted) or ice (pale blue, glinting): an oval on the slope.
+function patch(g, u, p, n) {
+  const rx = p.rx * u, ry = p.ry * u;
+  if (p.kind === 'ice') {
+    g.fillStyle = 'rgba(152,196,226,.62)'; g.strokeStyle = 'rgba(96,146,186,.7)'; g.lineWidth = 0.3 * u;
+    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.4 * u; g.lineCap = 'round';
+    for (let k = 0; k < 4; k++) {
+      const x = (hash(n + k) - 0.5) * rx * 1.1, y = (hash(n + k + 0.3) - 0.5) * ry * 1.0, len = (2 + hash(n + k + 0.6) * 3) * u;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y - len * 0.55); g.stroke();
+    }
+  } else {
+    g.fillStyle = 'rgba(190,205,219,.75)';
+    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
+    g.fillStyle = '#fbfaf5';
+    g.beginPath(); g.ellipse(-0.5 * u, -0.7 * u, rx * 0.9, ry * 0.86, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(126,150,172,.6)';
+    for (let k = 0; k < 14; k++) {
+      const a = hash(n + k) * 6.283, d = Math.sqrt(hash(n + k + 0.5)) * 0.78;
+      g.beginPath(); g.arc(Math.cos(a) * rx * d, Math.sin(a) * ry * d, 0.42 * u, 0, 7); g.fill();
+    }
+  }
+}
+
 // A smooth line through points given in screen pixels.
 function curve(g, p) {
   g.moveTo(p[0].x, p[0].y);
@@ -80,7 +152,8 @@ function curve(g, p) {
 }
 
 // view: { w, h, dpr, unit }. S: the run. o: { x, y } where to draw the skier (between two
-// steps of the rules), trail: where it has been, line: the hint line or null.
+// steps of the rules), trail: where it has been, line: the hint line or null, ghost: where
+// the kept best run is now ({ x, y, lean }) or null.
 export function drawScene(g, view, S, o) {
   const { w, h, dpr, unit: u } = view;
   const top = o.y - (h * SKIER_AT) / u;             // the distance down the hill at the top of the screen
@@ -98,6 +171,16 @@ export function drawScene(g, view, S, o) {
   for (let k = Math.floor(top / 14) - 1; k <= Math.floor(bottom / 14) + 1; k++) {
     const x = hash(k) * 100, len = 4 + hash(k + 0.5) * 9, y = k * 14 + hash(k + 0.25) * 10;
     g.beginPath(); g.moveTo(sx(x), sy(y)); g.quadraticCurveTo(sx(x + len / 2), sy(y - 1.1), sx(x + len), sy(y)); g.stroke();
+  }
+
+  // what lies flat on the slope: deep snow, ice, ramps
+  for (const p of S.patches || []) {
+    if (p.y + p.ry < top || p.y - p.ry > bottom) continue;
+    g.save(); g.translate(sx(p.x), sy(p.y)); patch(g, u, p, p.x * 7 + p.y); g.restore();
+  }
+  for (const r of S.ramps || []) {
+    if (r.y < top - 2 || r.y > bottom + 9) continue;
+    g.save(); g.translate(sx(r.x), sy(r.y)); ramp(g, u, r.half, r.used); g.restore();
   }
 
   // the tracks of the skis
@@ -139,6 +222,7 @@ export function drawScene(g, view, S, o) {
   const things = [];
   for (const t of S.obs) if (t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
+  if (o.ghost && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
   things.push({ y: o.y, me: true });
   things.sort((a, b) => a.y - b.y);
   const nextGate = S.gates[S.next];
@@ -146,25 +230,34 @@ export function drawScene(g, view, S, o) {
     g.save();
     if (it.t) {
       g.translate(sx(it.t.x), sy(it.t.y));
-      if (it.t.kind === 'rock') rock(g, u * 1.25); else tree(g, u * 1.3);
+      if (it.t.kind === 'log') log(g, u, it.t.half); else if (it.t.kind === 'rock') rock(g, u * 1.25); else tree(g, u * 1.3);
     } else if (it.gate) {
       const q = it.gate, y = sy(q.y), color = q.n % 2 ? RED : NAVY, fade = q.state === 1 ? 0.45 : 1;
-      if (q === nextGate) {
+      if (q === nextGate && q.kind !== 'single') {
         g.strokeStyle = 'rgba(28,25,23,.28)'; g.lineWidth = 0.3 * u; g.setLineDash([0.9 * u, 1.3 * u]);
         g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
         g.setLineDash([]);
       }
-      for (const side of [-1, 1]) {
+      if (q.kind === 'single') {
+        g.save(); g.translate(sx(q.pole), y); single(g, u * 1.35, color, q.pass, fade); g.restore();
+      } else for (const side of [-1, 1]) {
         g.save(); g.translate(sx(q.x + side * q.w / 2), y); flag(g, u * 1.35, color, -side, fade); g.restore();
       }
       if (q.state === 2) {
+        if (q.kind === 'single') g.translate(sx(q.pole + q.pass * 4) - sx(q.x), 0);
         g.strokeStyle = RED; g.lineWidth = 0.6 * u; g.lineCap = 'round';
         const c = sx(q.x), r = 1.5 * u;
         g.beginPath(); g.moveTo(c - r, y - r); g.lineTo(c + r, y + r); g.moveTo(c + r, y - r); g.lineTo(c - r, y + r); g.stroke();
       }
-    } else {
+    } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
-      skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0);
+      const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / 0.6)) : 0;
+      skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0, air);
+    } else if (it.ghost) {
+      g.globalAlpha = 0.3;
+      g.translate(sx(o.ghost.x), sy(o.ghost.y));
+      skier(g, u * 1.4, -Math.atan(o.ghost.lean) * 0.9, false);
+      g.globalAlpha = 1;
     }
     g.restore();
   }

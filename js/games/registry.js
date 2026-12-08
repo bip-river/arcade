@@ -179,9 +179,9 @@ export const GAMES = [
     id: 'slalom', name: 'Slalom', blurb: 'Through the gates',
     load: () => import('./slalom.js'),
     note: () => {
-      const n = [1, 2, 3, 4, 5, 6].filter(c => stats.get('slalom-c' + c).bestTime != null).length;
+      const n = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(c => stats.get('slalom-c' + c).bestTime != null).length;
       const open = stats.get('slalom-open').bestScore;
-      return n ? `${n} of 6 courses` : open ? `Best ${fmtNum(open)} gates` : null;
+      return n ? `${n} of 12 courses` : open ? `Best ${fmtNum(open)} gates` : null;
     },
     emblem: svg(
       `<path d="M22 4C22 18 44 20 40 32S18 42 24 56" stroke="#a9bccd" stroke-width="3.4"/>` +
