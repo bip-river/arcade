@@ -260,6 +260,48 @@ function sceneView(board, spec) {
 
 const VIEWS = { cards: cardsView, mines: minesView, tiles: tilesView, go: goView, scene: sceneView };
 
+// ---- one picture plays at a time ---------------------------------------------
+// Several animations can be on the screen together. Only the one the reader is looking at
+// plays: the highest one that is nearly all in view (the lowest, once the list is scrolled
+// to its end), or one the reader has tapped, for as long as it stays in view.
+const players = new Set();
+let focused = null, pinned = null, queued = false;
+const seen = p => {
+  const r = p.board.getBoundingClientRect(), vh = window.innerHeight || 0;
+  if (!r.height || !r.width) return 0;
+  let top = Math.max(r.top, 0), bottom = Math.min(r.bottom, vh);
+  for (let n = p.board.parentElement; n && n !== document.body; n = n.parentElement) {
+    if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) {
+      const b = n.getBoundingClientRect(); top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom);
+      p.atEnd = n.scrollTop + n.clientHeight >= n.scrollHeight - 2 && n.scrollTop > 0;
+      break;
+    }
+  }
+  p.top = r.top;
+  return Math.max(0, bottom - top) / r.height;
+};
+function refocus() {
+  queued = false;
+  for (const p of [...players]) if (!p.board.isConnected) { players.delete(p); if (focused === p) focused = null; if (pinned === p) pinned = null; }
+  const inView = [...players].filter(p => seen(p) >= 0.75).sort((a, b) => a.top - b.top);
+  if (pinned && !inView.includes(pinned)) pinned = null;
+  const want = pinned || (inView.length && inView[0].atEnd ? inView[inView.length - 1] : inView[0]) || null;
+  if (want === focused) return;
+  if (focused) focused.focus(false);
+  focused = want;
+  if (focused) focused.focus(true);
+}
+const queueFocus = () => {
+  if (queued) return;
+  queued = true;
+  (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(refocus);
+};
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('scroll', queueFocus, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', queueFocus);
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', queueFocus);
+}
+
 // ---- the figure ------------------------------------------------------------
 
 export function makeFigure(spec) {
@@ -270,15 +312,21 @@ export function makeFigure(spec) {
   root.append(board, say, ctl);
   const view = VIEWS[spec.kind](board, spec);
   const n = spec.steps.length;
-  const longest = Math.max((spec.start || '').length, ...spec.steps.map(s => s.say.replace(/<[^>]+>/g, '').length));
-  say.style.minHeight = `calc(1.45em * ${Math.ceil(longest / 36)})`;
+  // Every caption lies in the same place, one on top of another, and only the current one
+  // shows. The space is as tall as the tallest, so nothing below moves when the words change.
+  const lines = [spec.start || '', ...spec.steps.map(s => s.say)].map(t => {
+    const l = el('span', { class: 'fig-line', 'aria-hidden': 'true' });
+    l.innerHTML = t;                                                  // our own text, with a little <b>
+    say.append(l);
+    return l;
+  });
 
-  let at = -1, width = 0, timer = 0, visible = true, started = false, animate = false;
+  let at = -1, width = 0, timer = 0, started = false, animate = false, me = null;
   if (reduced()) root.classList.add('still');
   const go = (i, anim = true) => {
     at = i;
     view.show(i, anim && animate);
-    say.innerHTML = i < 0 ? spec.start || '' : spec.steps[i].say;      // our own text, with a little <b>
+    lines.forEach((l, k) => { const on = k === i + 1; l.classList.toggle('on', on); l.setAttribute('aria-hidden', on ? 'false' : 'true'); });
   };
   const button = (label, onTap, primary) => {
     const b = el('button', { class: 'fig-btn' + (primary ? ' primary' : ''), type: 'button', text: label });
@@ -289,15 +337,16 @@ export function makeFigure(spec) {
 
   const mode = spec.mode || 'still';
   const still = () => go(spec.still != null ? spec.still : n - 1, false);
-  function loop() {
+  // Plays from the start, round and round, for as long as this is the picture in focus.
+  function loop(wait = 1400) {
     clearTimeout(timer);
     go(-1, false);
     const tick = () => {
-      if (!alive()) return;
-      if (document.hidden || !visible) { timer = setTimeout(tick, 500); return; }
+      if (!alive() || focused !== me) return;
+      if (document.hidden) { timer = setTimeout(tick, 500); return; }
       if (at + 1 < n) { go(at + 1); timer = setTimeout(tick, spec.stepMs || 1700); } else timer = setTimeout(loop, 3600);
     };
-    timer = setTimeout(tick, 1400);
+    timer = setTimeout(tick, wait);
   }
   const start = () => {
     if (mode === 'still') { still(); return; }
@@ -305,12 +354,27 @@ export function makeFigure(spec) {
     // the reader moves on with Next, and nothing glides.
     if (mode === 'play' && !reduced()) {
       // Replay sits in the picture's corner, out of the way of the words under it.
-      const again = button('', loop);
+      // While another picture is playing, this one waits at its start and the button shows Play.
+      const again = button('', e => { e.stopPropagation(); take(); });
       again.className = 'fig-replay';
-      again.setAttribute('aria-label', 'Replay');
-      again.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      again.innerHTML = '<svg class="fig-i-replay" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="fig-i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
       board.append(again);
-      loop();
+      me = {
+        board,
+        focus(on) {
+          clearTimeout(timer);
+          root.classList.toggle('waiting', !on);
+          again.setAttribute('aria-label', on ? 'Replay' : 'Play');
+          if (on) loop(700); else go(-1, false);
+        },
+      };
+      // A tap on the picture or its button plays it, from the start.
+      const take = () => { pinned = me; if (focused === me) loop(300); else refocus(); };
+      board.addEventListener('click', take);
+      go(-1, false);
+      me.focus(false);
+      players.add(me);
+      queueFocus();
       return;
     }
     const next = button('Next', () => { go(at + 1); sync(); }, true), back = button('Back', () => { go(at - 1); sync(); });
@@ -326,6 +390,13 @@ export function makeFigure(spec) {
     if (!started) { started = true; start(); animate = !reduced(); } else go(at, false);
   });
   ro.observe(board);
-  if (typeof IntersectionObserver === 'function') new IntersectionObserver(e => { visible = e[e.length - 1].isIntersecting; }).observe(board);
-  return { node: root, destroy() { clearTimeout(timer); ro.disconnect(); } };
+  const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(queueFocus, { threshold: [0, 0.75, 1] }) : null;
+  if (io) io.observe(board);
+  return {
+    node: root,
+    destroy() {
+      clearTimeout(timer); ro.disconnect(); if (io) io.disconnect();
+      if (me) { players.delete(me); if (focused === me) focused = null; if (pinned === me) pinned = null; queueFocus(); }
+    },
+  };
 }

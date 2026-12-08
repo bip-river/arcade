@@ -69,3 +69,11 @@
 .dialog .fig + .tip-text { display: block; margin-top: 4px; color: var(--ink-soft); }
 /* Liar's Dice pictures take the game's dice colors (the felt look; see .ld in liarsdice.css). */
 .fig-ld { --die: var(--ivory); --die-edge: #b8944d; --pip: var(--ink); --one: var(--red); }
+/* Captions share one place, as tall as the tallest, so the page holds still as they change. */
+.fig-say { display: grid; }
+.fig-line { grid-area: 1 / 1; visibility: hidden; }
+.fig-line.on { visibility: visible; }
+/* A picture that is waiting its turn shows Play in its corner. */
+.fig-replay .fig-i-play { display: none; }
+.fig.waiting .fig-replay .fig-i-play { display: block; }
+.fig.waiting .fig-replay .fig-i-replay { display: none; }

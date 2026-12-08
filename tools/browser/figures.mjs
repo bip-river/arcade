@@ -36,11 +36,11 @@ for (const reduce of [false, true]) {
       assert.equal(out, 0, `${id} figure draws inside its board`);
       const next = f.locator('.fig-btn.primary');
       if (await next.count()) {
-        const say0 = await f.locator('.fig-say').textContent();
+        const say0 = await f.locator('.fig-line.on').textContent();
         if (reduce) { /* a step-through is the reader's own pace, so it still steps */ }
         let guard = 0;
         while (!(await next.isDisabled()) && guard++ < 12) { await next.tap(); await page.waitForTimeout(reduce ? 80 : 600); }
-        assert.notEqual(await f.locator('.fig-say').textContent(), say0);
+        assert.notEqual(await f.locator('.fig-line.on').textContent(), say0);
         await page.screenshot({ path: `${SHOTS}/fig-${id}-${reduce ? 'reduced' : 'full'}-end.png`, clip: { x: dlg.x, y: Math.max(0, box.y - 20), width: dlg.width, height: Math.min(box.height + 150, 800 - Math.max(0, box.y - 20)) } });
         const back = f.locator('.fig-btn', { hasText: 'Back' });
         await back.tap(); await page.waitForTimeout(300);
