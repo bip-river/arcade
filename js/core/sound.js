@@ -24,8 +24,8 @@ export { SCORES };
 
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
-const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', home: 'home', clear: 'home', merge: 'home',
-  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home', merge: 'home', rows: 'home', level: 'home',
+  draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -40,7 +40,12 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
 //             through a crossing the second way rings a bell; the pipe that makes the
 //             board's length is a landmark; a board cleared is a peal
+//   Blocks    every shape set down is the tune; one that completes a row adds a bell, higher
+//             for two rows; three or four rows at once are a peal; a new level is a landmark.
+//             Turning a shape is a soft ornament
 const WAYS = {
+  rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
+  level: o => ['home', { ...o, rank: o.level || 2 }],
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
   clear: o => ['home', o.n ? { ...o, peal: Math.max(2, Math.min(8, Math.round(o.n / 5))) } : o],
@@ -131,6 +136,13 @@ export const SOUNDS = {
   lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
   flow: (o, m) => (o.long ? [[0, 7, 0.4, 2.6, -0.1], [0.08, 9, 0.4, 2.8, 0.1]] : o.cross ? [[0, 6, 0.36, 2.4, 0]] : [[0, m.turn('flow', [0, 1]), 0.14, 1.2, 0]]),
 
+  // Blocks: a shape set down; rows cleared, a rising figure with a note more for each row;
+  // a new level; a shape turned, barely there.
+  land: (o, m) => [[0, m.walk('land', 1, 5), 0.3, 1.8, m.side(0.15)]],
+  rows: o => [4, 6, 7, 9, 11].slice(0, Math.min(5, (o.n || 1) + 1)).map((i, k) => [k * 0.06, i, 0.36, 2.4, -0.2 + k * 0.1]),
+  level: () => [5, 7, 9, 12].map((i, k) => [k * 0.09, i, 0.38, 3, -0.15 + k * 0.1]),
+  turn: () => [[0, 8, 0.12, 1, 0]],
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -161,6 +173,10 @@ export const CATALOG = [
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
   ['Pipes: water fills a pipe', 'flow'],
+  ['Blocks: shape set down', 'land'],
+  ['Blocks: rows cleared', 'rows'],
+  ['Blocks: new level', 'level'],
+  ['Blocks: shape turned', 'turn'],
   ['Menu button', 'tap'],
 ];
 
