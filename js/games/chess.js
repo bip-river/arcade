@@ -16,7 +16,7 @@ import {
 import { choose, hint as findHint } from '../solve/chess.js';
 import { pieceSvg, STYLES, WOOD_DEFS } from './chessart.js';
 
-// The look. Three were drawn ('wood', 'ink', 'flat'); change it here.
+// The look. Three were drawn ('wood', 'ink', 'flat'); Jack chose wood (2026-12-07).
 export const STYLE = 'wood';
 
 export const SIDES = ['White', 'Black'];
@@ -93,10 +93,10 @@ export function losses(pos) {
 // How far along the game is, for the music: pieces traded off, or moves played.
 export const progress = pos => clamp(Math.max((78 - losses(pos).left) / 60, pos.moveCount() / 120), 0, 1);
 
-const DEFAULTS = { side: 'white', view: 'fixed' };
+const DEFAULTS = { side: 'white', view: 'table' };     // Jack, 2026-12-07: wood pieces, face to face
 const OPTIONS = [
   { key: 'side', label: 'You play', when: s => s.mode === 'computer', choices: [['white', 'White'], ['black', 'Black'], ['random', 'Either']] },
-  { key: 'view', label: 'The board', when: s => s.mode === 'friend', choices: [['fixed', 'Stays put'], ['turn', 'Turns to you'], ['table', 'Face to face']] },
+  { key: 'view', label: 'The board', when: s => s.mode === 'friend', choices: [['table', 'Face to face'], ['fixed', 'Stays put'], ['turn', 'Turns to you']] },
 ];
 
 // ---------- screen ----------
