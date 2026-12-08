@@ -1,0 +1,16 @@
+/* Escape: stone rooms by lantern light. The board is a canvas; the keys in hand sit above it. */
+
+.es-wrap {
+  position: absolute; inset: 0; overflow: hidden; padding: 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: #0b0908; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.es-keys {
+  flex: none; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+  border-radius: 12px; background: #ffffff12; color: var(--ivory);
+}
+.es-label { font-style: italic; font-size: 13px; margin-right: 2px; }
+.es-none { font-size: 13px; color: #b9b2a6; }
+.es-key { display: block; width: 34px; height: 24px; }
+.es-key svg { display: block; width: 100%; height: 100%; }
+.es-board { flex: none; display: block; border-radius: 4px; }

@@ -29,6 +29,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | Walls | Balls bounce around a window. Swipe to grow a wall both ways from your finger; when it sets, every part with no ball in it is fenced off and turns to stained glass. Fence off 75% to clear a board; each board adds a ball. A ball that hits an end still growing breaks it and costs a life |
 | Powder | Skiing and snowboarding steered by tilting the phone, seen from behind the rider. Skis turn quickly and brake as they turn; a board turns slowly and keeps its speed. An endless mountain (three falls, best distance) and three set runs on a clock (Meadow, Glades, Chute). Plays by thumb or arrow keys when there is no tilt |
 | Marble run | Tilt the phone to roll a marble down a raised track to the cup, against the clock. The course is seen at an angle, so its drops show: open edges, brass rails, slopes, pegs, holes, narrow parts, shortcuts and turning brass arms; fall and the marble comes back to the last ring. Race all eight courses on a countdown, where time left at the cup carries to the next course, or play one course for a best time and its brass time. Plays by drag or arrow keys where there's no tilt |
+| Escape (working name) | Thirty stone rooms by lantern light, each a puzzle of keys, doors, gates and switches. Steered by leaning the phone: the walker walks where you lean and stops when the phone is level. A finger or the arrow keys do the same. A key opens one door of its color; a switch flips every gate. Undo all the way back; any interruption waits for a tap |
 
 Still to come: Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
@@ -85,6 +86,7 @@ Every game has a **Hint** button (and the H key on a desktop).
 | Walls | Stops the balls and shows a wall as a dashed line, with how much it fences off | Every other square is tried, across and up and down, on a copy of the game run forward until the wall sets or breaks. The rules are exact, so the trial is what will happen. It shows the wall that fences off the most with neither end broken, and it is right for that instant only. A game that uses it sets no best score |
 | Powder | Line: gold dots down a way through that is always clear, for six seconds | Every hill is made around one clear line; the trees and rocks are placed off it. It isn’t the fastest way |
 | Marble run | Look ahead: the screen travels down the rest of the course to the cup and back while the clock waits | No search: in a game of touch, the help is seeing what's coming |
+| Escape | The next key, door or switch on the way out, ringed, with the squares to walk marked, and why. It warns when a key has two doors to choose from, and says so when there is no way out from here | A search of everything that can still happen in the room from where the walker stands, for the way out that needs the fewest keys, doors and switches |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
 - When every line has been tried and none wins, the hint says the deal cannot be won from here. If the deal could not be won even before a card was played, it says that instead, since Undo would not help.
@@ -140,6 +142,7 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | Walls | Swipe across or up and down from where the wall should start. A touch on a wall moves to the open square beside it. Any pause waits for a tap | Drag with the mouse; `N` new game, `H` hints, `P` pauses, space to go on |
 | Powder | Tilt left or right to steer; tap the hill to pause. Without tilt, slide a thumb left or right | Arrow keys or A D steer, space pauses and goes on, `N` new run, `H` shows the clear line |
 | Marble run | Tilt the phone; however it's held at the tap to go is level. Or drag anywhere | Arrow keys or W A S D; space to go, `R` restarts or starts a new race, `H` looks ahead |
+| Escape | Lean the phone to walk; Level sets how you hold it as standing still. Or drag a finger. Any pause waits for a tap | Arrow keys or W A S D walk; `U` or Ctrl+Z undoes, `H` hints, space to go on |
 
 ## Publish with GitHub Pages
 

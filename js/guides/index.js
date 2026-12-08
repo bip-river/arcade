@@ -20,6 +20,7 @@ export const GUIDES = {
   walls: { load: () => import('./walls.js'), lessons: 0 },
   powder: { load: () => import('./powder.js'), lessons: 0 },
   marblerun: { load: () => import('./marblerun.js'), lessons: 0 },
+  escape: { load: () => import('./escape.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;
