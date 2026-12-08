@@ -31,7 +31,7 @@ await page.waitForTimeout(500);
 const t0 = Date.now();
 await page.reload();
 await page.waitForSelector('.game-card');
-assert.equal(await page.locator('.game-card').count(), 6);
+assert.equal(await page.locator('.game-card').count(), 8);
 console.log(`  ok  launcher loads with the server gone (${Date.now() - t0} ms)`);
 for (const id of ['freecell', 'mines', '2048', 'pyramid', 'golf', 'klondike']) {
   await page.goto(BASE + '#/' + id);
