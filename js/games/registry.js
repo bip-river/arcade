@@ -95,6 +95,18 @@ export const GAMES = [
       `<path d="M8 20H30A12 12 0 0 1 38.5 23.5" stroke="#2f6fae" stroke-width="5"/>` +
       `<circle cx="11" cy="20" r="7" fill="#c9a55b" stroke="#5c3d1c" stroke-width="2"/><circle cx="11" cy="20" r="4.2" fill="#2f6fae" stroke="none"/>`),
   },
+  {
+    id: 'powder', name: 'Powder', blurb: 'Tilt to ski or board',
+    load: () => import('./powder.js'),
+    note: () => {
+      const b = Math.max(stats.get('powder-endless-skis').bestScore || 0, stats.get('powder-endless-board').bestScore || 0);
+      return b ? `Best ${fmtNum(b)} m` : null;
+    },
+    emblem: svg(
+      `<path d="M4 50 24 16 34 30 41 21 56 50Z" fill="#b9c8d6"/><path d="M24 16 18.500 25.500 23 23.500 26 27 29.500 23.500Z" fill="${PAPER}" stroke-width="1.2"/>` +
+      `<path d="M4 50H56" /><g stroke="#a9bccd" stroke-width="1.4"><path d="M27 32Q20 38 29 42T26 50"/><path d="M30 32Q23 38 32 42T29 50"/></g>` +
+      `<path d="M46 50V39M46 34 50.500 44H41.500Z" stroke="#17493a" fill="#1e5a43" stroke-width="1.2"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
@@ -102,6 +114,6 @@ export const GAMES = [
 export const COMING = [
   ['Solo', ['Blocks', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
   ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
-  ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
+  ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];
