@@ -16,7 +16,7 @@
 import { el } from '../core/util.js';
 import { makeCardEl } from '../core/cards.js';
 import { cardId } from './index.js';
-import { boardSvg, stoneSvg, side, px } from '../games/goart.js';
+import { boardSvg, stoneSvg, ownerSvg, side, px } from '../games/goart.js';
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const GAP = 5, PAD = 9;
@@ -173,8 +173,10 @@ function tilesView(board, spec) {
 
 // ---- Go ---------------------------------------------------------------------
 //   board   rows of text for a small board: X black, O white, . empty
-//   step    { board (rows, if the stones change), ring: [[col, row]], dot: [[col, row]] }
-//           ring circles a point; dot marks an empty point (a liberty, an eye)
+//   maxW    how wide to draw it at most, in pixels (230 by default)
+//   step    { board (rows, if the stones change), ring, dot, cross: [[col, row]], tap: [col, row], own: [[col, row, 1 | 2]] }
+//           ring circles a point; dot marks an empty point (a liberty, an eye); cross, a point
+//           where a stone may not go; tap, a finger tapping; own, a point counted for one side
 function goView(board, spec) {
   const n = spec.board.length, s = side(n);
   const box = el('div', { class: 'fig-go' });
@@ -185,7 +187,10 @@ function goView(board, spec) {
     rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'X' || ch === 'O') h += stoneSvg(c, r, ch === 'X' ? 1 : 2, 'wood'); }));
     for (const [c, r] of st.dot || []) h += `<circle cx="${px(c)}" cy="${px(r)}" r="15" fill="#a52a21"/>`;
     for (const [c, r] of st.ring || []) h += `<circle cx="${px(c)}" cy="${px(r)}" r="52" fill="none" stroke="#a52a21" stroke-width="9"/>`;
-    box.innerHTML = `<svg viewBox="0 0 ${s} ${s}" aria-hidden="true">${h}</svg>`;
+    for (const [c, r, who] of st.own || []) h += ownerSvg(c, r, who);
+    for (const [c, r] of st.cross || []) h += `<path d="M${px(c) - 26} ${px(r) - 26}l52 52m0-52l-52 52" stroke="#a52a21" stroke-width="11" stroke-linecap="round"/>`;
+    if (st.tap) h += `<g class="fig-tap" style="transform:translate(${px(st.tap[0])}px,${px(st.tap[1])}px)"><circle r="46"/></g>`;
+    box.innerHTML = `<svg viewBox="0 0 ${s} ${s}" style="width:min(100%,${spec.maxW || 230}px)" aria-hidden="true">${h}</svg>`;
   };
   return { show, fit() {} };
 }

@@ -548,7 +548,7 @@ export default class Go {
     return [
       { label: 'New game', hint: setupLabel(this.S.setup), onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => showStats(this.shell, 'go', { names: NAMES, ties: false }) },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Go', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('go', 'Go', this.rules) },
       { label: 'Strategy', hint: guideHint('go'), onTap: () => this.shell.guide('go') },
     ];
   }
