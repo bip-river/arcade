@@ -29,7 +29,7 @@ export const SUGGESTED = {
   powder: 'snowfall',
   marblerun: 'clockwork',
   escape: 'countdown',
-  dominoes: 'sunday',
+  dominoes: 'island',
   checkers: 'frontporch',
   liarsdice: 'tavern',
   blueribbon: 'noir',

@@ -1,5 +1,5 @@
 // Late night: Sunday and Veranda.
-import { roll, below, pad, still, THIRDS, at, fall, voices, rec, wind, organ, UPRIGHT, CPIZZ } from './shared.js';
+import { roll, below, pad, still, THIRDS, at, fall, voices, rec, wind, organ, UPRIGHT, CPIZZ, VIOLIN } from './shared.js';
 
 // ============================== Sunday ==============================
 // Gospel and soul, with no drums: the walking bass keeps the time, at the player's pace.
@@ -277,5 +277,138 @@ export const RainyDay = {
     const end = fall(x, 'lead', [63, 62, 60], { vel: 0.28, len: 1.6, gap: 0.6 });
     x.add('lead', end + 0.02, 60, 0.2, 4.2); x.add('bass', end, 36, 0.28, 3); roll(x, 'comp', end + 0.4, [55, 58, 63], 0.06, 0.16, 4);
     [84, 79, 75].forEach((m, j) => x.add('bells', end + 0.5 + j * (0.5 + j * 0.2), m, 0.16 - j * 0.03));
+  },
+};
+
+// ============================== Blue Hour ==============================
+// The few minutes after sunset when everything turns blue: a vibraphone has the tune,
+// its notes ringing on into the next; a trumpet with a harmon mute (the small, close,
+// buzzing sound of a late set) answers it; a grand piano puts soft chords with sevenths
+// and ninths after the beat, and a string bass walks. It swings, unhurried, in F.
+// 1  the vibraphone over the walking bass, the piano now and then
+// 2  to D minor: the trumpet takes the tune an octave down; the vibraphone rings the chord after each note
+// 3  back in F: vibraphone and trumpet in octaves, the piano after every beat
+// Lost: the light goes. The vibraphone comes down to D minor with its ninth, and the trumpet holds one low note.
+const VIBES = rec('vibraphone', { release: 0.6, level: 1.4, soften: 3000 });
+const HARMON = rec('harmontrumpet', { attack: 0.04, release: 0.25, level: 1.6, soften: 3200 });
+const BH = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const BL = {
+  F: (a, b) => BH(41, [52, 57, 60, 64], [69, 72, 76], a, b), Dm: (a, b) => BH(38, [53, 57, 60, 64], [69, 72, 77], a, b),
+  Gm: (a, b) => BH(43, [53, 58, 62, 65], [70, 74, 77], a, b), C7: (a, b) => BH(36, [52, 55, 58, 62], [70, 72, 76], a, b),
+  Bb: (a, b) => BH(46, [57, 58, 62, 65], [69, 74, 77], a, b), Am: (a, b) => BH(45, [55, 60, 64, 67], [69, 72, 76], a, b),
+  A7: (a, b) => BH(45, [55, 59, 61, 64], [69, 73, 76], a, b),
+};
+export const BlueHour = {
+  id: 'bluehour', bpm: 96, swing: 0.64, touch: { part: 'bells', vel: 0.1, len: 0.6 }, amb: { level: 1.36, hold: null, arp: 'comp', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Blue Hour', collection: 'Late night', players: 'vibraphone, muted trumpet, piano, bass', leadName: 'Vibraphone', leads: ['trumpet', 'piano'], leadTrim: { trumpet: 0.56, piano: 1.75 }, leadIcon: 'vibraphone', loud: 0.0667, gain: 1.46, sectionAt: THIRDS, hall: { room: 0.86, damp: 0.5, wet: 0.24 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 88 },
+  cast: { level: [1.43, 1.29], keys: [53, 50, 53], chord: [['comp']], rolled: 0.02, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['horn', -12, 0.8]], top: 88 },
+  parts: {
+    lead: { ...VIBES, len: 2.4, most: 16 }, bells: { ...VIBES, vel: 0.7, len: 2, pan: 0.25, most: 24 }, orn: { ...VIBES, vel: 0.6, len: 1, pan: 0.2 },
+    horn: { ...HARMON, pan: -0.2 }, comp: { ...GRAND, vel: 1, len: 1.6, pan: 0.2, most: 16 }, bass: { ...UPRIGHT, vel: 0.45, len: 1.1, pan: -0.05, pulse: true },
+  },
+  sections: [
+    [BL.F([69, 72, 76, 74], [72, 69, 67, 65]), BL.Dm([69, 72, 77, 76], [74, 72, 69, 65]), BL.Gm([70, 74, 77, 74], [72, 70, 67, 65]), BL.C7([67, 70, 72, 76], [74, 72, 70, 67])],
+    [BL.Dm([69, 74, 77, 74], [72, 69, 65, 62]), BL.Gm([70, 74, 77, 79], [77, 74, 70, 67]), BL.A7([69, 73, 76, 73], [76, 73, 69, 64]), BL.Dm([65, 69, 74, 72], [69, 65, 64, 62])],
+    [BL.F([76, 79, 81, 79], [77, 76, 72, 69]), BL.Am([76, 79, 84, 79], [76, 72, 69, 72]), BL.Bb([74, 77, 81, 77], [74, 70, 69, 65]), BL.C7([72, 76, 79, 76], [74, 72, 70, 67])],
+  ],
+  state: () => ({ n: 0 }),
+  intro(x) { [41, 45, 48, 52].forEach((m, j) => x.add('bass', x.t + j * x.G, m, 0.28 - j * 0.01)); at(x, 2.5, w => roll(x, 'comp', w, [52, 57, 60, 64], 0.02, 0.18)); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, Math.max(held || 0, 1.2));
+    else if (x.sec === 1) { x.add('horn', x.t, note - 12, 0.42, Math.max(held || 0, 0.7)); at(x, 0.5, w => roll(x, 'bells', w, x.C.chord.slice(1).map(m => m + 12), 0.04, 0.16, 1.6)); }
+    else { x.add('lead', x.t, note, 0.38, Math.max(held || 0, 1.2)); x.add('horn', x.t, note - 12, 0.3, Math.max(held || 0, 0.7)); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++, r = C.root, third = C.chord[1] - C.chord[0] === 3 || (C.chord[0] % 12 - r % 12 + 12) % 12 === 3 ? 3 : 4;
+    const walk = [r, r + third, r + 7, r + (n % 8 < 4 ? 9 : 10)][n % 4];                                  // the bass walks up the chord
+    x.add('bass', x.t, walk, 0.32);
+    if (x.stage >= 2 || x.sec >= 1) at(x, 1, w => x.add('bass', w, walk + (n % 2 ? -1 : 2), 0.24));
+    if (n % 2 === 0 || x.sec === 2) at(x, 0.5, w => roll(x, 'comp', w, x.sec === 0 ? C.chord.slice(1) : C.chord, 0.02, 0.2));   // after the beat, late with the swing
+    if (x.sec === 2 || x.stage >= 4) at(x, 1.5, w => roll(x, 'comp', w, C.chord.slice(1).map(m => m + 12), 0.02, 0.15));
+  },
+  home(x, tone) { let m = tone; while (m > 84) m -= 12; x.add('bells', x.t, m, 0.28); x.add('bells', x.t + 0.12, m - (x.C.high.includes(m - 3) ? 3 : 4), 0.18); },
+  flip(x, tone) { let m = tone; while (m > 84) m -= 12; x.add('orn', x.t, m - 1, 0.14); x.add('orn', x.t + 0.09, m, 0.22); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.3, 0.14); x.add('comp', x.t, 47, 0.18, 0.2); },
+  win(x) {
+    const t = x.t, home = t + 1.3;
+    [43, 45, 46, 47, 48].forEach((m, j) => x.add('bass', t + j * 0.26, m, 0.28));
+    roll(x, 'lead', t, [67, 70, 72, 76], 0.3, j => 0.3 + j * 0.01, 1);
+    x.add('bass', home, 41, 0.38, 4); x.add('bass', home, 53, 0.22, 4);
+    roll(x, 'comp', home, [52, 57, 60, 64, 67], 0.03, 0.28, 4.5);                                            // F with its seventh and ninth
+    x.add('horn', home, 57, 0.34, 4.2); x.add('lead', home, 81, 0.34, 4.4); x.add('lead', home, 76, 0.26, 4.4);
+    [84, 81, 76, 72, 76, 81].forEach((m, j) => x.add('bells', home + 0.8 + j * 0.3, m, 0.22 - j * 0.015));
+  },
+  over(x) {
+    const end = fall(x, 'lead', [76, 74, 72, 69], { vel: 0.28, len: 2.2, gap: 0.5 });
+    x.add('bass', end, 38, 0.28, 3.5); roll(x, 'comp', end + 0.45, [53, 57, 60, 64], 0.05, j => 0.18 - j * 0.02, 4);
+    x.add('horn', end + 0.1, 50, 0.22, 3.6);
+  },
+};
+
+// ============================== Café ==============================
+// A small room with tables close together and someone playing in the corner: an
+// accordion has the tune, a guitar chops short chords on the second and fourth beats,
+// a string bass plays the first and third, and a violin comes in for the middle. It
+// swings lightly, in D minor, with the raised seventh the old café tunes lean on.
+// 1  the accordion over the guitar and bass
+// 2  to F: the violin takes the tune; the accordion holds the chord softly under it
+// 3  back in D minor: accordion and violin together, the violin a third under, the guitar on every beat
+// Lost: the last table leaves. The accordion slows down to A, the dominant, and breathes out on D minor.
+const CF = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const CC = {
+  Dm: (a, b) => CF(38, [57, 62, 65], [69, 74, 77], a, b), A7: (a, b) => CF(45, [55, 61, 64], [69, 73, 76], a, b),
+  Gm: (a, b) => CF(43, [55, 58, 62], [70, 74, 79], a, b), F: (a, b) => CF(41, [57, 60, 65], [69, 72, 77], a, b),
+  C7: (a, b) => CF(36, [55, 58, 64], [70, 72, 76], a, b), Bb: (a, b) => CF(46, [58, 62, 65], [70, 74, 77], a, b),
+};
+export const Cafe = {
+  id: 'cafe', bpm: 132, swing: 0.6, touch: { part: 'bells', vel: 0.1, len: 0.4 }, amb: { level: 1.17, hold: 'held', notes: 'chord', arp: 'chop', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Café', collection: 'Late night', players: 'accordion, guitar, violin, bass', leadName: 'Accordion', leads: ['violin', 'guitar'], leadTrim: { guitar: 1.55 }, leadIcon: 'accordion', loud: 0.0954, gain: 1.27, sectionAt: THIRDS, hall: { room: 0.72, damp: 0.6, wet: 0.14 }, most: 14,
+  crown: { part: 'bells', vel: 0.12, top: 88 },
+  cast: { level: [1.02, 1.02], keys: [50, 53, 50], chord: [['chop']], rolled: 0.012, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['violin', 0, 0.8]], top: 88 },
+  parts: {
+    lead: { voice: 'accordion', len: 0.8, most: 16 }, held: { voice: 'accordion', vel: 0.4, len: 3, pan: 0.2, most: 12 }, orn: { voice: 'accordion', vel: 0.5, len: 0.25, pan: -0.2 },
+    violin: { ...rec('fiddle', { attack: 0.07, release: 0.4, level: 1.1, soften: 1800 }), pan: 0.2 }, chop: { voice: 'guitar', vel: 0.8, len: 0.22, pan: -0.25, most: 18, pulse: true },
+    bass: { ...UPRIGHT, vel: 0.65, len: 0.9, pan: -0.05, pulse: true }, bells: { voice: 'guitar', vel: 0.45, len: 1.4, pan: 0.25, most: 24 },
+  },
+  sections: [
+    [CC.Dm([69, 74, 77, 74], [73, 74, 76, 69]), CC.Gm([70, 74, 79, 77], [74, 70, 69, 67]), CC.A7([69, 73, 76, 79], [76, 73, 69, 67]), CC.Dm([65, 69, 74, 73], [74, 69, 65, 62])],
+    [CC.F([72, 77, 81, 77], [76, 74, 72, 69]), CC.Bb([74, 77, 82, 81], [77, 74, 72, 70]), CC.C7([72, 76, 79, 76], [79, 76, 72, 70]), CC.F([69, 72, 77, 76], [77, 72, 69, 65])],
+    [CC.Dm([77, 81, 86, 81], [85, 86, 81, 77]), CC.Gm([79, 82, 86, 82], [79, 77, 74, 70]), CC.A7([76, 79, 85, 79], [81, 79, 76, 73]), CC.Dm([74, 77, 81, 77], [73, 74, 77, 81])],
+  ],
+  state: () => ({ n: 0 }),
+  chops(x, at0, C, vel = 0.2) { at(x, at0, w => roll(x, 'chop', w, C.chord, 0.008, vel)); },
+  intro(x) { x.add('bass', x.t, 38, 0.3); this.chops(x, 1, x.C); x.add('bass', x.t + 2 * x.G, 45, 0.26); this.chops(x, 3, x.C); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.42, held);
+    else if (x.sec === 1) { x.add('violin', x.t, note > 79 ? note - 12 : note, 0.42, Math.max(held || 0, 0.7)); if (this.n % 2 === 0) for (const m of x.C.chord) x.add('held', x.t, m, 0.16, 2.4); }
+    else { x.add('lead', x.t, note, 0.4, held); x.add('violin', x.t, below(note - 2, x.C.chord.concat(x.C.high)), 0.28, Math.max(held || 0, 0.7)); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('bass', x.t, C.root, 0.32); this.chops(x, 1, C);                                      // bass on one, the guitar's chop on two
+    if (x.sec >= 1 || x.stage >= 1) { at(x, 2, w => x.add('bass', w, C.root + 7, 0.26)); this.chops(x, 3, C, 0.18); }
+    if (x.sec === 2 || x.stage >= 3) { this.chops(x, 0, C, 0.14); this.chops(x, 2, C, 0.14); }
+    if (x.stage >= 4 && n % 2) at(x, 3.5, w => x.add('bass', w, C.root + 11, 0.2));
+  },
+  home(x, tone) { x.add('bells', x.t, tone > 81 ? tone - 12 : tone, 0.28); x.add('bells', x.t + 0.08, (tone > 81 ? tone - 12 : tone) - 12, 0.16); },
+  flip(x, tone) { x.add('orn', x.t, tone + 1, 0.16); x.add('orn', x.t + 0.07, tone, 0.22); },               // a turn from the note above
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.28, 0.14); x.add('chop', x.t, 49, 0.2, 0.1); },
+  win(x) {
+    const t = x.t, home = t + 1.1;
+    roll(x, 'lead', t, [62, 65, 69, 73, 74], 0.18, j => 0.3 + j * 0.01, 0.4);
+    x.add('bass', t, 45, 0.3); x.add('bass', t + 0.6, 45, 0.24);
+    x.add('bass', home, 38, 0.38, 3); roll(x, 'chop', home, [50, 57, 62, 66, 69], 0.02, 0.28, 1.6);               // D major, a tierce de Picardie
+    for (const m of [62, 66, 69]) x.add('held', home, m, 0.24, 4.2);
+    x.add('lead', home, 74, 0.38, 4.4); x.add('violin', home, 78, 0.3, 4.4);
+    [81, 78, 74, 78, 81, 86].forEach((m, j) => x.add('bells', home + 0.6 + j * 0.22, m, 0.22 - j * 0.015));
+    roll(x, 'chop', home + 2.2, [50, 57, 62, 66], 0.02, 0.24, 1.6); x.add('bass', home + 2.2, 38, 0.3, 2.5);
+  },
+  over(x) {
+    const end = fall(x, 'lead', [76, 73, 69, 64], { vel: 0.3, len: 1, gap: 0.42, slow: 1.35 });
+    for (const m of [57, 62, 65]) x.add('held', end + 0.5, m, 0.2, 3.6);
+    x.add('lead', end + 0.5, 62, 0.22, 3.2); x.add('bass', end + 0.5, 38, 0.26, 3);
   },
 };

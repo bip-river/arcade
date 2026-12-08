@@ -526,3 +526,69 @@ export const Mesa = {
     x.add('pick', end, 40, 0.24, 3.5);
   },
 };
+
+// ============================== Island ==============================
+// A dock in the afternoon with a steel band set up at the end of it. The steel pan has
+// the tune and rolls its long notes, as pan players do; a guitar strums in threes and a
+// two (the beat falls on one, the middle of two, and four), a string bass bounces under
+// it, and a hand drum keeps the same pattern softly.
+// 1  G: the pan over guitar, bass and drum
+// 2  to C: a flute takes the tune, and a second pan answers each note with the chord, rolled
+// 3  back in G: two pans a third apart, the flute an octave over them, the drum filled in
+// Lost: the band winds down. The pan's roll slows on a falling line to E minor and stops.
+const G_ISLE = [55, 57, 59, 60, 62, 64, 66];
+const IS = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const IC = {
+  G: (a, b) => IS(43, [55, 59, 62], [67, 71, 74], a, b), C: (a, b) => IS(48, [55, 60, 64], [72, 76, 79], a, b),
+  D: (a, b) => IS(50, [57, 62, 66], [69, 74, 78], a, b), Em: (a, b) => IS(52, [55, 59, 64], [67, 71, 76], a, b),
+  Am: (a, b) => IS(45, [57, 60, 64], [69, 72, 76], a, b),
+};
+export const Island = {
+  id: 'island', bpm: 112, touch: { part: 'bells', vel: 0.12, len: 0.4 }, amb: { level: 1.86, hold: null, arp: 'strum', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Island', collection: 'Roots', players: 'steel pan, guitar, hand drum', leadName: 'Steel pan', leads: ['guitar', 'concertflute'], leadTrim: { concertflute: 1.81 }, leadIcon: 'steelpan', loud: 0.2013, gain: 0.74, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.18 }, most: 14,
+  crown: { part: 'bells', vel: 0.14, top: 91 },
+  cast: { level: [1.16, 1.23], keys: [55, 48, 55], chord: [['strum']], rolled: 0.03, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['flute', 12, 0.8]], top: 91 },
+  parts: {
+    lead: { voice: 'steelpan', len: 1.4, most: 16 }, pan2: { voice: 'steelpan', vel: 1.1, len: 1, pan: 0.3, most: 18 }, bells: { voice: 'steelpan', vel: 0.7, len: 1.2, pan: 0.25, most: 24 }, orn: { voice: 'steelpan', vel: 0.6, len: 0.5, pan: -0.2 },
+    flute: { ...wind('flute', 2.6), pan: 0.15 }, strum: { voice: 'guitar', vel: 0.9, len: 0.8, pan: -0.25, most: 16, pulse: true },
+    bass: { ...UPRIGHT, vel: 0.7, len: 0.9, pan: -0.05, pulse: true }, drum: { ...hit('framedrum', { level: 1 }), len: 1.5, pan: 0.1, pulse: true },
+  },
+  sections: [
+    [IC.G([71, 74, 79, 74], [76, 74, 71, 67]), IC.C([72, 76, 79, 76], [79, 76, 72, 76]), IC.D([74, 78, 81, 78], [76, 74, 72, 69]), IC.G([71, 74, 79, 83], [79, 74, 71, 67])],
+    [IC.C([76, 79, 84, 79], [81, 79, 76, 72]), IC.Am([76, 81, 84, 81], [79, 76, 72, 69]), IC.D([78, 81, 86, 81], [79, 78, 74, 69]), IC.G([74, 79, 83, 79], [76, 74, 71, 74])],
+    [IC.G([79, 83, 86, 83], [84, 83, 79, 74]), IC.Em([79, 83, 88, 83], [86, 83, 79, 76]), IC.C([79, 84, 88, 84], [86, 84, 79, 76]), IC.D([78, 81, 86, 84], [83, 81, 78, 74])],
+  ],
+  state: () => ({ n: 0 }),
+  trem(x, w, m, vel, beats) { const n = Math.max(2, Math.round(beats * 60 / 112 / 0.075)); for (let j = 0; j < n; j++) x.add('lead', w + j * 0.075, m, vel * (j ? 0.62 : 1), 0.4); },   // a long pan note is rolled
+  intro(x) { x.add('bass', x.t, 43, 0.3); x.add('drum', x.t, DUM, 0.26); at(x, 1.5, w => { roll(x, 'strum', w, [55, 59, 62, 67], 0.012, 0.22); x.add('drum', w, TEK, 0.18); }); at(x, 3, w => x.add('drum', w, TEK, 0.2)); },
+  lead(x, note, held) {
+    if (x.sec === 0) { if (held && held > 0.8) this.trem(x, x.t, note, 0.4, 1.5); else x.add('lead', x.t, note, 0.42, held); }
+    else if (x.sec === 1) { x.add('flute', x.t, note, 0.4, Math.max(held || 0, 0.6)); at(x, 0.5, w => roll(x, 'pan2', w, x.C.chord.map(m => m + 12), 0.03, 0.18)); }
+    else { x.add('lead', x.t, note, 0.4, held); x.add('pan2', x.t, below(note - 2, x.C.chord.concat(x.C.high)), 0.3, held); x.add('flute', x.t, note + 12 > 93 ? note : note + 12, 0.22, Math.max(held || 0, 0.6)); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); x.add('drum', x.t, TEK, 0.18); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('bass', x.t, C.root, 0.32); x.add('drum', x.t, DUM, 0.26);
+    at(x, 1.5, w => { roll(x, 'strum', w, C.chord, 0.012, 0.22); x.add('bass', w, C.root + 7, 0.24); x.add('drum', w, TEK, 0.18); });       // three, three, two
+    if (x.sec >= 1 || x.stage >= 1) at(x, 3, w => { roll(x, 'strum', w, C.chord, 0.012, 0.2); x.add('drum', w, TEK, 0.2); });
+    if (x.sec === 2 || x.stage >= 3) { at(x, 1, w => x.add('drum', w, TEK, 0.14)); at(x, 2.5, w => x.add('drum', w, TEK, 0.14)); at(x, 3.5, w => x.add('strum', w, C.chord[n % 3] + 12, 0.18)); }
+  },
+  home(x, tone) { const m = tone > 86 ? tone - 12 : tone; for (let j = 0; j < 4; j++) x.add('bells', x.t + j * 0.075, m, 0.28 - j * 0.04); },
+  flip(x, tone) { x.add('orn', x.t, tone, 0.24); },
+  invalid(x) { x.add('drum', x.t, DUM, 0.3); x.add('bass', x.t, x.C.root, 0.26, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.1;
+    roll(x, 'lead', t, [67, 71, 74, 79, 83], 0.16, j => 0.3 + j * 0.01, 0.5);
+    x.add('drum', t, DUM, 0.28); x.add('drum', t + 0.4, TEK, 0.2); x.add('drum', t + 0.8, TEK, 0.22);
+    x.add('bass', home, 43, 0.38, 2.5); x.add('drum', home, DUM, 0.36); roll(x, 'strum', home, [43, 55, 59, 62, 67], 0.015, 0.3, 2);
+    this.trem(x, home, 79, 0.34, 4); x.add('pan2', home, 74, 0.26, 3); x.add('pan2', home, 71, 0.24, 3); x.add('flute', home, 83, 0.24, 3.4);
+    [83, 86, 91, 86, 83, 79].forEach((m, j) => x.add('bells', home + 1.2 + j * 0.2, m, 0.24 - j * 0.015));
+    x.add('bass', home + 2.4, 43, 0.32, 2.5); x.add('drum', home + 2.4, DUM, 0.3); roll(x, 'strum', home + 2.4, [55, 59, 62, 67, 71], 0.015, 0.26);
+  },
+  over(x) {
+    let when = x.t + 0.25, g = 0.075;
+    [76, 76, 76, 74, 74, 74, 71, 71, 71, 67, 67, 64, 64, 64].forEach((m, j) => { x.add('lead', when, m, 0.3 - j * 0.014, 0.4); when += g; g *= 1.1; });
+    x.add('bass', when, 40, 0.28, 3); roll(x, 'strum', when + 0.05, [52, 55, 59, 64], 0.08, j => 0.2 - j * 0.02, 2.5); x.add('drum', when, TEK, 0.16);
+  },
+};

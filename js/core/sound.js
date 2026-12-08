@@ -569,6 +569,7 @@ export const LEADS = {
   violin: { name: 'Violin', icon: 'violin', loud: LEAD_LOUD.violin, part: VIOLIN },
   fiddle: { name: 'Fiddle', icon: 'violin', loud: LEAD_LOUD.fiddle, part: FIDDLE },
   whistle: { name: 'Whistle', icon: 'whistle', loud: LEAD_LOUD.whistle, part: rec('recorder', { attack: 0.04, release: 0.25, level: 1.2, soften: 3000 }) },
+  trumpet: { name: 'Muted trumpet', icon: 'trumpet', shift: -12, loud: LEAD_LOUD.trumpet, part: rec('harmontrumpet', { attack: 0.04, release: 0.25, level: 1.6, soften: 3200 }) },
   sax: { name: 'Saxophone', icon: 'sax', shift: -12, loud: LEAD_LOUD.sax, part: rec('sax', { attack: 0.05, release: 0.3, level: 2, soften: 2600 }) },
 };
 const leadsOf = id => (SCORES[id].leads || []).filter(v => LEADS[v]);
