@@ -117,7 +117,7 @@ const fresh = (S, far = 0.5) => { const book = notebook(), player = new ScorePla
 const run = (book, player, kinds, gap) => { for (const k of kinds) { book.clock += gap; player.event(k, { rank: 3 }); } };
 
 test('the eleven Scores are here, each with what the sound menu, the lead swap and the endings need', () => {
-  assert.deepEqual(Object.keys(SCORES), ['parlour', 'stillwater', 'overture', 'nocturne', 'pizzicato', 'musicbox', 'cathedral', 'invention', 'barndance', 'harbour', 'silentpicture', 'tavern', 'sunday', 'veranda', 'cabinet', 'neon']);
+  assert.deepEqual(Object.keys(SCORES), ['parlour', 'stillwater', 'workshop', 'overture', 'nocturne', 'pizzicato', 'musicbox', 'cathedral', 'invention', 'clockwork', 'barndance', 'harbour', 'silentpicture', 'tavern', 'frontporch', 'courtyard', 'sunday', 'veranda', 'noir', 'cabinet', 'neon']);
   for (const [id, S] of Object.entries(SCORES)) {
     assert.equal(S.id, id);
     assert.ok(S.name && S.collection && S.players && S.leadName, `${id}: a name is missing`);
@@ -378,9 +378,9 @@ test('a timed player lands every tune note on an eighth note of the Score\'s tem
       book.clock += 0.53 + (i % 5) * 0.137;
       const k = book.notes.length; player.event('place');
       const mine = book.notes.slice(k), lead = mine.find(n => n.part === 'lead' && n.tune), touch = mine.find(n => n.touch);
-      const off = ((lead.t - player.zero) / player.E) % 1;
-      assert.ok(lead.t === book.clock || Math.min(off, 1 - off) < 1e-6, `${S.name}: a tune note off the eighth notes`);
-      assert.ok(lead.t - (book.clock) <= player.E + 0.01, `${S.name}: a tune note waited longer than an eighth note`);
+      const sw = S.swing || 0.5, beat = ((lead.t - player.zero) / (2 * player.E)) % 1;          // in a Score that swings, the eighth note off the beat falls late
+      assert.ok(lead.t === book.clock || [0, sw, 1].some(w => Math.abs(beat - w) < 1e-6), `${S.name}: a tune note off the eighth notes`);
+      assert.ok(lead.t - (book.clock) <= 2 * player.E * Math.max(sw, 1 - sw) + 0.01, `${S.name}: a tune note waited longer than an eighth note`);
       if (lead.t - book.clock > 0.03) assert.ok(touch && Math.abs(touch.t - book.clock) < 0.01, `${S.name}: a waiting note had no touch sound`);
       else assert.ok(!touch, `${S.name}: a touch sound on a move already on the beat`);
     }

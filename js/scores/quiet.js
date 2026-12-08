@@ -1,5 +1,5 @@
 // Quiet rooms: Parlour and Still Water.
-import { roll, pad, still, THIRDS, at, fall, voices, fills, rec, wind, HARP, CPIZZ, SECTION, SINGING } from './shared.js';
+import { roll, below, pad, still, THIRDS, at, fall, voices, fills, rec, hit, wind, HARP, CPIZZ, SECTION, SINGING } from './shared.js';
 
 // ============================== Parlour ==============================
 // 1  soft piano over low strings, a harp on the stock and the cards going home
@@ -147,5 +147,73 @@ export const StillWater = {
     x.add('bass', end, 36, 0.26); x.add('lead', end + 0.03, 60, 0.22, 4);
     if (x.sec >= 1) x.add('low', end, 48, 0.2, 5);
     x.add('glass', end + 1.4, 79, 0.1, 3);
+  },
+};
+
+// ============================== Workshop ==============================
+// A bench, a vice, wood shavings: everything here is plucked or knocked and made of wood,
+// and nothing is held. A thumb piano has the tune, a guitar picks under it, a plucked cello
+// is the bass and a hand drum knocks on the player's moves.
+// 1  F: thumb piano over the knock and the bass
+// 2  to D minor: the guitar takes the tune, lower; the thumb piano keeps a two-note figure above
+// 3  back in F: both together an octave apart, the guitar picking every eighth note
+// Lost: the tune comes down to D minor in the guitar, slowing; one soft knock.
+const F_MAJOR = [65, 67, 69, 70, 72, 74, 76];
+const WS = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const WK = {
+  F: (a, b) => WS(41, [53, 57, 60], [69, 72, 77], a, b), Bb: (a, b) => WS(46, [58, 62, 65], [70, 74, 77], a, b),
+  C: (a, b) => WS(48, [55, 60, 64], [72, 76, 79], a, b), Dm: (a, b) => WS(50, [57, 62, 65], [69, 74, 77], a, b),
+  Am: (a, b) => WS(45, [57, 60, 64], [72, 76, 81], a, b), Gm: (a, b) => WS(43, [58, 62, 67], [70, 74, 79], a, b),
+};
+const KNOCK = { which: 1 }, THUD = { which: 0 };
+export const Workshop = {
+  id: 'workshop', bpm: 96, touch: { part: 'bells', vel: 0.14, len: 0.4 }, amb: { level: 2.4, hold: null, arp: 'pick', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Workshop', collection: 'Quiet rooms', players: 'thumb piano, guitar, hand drum', leadName: 'Kalimba', leads: ['guitar', 'harp'], leadTrim: { harp: 0.66 }, leadIcon: 'kalimba', loud: 0.2360, gain: 0.75, sectionAt: THIRDS, hall: { room: 0.7, damp: 0.6, wet: 0.14 }, most: 14,
+  crown: { part: 'bells', vel: 0.14, top: 89 },
+  cast: { level: [1.58, 1.05], keys: [53, 50, 53], chord: [['pick']], rolled: 0.12, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['gtr', 0, 0.8]], top: 89 },
+  parts: {
+    lead: { voice: 'kalimba', len: 1.6, most: 16 }, bells: { voice: 'kalimba', vel: 0.6, len: 1.2, pan: 0.25, most: 24 }, orn: { voice: 'kalimba', vel: 0.6, len: 0.7, pan: 0.2 },
+    gtr: { voice: 'guitar', len: 2, pan: -0.15 }, pick: { voice: 'guitar', vel: 0.6, len: 1.2, pan: -0.25, most: 16, pulse: true },
+    bass: { ...CPIZZ, vel: 1.2, len: 1, pan: -0.1, pulse: true }, knock: { ...hit('framedrum', { level: 1.1 }), len: 1.5, pan: 0.05, pulse: true },
+  },
+  sections: [
+    [WK.F([72, 69, 72, 77], [76, 74, 72, 69]), WK.Bb([70, 74, 77, 74], [72, 70, 69, 65]), WK.C([72, 76, 79, 76], [74, 72, 70, 67]), WK.F([69, 72, 77, 76], [72, 69, 67, 65])],
+    [WK.Dm([74, 77, 81, 77], [76, 74, 72, 69]), WK.Gm([70, 74, 79, 74], [77, 74, 70, 67]), WK.C([72, 76, 79, 84], [79, 76, 72, 76]), WK.Am([72, 76, 81, 76], [79, 76, 72, 69])],
+    [WK.F([77, 81, 84, 81], [79, 77, 76, 72]), WK.Dm([74, 77, 81, 77], [81, 77, 74, 69]), WK.Bb([77, 74, 70, 74], [77, 82, 81, 77]), WK.C([76, 79, 84, 79], [76, 72, 74, 76])],
+  ],
+  state: () => ({ n: 0 }),
+  intro(x) { x.add('knock', x.t, THUD, 0.26); x.add('knock', x.t + x.G / 2, KNOCK, 0.2); x.add('knock', x.t + x.G, KNOCK, 0.22); roll(x, 'pick', x.t + 1.5 * x.G, [53, 60, 65, 69], 0.06, 0.24); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, held);
+    else if (x.sec === 1) { x.add('gtr', x.t, note - 12, 0.42, held); const h = x.C.high; at(x, 0.5, w => x.add('bells', w, h[this.n % 2 ? 2 : 1], 0.18)); }
+    else { x.add('lead', x.t, note, 0.38, held); x.add('gtr', x.t, note - 12, 0.32, held); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); x.add('knock', x.t, KNOCK, 0.2); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('knock', x.t, THUD, 0.26); x.add('bass', x.t, C.root, 0.3);
+    at(x, 0.5, w => x.add('pick', w, C.chord[n % 3], 0.22));
+    at(x, 1, w => { x.add('knock', w, KNOCK, 0.2); x.add('pick', w, C.chord[(n + 1) % 3] + (x.sec === 2 ? 12 : 0), 0.22); });
+    if (x.sec === 2 || x.stage >= 2) at(x, 1.5, w => { x.add('pick', w, C.chord[(n + 2) % 3], 0.2); x.add('bass', w, C.root + 7, 0.2); });
+    if (x.stage >= 4) at(x, 1.75, w => x.add('knock', w, KNOCK, 0.16));
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.3); x.add('bells', x.t + 0.09, below(tone - 1, x.C.high.concat(x.C.high.map(m => m - 12))), 0.2); },
+  flip(x, tone) { x.add('orn', x.t, tone, 0.26); x.add('knock', x.t, KNOCK, 0.14); },
+  invalid(x) { x.add('knock', x.t, THUD, 0.3); x.add('bass', x.t, x.C.root, 0.24, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.0;
+    roll(x, 'lead', t, [65, 67, 69, 72, 74, 77, 79, 81], 0.11, j => 0.3 + j * 0.01, 0.6);
+    x.add('knock', t, THUD, 0.26); x.add('knock', t + 0.5, KNOCK, 0.2); x.add('knock', t + 0.75, KNOCK, 0.22);
+    x.add('knock', home, THUD, 0.34); x.add('bass', home, 41, 0.36, 3); x.add('bass', home, 53, 0.26, 3);
+    roll(x, 'gtr', home, [53, 60, 65, 69, 72], 0.03, 0.32, 3.5);
+    roll(x, 'lead', home, [77, 81, 84], 0.04, 0.34, 3);
+    [72, 77, 81, 84, 81, 77].forEach((m, j) => x.add('bells', home + 0.5 + j * 0.25, m, 0.24 - j * 0.02));
+    x.add('knock', home + 2, KNOCK, 0.2); roll(x, 'gtr', home + 2.25, [53, 60, 65, 69, 77], 0.05, 0.26, 3.5);
+  },
+  over(x) {
+    const end = fall(x, 'gtr', [69, 65, 62, 57], { vel: 0.3, len: 2.2 });
+    x.add('bass', end, 50, 0.26, 3); x.add('knock', end + 0.6, KNOCK, 0.16);
+    roll(x, 'pick', end + 0.05, [50, 57, 62, 65], 0.12, j => 0.2 - j * 0.02, 3);
+    if (x.sec >= 1) x.add('lead', end + 1.0, 69, 0.18, 2.5);
   },
 };

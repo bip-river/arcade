@@ -218,3 +218,71 @@ export const Invention = {
     if (x.sec >= 1) x.add('violin', end + 0.05, 65, 0.2, 3.5);
   },
 };
+
+// ============================== Clockwork ==============================
+// The inside of a clock: a celesta picks out broken chords, two plucked strings tick and
+// tock under it, and a tubular bell strikes when something goes home. Nothing is held in
+// the outer sections, so the middle one, where a clarinet sings the tune, is the contrast.
+// 1  A: the celesta alone over tick and tock
+// 2  to F sharp minor: a clarinet takes the tune and holds it; the celesta answers each note late, an octave up
+// 3  back in A: the celesta in octaves, the ticking on every eighth note
+// Lost: the spring runs down. The ticking slows and stops; the celesta comes down to F sharp minor.
+const A_MAJOR = [57, 59, 61, 62, 64, 66, 68];
+const TICK = rec('violinpizz', { release: 0.12, level: 1.1, soften: 2600 });
+const CW = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const CK = {
+  A: (a, b) => CW(45, [57, 61, 64], [69, 73, 76], a, b), D: (a, b) => CW(50, [57, 62, 66], [74, 78, 81], a, b),
+  E: (a, b) => CW(52, [56, 59, 64], [71, 76, 80], a, b), Fm: (a, b) => CW(54, [57, 61, 66], [73, 78, 81], a, b),
+  Bm: (a, b) => CW(47, [59, 62, 66], [74, 78, 83], a, b),
+};
+export const Clockwork = {
+  id: 'clockwork', bpm: 126, touch: { part: 'tick', vel: 0.2, len: 0.3 }, amb: { level: 1.5, hold: null, arp: 'tick', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Clockwork', collection: 'Chamber', players: 'celesta, plucked strings, chimes', leadName: 'Celesta', leads: ['kalimba', 'glass'], leadTrim: { kalimba: 1.54 }, leadIcon: 'celesta', loud: 0.2853, gain: 0.53, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.55, wet: 0.2 }, most: 14,
+  crown: { part: 'bells', vel: 0.14, top: 88 },
+  cast: { level: [1.31, 1.16], keys: [57, 54, 57], chord: [['tick']], rolled: 0.1, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['clar', 0, 0.8]], top: 88 },
+  parts: {
+    lead: { voice: 'glock', len: 1.6, most: 16 }, echo: { voice: 'glock', vel: 0.8, len: 1.2, pan: 0.3 }, orn: { voice: 'glock', vel: 0.6, len: 0.8, pan: 0.2 },
+    tick: { ...TICK, vel: 2.0, len: 0.5, pan: -0.25, most: 16, pulse: true }, bass: { ...CPIZZ, vel: 1.5, len: 0.9, pan: -0.1, pulse: true },
+    clar: { ...wind('clarinet', 2.6), pan: 0.15 }, bells: { ...CHIMES, vel: 2.4, len: 2.2, pan: 0.2 },
+  },
+  sections: [
+    [CK.A([73, 76, 81, 76], [81, 76, 73, 76]), CK.D([74, 78, 81, 78], [81, 78, 74, 78]), CK.E([76, 80, 83, 80], [83, 80, 76, 71]), CK.A([73, 76, 81, 85], [81, 76, 73, 69])],
+    [CK.Fm([73, 78, 81, 78], [81, 78, 76, 73]), CK.D([74, 78, 81, 86], [81, 78, 74, 78]), CK.Bm([74, 78, 83, 78], [83, 78, 74, 71]), CK.E([76, 80, 83, 88], [83, 80, 76, 80])],
+    [CK.A([81, 85, 88, 85], [88, 85, 81, 76]), CK.Fm([78, 81, 85, 81], [85, 81, 78, 73]), CK.D([78, 81, 86, 81], [86, 81, 78, 74]), CK.A([81, 76, 73, 76], [73, 76, 81, 85])],
+  ],
+  state: () => ({ n: 0 }),
+  intro(x) { [64, 57, 64, 57].forEach((m, j) => x.add('tick', x.t + j * x.G / 2, m, 0.24 - j * 0.02)); x.add('bells', x.t + 2 * x.G, 69, 0.2); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, held);
+    else if (x.sec === 1) { x.add('clar', x.t, note - 12, 0.4, held); at(x, 0.5, w => x.add('echo', w, note, 0.22)); }
+    else { x.add('lead', x.t, note, 0.38, held); x.add('lead', x.t, note - 12, 0.3, held); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); x.add('tick', x.t, x.C.chord[2], 0.2); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++, hi = C.chord[2], lo = C.chord[n % 2];
+    x.add('bass', x.t, C.root, 0.3); x.add('tick', x.t, hi, 0.26);
+    at(x, 1, w => { x.add('tick', w, lo, 0.22); x.add('bass', w, C.root + 7, 0.2); });
+    if (x.sec === 2 || x.stage >= 2) { at(x, 0.5, w => x.add('tick', w, lo + 12, 0.16)); at(x, 1.5, w => x.add('tick', w, hi, 0.16)); }
+    if (x.stage >= 4) at(x, 2, w => x.add('tick', w, hi, 0.2));
+  },
+  home(x, tone) { let m = tone; while (m > 76) m -= 12; while (m < 60) m += 12; x.add('bells', x.t, m, 0.26); },          // the clock strikes
+  flip(x, tone) { x.add('orn', x.t, below(tone - 1, A_MAJOR.map(m => m + 12).concat(A_MAJOR.map(m => m + 24))), 0.2); x.add('orn', x.t + 0.08, tone, 0.26); },
+  invalid(x) { x.add('tick', x.t, 57, 0.26, 0.15); x.add('bass', x.t, x.C.root, 0.26, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.0;
+    roll(x, 'lead', t, [69, 73, 76, 81, 85, 88], 0.15, j => 0.3 + j * 0.015, 0.5);
+    [64, 57, 64, 57].forEach((m, j) => x.add('tick', t + j * 0.25, m, 0.24));
+    x.add('bass', home, 45, 0.36, 3); x.add('bass', home, 57, 0.26, 3);
+    roll(x, 'lead', home, [69, 73, 76, 81], 0.03, 0.34, 3);
+    for (const m of [57, 64, 73]) x.add('clar', home, m, 0.26, 4.2);
+    [69, 64, 69].forEach((m, j) => x.add('bells', home + j * 1.1, m, 0.3 - j * 0.03, 4));                     // three strokes of the hour
+    [61, 64, 61, 64, 69].forEach((m, j) => x.add('tick', home + 0.55 + j * 0.55, m, 0.22));
+  },
+  over(x) {
+    let when = x.t + 0.2, g = 0.3;
+    for (let j = 0; j < 6; j++) { x.add('tick', when, j % 2 ? 54 : 61, 0.24 - j * 0.03); when += g; g *= 1.35; }
+    const end = fall(x, 'lead', [81, 78, 73, 69], { vel: 0.26, len: 2.2 });
+    x.add('bass', end, 54, 0.26, 3); x.add('lead', end + 0.03, 66, 0.2, 3);
+    if (x.sec >= 1) x.add('clar', end, 61, 0.18, 2.8);
+  },
+};

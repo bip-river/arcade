@@ -301,3 +301,150 @@ export const Tavern = {
     if (x.sec >= 1) x.add('whistle', end + 0.05, 76 + up, 0.18, 2.6);
   },
 };
+
+// ============================== Front Porch ==============================
+// A summer evening with nowhere to be: one guitar, fingerpicked, with a lazy swing in it,
+// a string bass that plays half as often as it could, and later a fiddle.
+// 1  D: the guitar has the tune, the thumb keeps the low strings going under it
+// 2  to G: the fiddle takes the tune, long and slow; the guitar picks up through each chord
+// 3  back in D: guitar and fiddle together, the fiddle a third under and holding
+// Lost: the sun goes down. The guitar comes down to B minor, slowing, and the fiddle holds one low note.
+const VIOLIN_ = rec('fiddle', { attack: 0.08, release: 0.45, level: 1.1, soften: 2400 });
+const D_MAJOR = [62, 64, 66, 67, 69, 71, 73];
+const FP = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const PC = {
+  D: (a, b) => FP(38, [57, 62, 66], [69, 74, 78], a, b), G: (a, b) => FP(43, [59, 62, 67], [71, 74, 79], a, b),
+  A: (a, b) => FP(45, [57, 61, 64], [69, 73, 76], a, b), Bm: (a, b) => FP(47, [59, 62, 66], [71, 74, 78], a, b),
+  Em: (a, b) => FP(40, [59, 64, 67], [71, 76, 79], a, b),
+};
+export const FrontPorch = {
+  id: 'frontporch', bpm: 88, swing: 0.62, touch: { part: 'bells', vel: 0.14, len: 0.5 }, amb: { level: 1.7, hold: null, arp: 'pick', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Front Porch', collection: 'Roots', players: 'guitar, fiddle, string bass', leadName: 'Guitar', leads: ['fiddle', 'mandolin'], leadTrim: { fiddle: 0.6, mandolin: 1.56 }, leadIcon: 'guitar', loud: 0.1547, gain: 1.13, sectionAt: THIRDS, hall: { room: 0.75, damp: 0.6, wet: 0.16 }, most: 12,
+  crown: { part: 'bells', vel: 0.14, top: 86 },
+  cast: { level: [0.92, 1.13], keys: [50, 55, 50], chord: [['pick']], rolled: 0.1, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['fiddle', 12, 0.9]], top: 86 },
+  parts: {
+    lead: { voice: 'guitar', len: 2.2, pan: -0.1 }, pick: { voice: 'guitar', vel: 0.55, len: 1.6, pan: -0.25, most: 16, pulse: true },
+    bells: { voice: 'guitar', vel: 0.6, len: 1.4, pan: 0.2, most: 24 }, orn: { voice: 'guitar', vel: 0.6, len: 0.6, pan: 0.2 },
+    fiddle: { ...VIOLIN_, pan: 0.2 }, bass: { ...UPRIGHT, vel: 0.55, len: 1.4, pan: -0.05, pulse: true },
+  },
+  sections: [
+    [PC.D([66, 69, 74, 69], [71, 69, 66, 62]), PC.G([67, 71, 74, 71], [74, 71, 69, 67]), PC.A([69, 73, 76, 73], [76, 73, 71, 69]), PC.D([66, 69, 74, 78], [74, 69, 66, 62])],
+    [PC.G([71, 74, 79, 74], [76, 74, 71, 67]), PC.Em([71, 76, 79, 76], [76, 71, 67, 64]), PC.A([73, 76, 81, 76], [79, 76, 73, 69]), PC.D([74, 78, 81, 78], [74, 69, 66, 69])],
+    [PC.D([74, 78, 81, 78], [83, 81, 78, 74]), PC.Bm([71, 74, 78, 74], [78, 74, 71, 66]), PC.G([74, 79, 83, 79], [79, 74, 71, 67]), PC.A([76, 81, 85, 81], [79, 76, 73, 69])],
+  ],
+  state: () => ({ n: 0 }),
+  intro(x) { x.add('bass', x.t, 38, 0.3); roll(x, 'pick', x.t + x.G / 2, [50, 57, 62, 66], x.G * 0.62, j => 0.26 - j * 0.02); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.42, held);
+    else if (x.sec === 1) x.add('fiddle', x.t, note, 0.42, Math.max(held || 0, 1.8));
+    else { x.add('lead', x.t, note, 0.4, held); x.add('fiddle', x.t, below(note - 3, x.C.chord.concat(x.C.high)), 0.26, Math.max(held || 0, 1.2)); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    if (n % 2 === 0 || x.stage >= 2 || x.sec === 1) x.add('bass', x.t, n % 4 === 2 ? C.root + 7 : C.root, 0.32);
+    at(x, 0.5, w => x.add('pick', w, C.chord[0], 0.2));                        // the thumb, then two fingers; the swing puts each a little late
+    at(x, 1, w => x.add('pick', w, C.chord[1 + n % 2], 0.24));
+    if (x.sec >= 1 || x.stage >= 1) at(x, 1.5, w => x.add('pick', w, C.chord[2 - n % 2] + (x.sec === 1 ? 12 : 0), 0.2));
+    if (x.sec === 2) at(x, 2, w => x.add('pick', w, C.chord[0] + 12, 0.2));
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.3); x.add('bells', x.t, tone - 12, 0.16); },                                  // an octave, as two strings
+  flip(x, tone) { x.add('orn', x.t, below(tone - 1, D_MAJOR.concat(D_MAJOR.map(m => m + 12))), 0.2); x.add('orn', x.t + 0.09, tone, 0.26); },   // hammered on from the note below
+  invalid(x) { x.add('pick', x.t, 50, 0.26, 0.12); x.add('bass', x.t, x.C.root, 0.24, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.2;
+    roll(x, 'lead', t, [62, 66, 69, 74, 78], 0.2, j => 0.3 + j * 0.01, 0.8);
+    x.add('bass', t, 45, 0.3, 1); x.add('bass', home, 38, 0.38, 3.5);
+    roll(x, 'pick', home, [50, 57, 62, 66, 69, 74], 0.04, 0.3, 4);
+    x.add('fiddle', home, 66, 0.3, 4.4); x.add('fiddle', home, 74, 0.32, 4.4);
+    [78, 74, 69, 74, 78, 81].forEach((m, j) => x.add('bells', home + 0.6 + j * 0.3, m, 0.26 - j * 0.02));
+    roll(x, 'pick', home + 2.6, [50, 62, 66, 74], 0.07, 0.24, 3.5); x.add('bass', home + 2.6, 50, 0.3, 3);
+  },
+  over(x) {
+    const end = fall(x, 'lead', [74, 71, 69, 66], { vel: 0.28, len: 2.4, gap: 0.6 });
+    x.add('bass', end, 47, 0.28, 3.5); roll(x, 'pick', end + 0.05, [59, 62, 66], 0.14, j => 0.2 - j * 0.02, 3);
+    x.add('fiddle', end + 0.1, x.sec >= 1 ? 59 : 62, 0.18, 3.6);
+  },
+};
+
+// ============================== Courtyard ==============================
+// A tiled courtyard with a fountain, in the afternoon: a harp plucked close, a flute, a
+// hand drum and two low strings holding one note. The scale has a flattened second and a
+// raised third (D, E flat, F sharp), which is what gives it its warmth and its shade.
+// 1  the harp has the tune over the held note; the drum answers each move
+// 2  to G minor: the flute takes the tune, the harp plays the chords under it
+// 3  back to D: harp and flute together, the drum on and off the beat
+// Lost: the tune comes down by step to E flat and stops there, one step above home, over the held note.
+const NEAR = rec('folkharp', { release: 0.3, level: 1.3, soften: 3200 });
+const HOLD = rec('cellos', { attack: 0.8, release: 1.8, level: 0.5, soften: 1800 });
+const D_HIJAZ = [62, 63, 66, 67, 69, 70, 72];
+const CY = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const CT = {
+  D: (a, b) => CY(50, [62, 66, 69], [74, 78, 81], a, b), Eb: (a, b) => CY(51, [63, 67, 70], [75, 79, 82], a, b),
+  Cm: (a, b) => CY(48, [60, 63, 67], [72, 75, 79], a, b), Gm: (a, b) => CY(43, [58, 62, 67], [70, 74, 79], a, b),
+};
+const DUM = { which: 0 }, TEK = { which: 1 };
+export const Courtyard = {
+  id: 'courtyard', bpm: 100, touch: { part: 'bells', vel: 0.14, len: 0.4 }, amb: { level: 1, hold: 'drone', notes: 'chord', arp: 'strum', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Courtyard', collection: 'Roots', players: 'harp, flute, hand drum', leadName: 'Harp', leads: ['concertflute', 'guitar'], leadTrim: { concertflute: 0.55 }, leadIcon: 'harp', loud: 0.0901, gain: 1.55, sectionAt: THIRDS, hall: { room: 0.86, damp: 0.5, wet: 0.24 }, most: 12,
+  crown: { part: 'bells', vel: 0.14, top: 90 },
+  cast: { level: [1.38, 1.5], keys: [50, 55, 50], chord: [['strum']], rolled: 0.03, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['flute', 12, 0.8]], top: 90 },
+  parts: {
+    lead: { ...NEAR, len: 1.8, pan: -0.1 }, strum: { ...NEAR, vel: 0.5, len: 1.4, pan: -0.25, most: 16, pulse: true },
+    bells: { ...NEAR, vel: 0.6, len: 1.2, pan: 0.25, most: 24 }, orn: { ...NEAR, vel: 0.6, len: 0.6, pan: 0.2 },
+    flute: { ...wind('flute', 1.5), pan: 0.2 }, bass: { ...CPIZZ, vel: 0.8, len: 1, pan: -0.05, pulse: true },
+    drum: { ...hit('framedrum', { level: 0.9 }), len: 2, pan: 0.05, pulse: true }, drone: { ...HOLD, vel: 0.5, len: 7 },
+  },
+  sections: [
+    [CT.D([66, 69, 74, 70], [69, 66, 63, 62]), CT.Eb([67, 70, 75, 70], [70, 67, 63, 62]), CT.Cm([67, 72, 75, 72], [70, 67, 63, 60]), CT.D([66, 69, 70, 69], [66, 63, 62, 62])],
+    [CT.Gm([70, 74, 79, 74], [75, 74, 70, 67]), CT.Cm([72, 75, 79, 75], [74, 72, 70, 67]), CT.Eb([70, 75, 79, 75], [79, 75, 74, 70]), CT.D([69, 74, 78, 74], [75, 74, 70, 69])],
+    [CT.D([74, 78, 81, 78], [82, 81, 78, 74]), CT.Gm([74, 79, 82, 79], [81, 79, 75, 74]), CT.Eb([75, 79, 82, 79], [79, 75, 74, 70]), CT.D([78, 74, 69, 70], [66, 69, 74, 78])],
+  ],
+  state: () => ({ n: 0, held: [], humSec: -1, until: 0 }),
+  hum(x) {                                             // the held note, renewed while the player plays
+    if (this.humSec === x.sec && x.t < this.until - 2.5) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.9);
+    this.held = (x.sec === 1 ? [43, 50] : [50]).map(m => x.add('drone', x.t, m, 0.26));
+    this.humSec = x.sec; this.until = x.t + 7;
+  },
+  intro(x) { this.hum(x); x.add('drum', x.t, DUM, 0.28); x.add('drum', x.t + x.G * 0.75, TEK, 0.18); x.add('drum', x.t + x.G, TEK, 0.2); roll(x, 'strum', x.t + 1.5 * x.G, [62, 66, 69, 74], 0.05, 0.24); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, held);
+    else if (x.sec === 1) x.add('flute', x.t, note, 0.4, Math.max(held || 0, 0.9));
+    else { x.add('lead', x.t, note, 0.4, held); x.add('flute', x.t, note, 0.28, Math.max(held || 0, 0.9)); }
+  },
+  change(x) { this.hum(x); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); x.add('drum', x.t, TEK, 0.2); },
+  answer(x, kind) {
+    this.hum(x);
+    if (kind === 'stock') return;
+    const C = x.C;
+    this.n++;
+    x.add('drum', x.t, DUM, 0.3); x.add('bass', x.t, C.root, 0.3);
+    if (x.sec >= 1) at(x, 0.5, w => roll(x, 'strum', w, C.chord, 0.03, 0.22));
+    at(x, 1, w => x.add('drum', w, TEK, 0.2));
+    at(x, 1.5, w => { x.add('drum', w, TEK, 0.16); if (x.sec === 2 || x.stage >= 2) x.add('bass', w, C.root + 7, 0.2); });
+    if (x.sec === 2 || x.stage >= 3) at(x, 2, w => { x.add('drum', w, DUM, 0.24); roll(x, 'strum', w, C.chord, 0.03, 0.2); });
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.3); x.add('bells', x.t + 0.07, below(tone - 1, D_HIJAZ.concat(D_HIJAZ.map(m => m + 12), D_HIJAZ.map(m => m + 24))), 0.18); x.add('bells', x.t + 0.14, tone, 0.24); },      // a turn on the note
+  flip(x, tone) { x.add('orn', x.t, tone, 0.26); },
+  invalid(x) { x.add('drum', x.t, DUM, 0.3); x.add('bass', x.t, x.C.root, 0.24, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.0;
+    roll(x, 'lead', t, [62, 63, 66, 67, 69, 70, 72, 74], 0.11, j => 0.3 + j * 0.01, 0.6);
+    x.add('drum', t, DUM, 0.28); x.add('drum', t + 0.5, TEK, 0.2); x.add('drum', t + 0.75, TEK, 0.22);
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 1.0);
+    for (const m of [38, 50]) x.add('drone', home, m, 0.3, 6);
+    x.add('drum', home, DUM, 0.38); x.add('bass', home, 50, 0.36, 3);
+    roll(x, 'strum', home, [50, 57, 62, 66, 69, 74], 0.03, 0.32, 4);                                 // home is major here
+    x.add('flute', home, 78, 0.3, 4); x.add('flute', home, 69, 0.24, 4);
+    [74, 75, 78, 79, 81, 82, 81, 78].forEach((m, j) => x.add('bells', home + 0.5 + j * 0.2, m, 0.26 - j * 0.015));
+    x.add('drum', home + 1.5, TEK, 0.2); x.add('drum', home + 2.25, DUM, 0.3); roll(x, 'strum', home + 2.25, [62, 66, 69, 74, 78], 0.04, 0.28, 3.5);
+  },
+  over(x) {
+    this.held = []; this.until = 0; this.humSec = -1;
+    x.add('drone', x.t + 0.1, 50, 0.26, 6.5);
+    const end = fall(x, 'lead', [70, 69, 67, 66, 63], { vel: 0.28, len: 2, gap: 0.42 });
+    x.add('bass', end, 51, 0.24, 3); x.add('drum', end + 0.5, TEK, 0.16);
+    if (x.sec >= 1) x.add('flute', end + 0.05, 75, 0.16, 2.8);
+  },
+};

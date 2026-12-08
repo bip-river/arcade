@@ -28,6 +28,7 @@ export const ICONS = {
   pulse: `<path d="M4 33h5V15h5v18h9V15h5v18h9V15h5v18h2"/>`,
   // Instruments a Score offers in place of its lead that are not single instruments.
   mandolin: `<g transform="rotate(35 24 24)"><path d="M24 22c-5.500 0-9 4-9 10s4 10.500 9 10.500 9-4.500 9-10.500-3.500-10-9-10z"/><circle cx="24" cy="31" r="2.600"/><path d="M21 38.500h6"/><path d="M22.600 22V10h2.800v12"/><path d="M21.600 10l-.6-6.500h6l-.6 6.500z"/></g>`,
+  celesta: `<rect x="7" y="14" width="34" height="22" rx="2"/><path d="M7 27h34"/><path d="M13.800 27v9M20.600 27v9M27.400 27v9M34.200 27v9"/><path d="M16 19.500h16"/>`,
   whistle: `<g transform="rotate(-30 24 24)"><path d="M5 21.500h34c2.500 0 4 1 4 2.500s-1.500 2.500-4 2.500H5z"/><path d="M9.500 21.500l2.500 2.500"/>${dot(18, 24)}${dot(22.5, 24)}${dot(27, 24)}${dot(31.500, 24)}${dot(36, 24)}</g>`,
   sax: `<path d="M30 5.500l-5 3.500v20.500c0 4.500-2.500 7-6 7s-5.500-2.500-5.500-6"/><path d="M29.500 9.500V30c0 7-4.500 11.500-10.500 11.500S8.500 37 8.500 30.500"/><path d="M8.500 30.500c0-2.500 1.500-5 2.500-7.500l5 2c-1.500 2.500-2.500 4-2.500 5.500"/>${dot(27.2, 15)}${dot(27.2, 20)}${dot(27.2, 25)}`,
   hollow: `<path d="M4 33h6V15h10v18h8V15h10v18h6"/>`,
@@ -67,6 +68,11 @@ export const EMBLEMS = {
   pizzicato: `<path d="M8 10h32M8 38h32"/><path d="M14 10v28M34 10v28" ${thin}/><path d="M24 10c0 8 7 10 7 14s-7 6-7 14"/><path d="M31 24h8"/><circle cx="41" cy="24" r="1.700"/>`,
   invention: `<path d="M6 16c6-8 12 8 18 0s12-8 18 0"/><path d="M6 32c6 8 12-8 18 0s12 8 18 0"/><circle cx="6" cy="16" r="1.400"/><circle cx="6" cy="32" r="1.400"/><path d="M24 20v8" ${thin}/>`,
   silentpicture: `<rect x="6" y="15" width="36" height="24" rx="2"/><path d="M6 21h36M6 33h36" ${thin}/><path d="M11 15v6M17 15v6M23 15v6M29 15v6M35 15v6M11 33v6M17 33v6M23 33v6M29 33v6M35 33v6" ${thin}/><path d="M21 24.500v5l5-2.500z"/><path d="M14 15V9h20v6" ${thin}/>`,
+  clockwork: `<circle cx="24" cy="24" r="9"/><circle cx="24" cy="24" r="2.500"/><path d="M24 9v6M24 33v6M9 24h6M33 24h6M13.400 13.400l4.200 4.200M30.400 30.400l4.200 4.200M34.600 13.400l-4.200 4.200M17.600 30.400l-4.200 4.200"/>`,
+  workshop: `<path d="M8 30h32l-3 8H11z"/><path d="M14 30V20h20v10"/><path d="M20 20c0-4 2-7 5-7s4 2 4 4-1 3-3 3"/><path d="M11 38v3M37 38v3" ${thin}/>`,
+  frontporch: `<path d="M16 8v22M30 8v22"/><path d="M16 12h14M16 17h14"/><path d="M12 30h22"/><path d="M14 30v8M32 30v8"/><path d="M8 40c6-3 26-3 32 0"/><path d="M32 24h5v6" ${thin}/>`,
+  courtyard: `<path d="M9 41V22c0-8 6.500-14 15-14s15 6 15 14v19"/><path d="M7 41h34"/><path d="M18 41c0-3 2.500-5 6-5s6 2 6 5"/><path d="M24 36v-9"/><path d="M24 27c-2-3-5-3-6 0M24 27c2-3 5-3 6 0" ${thin}/>`,
+  noir: `<path d="M5 31c5 3 33 3 38 0"/><path d="M11 31c0-6 1-17 4-19 2-1.500 4 1.500 9 1.500s7-3 9-1.500c3 2 4 13 4 19"/><path d="M11.500 26c5 2 20 2 25 0" ${thin}/>`,
   tavern: `<path d="M12 14h20v24c0 2-1.500 3-3 3H15c-1.500 0-3-1-3-3z"/><path d="M32 19h4c3 0 5 2 5 5v5c0 3-2 5-5 5h-4"/><path d="M12 14c0-3 2-5 5-5 1 0 2 .400 2.700 1 1-2 3-3 5-3 3 0 5.300 2 5.300 5 1.200 0 2 .800 2 2"/><path d="M18 21v13M22 21v13M26 21v13" ${thin}/>`,
   nocturne: `<path d="M30 7a17.500 17.500 0 1 0 11 27A15 15 0 0 1 30 7z"/><path d="M38 12.500v5M35.500 15h5M33.500 22v3.400M31.800 23.700h3.400" ${thin}/>`,
 };

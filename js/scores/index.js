@@ -3,11 +3,11 @@
 // recording). `gain` sets a whole Score to the loudness of the recording he approved;
 // `leadName` names the instrument that carries its tune as written (`leadIcon` its drawing,
 // where the sound menu has one), and `loud` is how loud that instrument plays it.
-import { Parlour, StillWater } from './quiet.js';
+import { Parlour, StillWater, Workshop } from './quiet.js';
 import { Overture, Nocturne, Pizzicato } from './hall.js';
-import { MusicBox, Cathedral, Invention } from './chamber.js';
-import { BarnDance, Harbour, SilentPicture, Tavern } from './roots.js';
-import { Sunday, Veranda } from './night.js';
+import { MusicBox, Cathedral, Invention, Clockwork } from './chamber.js';
+import { BarnDance, Harbour, SilentPicture, Tavern, FrontPorch, Courtyard } from './roots.js';
+import { Sunday, Veranda, Noir } from './night.js';
 import { Cabinet, Neon } from './arcade.js';
 
-export const SCORES = Object.fromEntries([Parlour, StillWater, Overture, Nocturne, Pizzicato, MusicBox, Cathedral, Invention, BarnDance, Harbour, SilentPicture, Tavern, Sunday, Veranda, Cabinet, Neon].map(S => [S.id, S]));
+export const SCORES = Object.fromEntries([Parlour, StillWater, Workshop, Overture, Nocturne, Pizzicato, MusicBox, Cathedral, Invention, Clockwork, BarnDance, Harbour, SilentPicture, Tavern, FrontPorch, Courtyard, Sunday, Veranda, Noir, Cabinet, Neon].map(S => [S.id, S]));

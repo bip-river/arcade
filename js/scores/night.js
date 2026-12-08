@@ -1,5 +1,5 @@
 // Late night: Sunday and Veranda.
-import { roll, pad, still, THIRDS, at, fall, voices, rec, wind, organ, UPRIGHT, CPIZZ } from './shared.js';
+import { roll, below, pad, still, THIRDS, at, fall, voices, rec, wind, organ, UPRIGHT, CPIZZ } from './shared.js';
 
 // ============================== Sunday ==============================
 // Gospel and soul, with no drums: the walking bass keeps the time, at the player's pace.
@@ -144,5 +144,71 @@ export const Veranda = {
     x.add('bass', end, minor ? 45 : 47, 0.3, 4);
     roll(x, 'arp', end + 0.5, minor ? [52, 57, 60, 64] : [54, 57, 62, 66], 0.2, j => 0.24 - j * 0.02, 3.5);
     if (x.sec === 2) x.add('flute', end, 66, 0.2, 3);
+  },
+};
+
+// ============================== Noir ==============================
+// Rain on the window, one lamp on, a question nobody has answered: a tenor saxophone,
+// low and unhurried, over a string bass that walks and a piano that only speaks between
+// the saxophone's notes. It swings, slowly, in C minor.
+// 1  saxophone and walking bass, the piano one soft chord at a time
+// 2  to A flat: the piano takes the tune, high and in single notes; the saxophone holds long notes under it
+// 3  back in C minor: the saxophone again, a clarinet in its low register a third under it, the piano answering off the beat
+// Lost: the case goes cold. The saxophone comes down the scale to a low G and holds it,
+// the dominant, never reaching home; the bass stops under it.
+const TENOR = rec('sax', { attack: 0.06, release: 0.35, level: 2, soften: 2200 });
+const C_MINOR = [48, 50, 51, 53, 55, 56, 58];
+const NR = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const NC = {
+  Cm: (a, b) => NR(36, [51, 55, 58, 62], [72, 75, 79], a, b), Fm: (a, b) => NR(41, [53, 56, 60, 63], [72, 77, 80], a, b),
+  G7: (a, b) => NR(43, [53, 56, 59, 62], [71, 74, 79], a, b), Ab: (a, b) => NR(44, [51, 55, 56, 60], [72, 75, 80], a, b),
+  Dm: (a, b) => NR(38, [53, 56, 60, 62], [72, 77, 80], a, b), Eb: (a, b) => NR(39, [50, 55, 58, 63], [70, 75, 79], a, b),
+};
+export const Noir = {
+  id: 'noir', bpm: 84, swing: 0.64, touch: { part: 'bells', vel: 0.12, len: 0.6 }, amb: { level: 2.7, hold: null, arp: 'comp', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Noir', collection: 'Late night', players: 'saxophone, piano, string bass', leadName: 'Saxophone', leads: ['clarinet', 'epiano'], leadTrim: { epiano: 1.92 }, leadIcon: 'sax', loud: 0.0857, gain: 1.05, sectionAt: THIRDS, hall: { room: 0.86, damp: 0.5, wet: 0.24 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 91 },
+  cast: { level: [0.85, 1.19], keys: [48, 56, 48], chord: [['comp']], rolled: 0.02, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['clar', 0, 0.8]], top: 91 },
+  parts: {
+    lead: { ...TENOR, pan: -0.15 }, clar: { ...wind('clarinet', 2.1), pan: 0.2 },
+    comp: { ...GRAND, vel: 0.9, len: 1.6, pan: 0.2, most: 16 }, bells: { ...GRAND, vel: 0.9, len: 2, pan: 0.25, most: 24 }, orn: { ...GRAND, vel: 0.6, len: 0.8, pan: 0.25 },
+    bass: { ...UPRIGHT, vel: 0.6, len: 1.1, pan: -0.05, pulse: true },
+  },
+  sections: [
+    [NC.Cm([67, 63, 60, 62], [63, 67, 70, 67]), NC.Fm([68, 65, 60, 63], [65, 68, 72, 68]), NC.G7([67, 62, 59, 62], [65, 62, 59, 55]), NC.Cm([63, 67, 72, 70], [67, 63, 62, 60])],
+    [NC.Ab([63, 68, 72, 68], [70, 68, 63, 60]), NC.Fm([65, 68, 72, 65], [68, 65, 63, 60]), NC.Dm([65, 68, 62, 65], [68, 65, 62, 60]), NC.G7([62, 67, 71, 67], [65, 62, 59, 62])],
+    [NC.Cm([72, 70, 67, 63], [67, 70, 72, 75]), NC.Eb([70, 67, 63, 67], [70, 75, 74, 70]), NC.Ab([72, 68, 63, 68], [72, 75, 72, 68]), NC.G7([71, 67, 65, 62], [59, 62, 65, 67])],
+  ],
+  state: () => ({ n: 0 }),
+  intro(x) { [36, 39, 41, 43].forEach((m, j) => x.add('bass', x.t + j * x.G, m, 0.28 - j * 0.01)); roll(x, 'comp', x.t + 2 * x.G * 0.64 + 2 * x.G, [51, 55, 58, 62], 0.02, 0.2); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, Math.max(held || 0, 0.8));
+    else if (x.sec === 1) { x.add('bells', x.t, note + 12, 0.4, held); x.add('bells', x.t, note, 0.22, held); if (this.n % 2 === 0) x.add('lead', x.t, below(note - 1, x.C.chord), 0.3, 3); }
+    else { x.add('lead', x.t, note, 0.4, Math.max(held || 0, 0.8)); x.add('clar', x.t, below(note - 3, x.C.chord.concat(x.C.chord.map(m => m + 12))), 0.22, Math.max(held || 0, 0.8)); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++, r = C.root, walk = [r, r + 3 + (C.chord[1] - C.chord[0] === 4 ? 1 : 0), r + 7, r + 10][n % 4];        // root, third, fifth, seventh: the bass walks
+    x.add('bass', x.t, walk, 0.32);
+    if (x.stage >= 2 || x.sec >= 1) at(x, 1, w => x.add('bass', w, n % 4 === 3 ? r + 11 : walk + (n % 2 ? -2 : 2), 0.24));
+    if (n % 2 === 0) at(x, 0.5, w => roll(x, 'comp', w, x.sec === 0 ? C.chord.slice(1) : C.chord, 0.02, 0.2));                        // the piano, late and soft
+    else if (x.sec === 2) at(x, 1.5, w => roll(x, 'comp', w, C.chord.slice(1).map(m => m + 12), 0.02, 0.16));
+  },
+  home(x, tone) { let m = tone; while (m < 72) m += 12; x.add('bells', x.t, m, 0.28); x.add('bells', x.t, m - 12, 0.14); },
+  flip(x, tone) { let m = tone; while (m < 67) m += 12; x.add('orn', x.t, m - 1, 0.16); x.add('orn', x.t + 0.1, m, 0.24); },        // leaned on from the half step below
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.3, 0.14); x.add('comp', x.t, 49, 0.2, 0.2); },
+  win(x) {
+    const t = x.t, home = t + 1.3;
+    [43, 45, 47].forEach((m, j) => x.add('bass', t + j * 0.4, m, 0.3));                                 // the bass walks up to C
+    roll(x, 'lead', t, [55, 59, 62, 65], 0.3, j => 0.3 + j * 0.01, 0.5);
+    x.add('bass', home, 36, 0.38, 4); x.add('bass', home, 48, 0.24, 4);
+    roll(x, 'comp', home, [52, 55, 59, 62, 67], 0.03, 0.3, 4.5);                                        // C major with its seventh and ninth: the lamp goes out, the case is closed
+    x.add('lead', home, 64, 0.38, 4.6); x.add('clar', home, 55, 0.24, 4.4);
+    [76, 79, 83, 86, 83, 79, 84].forEach((m, j) => x.add('bells', home + 0.7 + j * 0.3, m, 0.24 - j * 0.015));
+  },
+  over(x) {
+    const end = fall(x, 'lead', [63, 62, 60, 58, 55], { vel: 0.28, len: 1.2, gap: 0.45 });
+    x.add('lead', end + 0.02, 55, 0.2, 4);
+    x.add('bass', end, 43, 0.28, 2); roll(x, 'comp', end + 0.5, [53, 56, 59, 63], 0.05, j => 0.18 - j * 0.02, 3.5);
   },
 };
