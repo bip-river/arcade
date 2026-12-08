@@ -5,6 +5,7 @@ import { fmtNum, fmtTime } from '../core/util.js';
 import { SUIT_PATHS } from '../core/cards.js';
 import { winsVsComputer } from '../core/opponents.js';
 import { EMBLEM as DICE } from './liarsdiceart.js';
+import { EMBLEM as RIBBON } from './blueribbonart.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -178,9 +179,9 @@ export const GAMES = [
     id: 'slalom', name: 'Slalom', blurb: 'Through the gates',
     load: () => import('./slalom.js'),
     note: () => {
-      const n = [1, 2, 3, 4, 5, 6].filter(c => stats.get('slalom-c' + c).bestTime != null).length;
+      const n = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(c => stats.get('slalom-c' + c).bestTime != null).length;
       const open = stats.get('slalom-open').bestScore;
-      return n ? `${n} of 6 courses` : open ? `Best ${fmtNum(open)} gates` : null;
+      return n ? `${n} of 12 courses` : open ? `Best ${fmtNum(open)} gates` : null;
     },
     emblem: svg(
       `<path d="M22 4C22 18 44 20 40 32S18 42 24 56" stroke="#a9bccd" stroke-width="3.4"/>` +
@@ -295,11 +296,15 @@ export const GAMES = [
       `<path d="M10 48h8l-4-16z" fill="#2d1d14"/><path d="M20 48h8l-4-16z" fill="#cdb27a"/><path d="M32 48h8l-4-16z" fill="#2d1d14"/><path d="M42 48h8l-4-16z" fill="#cdb27a"/></g>` +
       `<circle cx="14" cy="43" r="4.2" fill="${PAPER}" stroke-width="1.2"/><circle cx="46" cy="17" r="4.2" fill="${RED}" stroke-width="1.2"/>`),
   },
+  {
+    id: 'blueribbon', name: 'Blue Ribbon', blurb: 'A county fair mystery', section: 'opponents',
+    load: () => import('./blueribbon.js'),
+    note: () => vsNote('blueribbon'),
+    emblem: svg(RIBBON),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
-// the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Against the computer or a friend', ['a mystery game']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];
