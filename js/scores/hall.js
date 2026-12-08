@@ -390,3 +390,153 @@ export const Pastorale = {
     roll(x, 'harp', end + 0.4, [57, 62, 65], 0.2, j => 0.18 - j * 0.02, 3);
   },
 };
+
+// ============================== Ballroom ==============================
+// A waltz: three beats to the bar, the low note on the first and the plucked chord on
+// the second and third. The violins have the tune and lean into the top of each phrase.
+// 1  D: violins over the waltz's one, two, three
+// 2  to G, as the middle of a waltz goes: the cellos take the tune, the violins hold above them; a harp joins the chords
+// 3  back in D, higher: violins and a flute together, a horn holding the middle, a second bar of waltz after every move
+// Lost: the last couple leaves the floor. The violins come down to B minor, slowing; one plucked chord, late.
+const BR = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const BC = {
+  D: (a, b) => BR(50, [57, 62, 66], [69, 74, 78], a, b), A: (a, b) => BR(45, [55, 61, 64], [69, 73, 76], a, b),
+  G: (a, b) => BR(43, [59, 62, 67], [71, 74, 79], a, b), Em: (a, b) => BR(52, [59, 64, 67], [71, 76, 79], a, b),
+  Bm: (a, b) => BR(47, [59, 62, 66], [71, 74, 78], a, b),
+};
+export const Ballroom = {
+  id: 'ballroom', bpm: 144, beats: 3, touch: { part: 'bells', vel: 0.12, len: 0.6 }, amb: { level: 0.54, hold: 'bed', notes: 'chord', arp: 'pah', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Ballroom', collection: 'Concert hall', players: 'string orchestra, flute, horn, harp', leadName: 'Violins', leads: ['concertflute', 'harp'], leadIcon: 'violin', loud: 0.0597, gain: 0.9, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.3 }, most: 14,
+  crown: { part: 'bells', vel: 0.12, top: 91 },
+  cast: { level: [1.7, 0.92], keys: [50, 55, 50], chord: [['pah']], rolled: 0.02, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['celli', -12, 0.9], ['horn', -12, 0.7]], top: 91 },
+  parts: {
+    lead: { ...rec('violins', { ...BOWED, soften: 1700 }), pan: -0.2 }, celli: { ...rec('low strings', BOWED), pan: 0.15 }, flute: { ...wind('flute', 1.5), pan: 0.1 },
+    bed: { ...SECTION, len: 6, most: 14 }, horn: { ...HORN, vel: 2, len: 5, pan: 0.2 },
+    pah: { ...PLUCK, vel: 0.6, len: 0.5, pan: -0.1, most: 16, pulse: true }, bass: { ...CPIZZ, vel: 1.1, len: 1.2, pan: 0.1, pulse: true },
+    bells: { ...HARP, vel: 0.75, len: 2.6, pan: 0.25, most: 28 }, orn: { ...HARP, vel: 0.6, len: 1, pan: 0.25 },
+    timp: { ...rec('timpani', { release: 0.6, level: 1 }), len: 3, most: 8 },
+  },
+  sections: [
+    [BC.D([78, 74, 69, 74], [78, 81, 78, 74]), BC.A([76, 73, 69, 73], [76, 79, 76, 73]), BC.A([79, 76, 73, 69], [73, 76, 79, 81]), BC.D([78, 74, 69, 66], [69, 74, 78, 74])],
+    [BC.G([71, 74, 79, 74], [83, 79, 74, 79]), BC.Em([71, 76, 79, 76], [83, 79, 76, 71]), BC.A([73, 76, 81, 79], [76, 73, 69, 73]), BC.D([74, 78, 81, 78], [74, 69, 66, 69])],
+    [BC.D([81, 78, 74, 78], [81, 86, 85, 81]), BC.Bm([78, 74, 71, 74], [78, 83, 81, 78]), BC.G([79, 74, 71, 74], [79, 83, 86, 83]), BC.A([81, 79, 76, 73], [76, 79, 81, 85])],
+  ],
+  state: () => ({ n: 0 }),
+  bar(x, from, C, vel = 1, fifth = false) {                     // one bar of waltz: low note, chord, chord
+    at(x, from, w => x.add('bass', w, fifth ? C.root + 7 : C.root, 0.3 * vel));
+    at(x, from + 1, w => roll(x, 'pah', w, C.chord, 0.012, 0.2 * vel));
+    at(x, from + 2, w => roll(x, 'pah', w, C.chord, 0.012, 0.17 * vel));
+  },
+  intro(x) { x.add('bass', x.t, 50, 0.3); x.add('pah', x.t + x.G, 62, 0.2); x.add('pah', x.t + x.G, 66, 0.2); x.add('pah', x.t + 2 * x.G, 62, 0.17); x.add('pah', x.t + 2 * x.G, 66, 0.17); },
+  lead(x, note, held) {
+    const long = Math.max(held || 0, 0.8);
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, long);
+    else if (x.sec === 1) { x.add('celli', x.t, note - 12, 0.42, long); if (this.n % 2 === 0) x.add('lead', x.t, x.C.high[1], 0.2, 2.4); }
+    else { x.add('lead', x.t, note, 0.4, long); x.add('flute', x.t, note, 0.26, long); if (this.n % 2 === 0) x.add('horn', x.t, x.C.chord[1] > 60 ? x.C.chord[1] - 12 : x.C.chord[1], 0.2, 2.6); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.28); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('bass', x.t, C.root, 0.3);
+    at(x, 1, w => roll(x, 'pah', w, C.chord, 0.012, 0.2)); at(x, 2, w => roll(x, 'pah', w, C.chord, 0.012, 0.17));
+    if (x.sec >= 1) at(x, 1, w => x.add('bells', w, C.high[n % 3], 0.16));
+    if (x.sec === 2 || x.stage >= 3) this.bar(x, 3, C, 0.85, true);
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.28); x.add('bells', x.t + 0.09, tone + (x.C.high.includes(tone + 3) ? 3 : x.C.high.includes(tone + 4) ? 4 : 5), 0.2); },
+  flip(x, tone) { x.add('orn', x.t, tone, 0.22); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.28, 0.14); x.add('pah', x.t, 57, 0.2, 0.14); },
+  win(x) {
+    const t = x.t, home = t + 1.25;
+    roll(x, 'lead', t, [69, 73, 76, 81], 0.3, j => 0.3 + j * 0.02, 0.35);
+    x.add('timp', t, 45, 0.24, 1.2); x.add('bass', t, 45, 0.3, 1);
+    x.add('timp', home, 38, 0.34, 3); x.add('bass', home, 50, 0.36, 3);
+    for (const m of [57, 62, 66]) x.add('bed', home, m, 0.26, 5.5);
+    x.add('lead', home, 78, 0.38, 4.4); x.add('lead', home, 74, 0.3, 4.4); x.add('celli', home, 57, 0.3, 4.4); x.add('flute', home, 86, 0.24, 4); x.add('horn', home, 54, 0.28, 4.4);
+    roll(x, 'bells', home, [62, 66, 69, 74, 78, 81, 86, 90], 0.07, j => 0.22 + j * 0.008, 3);
+    [1, 2, 4, 5].forEach(b => { for (const m of [62, 66, 69]) x.add('pah', home + b * 0.417, m, 0.2); }); x.add('bass', home + 3 * 0.417, 45, 0.28, 1.2);
+    x.add('bass', home + 6 * 0.417, 50, 0.34, 3); for (const m of [62, 66, 69, 74]) x.add('pah', home + 6 * 0.417, m, 0.24, 1.5);
+  },
+  over(x) {
+    const end = fall(x, 'lead', [78, 76, 74, 71], { vel: 0.28, len: 1.4, gap: 0.5 });
+    x.add('lead', end + 0.02, 71, 0.2, 3.6); x.add('celli', end, 59, 0.22, 3.6); x.add('bass', end, 47, 0.26, 3);
+    for (const m of [59, 62, 66]) x.add('pah', end + 1.1, m, 0.16, 1.5);
+  },
+};
+
+// ============================== Processional ==============================
+// Slow, and in step: the doors open and everyone stands. A horn has the tune, low and
+// broad; kettledrums mark the tread, strings fill the hall behind it.
+// 1  B flat: the horn over held strings and the drums' tread
+// 2  to G minor: the violins take the tune two octaves up; the horn holds under them
+// 3  back in B flat: horn and violins together, the drums in a dotted march
+// Lost: the procession halts. The horn falls to G minor and holds; one drum stroke, alone.
+const PR = (root, chord, high, a, b) => ({ root, bed: chord, chord, high, phrases: [a, b] });
+const PP = {
+  Bb: (a, b) => PR(46, [58, 62, 65], [70, 74, 77], a, b), Eb: (a, b) => PR(51, [58, 63, 67], [70, 75, 79], a, b),
+  F: (a, b) => PR(41, [57, 60, 65], [69, 72, 77], a, b), Gm: (a, b) => PR(43, [58, 62, 67], [70, 74, 79], a, b),
+  Cm: (a, b) => PR(48, [60, 63, 67], [72, 75, 79], a, b), Dm: (a, b) => PR(50, [57, 62, 65], [69, 74, 77], a, b),
+};
+const drumOf = root => (root % 12 === 5 ? 41 : root % 12 === 10 ? 46 : root % 12 === 2 ? 38 : root % 12 === 7 ? 43 : root % 12 === 3 ? 39 : 36);
+export const Processional = {
+  id: 'processional', bpm: 72, touch: { part: 'bells', vel: 0.12, len: 0.6 }, amb: { level: 0.51, hold: 'bed', notes: 'chord', arp: 'bells', arpNotes: 'high', arpDown: 12, low: 'bass' }, name: 'Processional', collection: 'Concert hall', players: 'horn, strings, kettledrums', leadName: 'Horn', leads: ['harp', 'piano'], leadIcon: 'horn', loud: 0.0765, gain: 0.77, sectionAt: THIRDS, hall: { room: 0.94, damp: 0.42, wet: 0.34 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 89 },
+  cast: { level: [1.07, 1.15], keys: [58, 55, 58], chord: [['bed']], rolled: 0.05, bass: [['bass', -12]], sing: [['lead', -12]], ring: [['bells']], hold: [['violins', 12, 0.8]], top: 89 },
+  parts: {
+    lead: { ...rec('horn', { attack: 0.12, release: 0.6, level: 1.4 }), pan: -0.1 }, violins: { ...rec('violins', { ...BOWED, soften: 1900 }), pan: 0.2 },
+    bed: { ...SECTION, len: 7, most: 14 }, bass: { ...CPIZZ, vel: 1.1, len: 1.6, pan: 0.1, pulse: true },
+    timp: { ...rec('timpani', { release: 0.6, level: 1 }), len: 2.5, most: 12, pulse: true },
+    bells: { ...HARP, vel: 0.75, len: 2.6, pan: 0.25, most: 24 }, orn: { ...HARP, vel: 0.6, len: 1, pan: 0.25 },
+  },
+  sections: [
+    [PP.Bb([46, 50, 53, 58], [57, 53, 50, 53]), PP.Eb([51, 55, 58, 55], [51, 48, 46, 51]), PP.F([53, 57, 60, 57], [53, 50, 48, 53]), PP.Bb([50, 53, 58, 53], [50, 48, 46, 46])],
+    [PP.Gm([50, 55, 58, 55], [50, 46, 50, 55]), PP.Cm([51, 55, 60, 55], [51, 48, 51, 55]), PP.F([53, 57, 60, 57], [60, 57, 53, 48]), PP.Dm([53, 50, 57, 53], [50, 53, 57, 62])],
+    [PP.Bb([58, 53, 50, 53], [58, 62, 60, 58]), PP.Gm([55, 58, 62, 58], [55, 50, 46, 50]), PP.Eb([55, 58, 63, 58], [55, 51, 46, 51]), PP.F([57, 60, 57, 53], [48, 53, 57, 60])],
+  ],
+  state: () => ({ n: 0, held: [], bedC: null, until: 0 }),
+  lay(x) {
+    if (this.bedC === x.C && x.t < this.until - 2.5) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 2);
+    this.held = voices(x, x.C.chord).map(m => x.add('bed', x.t, m, 0.2));
+    this.bedC = x.C; this.until = x.t + 7;
+  },
+  intro(x) { this.lay(x); x.add('timp', x.t, 46, 0.26); x.add('timp', x.t + 1.5 * x.G, 46, 0.14); x.add('timp', x.t + 2 * x.G, 41, 0.24); },
+  lead(x, note, held) {
+    const long = Math.max(held || 0, 1.2);
+    if (x.sec === 0) x.add('lead', x.t, note, 0.42, long);
+    else if (x.sec === 1) { x.add('violins', x.t, note + 24, 0.4, long); if (this.n % 2 === 0) x.add('lead', x.t, x.C.chord[0] - 12 < 46 ? x.C.chord[0] : x.C.chord[0] - 12, 0.26, 3); }
+    else { x.add('lead', x.t, note, 0.42, long); x.add('violins', x.t, note + 24, 0.28, long); }
+  },
+  change(x) { this.lay(x); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.28); },
+  answer(x, kind) {
+    this.lay(x);
+    if (kind === 'stock') return;
+    const C = x.C, d = drumOf(C.root);
+    this.n++;
+    x.add('timp', x.t, d, 0.28); x.add('bass', x.t, C.root, 0.3);
+    if (x.sec >= 1 || x.stage >= 2) at(x, 2, w => { x.add('timp', w, d, 0.2); x.add('bass', w, C.root + 7, 0.22); });
+    if (x.sec === 2 || x.stage >= 4) at(x, 1.5, w => x.add('timp', w, d, 0.13));            // the short note before the beat: a dotted march
+    if (x.sec === 2) at(x, 1, w => roll(x, 'bells', w, C.chord, 0.04, 0.16));
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.28); x.add('bells', x.t, tone - 12, 0.18); },
+  flip(x, tone) { x.add('orn', x.t, tone, 0.22); },
+  invalid(x) { x.add('timp', x.t, 36, 0.28, 0.5); },
+  win(x) {
+    const t = x.t, home = t + 1.3;
+    for (let j = 0; j < 8; j++) x.add('timp', t + j * 0.15, 41, 0.12 + j * 0.02, 0.6);                // a roll on the fifth
+    x.add('lead', t, 53, 0.3, 0.5); x.add('lead', t + 0.5, 55, 0.3, 0.35); x.add('lead', t + 0.9, 57, 0.32, 0.35);
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 1);
+    for (const m of [46, 53, 58, 62, 65]) x.add('bed', home, m, 0.26, 6.5);
+    x.add('timp', home, 46, 0.38, 3.5); x.add('bass', home, 46, 0.34, 3.5);
+    x.add('lead', home, 58, 0.4, 4.8); x.add('lead', home, 50, 0.3, 4.8); x.add('violins', home, 77, 0.3, 4.6); x.add('violins', home, 82, 0.3, 4.6);
+    roll(x, 'bells', home + 0.2, [58, 62, 65, 70, 74, 77, 82], 0.09, j => 0.2 + j * 0.008, 3.5);
+    x.add('timp', home + 2.1, 41, 0.2, 1); x.add('timp', home + 2.5, 46, 0.32, 3.5);
+  },
+  over(x) {
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.5);
+    this.held = []; this.until = 0; this.bedC = null;
+    for (const m of [55, 58, 62]) x.add('bed', x.t + 0.2, m, 0.2, 6.5);
+    const end = fall(x, 'lead', [58, 57, 55], { vel: 0.3, len: 1.6, gap: 0.6 });
+    x.add('lead', end + 0.02, 55, 0.22, 4); x.add('bass', end, 43, 0.26, 3.5); x.add('timp', end + 1.2, 43, 0.22, 3);
+  },
+};

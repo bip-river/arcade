@@ -4,10 +4,10 @@
 // `leadName` names the instrument that carries its tune as written (`leadIcon` its drawing,
 // where the sound menu has one), and `loud` is how loud that instrument plays it.
 import { Parlour, StillWater, Workshop, Snowfall, GardenAtDusk } from './quiet.js';
-import { Overture, Nocturne, Pizzicato, Alpine, Pastorale } from './hall.js';
+import { Overture, Nocturne, Pizzicato, Alpine, Pastorale, Ballroom, Processional } from './hall.js';
 import { MusicBox, Cathedral, Invention, Clockwork, Fizz } from './chamber.js';
 import { BarnDance, Harbour, SilentPicture, Tavern, FrontPorch, Courtyard, Mesa } from './roots.js';
 import { Sunday, Veranda, Noir, RainyDay } from './night.js';
 import { Cabinet, Neon, Countdown, Starfield, Stack } from './arcade.js';
 
-export const SCORES = Object.fromEntries([Parlour, StillWater, Workshop, Snowfall, GardenAtDusk, Overture, Nocturne, Pizzicato, Alpine, Pastorale, MusicBox, Cathedral, Invention, Clockwork, Fizz, BarnDance, Harbour, SilentPicture, Tavern, FrontPorch, Courtyard, Mesa, Sunday, Veranda, Noir, RainyDay, Cabinet, Neon, Countdown, Starfield, Stack].map(S => [S.id, S]));
+export const SCORES = Object.fromEntries([Parlour, StillWater, Workshop, Snowfall, GardenAtDusk, Overture, Nocturne, Pizzicato, Alpine, Pastorale, Ballroom, Processional, MusicBox, Cathedral, Invention, Clockwork, Fizz, BarnDance, Harbour, SilentPicture, Tavern, FrontPorch, Courtyard, Mesa, Sunday, Veranda, Noir, RainyDay, Cabinet, Neon, Countdown, Starfield, Stack].map(S => [S.id, S]));
