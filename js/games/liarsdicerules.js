@@ -151,7 +151,9 @@ export function others(G, me, f, read = 0) {
     if (read) {
       const mine = G.said.filter(s => s.by === i);
       const by = read * (G.trust ? G.trust[i] : 1);
-      if (mine.some(s => s.f === f)) pr = lean(base, by);
+      // Whoever first named a face says the most about their dice; raising someone else's face says less.
+      const first = G.said.find(s => s.f === f);
+      if (mine.some(s => s.f === f)) pr = lean(base, first && first.by === i ? by : by * T.echo);
       else if (mine.length) pr = lean(base, -by / 4);
     }
     d = mix(d, binom(p.n, pr));
@@ -177,7 +179,7 @@ function publicOdds(G, q, f) {
 
 // ---------- computer players ----------
 // The numbers the players are tuned by; tools/opponents/liarsdice.mjs measures them.
-export const T = { trust: 2, reach: 2.5, open: 0.62, called: 0.7, later: 0, steep: 10, mid: 0.25, read: 1.4, readM: 0.7, floor: 0.2 };
+export const T = { trust: 0.85, reach: 1.15, open: 0.62, called: 0.7, later: 0, steep: 10, mid: 0.25, read: 1.4, readM: 0.7, floor: 0.2, echo: 0.5 };
 // Each returns { kind: 'bid', q, f } | { kind: 'liar' } | { kind: 'spot' }.
 
 function raises(G, span = 2) {
@@ -188,19 +190,21 @@ function raises(G, span = 2) {
 }
 
 // Easy: plays like someone new to the game. Goes by its own dice and a rough share of the rest,
-// trusts bids too long and raises a step further than its dice support. Never reads the table.
+// trusts bids a little too long and raises a little past what its dice support. Never reads the table.
 function easy(G, me, rnd) {
   const P = G.players[me], unseen = totalDice(G) - P.n;
   const guess = f => countIn(G, P.dice, f) + unseen * chance(G, f);
+  // How far the hidden dice usually stray from that share: its slack shrinks as the table does.
+  const stray = f => Math.sqrt(unseen * chance(G, f) * (1 - chance(G, f)));
   let best = 2;
   for (let f = 2; f <= 6; f++) if (countIn(G, P.dice, f) > countIn(G, P.dice, best) || (countIn(G, P.dice, f) === countIn(G, P.dice, best) && rnd() < 0.5)) best = f;
   const b = G.bid;
   if (!b) return { kind: 'bid', q: Math.max(1, Math.round(guess(best) * 0.7)), f: best };
-  if (b.q > guess(b.f) + T.trust + (rnd() < 0.3 ? 1 : 0)) return { kind: 'liar' };
+  if (b.q > guess(b.f) + T.trust * stray(b.f) + (rnd() < 0.3 ? 1 : 0)) return { kind: 'liar' };
   const q = lowestBid(G, best);
-  if (q != null && q <= guess(best) + T.reach) return { kind: 'bid', q, f: best };
+  if (q != null && q <= guess(best) + T.reach * stray(best)) return { kind: 'bid', q, f: best };
   // its favourite face is out of reach: one more of the face already bid, if there is one to bid
-  if (legalBid(G, b.q + 1, b.f)) return { kind: 'bid', q: b.q + 1, f: b.f };
+  if (b.q + 1 <= guess(b.f) + T.reach * stray(b.f) && legalBid(G, b.q + 1, b.f)) return { kind: 'bid', q: b.q + 1, f: b.f };
   return { kind: 'liar' };
 }
 
