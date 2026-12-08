@@ -10,12 +10,12 @@ import { loadSetup, askSetup, isNew, makeSeats, Turns, turnText, outcome, record
 import { newGame, moves, play, choose, hint, keyOf, count, lastOf, DARK, LIGHT } from '../solve/checkers.js';
 import { boardSvg, pieceSvg, LOOKS, LOOK } from './checkersart.js';
 
-// The choices on the New game sheet beyond who and how strong. Jack is choosing
-// (asked 2026-12-07) whether jumping is a rule or a setting, and whether the board
-// turns for two players; until he does, both are offered.
-export const OFFER = { jumps: true, turn: true };
-export const KING = 'stack';
-const OWN = { side: 'first', jumps: 'must', turn: 'still' };
+// Jack's choices (2026-12-07): a jump must be taken, and with two players the board
+// turns to face whoever is to move. The other way of each is kept in the code and
+// tested; to offer one as a choice on the New game sheet, set it to true here.
+export const OFFER = { jumps: false, turn: false };
+export const KING = 'crown';
+const OWN = { side: 'first', jumps: 'must', turn: 'turns' };
 const SIDES = LOOKS[LOOK].sides;
 const LEG = 300;           // one step or one jump, in ms ("Glide")
 const SAVE = 'save:checkers';
