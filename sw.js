@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.24.0';
+const VERSION = '0.25.0';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.3';
 const WAIT_MS = 2500;
@@ -21,6 +21,7 @@ const FILES = [
   'manifest.webmanifest',
   'css/app.css',
   'css/cards.css',
+  'css/pond.css',
   'css/mines.css',
   'css/g2048.css',
   'css/guides.css',
@@ -132,6 +133,7 @@ const FILES = [
   'js/guides/backgammonfig.js',
   'js/games/registry.js',
   'js/games/klondike.js',
+  'js/games/pond.js',
   'js/games/freecell.js',
   'js/games/pyramid.js',
   'js/games/golf.js',
@@ -189,6 +191,17 @@ const FILES = [
   'assets/fonts/libre-caslon-text-latin-700-normal.woff2',
   'assets/img/card-back.svg',
   'assets/img/felt.png',
+  'assets/img/pond/back.webp',
+  'assets/img/pond/face-c.webp',
+  'assets/img/pond/face-d.webp',
+  'assets/img/pond/face-h.webp',
+  'assets/img/pond/face-s.webp',
+  'assets/img/pond/court-c.webp',
+  'assets/img/pond/court-d.webp',
+  'assets/img/pond/court-h.webp',
+  'assets/img/pond/court-s.webp',
+  'assets/img/pond/water-day.webp',
+  'assets/img/pond/water-night.webp',
   'assets/icons/favicon.svg',
   'assets/icons/apple-touch-icon.png',
   'assets/icons/icon-192.png',

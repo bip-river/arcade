@@ -79,7 +79,7 @@ const courtArt = rank => {
 
 export function makeCardEl(id) {
   const rank = (id >> 2) + 1, suit = id & 3;
-  const node = el('div', { class: 'card ' + (suit === 1 || suit === 2 ? 'red' : 'black') });
+  const node = el('div', { class: 'card s' + suit + ' ' + (suit === 1 || suit === 2 ? 'red' : 'black') });
   node.dataset.id = id;
   const court = rank > 10;
   node.innerHTML =
@@ -98,7 +98,7 @@ export class CardTable {
   constructor(stage, game) {
     this.stage = stage;
     this.game = game;
-    this.board = el('div', { class: 'board' });
+    this.board = el('div', { class: 'board' + (game.theme ? ' ' + game.theme : '') });
     stage.append(this.board);
     this.cards = new Map();   // id -> { el, x, y, up, pile, index, zt }
     this.slots = new Map();   // pile id -> element

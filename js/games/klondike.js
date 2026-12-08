@@ -7,6 +7,7 @@ import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { dealSeed } from '../core/deals.js';
 import { solveKlondike } from '../solve/klondike.js';
+import { Pond } from './pond.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 export const F = [0, 1, 2, 3].map(i => 'f' + i);
@@ -209,6 +210,19 @@ export default class Klondike extends CardGame {
     this.draw = store.get('opt:klondike:draw', 1) === 3 ? 3 : 1;
   }
 
+  // Klondike's own look: ink-wash cards on a pond (css/pond.css).
+  get theme() { return 'pond'; }
+
+  start() {
+    this.pond = new Pond(this.table);
+    super.start();
+  }
+
+  destroy() {
+    if (this.pond) this.pond.destroy();
+    super.destroy();
+  }
+
   get rules() {
     return 'Goal: Move every card to the four foundations, ace to king, one suit each.\nTable: Build down in alternating colors. Only a king can go in an empty column.\nPlay: Tap the stock to turn cards. Tap a card to send it to its best spot, or drag it.\nScoring: 10 points for each card moved to a foundation. 5 for each card moved from the waste to the table or turned face up. Bonus points for finishing fast.\n\nDeals are random, so some can’t be won. Hint can see every card, even face-down ones.';
   }
@@ -255,6 +269,7 @@ export default class Klondike extends CardGame {
     const turnsOne = from[0] === 't' && i > 0 && !isUp(p[i - 1]);
     moveCards(this.state, from, i, to);
     if (to[0] === 'f') sound.play('home', { rank: rankOf(v) }); else sound.play('card');
+    if (this.pond) this.pond.moved(v >> 1, to);
     if (turnsOne) sound.play('flip', { delay: 0.14 });
     this.commit();
   }
@@ -267,6 +282,7 @@ export default class Klondike extends CardGame {
       const gather = !P.stock.length;
       drawFromStock(this.state);
       sound.play(gather ? 'gather' : 'draw');
+      if (this.pond) this.pond.moved(null, 'stock');
       this.commit();
       return;
     }
