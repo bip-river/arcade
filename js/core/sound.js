@@ -25,7 +25,7 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', stud: 'place', ring: 'home', home: 'home', clear: 'home', merge: 'home',
-  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', knock: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', bump: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -138,7 +138,7 @@ export const SOUNDS = {
   // or a peg, low and short.
   stud: (o, m) => [[0, m.walk('stud', 2, 7), 0.3, 1.8, m.side(0.15)]],
   ring: o => [[0, step(4 + (o.i || 1)), 0.36, 2.4, -0.1], [0.09, step(6 + (o.i || 1)), 0.38, 2.6, 0.1]],
-  knock: o => [[0, o.hard ? 1 : 0, o.hard ? 0.2 : 0.13, 1.0, 0]],
+  bump: o => [[0, o.hard ? 1 : 0, o.hard ? 0.2 : 0.13, 1.0, 0]],
 
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
@@ -172,7 +172,7 @@ export const CATALOG = [
   ['Pipes: water fills a pipe', 'flow'],
   ['Marble run: stud', 'stud'],
   ['Marble run: ring reached', 'ring'],
-  ['Marble run: knock on a rail', 'knock'],
+  ['Marble run: bump on a rail', 'bump'],
   ['Menu button', 'tap'],
 ];
 

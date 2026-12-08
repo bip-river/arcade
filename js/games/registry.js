@@ -99,9 +99,8 @@ export const GAMES = [
     id: 'marblerun', name: 'Marble run', blurb: 'Tilt, roll, don’t fall',
     load: () => import('./marblerun.js'),
     note: () => {
-      let done = 0;
-      for (let i = 1; i <= 8; i++) if (stats.get('marblerun-' + i).won) done++;
-      return done ? `${done} of 8 courses` : null;
+      const s = stats.get('marblerun-race');
+      return s.bestScore != null ? 'Race finished' : s.cleared ? `Best ${s.cleared} of 8 courses` : null;
     },
     emblem: svg(
       `<path d="M14 6C14 22 44 16 44 30S18 36 18 50" stroke="#8a6a3c" stroke-width="15" stroke-linecap="round"/>` +

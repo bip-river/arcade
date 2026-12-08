@@ -1,7 +1,7 @@
-// Marble run in the browser at phone size: the course fills the stage and waits for a
-// tap; a tap starts the clock; a held arrow key rolls the marble; rolling off the track
-// is a fall and the marble comes back; the test player finishes the course and the next
-// one opens; a reload brings a run back, waiting.
+// Marble run in the browser at phone size: the race waits for a tap; a tap starts the
+// countdown; a held arrow key rolls the marble; rolling off the track is a fall and the
+// marble comes back; a reload brings the race back, waiting; the test player reaches the
+// cup and the time left carries to course 2; the clock runs out; practice on one course.
 import { launch, phone, BASE, SHOTS } from './lib.mjs';
 const browser = await launch();
 const { page, errors } = await phone(browser);
@@ -50,7 +50,7 @@ await G(() => window.arcade.game.pause());
 await page.reload();
 await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
 const saved = await G(() => ({ held: window.arcade.game.loop.held, t: window.arcade.game.S.t, ring: window.arcade.game.S.ring, banner: document.querySelector('.rt-banner').textContent }));
-ok(saved.held && saved.t > 0 && saved.ring === 1, 'the saved run came back held: ' + JSON.stringify(saved));
+ok(saved.held && saved.t > 0 && saved.ring === 1 && await G(() => !!window.arcade.game.race), 'the saved race came back held: ' + JSON.stringify(saved));
 console.log('after reload:', saved.banner);
 // Look ahead travels and comes back
 await page.click('.tool >> text=Look ahead');
@@ -58,24 +58,45 @@ await page.waitForTimeout(900);
 await page.screenshot({ path: `${SHOTS}/marblerun-look.png` });
 await page.waitForFunction(() => !window.arcade.game.looking, null, { timeout: 12000 });
 ok(await G(() => !document.querySelector('.rt-banner').hidden), 'after the look ahead the course waits again');
-// the test player finishes the course
+// the test player finishes course 1 of the race: the time left carries to course 2
 await page.locator('.rt-banner').click();
 await page.waitForFunction(() => !window.arcade.game.loop.held, null, { timeout: 3000 });
-await G(async () => {
+const fly = () => G(async () => {
   const { pilot } = await import('./js/games/marblecourses.js');
   const g = window.arcade.game, p = pilot(g.c);
   g.input.read = () => p(g.S);
 });
-await page.waitForFunction(() => window.arcade.game.S.state === 'done', null, { timeout: 30000 });
+await fly();
+await page.waitForFunction(() => window.arcade.game.S.c === 2, null, { timeout: 30000 });
+await page.waitForTimeout(300);
+const two = await G(() => ({ bank: window.arcade.game.race.bank, allow: window.arcade.game.c.allow, banner: document.querySelector('.rt-banner').textContent, left: document.querySelector('#status, .status')?.textContent }));
+console.log('course 2:', two.banner, '|', two.left);
+ok(two.bank > two.allow + 1 && two.bank < two.allow + 18, 'time left carries over: ' + JSON.stringify(two));
+ok(await G(() => JSON.parse(localStorage.getItem('arcade:opt:marblerun:reached'))) === 2, 'reaching course 2 opens it');
+await page.screenshot({ path: `${SHOTS}/marblerun-2.png` });
+// out of time
+await page.locator('.rt-banner').click();
+await page.waitForFunction(() => !window.arcade.game.loop.held, null, { timeout: 3000 });
+await G(() => { window.arcade.game.race.bank = window.arcade.game.S.t + 1.2; });
+await page.waitForSelector('.dialog', { timeout: 5000 });
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${SHOTS}/marblerun-timeup.png` });
+console.log('time up:', await G(() => document.querySelector('.dialog').innerText.replace(/\n+/g, ' | ')));
+// practice the course that ended the race, and finish it
+await page.click('.dialog >> text=Practice course 2');
+await page.waitForTimeout(300);
+ok(await G(() => window.arcade.game.mode === 'course' && window.arcade.game.S.c === 2 && !window.arcade.game.race), 'practice opens that course by itself');
+await page.locator('.rt-banner').click();
+await page.waitForFunction(() => !window.arcade.game.loop.held, null, { timeout: 3000 });
+await fly();
+await page.waitForFunction(() => window.arcade.game.S.state === 'done', null, { timeout: 40000 });
 await page.waitForSelector('.dialog');
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/marblerun-done.png` });
 console.log('finish dialog:', await G(() => document.querySelector('.dialog').innerText.replace(/\n+/g, ' | ')));
-ok(await G(() => JSON.parse(localStorage.getItem('arcade:opt:marblerun:reached') ?? localStorage.getItem('opt:marblerun:reached') ?? '0')) === 2, 'finishing course 1 opens course 2');
 await page.click('.dialog >> text=Next course');
 await page.waitForTimeout(400);
-ok(await G(() => window.arcade.game.S.c) === 2, 'Next course opens course 2');
-await page.screenshot({ path: `${SHOTS}/marblerun-2.png` });
+ok(await G(() => window.arcade.game.S.c) === 3, 'Next course opens course 3');
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/marblerun-courses.png` });

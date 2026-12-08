@@ -2,7 +2,7 @@
 // track's edge is a fall, rails hold, slopes pull, rings bring the marble back.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSES, course, newRun, stepRun, pilot, under, saved, studCount, VIEW, R, FALL_TIME, SET_TIME } from '../js/games/marblecourses.js';
+import { COURSES, course, newRun, stepRun, pilot, under, heightAt, sweepTip, rise, saved, studCount, VIEW, R, FALL_TIME, SET_TIME } from '../js/games/marblecourses.js';
 import { fmtClock } from '../js/games/marblerun.js';
 
 const DT = 1 / 60;
@@ -50,9 +50,12 @@ test('rolling off the edge is a fall: back to the last ring, and the clock keeps
   assert.equal(S.state, 'fall');
   assert.equal(S.falls, 1);
   const t = S.t;
-  roll(S, c, 0, 0, FALL_TIME + SET_TIME + 0.1);
-  assert.equal(S.state, 'roll');
+  const back = roll(S, c, 0, 0, FALL_TIME + 0.05).map(e => e.type);
+  assert.deepEqual(back, ['back']);
+  assert.equal(S.state, 'set');
   assert.ok(Math.hypot(S.ball.x - c.rings[0].x, S.ball.y - c.rings[0].y) < 1 && S.ball.vx === 0);
+  roll(S, c, 0, 0, SET_TIME);
+  assert.equal(S.state, 'roll');
   assert.ok(S.t > t + FALL_TIME);
 });
 
@@ -63,7 +66,7 @@ test('a later ring is where the marble comes back to', () => {
   let n = 0;
   while (S.state === 'roll' && n++ < 600) stepRun(S, c, 1, 0, DT);
   assert.equal(S.state, 'fall');
-  roll(S, c, 0, 0, FALL_TIME + SET_TIME + 0.1);
+  roll(S, c, 0, 0, FALL_TIME + 0.05);
   assert.ok(Math.hypot(S.ball.x - c.rings[1].x, S.ball.y - c.rings[1].y) < 1);
 });
 
@@ -114,6 +117,37 @@ test('a run can be saved and carried on from its last ring', () => {
   assert.deepEqual(back.studs, S.studs);
   assert.ok(Math.hypot(back.ball.x - c.rings[1].x, back.ball.y - c.rings[1].y) < 1);
   assert.equal(newRun(c, { ring: 99, t: 3, falls: 2, studs: [] }).ring, c.rings.length - 1, 'a bad ring number is held to the course');
+});
+
+test('every course runs downhill: it starts high and the cup is on the table', () => {
+  for (const c of COURSES) {
+    assert.ok(c.line[0].z > 20, `${c.name} starts ${c.line[0].z | 0} up`);
+    assert.equal(c.line[c.line.length - 1].z, 0);
+    for (const f of c.floors) assert.ok(f.z1 >= -1e-6 && f.z2 >= -1e-6, `${c.name}: no track below the table`);
+    // pieces of one path meet at the same height, and side tracks join the first path at its height
+    for (let i = 1; i < c.floors.length; i++) if (c.floors[i].path === c.floors[i - 1].path) assert.ok(Math.abs(c.floors[i].z1 - c.floors[i - 1].z2) < 1e-6);
+    for (const f of c.floors.filter(f => f.path > 0)) assert.ok(Math.abs(f.z1 - f.z2) < 12);
+    assert.ok(Math.abs(heightAt(c, c.start.x, c.start.y) - c.line[0].z) < 1);
+    assert.ok(c.top < c.start.y - rise(c.line[0].z), 'the screen can show the start at its height');
+    assert.equal(c.allow, Math.round(c.brass * 1.5));
+  }
+  const race = COURSES.reduce((a, c) => a + c.allow, 0), careful = COURSES.reduce((a, c) => a + fly(c).S.t, 0);
+  assert.ok(careful < race * 0.5, `a careful player uses ${careful | 0} s of the race's ${race}`);
+});
+
+test('a sweeping arm turns with the clock and pushes the marble', () => {
+  const c = COURSES.find(c => c.sweeps.length), w = c.sweeps[0];
+  assert.ok(under(c, w.x, w.y));
+  const a = sweepTip(w, 0), b = sweepTip(w, 1);
+  assert.ok(Math.abs(Math.hypot(a.x - w.x, a.y - w.y) - w.len) < 1e-6 && Math.hypot(a.x - b.x, a.y - b.y) > 10);
+  // set the marble down in the arm's way, phone level: it gets moved
+  const S = newRun(c), at = sweepTip({ ...w, len: w.len * 0.7 }, 0.5);
+  S.ball.x = at.x; S.ball.y = at.y; S.t = 0;
+  const x = S.ball.x, y = S.ball.y;
+  const sl = under(c, x, y);
+  let moved = 0;
+  for (let n = 0; n < 90 && S.state === 'roll'; n++) { stepRun(S, c, -sl.sx, -sl.sy, DT); moved = Math.max(moved, Math.hypot(S.ball.x - x, S.ball.y - y)); }
+  assert.ok(moved > 6, `the arm moved the marble ${moved.toFixed(1)}`);
 });
 
 test('the same leans give the same run', () => {

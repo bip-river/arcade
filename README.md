@@ -20,7 +20,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | 2048 | Swipe or arrow keys, one-step undo |
 | Mahjong | Tiles taken off in matching pairs. Four shapes of 84 tiles made for a tall phone screen (Tower, Steps, Gate, Castle), tiles drawn plainly so they read small, every deal clearable, undo all the way back, Shuffle when stuck |
 | Pipes | Lay pipe from a row of five coming pieces before the water gets there. Boards in a run, each asking for a longer pipe and giving less time: a countdown, then water that flows by itself, a little faster each board. Any interruption holds the water until you tap |
-| Marble run | Tilt the phone to roll a marble down a raised track to the cup, against the clock. Open edges, brass rails, slopes, pegs, holes and narrow parts; fall and the marble comes back to the last ring. Eight courses in a ladder, each with a best time and a brass time to beat. Plays by drag or arrow keys where there's no tilt |
+| Marble run | Tilt the phone to roll a marble down a raised track to the cup, against the clock. The course is seen at an angle, so its drops show: open edges, brass rails, slopes, pegs, holes, narrow parts, shortcuts and turning brass arms; fall and the marble comes back to the last ring. Race all eight courses on a countdown, where time left at the cup carries to the next course, or play one course for a best time and its brass time. Plays by drag or arrow keys where there's no tilt |
 
 Still to come: Blocks, Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
@@ -113,7 +113,7 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | 2048 | Swipe | Arrow keys or W A S D, `H` hints |
 | Mahjong | Tap two free tiles that match | Click; `U` or Ctrl+Z undoes, `N` new game, `H` hints |
 | Pipes | Tap a square to lay the next piece; tap a dry pipe to lay over it. Any pause waits for a tap | Click; `N` new game, `H` hints, `F` flow, space to go on |
-| Marble run | Tilt the phone; however it's held at the tap to go is level. Or drag anywhere | Arrow keys or W A S D; space to go, `R` restarts, `H` looks ahead |
+| Marble run | Tilt the phone; however it's held at the tap to go is level. Or drag anywhere | Arrow keys or W A S D; space to go, `R` restarts or starts a new race, `H` looks ahead |
 
 ## Publish with GitHub Pages
 
@@ -156,7 +156,7 @@ js/core/store.js      saved games, options, statistics (localStorage)
 js/core/deals.js      deals a plain shuffle, passing over any that is provably hopeless
 js/core/motion.js     phone tilt: asks for motion, the level the player set, lean from tilt, touch or keys
 js/core/marble.js     a marble on a board: rolling, walls and holes, for the tilt games with a ball
-js/games/marblecourses.js  Marble run's courses and rules (the track, falls, slopes, rings), on top of js/core/marble.js
+js/games/marblecourses.js  Marble run's courses and rules (the track and its heights, falls, slopes, rings, turning arms), on top of js/core/marble.js
 js/core/realtime.js   the loop real-time games share: fixed steps, holds, beats, the Tap to go banner
 js/solve/             solvers: Klondike, Pyramid, Golf, Mines
 js/games/             one file per game, plus registry.js (the launcher list)
