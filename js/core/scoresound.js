@@ -140,6 +140,12 @@ function speaker(r) {
           h.at = t => (t >= when + a ? 1 : t <= when ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * (t - when) / a));
           const src = ac.createBufferSource();
           src.buffer = rec.buf; src.playbackRate.value = speed;
+          if (o.vibrato && src.detune) {               // [times a second, cents either way, seconds before it begins]: a singer's vibrato, arriving once the note is held
+            const [hzV, cents, after] = o.vibrato, lfo = ac.createOscillator(), amt = ac.createGain();
+            lfo.frequency.value = hzV; lfo.connect(amt); amt.connect(src.detune);
+            amt.gain.setValueAtTime(0, when); amt.gain.setValueAtTime(0, when + after); amt.gain.linearRampToValueAtTime(cents, when + after + 0.6);
+            lfo.start(when); lfo.stop(when + len + 0.05);
+          }
           let last = src;
           if (o.soften) {                              // two gentle slopes above `soften`: as a mute would, or a seat further back
             const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.soften; f.Q.value = -6.0206;

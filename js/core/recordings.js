@@ -9,11 +9,18 @@
 // Nothing here runs at import time.
 
 // A few parts are played by a family of instruments, chosen by how high the note is.
+// A choir is four sections (real singers, several to a note), each singing where it sings
+// best: basses to E3, tenors to C4, altos to G4, sopranos above. "choir" sings "oo" softly;
+// "choir ah" opens to "ah", a little louder.
+const part = (b, t, a, s) => f => (f < 165 ? b : f < 262 ? t : f < 392 ? a : s);
 const FAMILY = {
   strings: f => (f < 150 ? 'cellos' : f < 300 ? 'violas' : 'violins'),
   'low strings': f => (f < 150 ? 'cellos' : 'violas'),
+  choir: part('choirbass', 'choirtenor', 'choiralto', 'choirsop'),
+  'choir ah': part('choirbassah', 'choirtenorah', 'choiraltoah', 'choirsopah'),
 };
-const MEMBERS = { strings: ['cellos', 'violas', 'violins'], 'low strings': ['cellos', 'violas'] };
+const MEMBERS = { strings: ['cellos', 'violas', 'violins'], 'low strings': ['cellos', 'violas'],
+  choir: ['choirbass', 'choirtenor', 'choiralto', 'choirsop'], 'choir ah': ['choirbassah', 'choirtenorah', 'choiraltoah', 'choirsopah'] };
 export const bankAt = (name, f) => (FAMILY[name] ? FAMILY[name](f) : name);
 export const RECORDED = new Set(['rec', 'hit']);        // the two voices that play recordings
 
