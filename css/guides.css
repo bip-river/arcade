@@ -43,12 +43,12 @@
 .fig-scene > svg { display: block; width: 100%; height: auto; overflow: hidden; border-radius: 4px; }
 .fig-item { transition: transform .45s cubic-bezier(.4, 0, .2, 1), opacity .35s ease; }
 .fig-item.no-anim, .fig.still .fig-item { transition: none; }
-.fig-ring-c { fill: none; stroke: none; stroke-width: 7; }
+.fig-ring-c { fill: none; stroke: none; stroke-width: 2.6px; vector-effect: non-scaling-stroke; }
 .fig-item.ring .fig-ring-c { stroke: var(--brass); }
 .fig-item.ok .fig-ring-c { stroke: #6fc26f; }
 .fig-item.bad .fig-ring-c { stroke: #f07a66; }
 /* A finger's tap: a ring that pulses where to tap. */
-.fig-tap circle { fill: #ffffff30; stroke: #fff; stroke-width: 6; }
+.fig-tap circle { fill: #ffffff30; stroke: #fff; stroke-width: 2.2px; vector-effect: non-scaling-stroke; }
 .fig-tap circle { animation: fig-tap 1s ease-out both; transform-box: fill-box; transform-origin: center; }
 @keyframes fig-tap { 0% { transform: scale(.4); opacity: 0; } 35% { opacity: 1; } 100% { transform: scale(1); opacity: .85; } }
 .fig.still .fig-tap circle { animation: none; }

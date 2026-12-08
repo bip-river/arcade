@@ -200,7 +200,8 @@ function goView(board, spec) {
 // builds these from its own drawing code (see checkers.js in this folder for one).
 //   view    [x, y, w, h]: the part of the drawing to show
 //   ground  SVG text drawn under everything (the board); bg, a CSS background for around it
-//   items   { name: { svg, at: [x, y], r, hide } }  svg is drawn around 0,0; r is its ring's size
+//   items   { name: { svg, at: [x, y], r, box, hide } }  svg is drawn around 0,0; r is its ring's size,
+//           or box: [w, h] for a ring that's a box
 //   step    { set: { name: { at, svg, hide } }, ring, bad, ok: [names], tap: [x, y], marks: SVG text }
 //           set carries over to later steps; ring, bad, ok, tap and marks are for that step only
 const NS = 'http://www.w3.org/2000/svg';
@@ -236,9 +237,11 @@ function sceneView(board, spec) {
     for (const [k, g] of nodes) {
       const it = S[k];
       g.classList.toggle('no-anim', !animate);
-      if (g.dataset.svg !== it.svg) {
-        g.dataset.svg = it.svg;
-        g.innerHTML = `<circle class="fig-ring-c" r="${it.r || 44}"/>` + it.svg;
+      const key = it.svg + (it.box || '');
+      if (g.dataset.svg !== key) {
+        g.dataset.svg = key;
+        const b = it.box;                               // a ring that's a box [w, h], for things that aren't round
+        g.innerHTML = (b ? `<rect class="fig-ring-c" x="${-b[0] / 2}" y="${-b[1] / 2}" width="${b[0]}" height="${b[1]}" rx="${Math.min(b[0], b[1]) * 0.18}"/>` : `<circle class="fig-ring-c" r="${it.r || 44}"/>`) + it.svg;
       }
       g.style.transform = `translate(${it.at[0]}px,${it.at[1]}px)`;
       g.style.opacity = it.hide ? '0' : '1';

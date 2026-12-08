@@ -393,7 +393,7 @@ export default class Dominoes {
     return [
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => showStats(this.shell, 'dominoes', { names: NAMES, ties: !+this.setup.length }) },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Dominoes', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('dominoes', 'Dominoes', this.rules, { variant: this.G ? this.G.variant : 'draw', target: this.G ? this.G.target : 50 }) },
       { label: 'Strategy', hint: guideHint('dominoes'), onTap: () => this.shell.guide('dominoes') },
     ];
   }

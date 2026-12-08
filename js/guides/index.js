@@ -41,9 +41,12 @@ export async function loadGuide(id) {
 
 // A game's How to play in pictures, where its guide module has one (`howto`: a title,
 // `panels` of { head, fig }, and `fine` print); null where it has only words so far.
-export async function loadHowto(id) {
+// Where the rules depend on the game chosen (Dominoes' Draw, Block and Fives), `howto` is a
+// function of the game's settings, `opts`.
+export async function loadHowto(id, opts = {}) {
   const g = GUIDES[id];
-  return g ? (await g.load()).howto || null : null;
+  const h = g ? (await g.load()).howto : null;
+  return typeof h === 'function' ? h(opts) : h || null;
 }
 
 // A card written as rank and suit, such as "Td" for the 10 of diamonds, as a card id.

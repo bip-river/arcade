@@ -266,9 +266,9 @@ async function openGuide(id) {
 }
 
 // How to play: in pictures where the game has them, otherwise the game's own words.
-async function openHowto(id, title, text) {
+async function openHowto(id, title, text, opts) {
   let h = null;
-  try { h = await loadHowto(id); } catch (err) { console.error(err); }
+  try { h = await loadHowto(id, opts); } catch (err) { console.error(err); }
   if (!h) { dialog({ title, text, actions: [{ label: 'Close', primary: true }] }); return; }
   dialog({ title: h.title || title, panels: h.panels, fine: h.fine, actions: [{ label: 'Close', primary: true }] });
 }
