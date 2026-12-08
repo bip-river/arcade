@@ -589,18 +589,20 @@ function strike_up() {
 // ---- ambience (0.15.0): the Score's soft bed, all the time (core/score.js ambient()) ----
 // Ambience slider: 0 to 100, 70 is as written. In a game it fades once the player has
 // done nothing for IDLE seconds (Jack, 2026-12-07: "perhaps 10-15 seconds") and comes back
-// with the next move; on the launcher it plays on for MENU_IDLE seconds after the last
+// with the next move (a move is a touch or anything a game plays a sound for); on the launcher it plays on for MENU_IDLE seconds after the last
 // touch. Nothing plays while the app is in the background or the sound is off, and once
 // it has faded the audio is paused altogether until the next touch, to spare the battery.
 export const AMB_DEFAULT = 70;
 const IDLE = 12, MENU_IDLE = 180, AHEAD = 0.9;
-let ambience = null, touched = 0, ticker = null;
+let ambience = null, touched = 0, played = 0, ticker = null;
 function readAmbience() { if (ambience == null) { const v = Number(store.get('opt:ambience', AMB_DEFAULT)); ambience = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : AMB_DEFAULT; } return ambience; }
 const ambGain = () => readAmbience() / AMB_DEFAULT;
 const nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
 function tick() {
   if (!ctx || !band || ctx.state !== 'running' || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
-  const quiet = nowS() - touched;
+  // A move counts as much as a touch: a game steered by one long slide of a thumb, or by
+  // tilting, goes a whole run without a new touch.
+  const quiet = nowS() - Math.max(touched, played);
   if (quiet > (game ? IDLE : MENU_IDLE) + 8) { try { ctx.suspend(); } catch { /* leave it running */ } return; }       // faded: rest until the next touch
   if (!readAmbience()) return;
   try { band.player.ambient(ctx.currentTime + AHEAD, { rest: quiet > (game ? IDLE : MENU_IDLE) }); } catch (e) { note(e); }
@@ -756,6 +758,11 @@ export const sound = {
 
   play(name, opts) {
     if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
+    if (name !== 'tap' && (ROLE[name] || SOUNDS[name])) {
+      played = nowS();
+      // Rested after a long quiet spell, and play has started again without a touch.
+      if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
+    }
     if (band) {
       try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
       return;
