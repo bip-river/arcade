@@ -20,6 +20,16 @@
 // hold a koi for its name and age; a dragonfly lands on the king of hearts if it lies
 // untouched a minute.
 //
+// In depth (Jack, 2026-12-08: "Respect 3D positions and movements for all objects and also
+// collateral effects"): each koi swims at a depth, by what it is doing; deep, it is seen
+// small, soft and tinted through the water, its shadow close under it on the bottom; just
+// under the surface it is sharp, leaves a wake, and bumps the lily pads, which a deep koi
+// passes under. The surface is one: every ring, wake and splash spreads through it, and
+// it carries and rocks what floats (pads, food, petals, flowers, lanterns, a dead koi) and
+// breaks up the moon's light, as does a koi passing just under it. Startled at the surface,
+// a koi slaps the water with its tail and dives; it gulps food at the surface; deep down it
+// breathes out bubbles. The ghost and golden koi belong to the deal they came in.
+//
 // A koi is drawn fresh each frame from the path its head has swum: the body
 // follows that path, so it bends through turns, and a swimming wave runs down it
 // that grows with speed. Most of the time a koi rests, sculling its fins; now and
@@ -27,7 +37,7 @@
 
 import { el, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
-import { DEFS, TURTLE, DRAGONFLY, PETAL, LOTUS, LANTERN, MOON } from './pondart.js';
+import { DEFS, TURTLE, DRAGONFLY, PETAL, LOTUS, LANTERN, MOON, PAD } from './pondart.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const SEG = 22;            // points along one side of the body
@@ -37,15 +47,26 @@ const BEND = 1.9, STEP_BEND = BEND / SEG;
 const TAU = Math.PI * 2;
 const f1 = v => v.toFixed(1);
 // Rings by kind: how far (px), how long (s), how strong, how thick, and a second ring behind.
+// `amp`: how hard it moves the water (and so everything floating on it).
 const RINGS = {
-  '': { r: 62, life: 2.8, o: 0.75, w: 1.3, twin: true },
-  faint: { r: 70, life: 3.4, o: 0.4, w: 1.1, twin: true },
-  win: { r: 190, life: 4.6, o: 0.85, w: 1.8, twin: true },
-  lift: { r: 46, life: 1.6, o: 0.55, w: 1.1, twin: false },
-  trace: { r: 26, life: 2.0, o: 0.55, w: 1, twin: false },
-  rain: { r: 17, life: 1.4, o: 0.6, w: 0.9, twin: false },
-  surface: { r: 90, life: 3.2, o: 0.8, w: 1.5, twin: true },
+  '': { r: 62, life: 2.8, o: 0.75, w: 1.3, twin: true, amp: 0.9 },
+  faint: { r: 70, life: 3.4, o: 0.4, w: 1.1, twin: true, amp: 0.35 },
+  win: { r: 190, life: 4.6, o: 0.85, w: 1.8, twin: true, amp: 1.6 },
+  lift: { r: 46, life: 1.6, o: 0.55, w: 1.1, twin: false, amp: 0.55 },
+  trace: { r: 26, life: 2.0, o: 0.55, w: 1, twin: false, amp: 0.25 },
+  rain: { r: 17, life: 1.4, o: 0.6, w: 0.9, twin: false, amp: 0.2 },
+  surface: { r: 90, life: 3.2, o: 0.8, w: 1.5, twin: true, amp: 1.2 },
+  wake: { r: 24, life: 1.7, o: 0.32, w: 0.8, twin: false, amp: 0.22 },
 };
+// Depth: 0 is just under the surface, 1 the bottom of the pond. Where a koi goes, by what
+// it is doing (a range, or a number).
+const DEPTH = { rest: [0.35, 0.85], swim: [0.25, 0.75], visit: 0.14, follow: 0.16, circle: 0.12, leave: 0.35, flee: 0.92 };
+// Lily pads, where the painting of the water had them (tools/pond/make.mjs draws the water
+// at 780 by 1700 and the board shows it "cover", from the bottom): x, y, radius, turn,
+// a flower, a bud.
+const PADS = [[620, 1090, 72, 20, true, false], [130, 1180, 54, 200, false, true], [670, 1480, 62, 120, false, false],
+  [330, 1630, 48, 290, true, false], [95, 880, 40, 60, false, false], [470, 1360, 30, 170, false, false]];
+const SQ = 0.58;                        // how flat a circle on the water looks, seen at a slant
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const wrap = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
@@ -78,9 +99,6 @@ const WINS = ['circle', 'leap', 'lotus', 'lanterns', 'spiral'];
 const LOSSES = ['still', 'ink', 'rain', 'slow', 'fog'];
 const KING_OF_HEARTS = 50;                 // (13 - 1) * 4 + hearts
 
-// What lasts only while the app is open: a ghost koi, once called up.
-const session = { ghost: false };
-
 let uid = 0;
 
 class Koi {
@@ -97,6 +115,8 @@ class Koi {
     this.seed = rand(0, 100);
     this.mode = 'rest';
     this.wait = rand(2, 9);
+    this.z = this.zWant = rand(0.3, 0.8);   // depth: 0 just under the surface, 1 the bottom
+    this.fade = 1;
     this.target = null;
     this.pokes = [];
     this.trail = [];
@@ -108,6 +128,17 @@ class Koi {
     const id = 'koi' + (++uid);
     const S = (cls, tag = 'path', at = {}) => svg(tag, { class: cls, ...at });
     this.g = svg('g', { class: 'koi koi-' + this.kind + (this.visitor ? ' visitor' : '') });
+    // seen through the water: the deeper it swims, the smaller, softer and more the colour
+    // of the water it looks. Its own filter, so each koi can be at its own depth.
+    this.d = svg('g');
+    this.fx = svg('filter', { id: id + 'd', x: '-15%', y: '-15%', width: '130%', height: '130%', 'color-interpolation-filters': 'sRGB' });
+    this.blur = svg('feGaussianBlur', { stdDeviation: 0 });
+    this.tint = svg('feColorMatrix', { type: 'matrix' });
+    this.fx.append(this.blur, this.tint);
+    this.fxId = `url(#${id}d)`;
+    // and its shadow on the bottom of the pond: close under it when it swims deep, further
+    // off and fainter when it comes up
+    this.shadow = svg('path', { class: 'koi-shadow' });
     this.clip = svg('clipPath', { id });
     this.clipPath = svg('path');
     this.clip.append(this.clipPath);
@@ -135,7 +166,8 @@ class Koi {
     // the head: eyes set at the sides, two nostrils, a mouth and its barbels
     this.eyes = [0, 1].map(() => { const g = svg('g'); g.append(S('koi-eye', 'circle'), S('koi-glint', 'circle')); return g; });
     this.face = S('koi-face');
-    this.g.append(this.clip, this.tail, this.pelL, this.pelR, this.finL, this.finR, this.body, this.marks, this.inner, this.dorsal, this.edge, this.face, ...this.eyes);
+    this.d.append(this.tail, this.pelL, this.pelR, this.finL, this.finR, this.body, this.marks, this.inner, this.dorsal, this.edge, this.face, ...this.eyes);
+    this.g.append(this.clip, this.fx, this.d);
   }
 
   // Points down the spine, following the swum path, with the swimming wave added.
@@ -290,6 +322,31 @@ class Koi {
     let lift = 0;
     if (this.leap) lift = Math.sin(Math.PI * Math.min(1, this.leap.t / this.leap.dur)) * (this.leap.high || 1);
     const rise = dead ? Math.max(0, Math.min(1, (die - 1.6) / 1.4)) * 0.06 : 0;
+    // depth: smaller, softer and tinted with the water the deeper it is; its shadow on the
+    // bottom of the pond close under it when deep, further off and fainter when shallow
+    const z = Math.max(0, Math.min(1, this.z)), [mx0, my0] = sp[Math.round(SEG * 0.4)], ds = 1 - 0.13 * z;
+    const about = sc => `translate(${f(mx0)} ${f(my0)}) scale(${sc.toFixed(3)}) translate(${f(-mx0)} ${f(-my0)})`;
+    this.d.setAttribute('transform', ds < 0.998 ? about(ds) : '');
+    const deep = this.leap ? 0 : Math.max(0, (z - 0.3) / 0.7), q = Math.round(deep * 40);
+    if (q > 0) {
+      if (q !== this.q) {
+        const b = 0.45 * deep, a = (1 - b).toFixed(3), [wr, wg, wb] = this.pond.waterTint();
+        this.blur.setAttribute('stdDeviation', (1.5 * deep * Math.min(1.3, L / 55)).toFixed(2));
+        this.tint.setAttribute('values', `${a} 0 0 0 ${(wr * b).toFixed(3)} 0 ${a} 0 0 ${(wg * b).toFixed(3)} 0 0 ${a} 0 ${(wb * b).toFixed(3)} 0 0 0 1 0`);
+      }
+      if (!this.q) this.d.setAttribute('filter', this.fxId);
+    } else if (this.q) this.d.removeAttribute('filter');
+    this.q = q;
+    this.d.style.opacity = ((1 - 0.3 * z) * this.fade).toFixed(3);
+    const shw = this.shadow;
+    if (this.leap || this.fade < 0.05) shw.style.opacity = '0';
+    else {
+      const off = 4 + 17 * (1 - z);
+      shw.setAttribute('d', d);
+      shw.setAttribute('transform', `translate(${f(off * 0.5)} ${f(off)}) ` + about(ds * (1 + 0.08 * (1 - z))));
+      shw.style.opacity = ((this.pond.isNight ? 0.13 : 0.24) * (0.45 + 0.55 * z) * this.fade).toFixed(3);
+    }
+
     if (lift > 0.001 || rise > 0) {
       const [mx, my] = sp[Math.round(SEG * 0.4)], sc2 = 1 + 0.5 * lift + rise;
       this.g.setAttribute('transform', `translate(${f(mx)} ${f(my)}) scale(${sc2.toFixed(3)}) translate(${f(-mx)} ${f(-my)})`);
@@ -317,7 +374,11 @@ class Koi {
         this.trail.unshift([this.x, this.y]); if (this.trail.length > 90) this.trail.length = 90;
         if (Math.floor(was * 5) !== Math.floor(this.die * 5)) P.splashAt(this.x, this.y, 'thrash');
       }
-      if (was < 2.9 && this.die >= 2.9) P.splashAt(this.x, this.y, 'surface');
+      // up it comes: from where it died to the surface, breaking it
+      if (this.die > 1.4) this.z += (0 - this.z) * Math.min(1, dt * 2.4);
+      if (was < 2.9 && this.die >= 2.9) { this.z = 0; P.splashAt(this.x, this.y, 'surface'); }
+      // afloat, the water carries it: rings push it, a koi passing just under nudges it
+      if (this.die > 2.9) { const w = P.sample(this.x, this.y, this); this.shift(w.px * 16 * dt, w.py * 16 * dt); }
       if (this.die > 3 && time > (this.bob || 0)) { this.bob = time + rand(4, 9); if (this.die < 90) P.ring(P.water, this.x, this.y, 'faint'); }
       this.h += Math.sin(time * 0.11 + this.seed) * 0.05 * dt;
       this.shift(Math.sin(time * 0.07 + this.seed) * 2.2 * dt, Math.cos(time * 0.05 + this.seed * 2) * 1.5 * dt);
@@ -409,6 +470,34 @@ class Koi {
       // at rest the nose still turns a little; keep the head point at the nose
       this.trail[0] = [this.x, this.y];
     }
+    // up and down: each thing it does has its depth; it dives fast, rises slowly
+    const want = this.depth(), rate = this.leapRun ? 3 : this.mode === 'flee' ? 2.4 : this.mode === 'feed' ? 1.3 : want < this.z ? 0.45 : 0.6;
+    this.z += (want - this.z) * Math.min(1, dt * rate);
+    // just under the surface and moving, it leaves a wake; deep down, now and then, a breath
+    // of bubbles rises from it
+    if (this.z < 0.22 && this.v > 12 && !this.leap && time > (this.wakeAt || 0)) {
+      this.wakeAt = time + Math.max(0.2, 0.55 - this.v / 220) * (0.6 + this.z * 3);
+      P.ring(P.water, this.x + Math.cos(this.h) * this.L * 0.06, this.y + Math.sin(this.h) * this.L * 0.06, 'wake');
+    }
+    if (this.z > 0.55 && !this.visitor && Math.random() < dt / 16) P.bubbles(this.x + Math.cos(this.h) * this.L * 0.08, this.y + Math.sin(this.h) * this.L * 0.08, this.z);
+  }
+
+  // How deep it wants to be, for what it is doing.
+  depth() {
+    if (this.leapRun) return 0;
+    if (this.sinking) return 1.1;
+    const m = this.mode;
+    if (m === 'feed') return this.food ? Math.min(0.9, 0.02 + (this.food.depth || 0) * 0.85) : 0.3;
+    if (this.guide) return 0.1;
+    if (this.visitor && m !== 'circle') return this.kind === 'golden' ? 0.16 : 0.26;
+    const D = DEPTH[m];
+    if (!Array.isArray(D)) return D ?? 0.4;
+    if (this.zFor !== m) {
+      this.zFor = m;
+      this.zPick = rand(D[0], D[1]);
+      if (m === 'rest' && Math.random() < 0.2) this.zPick = rand(0.04, 0.12);  // basking, just under the surface
+    }
+    return this.zPick;
   }
 
   // Moved by the water, whole: nose, body and the path it is following.
@@ -419,6 +508,8 @@ class Koi {
 
   // Startled by a splash: a quick dart away from it, then rest.
   startle(x, y) {
+    // near the surface it slaps the water with its tail as it dives
+    if (this.z < 0.3 && this.sp && this.mode !== 'flee') { const [tx, ty] = this.sp[SEG]; this.pond.splashAt(tx, ty, 'slap', 1 - this.z * 2); }
     const a = Math.atan2(this.y - y, this.x - x) + rand(-0.5, 0.5), d = rand(60, 120);
     this.mode = 'flee';
     this.path = null; this.guide = false;
@@ -454,6 +545,7 @@ class Koi {
     this.path = null;
     if (this.leap) { this.leap = null; this.pond.splash(this); }
     this.die = now ? 99 : 0;
+    if (now) this.z = 0;
     this.food = null;
     this.g.classList.add('dead');
   }
@@ -462,6 +554,7 @@ class Koi {
     if (this.mode !== 'dead') return;
     this.g.classList.remove('dead');
     this.mode = 'rest';
+    this.zFor = null;                   // and down it goes again
     this.wait = rand(0.5, 2);
     this.pokes = [];
   }
@@ -488,11 +581,21 @@ export class Pond {
     this.water = el('div', { class: 'pond-water', 'aria-hidden': 'true' });
     this.top = el('div', { class: 'pond-top', 'aria-hidden': 'true' });
     this.moon = el('div', { class: 'pond-moon', html: MOON });
+    // In depth, bottom to top: shadows on the bottom of the pond; the koi, deepest first;
+    // the turtle when it comes up; food sinking, bubbles rising. Then the surface: the moon's
+    // light lying on it, its rings, lily pads, food afloat, petals and flowers.
     this.svg = svg('svg', { class: 'pond-koi' });
     this.svg.append(this.defs());
-    this.under = svg('g', { class: 'pond-under' });              // the turtle swims below the koi
-    this.svg.append(this.under);
-    this.water.append(this.moon, this.svg);
+    this.shadows = svg('g', { class: 'pond-shadows' });
+    this.school = svg('g', { class: 'pond-school' });
+    this.under = svg('g', { class: 'pond-under' });
+    this.sunk = svg('g', { class: 'pond-food sunk' });
+    this.bub = svg('g', { class: 'pond-bubbles' });
+    this.svg.append(this.shadows, this.school, this.under, this.sunk, this.bub);
+    this.surf = svg('svg', { class: 'pond-koi pond-surf' });
+    this.water.append(this.svg, this.moon, this.surf);
+    this.waves = [];                    // every ring on the water, while it spreads
+    this.isNight = this.night();
     // the air above the cards: a leaping koi, and the drops it throws, pass over everything
     this.air = svg('svg', { class: 'pond-koi pond-air' });
     this.top.append(this.air);
@@ -514,21 +617,25 @@ export class Pond {
     this.home = store.get('pond:spot', null);
     const [W, H] = this.size();
     this.koi = HOME.map((k, i) => new Koi(this, k, rand(0.15, 0.85) * W, (0.6 + i * 0.12) * H));
-    for (const k of this.koi) { k.grow(this.fed[k.kind] || 0); this.svg.append(k.g); k.draw(); }
     // food floats on the surface, over the koi; petals, flowers and lanterns over that
     this.feed = svg('g', { class: 'pond-food' });
     this.over = svg('g', { class: 'pond-over' });
     this.rip = svg('g', { class: 'pond-rings' });
-    this.svg.append(this.rip, this.feed, this.over);
+    this.padG = svg('g', { class: 'pond-pads' });
+    this.surf.append(this.rip, this.padG, this.feed, this.over);
     this.food = [];
+    for (const k of this.koi) { k.grow(this.fed[k.kind] || 0); this.add(k); }
+    this.makePads();
     // koi come back on a reload, as on a win or a new deal (Jack, 2026-12-08: "koi should
     // revive one at a time, every few minutes and on wins, reloads, and new deals")
     if (store.get('pond:dead', []).length) { for (const k of HOME) this.ages[k] = store.get('pond:dead', []).includes(k) ? 0 : this.ages[k]; store.set('pond:age', this.ages); store.set('pond:dead', []); }
-    if (session.ghost && !this.still) this.ghost(false);
     // any touch anywhere on the table ends a pause (and the rain with it)
     this.woke = () => this.wake();
     board.addEventListener('pointerdown', this.woke, true);
     this.frame = this.frame.bind(this);
+    // pads and the moon keep their places on the painted water as the board changes size
+    this.fit();
+    if (typeof ResizeObserver !== 'undefined') { this.sizer = new ResizeObserver(() => this.fit()); this.sizer.observe(this.water); }
     if (!this.still) {
       this.raf = requestAnimationFrame(this.frame);
       this.later(() => this.drip(), rand(4000, 8000));
@@ -553,6 +660,7 @@ export class Pond {
     cancelAnimationFrame(this.raf);
     for (const t of this.timers) clearTimeout(t);
     this.table.board.removeEventListener('pointerdown', this.woke, true);
+    if (this.sizer) this.sizer.disconnect();
     if (this.pressing) this.pressing.end();
     this.water.remove();
     this.top.remove();
@@ -565,6 +673,187 @@ export class Pond {
   }
 
   size() { const s = this.table.stage; return [s.clientWidth || 390, s.clientHeight || 700]; }
+
+  // A koi into the water: its body with the others, its shadow on the bottom.
+  add(k) {
+    this.school.append(k.g);
+    this.shadows.append(k.shadow);
+    k.draw();
+  }
+
+  // The colour of the water a deep koi takes on (0 to 1 each), by day and by night.
+  waterTint() { return this.isNight ? [0.07, 0.19, 0.25] : [0.5, 0.7, 0.69]; }
+
+  // ---- the water's surface ----
+
+  // How the surface moves at a point: its height (a ring's crest is up, its trough down),
+  // which way it pushes what floats there, and how stirred up it is. Rings spread out as
+  // the ones drawn do; a koi just under the surface lifts and pushes the water over it, one
+  // swimming deep does nothing. `skip`: a koi to leave out (the one eating this food).
+  sample(x, y, skip = null) {
+    let h = 0, px = 0, py = 0, a = 0;
+    for (const w of this.waves) {
+      const p = w.t / w.life;
+      if (p >= 1) continue;
+      const r = 2 + w.max * (1 - (1 - p) ** 2.2), dx = x - w.x, dy = (y - w.y) / SQ, d = Math.hypot(dx, dy) || 0.01;
+      const wide = 8 + r * 0.12, band = (d - r) / wide;
+      if (band > 2.6 || band < -3.5) continue;
+      const e = w.amp * (1 - p) ** 1.3 * Math.exp(-band * band);
+      h += e * Math.cos(band * 2.2);
+      px += e * dx / d; py += e * dy / d * SQ;
+      a += e;
+    }
+    for (const k of this.koi) {
+      if (k === skip || k.leap || k.fade < 0.3) continue;
+      const sh = 1 - k.z / 0.4;
+      if (sh <= 0) continue;
+      const dx = x - k.x, dy = y - k.y, d = Math.hypot(dx, dy) || 0.01, g = Math.exp(-((d / (k.L * 0.7)) ** 2));
+      if (g < 0.02) continue;
+      const stir = sh * g * (0.3 + k.v / 35);
+      h += stir * 0.6; a += stir;
+      px += dx / d * sh * g * (0.15 + k.v / 50); py += dy / d * sh * g * (0.15 + k.v / 50);
+    }
+    return { h, px, py, a };
+  }
+
+  // Where the pads and the moon sit on the painted water: the painting covers the board
+  // from the bottom, so they move with it.
+  fit() {
+    const W = this.water.clientWidth || this.size()[0], H = this.water.clientHeight || this.size()[1];
+    if (W === this.fitW && H === this.fitH) return;
+    this.fitW = W; this.fitH = H;
+    const k = Math.max(W / 780, H / 1700), ox = (W - 780 * k) / 2, oy = H - 1700 * k;
+    for (const p of this.lilies || []) {
+      const ax = ox + p.ix * k, ay = oy + p.iy * k;
+      p.x += ax - (p.ax ?? ax); p.y += ay - (p.ay ?? ay);
+      p.ax = ax; p.ay = ay; p.k = k; p.r = p.ir * k;
+      this.drawPad(p);
+    }
+    this.mx = W * 0.78; this.my = H - 64;
+    this.moon.style.left = this.mx + 'px'; this.moon.style.top = this.my + 'px';
+  }
+
+  // The lily pads: they float, each held loosely by its stem. Waves rock and carry them,
+  // a koi swimming just under the surface bumps them aside, and one swimming deep passes
+  // under without touching them.
+  makePads() {
+    this.lilies = PADS.map(([ix, iy, ir, rot, flower, bud], i) => {
+      const art = PAD(ir, 11 + i * 7, flower, bud);
+      const g = svg('g', { class: 'pad' }), disc = svg('g'), top = svg('g');
+      disc.innerHTML = art.pad; top.innerHTML = art.top;
+      g.append(disc, top);
+      const shade = svg('ellipse', { class: 'pad-shadow', fill: 'url(#pa-shade)' });
+      this.padG.append(g); this.shadows.append(shade);
+      return { ix, iy, ir, rot, g, disc, top, shade, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, dip: 0, dv: 0, h: 0, hit: 0, ph: rand(0, TAU) };
+    });
+  }
+
+  drawPad(p) {
+    const tilt = Math.max(-0.08, Math.min(0.08, p.h * 0.04 - p.dip * 0.05));
+    const s = p.k * (1 + tilt);
+    p.g.setAttribute('transform', `translate(${f1(p.x)} ${f1(p.y)}) scale(${s.toFixed(3)})`);
+    p.disc.setAttribute('transform', `scale(1 ${(SQ * (1 - tilt * 0.6)).toFixed(3)}) rotate(${(p.rot + p.a).toFixed(1)})`);
+    p.top.setAttribute('transform', `rotate(${(p.a * 0.35).toFixed(1)})`);
+    const r = p.r, off = 7 + 3 * p.dip;
+    p.shade.setAttribute('cx', f1(p.x + off * 0.5)); p.shade.setAttribute('cy', f1(p.y + off));
+    p.shade.setAttribute('rx', f1(r * 1.08)); p.shade.setAttribute('ry', f1(r * SQ * 1.08));
+  }
+
+  // Each frame: the water moves the pads, and anything at the surface pushes them.
+  padStep(dt, time) {
+    const bodies = [];
+    for (const k of this.koi) {
+      if (k.leap || k.fade < 0.3) continue;
+      const sh = 1 - k.z / 0.42;
+      if (sh > 0) bodies.push({ k, sh, pts: Pond.body(k), vx: Math.cos(k.h) * k.v, vy: Math.sin(k.h) * k.v });
+    }
+    const T = this.shell;
+    if (T && T.up > 0.6) bodies.push({ sh: T.up, pts: [[T.x, T.y, 24 * T.s]], vx: 0, vy: 0 });
+    for (const p of this.lilies) {
+      const w = this.sample(p.x, p.y);
+      // carried by the water and pulled back by the stem, slowly, the way a pad drifts
+      p.vx += (w.px * 70 - (p.x - p.ax) * 1.5 - p.vx * 1.2) * dt;
+      p.vy += (w.py * 70 - (p.y - p.ay) * 1.5 - p.vy * 1.2) * dt;
+      p.va += ((w.px * Math.sin(p.ph) - w.py * Math.cos(p.ph)) * 60 + Math.sin(time * 0.13 + p.ph) * 0.8 - p.a * 0.12 - p.va * 0.9) * dt;
+      p.h += (w.h - p.h) * Math.min(1, dt * 6);
+      p.dv += (-p.dip * 26 - p.dv * 4.5) * dt;
+      // bumped: by a koi just under the surface, a dead one afloat, the turtle
+      for (const B of bodies) {
+        let over = 0, nx = 0, ny = 0;
+        for (const [qx, qy, qr] of B.pts) {
+          const dx = (qx - p.x), dy = (qy - p.y) / SQ, d = Math.hypot(dx, dy) || 0.01, o = p.r + qr * 0.5 - d;
+          if (o > over) { over = o; nx = dx / d; ny = dy / d; }
+        }
+        if (over <= 0) continue;
+        const push = Math.min(over, 14) * B.sh;
+        // shoved mostly aside, not along: the koi slides under its edge, lifting it
+        const sp = Math.hypot(B.vx, B.vy) || 1, ux = B.vx / sp, uy = B.vy / sp, al = -nx * ux - ny * uy * SQ;
+        const sx = -nx - 0.75 * al * ux, sy = -ny * SQ - 0.75 * al * uy;
+        p.vx += sx * push * 55 * dt; p.vy += sy * push * 55 * dt;
+        p.va += (B.vx * -ny + B.vy * nx) * 2 * B.sh * dt;               // a glancing bump turns it
+        p.dv -= push * 0.25 + Math.hypot(B.vx, B.vy) * 0.01 * B.sh;
+        if (B.k && B.k.alive) B.k.v *= 1 - 0.25 * B.sh * Math.min(1, over / 12);   // it noses through, a little slowed
+        if (push > 2.5 && time - p.hit > 1.4) {
+          p.hit = time;
+          this.ring(this.water, p.x - nx * p.r * 0.9, p.y - ny * p.r * 0.9 * SQ, Math.hypot(B.vx, B.vy) > 45 ? '' : 'faint');
+        }
+      }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; p.dip += p.dv * dt;
+      this.drawPad(p);
+    }
+    // pads do not ride over one another
+    for (let i = 0; i < this.lilies.length; i++) for (let j = i + 1; j < this.lilies.length; j++) {
+      const a = this.lilies[i], b = this.lilies[j], dx = b.x - a.x, dy = (b.y - a.y) / SQ, d = Math.hypot(dx, dy) || 0.01, o = a.r + b.r - d;
+      if (o > 0) { const m = Math.min(o, 3) * 0.5; a.x -= dx / d * m; a.y -= dy / d * m * SQ; b.x += dx / d * m; b.y += dy / d * m * SQ; }
+    }
+  }
+
+  // The lily pad at a point, if any.
+  padAt(x, y) {
+    return (this.lilies || []).find(p => Math.hypot(x - p.x, (y - p.y) / SQ) < p.r);
+  }
+
+  // The moon's light lying on the water, broken into slivers. Still water holds it nearly
+  // whole; a ring passing through, or a koi just under it, breaks it up and scatters it.
+  moonStep(dt, time) {
+    if (!this.isNight) return;
+    if (!this.slivers) this.slivers = [...this.moon.querySelectorAll('.mo-s')].map((e, i) => ({ e, i, cx: +e.getAttribute('cx'), cy: +e.getAttribute('cy'), rx: +e.getAttribute('rx'), o: +(e.style.opacity || 0.4) }));
+    this.moonKick = (this.moonKick || 0) * Math.exp(-dt * 1.6);
+    const mx = this.mx || 0, my = this.my || 0;
+    for (const S of this.slivers) {
+      const w = this.sample(mx + S.cx, my + S.cy), a = Math.min(1.6, w.a * 0.9 + Math.abs(w.h) * 0.8 + this.moonKick);
+      const i = S.i, ph = time * (1.3 + (i % 5) * 0.17) + i * 2.1;
+      // a calm shimmer always; stirred up, the slivers swing apart, shorten and flicker
+      const swing = (0.9 + 7 * a) * Math.sin(ph) * (i % 2 ? 1 : -1) + w.px * 9;
+      const len = 1 + 0.1 * Math.sin(ph * 0.7) - 0.35 * Math.min(1, a) * Math.abs(Math.sin(ph * 1.9));
+      const flick = 1 - 0.55 * Math.min(1, a) * Math.abs(Math.sin(ph * 2.7 + i));
+      S.e.setAttribute('cx', (S.cx + swing).toFixed(2));
+      S.e.setAttribute('cy', (S.cy + w.h * 2.2 + a * 1.4 * Math.sin(ph * 1.3)).toFixed(2));
+      S.e.setAttribute('rx', Math.max(0.6, S.rx * len).toFixed(2));
+      S.e.style.opacity = (S.o * flick).toFixed(3);
+    }
+  }
+
+  // A breath of bubbles from a koi deep down: they rise, swelling a little and catching the
+  // light as they near the surface, and burst there in tiny rings.
+  bubbles(x, y, z = 0.8, n = 0) {
+    if (this.still || this.bub.childNodes.length > 24) return;
+    n = n || 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) this.later(() => {
+      const b = svg('circle', { class: 'bubble' });
+      this.bub.append(b);
+      const B = { x: x + rand(-3, 3), y: y + rand(-3, 3), t: 0, life: 0.6 + z * 1.8, r: rand(1, 2.1), ph: rand(0, TAU) };
+      this.acts.push((dt, time) => {
+        B.t += dt;
+        const p = B.t / B.life;
+        if (p >= 1) { b.remove(); this.ring(this.water, B.x, B.y, 'rain'); return false; }
+        B.x += Math.sin(time * 5 + B.ph) * 6 * dt;
+        b.setAttribute('cx', f1(B.x)); b.setAttribute('cy', f1(B.y));
+        b.setAttribute('r', (B.r * (0.55 + 0.45 * p)).toFixed(2));
+        b.style.opacity = (0.25 + 0.65 * p).toFixed(2);
+      });
+    }, i * rand(140, 320));
+  }
 
   // Top of the open water: just below the lowest card on the table.
   openTop() {
@@ -589,7 +878,7 @@ export class Pond {
     const c = Math.cos(k.h), s = Math.sin(k.h), gap = k.L * 0.3 + 10;
     let turn = 0, slow = 1;
     for (const o of this.koi) {
-      if (o === k) continue;
+      if (o === k || Math.abs(o.z - k.z) > 0.5) continue;            // well above or below: it passes over or under
       for (const [qx, qy, r] of Pond.body(o)) for (const [f, w] of [[0.15, 1], [0.6, 0.8], [1.1, 0.5]]) {
         const px = k.x + c * k.L * f, py = k.y + s * k.L * f, d = Math.hypot(qx - px, qy - py) - r, reach = gap * 2.2;
         if (d >= reach) continue;
@@ -612,12 +901,21 @@ export class Pond {
     for (let i = 0; i < this.koi.length; i++) for (let j = i + 1; j < this.koi.length; j++) {
       const a = this.koi[i], b = this.koi[j];
       if (a.leap || b.leap) continue;                                     // one is in the air
+      const dz = Math.abs(a.z - b.z);
+      if (dz > 0.75) continue;                                            // far apart in depth
       let px = 0, py = 0, deep = 0;
       for (const [ax, ay, ar] of bodies[i]) for (const [bx, by, br] of bodies[j]) {
         const dx = ax - bx, dy = ay - by, d = Math.hypot(dx, dy) || 0.001, over = ar + br + 3 - d;
         if (over > deep) { deep = over; px = dx / d; py = dy / d; }
       }
       if (deep <= 0) continue;
+      if (dz > 0.4) {
+        // one swims over the other: they keep their depths apart until they have passed,
+        // and only if they come close in depth does the water ease them apart
+        const up = a.z < b.z ? a : b, down = up === a ? b : a;
+        up.z = Math.max(0, up.z - 0.012); down.z = Math.min(1, down.z + 0.012);
+        if (dz > 0.52) continue;
+      }
       // gently (at most about 45 pixels a second), and never out of the water: one at an
       // edge stays put and the other moves for both
       const m = Math.min(deep * 0.2, 1.5);
@@ -675,11 +973,23 @@ export class Pond {
     if (now - this.last < 30) return;                       // about 30 frames a second is plenty
     const dt = Math.min(0.06, (now - (this.last || now)) / 1000);
     this.last = now;
+    const time = now / 1000;
+    for (const w of this.waves) w.t += dt;
+    this.waves = this.waves.filter(w => w.t < w.life);
     this.tend(dt);
-    this.acts = this.acts.filter(a => a(dt, now / 1000) !== false);
-    for (const k of this.koi) k.step(dt, now / 1000);
+    this.acts = this.acts.filter(a => a(dt, time) !== false);
+    for (const k of this.koi) k.step(dt, time);
     this.settle();
-    for (const k of this.koi) k.draw();
+    for (const k of this.koi) {
+      // a visitor sent away on a new deal sinks out of sight
+      if (k.sinking) { k.fade -= dt / 2.6; if (k.fade <= 0) { this.part(k); continue; } }
+      k.draw();
+    }
+    this.padStep(dt, time);
+    this.moonStep(dt, time);
+    // the deeper koi are drawn first, so one passing over another is seen over it
+    const order = this.koi.filter(k => k.g.parentNode === this.school).sort((a, b) => b.z - a.z);
+    if (order.some((k, i) => this.school.children[i] !== k.g)) for (const k of order) this.school.append(k.g);
     // a visitor on its way out is gone once it is past the edge
     const [W] = this.size();
     for (const k of this.koi.slice()) if (k.mode === 'leave' && (k.x < -k.L * 1.5 || k.x > W + k.L * 1.5)) this.part(k);
@@ -700,6 +1010,8 @@ export class Pond {
     (layer === this.top ? this.air : this.rip).append(g);
     let t = 0;
     const life = K.life * rand(0.9, 1.1), max = K.r * rand(0.85, 1.15);
+    // and the water itself moves: everything afloat feels it as it passes
+    if (this.waves.length < 40) this.waves.push({ x, y, t: 0, life, max, amp: K.amp });
     this.acts.push(dt => {
       t += dt;
       const p = Math.min(1, t / life);
@@ -709,7 +1021,7 @@ export class Pond {
         const o = K.o * (q < 0.1 ? q / 0.1 : (1 - q) ** 1.3) * (i ? 0.55 : 1), w = K.w * (1 - 0.6 * q);
         for (const [e, dr] of [[crest, 0], [trough, -Math.max(1.2, w * 1.4)]]) {
           e.setAttribute('cx', f1(x)); e.setAttribute('cy', f1(y));
-          e.setAttribute('rx', f1(Math.max(0.5, r + dr))); e.setAttribute('ry', f1(Math.max(0.3, (r + dr) * 0.58)));
+          e.setAttribute('rx', f1(Math.max(0.5, r + dr))); e.setAttribute('ry', f1(Math.max(0.3, (r + dr) * SQ)));
           e.setAttribute('stroke-width', w.toFixed(2));
           e.style.opacity = o.toFixed(3);
         }
@@ -727,8 +1039,9 @@ export class Pond {
   // dragonfly.
   tick() {
     this.later(() => this.tick(), 1000);
-    const now = performance.now(), [W, H] = this.size();
-    this.moon.style.left = (W * 0.78) + 'px'; this.moon.style.top = (H - 64) + 'px';
+    const now = performance.now();
+    this.isNight = this.night();
+    this.fit();
     if (document.hidden) return;
     if (!this.raining && !this.ending && now - this.idleAt > 40000) this.rain();
     if ((this.streak || 0) >= 3 && Math.random() < 1 / 25) this.petal();
@@ -905,6 +1218,13 @@ export class Pond {
     if (this.atMoon(x, y)) return;
     if (this.turtleAt(x, y)) return;
     const hit = this.koiAt(x, y);
+    // a pad pressed down: it dips and rocks and bobs back up; a koi under it darts off
+    const pad = !hit && this.padAt(x, y);
+    if (pad) {
+      pad.dv -= 2.2; pad.va += rand(-30, 30);
+      for (const k of this.koi) if (k.alive && !this.busy(k) && Math.hypot(k.x - pad.x, k.y - pad.y) < pad.r + k.L * 0.4) k.startle(x, y);
+      return;
+    }
     if (hit) {
       if (!hit.alive) { hit.shift(rand(-2, 2), rand(-2, 2)); return; }           // a dead koi only bobs
       if (hit.visitor) { hit.startle(x, y); return; }                             // visitors cannot be hurt
@@ -928,7 +1248,7 @@ export class Pond {
     for (const k of this.koi) {
       if (!k.alive || this.busy(k)) continue;
       const d = Math.hypot(k.x - x, k.y - y);
-      if (d < k.L * 0.9) k.startle(x, y);                                       // too close: a splash beside it
+      if (d < k.L * 0.9 && k.z < 0.75) k.startle(x, y);                         // too close: a splash beside it (deep down, it hardly feels it)
       else if (!fed && d < 220 && Math.random() < 0.55) k.look(x, y);
     }
   }
@@ -1004,17 +1324,28 @@ export class Pond {
   drop(x, y) {
     const r = rand(3, 4.2), dot = svg('circle', { class: 'pellet', cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: 'url(#pa-pellet)' });
     this.feed.append(dot);
-    this.food.push({ x, y, r, el: dot, age: 0, float: rand(4.5, 7), sink: rand(4, 5.5), vx: rand(-2, 2), vy: rand(-1.5, 1.5), gone: false });
+    this.food.push({ x, y, r, el: dot, age: 0, float: rand(4.5, 7), sink: rand(4, 5.5), vx: rand(-2, 2), vy: rand(-1.5, 1.5), gone: false, depth: 0 });
   }
 
   // Food drifts, then sinks and fades; hungry koi notice it and go for it.
   tend(dt) {
     for (const f of this.food) {
-      f.age += dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      f.age += dt;
       const s = Math.max(0, (f.age - f.float) / f.sink);
       if (s >= 1) { f.gone = true; f.el.remove(); continue; }
-      f.el.setAttribute('cx', f.x.toFixed(1)); f.el.setAttribute('cy', f.y.toFixed(1));
-      f.el.setAttribute('r', (f.r * (1 - 0.45 * s)).toFixed(2));
+      // afloat it rides the water: rings push it out, a koi coming up under it lifts and
+      // shoves it (not the one about to eat it), pads turn it aside. Sinking, the surface lets
+      // it go.
+      const free = 1 - Math.min(1, s * 3), w = this.sample(f.x, f.y, this.koi.find(k => k.food === f));
+      f.vx += (w.px * 55 * free - f.vx * 0.6) * dt; f.vy += (w.py * 55 * free - f.vy * 0.6) * dt;
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      for (const p of this.lilies) {
+        const dx = f.x - p.x, dy = (f.y - p.y) / SQ, d = Math.hypot(dx, dy) || 0.01, o = p.r + 2 - d;
+        if (o > 0 && free > 0.5) { f.x += dx / d * o; f.y += dy / d * o * SQ; }
+      }
+      if (s > 0 && f.el.parentNode !== this.sunk) this.sunk.append(f.el);         // under the surface now
+      f.el.setAttribute('cx', f.x.toFixed(1)); f.el.setAttribute('cy', (f.y + w.h * 0.8 * free).toFixed(1));
+      f.el.setAttribute('r', (f.r * (1 - 0.45 * s) * (1 + 0.12 * w.h * free)).toFixed(2));
       f.el.style.opacity = (1 - s * 0.9).toFixed(2);
       f.depth = s;
     }
@@ -1034,7 +1365,10 @@ export class Pond {
 
   eat(f, k) {
     f.gone = true; f.el.remove();
-    this.ring(this.water, f.x, f.y, 'faint');
+    // at the surface: a gulp, the mouth breaking the water with a small pop of drops. Below
+    // it: a puff of bubbles.
+    if ((f.depth || 0) < 0.15) this.splashAt(f.x, f.y, 'gulp');
+    else { this.ring(this.water, f.x, f.y, 'faint'); this.bubbles(f.x, f.y, 0.4, 2); }
     if (!k.visitor) {
       this.fed[k.kind] = (this.fed[k.kind] || 0) + 1;
       store.set('pond:fed', this.fed);
@@ -1072,10 +1406,15 @@ export class Pond {
   }
 
   // A new deal: koi that lived through the last one are a game older; dead ones come back
-  // (Jack's "2b"); a fresh handful of food; and, rarely, the turtle.
+  // (Jack's "2b"); a fresh handful of food; and, rarely, the turtle. The hidden visitors
+  // belong to the game they came in (Jack, 2026-12-08: "Ghost koi and other similar Easter
+  // eggs should not persist across deals"): the ghost sinks out of sight, the golden koi
+  // swims off, the turtle goes down.
   dealt() {
     if (this.dead) return;
     this.clearEnding();
+    for (const k of this.koi) if (k.visitor) this.dismiss(k);
+    if (this.shell && this.shell.t < this.shell.life - 2.5) this.shell.t = this.shell.life - 2.5;
     for (const k of this.koi) if (!k.visitor) {
       if (k.alive) this.ages[k.kind] = (this.ages[k.kind] || 0) + 1;
       else this.bringBack(k);
@@ -1120,9 +1459,12 @@ export class Pond {
     this.over.append(p);
     const P = { x: x ?? rand(-10, W * 0.3), y: y ?? rand(H * 0.1, H * 0.9), vx: rand(5, 12), vy: rand(-2, 3), a: rand(0, 360), va: rand(-30, 30), t: 0, life: rand(18, 30), s: rand(0.8, 1.25) };
     this.acts.push((dt, time) => {
-      P.t += dt; P.x += (P.vx + Math.sin(time * 0.7 + P.a) * 3) * dt; P.y += P.vy * dt; P.a += P.va * dt;
+      // on the water, it goes where the water goes: rings push it, and turn it as they pass
+      const w = this.sample(P.x, P.y);
+      P.px = (P.px || 0) + (w.px * 40 - (P.px || 0) * 0.7) * dt; P.py = (P.py || 0) + (w.py * 40 - (P.py || 0) * 0.7) * dt;
+      P.t += dt; P.x += (P.vx + P.px + Math.sin(time * 0.7 + P.a) * 3) * dt; P.y += (P.vy + P.py) * dt; P.a += (P.va + w.a * 40 * Math.sign(P.va || 1)) * dt;
       const fade = Math.min(1, P.t / 1.5, (P.life - P.t) / 3);
-      p.setAttribute('transform', `translate(${P.x.toFixed(1)} ${P.y.toFixed(1)}) rotate(${P.a.toFixed(0)}) scale(${P.s.toFixed(2)})`);
+      p.setAttribute('transform', `translate(${P.x.toFixed(1)} ${(P.y + w.h).toFixed(1)}) rotate(${P.a.toFixed(0)}) scale(${(P.s * (1 + 0.1 * w.h)).toFixed(2)})`);
       p.style.opacity = Math.max(0, fade).toFixed(2);
       if (P.t > P.life || P.x > W + 20) { p.remove(); return false; }
     });
@@ -1131,7 +1473,7 @@ export class Pond {
   // ---- the hidden ones ----
 
   // The moon's reflection (night only): seven taps within eight seconds call up a ghost koi,
-  // which stays while the app is open.
+  // which stays until the next deal.
   atMoon(x, y) {
     if (!this.night()) return false;
     const b = this.moon.getBoundingClientRect(), w = this.water.getBoundingClientRect();
@@ -1139,19 +1481,18 @@ export class Pond {
     if (!b.width || Math.hypot(x - mx, (y - my) * 1.6) > 36) return false;
     const now = performance.now();
     this.moonTaps = this.moonTaps.filter(t => now - t < 8000).concat(now);
-    this.moon.classList.remove('shiver'); void this.moon.offsetWidth; this.moon.classList.add('shiver');
+    this.moonKick = 1;                                 // the light breaks up under the finger
     if (this.moonTaps.length >= 7 && !this.koi.some(k => k.kind === 'ghost')) { this.moonTaps = []; this.ghost(true); }
     return true;
   }
 
   ghost(arrive) {
-    session.ghost = true;
     const [W, H] = this.size(), b = this.moon.getBoundingClientRect(), w = this.water.getBoundingClientRect();
     const x = arrive && b.width ? b.left - w.left + b.width / 2 : rand(0.2, 0.8) * W, y = arrive && b.width ? b.top - w.top : rand(0.7, 0.9) * H;
     const k = new Koi(this, 'ghost', x, y, true);
+    k.z = arrive ? 0.05 : 0.3;
     this.koi.push(k);
-    this.svg.insertBefore(k.g, this.feed);
-    k.draw();
+    this.add(k);
     if (arrive) { this.ring(this.water, x, y, 'win'); k.mode = 'swim'; k.cruise = 20; k.turn = 0.9; k.target = this.spot(k, 200); }
   }
 
@@ -1163,8 +1504,9 @@ export class Pond {
     const k = new Koi(this, 'golden', left ? -40 : W + 40, rand(top + 30, H - 40), true);
     k.h = left ? 0 : Math.PI;
     k.trail = k.trail.map((p, i) => [k.x - Math.cos(k.h) * i * k.L / 10, k.y]);
+    k.z = 0.16;
     this.koi.push(k);
-    this.svg.insertBefore(k.g, this.feed);
+    this.add(k);
     k.mode = 'swim'; k.cruise = 26; k.turn = 0.9; k.target = this.inWater(k, left ? W * 0.35 : W * 0.65, k.y);
     this.later(() => {
       if (!this.koi.includes(k)) return;
@@ -1173,10 +1515,19 @@ export class Pond {
     }, rand(38000, 48000));
   }
 
+  // A visitor is sent away: the ghost dives and fades out where it is; the golden koi
+  // swims off the nearer side, quickly. With reduced motion, simply gone.
+  dismiss(k) {
+    if (this.still) { this.part(k); return; }
+    const [W] = this.size();
+    if (k.kind === 'ghost') { k.sinking = true; k.mode = 'swim'; k.path = null; k.cruise = 22; k.turn = 1; k.target = this.spot(k, 120); return; }
+    k.mode = 'leave'; k.path = null; k.cruise = 45; k.turn = 1.4; k.target = [k.x < W / 2 ? -k.L * 3 : W + k.L * 3, k.y];
+  }
+
   // A visitor leaves the pond.
   part(k) {
     this.koi = this.koi.filter(o => o !== k);
-    k.g.remove();
+    k.g.remove(); k.shadow.remove();
     if (this.lastVisitor === k) this.lastVisitor = null;
   }
 
@@ -1195,6 +1546,7 @@ export class Pond {
     this.acts.push((dt, time) => {
       T.t += dt;
       const up = Math.min(1, T.t / 2), down = Math.max(0, Math.min(1, (T.t - (T.life - 2.5)) / 2.5)), s = (0.7 + 0.3 * up - 0.15 * down) * 1.25;
+      T.up = up * (1 - down); T.s = s;                  // at the surface, it bumps what floats
       T.x += Math.cos((T.h - 90) * Math.PI / 180) * 3 * dt; T.y += Math.sin((T.h - 90) * Math.PI / 180) * 3 * dt;
       g.setAttribute('transform', `translate(${T.x.toFixed(1)} ${T.y.toFixed(1)}) rotate(${T.h.toFixed(0)}) scale(${s.toFixed(3)})`);
       g.style.opacity = (0.9 * up * (1 - down)).toFixed(2);
@@ -1362,7 +1714,8 @@ export class Pond {
   // A koi comes down from a leap: a splash ring where it lands.
   splash(k) {
     // back in the water, under the cards again
-    if (k.g.parentNode === this.air) this.svg.insertBefore(k.g, this.feed);
+    if (k.g.parentNode === this.air) this.school.append(k.g);
+    k.z = 0.2; k.zFor = null;                           // under, and down again
     this.splashAt(k.x, k.y, 'land', k.leap0);
   }
 
@@ -1378,8 +1731,11 @@ export class Pond {
     k.mode = 'swim'; k.path = null; k.guide = false;
     k.target = this.inWater(k, k.x + Math.cos(a) * 190, k.y + Math.sin(a) * 190);
     k.cruise = 80; k.turn = 2.4; k.after = rand(2, 4);
+    k.leapRun = true;                                  // up from wherever it is, fast
     this.later(() => {
+      k.leapRun = false;
       if (!k.alive || k.leap) return;
+      k.z = 0;
       k.leap = { t: 0, dur: 1.05 + 0.15 * high, high };
       k.leap0 = high;
       this.air.append(k.g);
@@ -1391,7 +1747,7 @@ export class Pond {
   // Water thrown up: rings, a white burst, and drops flung out that fall back.
   splashAt(x, y, kind = 'land', size = 1) {
     if (this.still || this.dead) return;
-    const big = { thrash: 0.45, surface: 0.7, leap: 0.8, land: 1.15 }[kind] * size;
+    const big = { thrash: 0.45, surface: 0.7, leap: 0.8, land: 1.15, slap: 0.5, gulp: 0.3 }[kind] * size;
     this.ring(this.water, x, y, big > 0.9 ? 'win' : '');
     if (big > 0.6) this.later(() => this.ring(this.water, x + rand(-6, 6), y + rand(-4, 4), 'faint'), 220);
     const foam = svg('ellipse', { class: 'foam', cx: f1(x), cy: f1(y), rx: 2, ry: 1.2, fill: 'url(#pa-foam)' });
@@ -1467,8 +1823,8 @@ Pond.prototype.scene = {
       const side = k.x < cx ? 1 : -1, y = cy + rand(-r, r) * 0.6;
       k.visit(...this.inWater(k, cx - side * r * 0.9, y));
       k.path = [this.inWater(k, cx + side * r * 1.6, y + rand(-20, 20))];
-      k.cruise = 70; k.turn = 2.4; k.after = rand(2, 4);
-      this.later(() => { if (k.alive && !k.leap) { k.leap = { t: 0, dur: 1.3, high: 1.4 }; k.leap0 = 1.4; this.air.append(k.g); this.splashAt(k.x, k.y, 'leap', 1.3); } }, 1100);
+      k.cruise = 70; k.turn = 2.4; k.after = rand(2, 4); k.leapRun = true;
+      this.later(() => { k.leapRun = false; if (k.alive && !k.leap) { k.z = 0; k.leap = { t: 0, dur: 1.3, high: 1.4 }; k.leap0 = 1.4; this.air.append(k.g); this.splashAt(k.x, k.y, 'leap', 1.3); } }, 1100);
     }, 900 + i * 900));
   },
   // lotus flowers open on the water, one by one, and the koi come to rest among them
@@ -1514,12 +1870,15 @@ Pond.prototype.lotus = function (x, y) {
   g.querySelector('.lo-padg').setAttribute('transform', `rotate(${rand(0, 360).toFixed(0)})`);
   this.over.append(g);
   this.ring(this.water, x, y, 'faint');
-  let t = 0;
+  let t = 0, vx = 0, vy = 0;
   const life = rand(7, 8.5), turn = rand(-20, 20);
-  this.acts.push(() => {
-    t += 1 / 30;
+  this.acts.push(dt => {
+    t += dt;
+    // it floats: carried a little by every ring that passes, rocking on it
+    const w = this.sample(x, y);
+    vx += (w.px * 35 - vx * 0.8) * dt; vy += (w.py * 35 - vy * 0.8) * dt; x += vx * dt; y += vy * dt;
     const open = Math.min(1, t / 1.6), e = 1 - (1 - open) ** 3, fade = Math.max(0, Math.min(1, (life - t) / 1.5));
-    g.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + Math.sin(t * 1.4) * 1.2).toFixed(1)}) scale(.9 .72)`);
+    g.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + Math.sin(t * 1.4) * 1.2 + w.h * 1.5).toFixed(1)}) scale(${(0.9 * (1 + 0.05 * w.h)).toFixed(3)} .72)`);
     bloom.setAttribute('transform', `rotate(${(turn * (1 - e)).toFixed(1)})`);
     // the outer petals open first, the inner ones last, each ring a little later
     rings.forEach((r, i) => { const q = Math.max(0, Math.min(1, (t - i * 0.35) / 1.4)), e2 = 1 - (1 - q) ** 3; r.setAttribute('transform', `scale(${(0.12 + 0.88 * e2).toFixed(3)}) rotate(${((1 - e2) * 25 * (i % 2 ? -1 : 1)).toFixed(1)})`); });
@@ -1535,8 +1894,9 @@ Pond.prototype.lantern = function (x, y) {
   this.over.append(g);
   const L = { x, y, t: 0, life: rand(8, 10), s: rand(0.85, 1.15), ph: rand(0, TAU) };
   this.acts.push((dt, time) => {
-    L.t += dt; L.y -= 34 * dt; L.x += Math.sin(time * 0.8 + L.ph) * 8 * dt;
-    g.setAttribute('transform', `translate(${L.x.toFixed(1)} ${L.y.toFixed(1)}) scale(${L.s.toFixed(2)})`);
+    const w = this.sample(L.x, L.y);
+    L.t += dt; L.y -= (34 - w.py * 30) * dt; L.x += (Math.sin(time * 0.8 + L.ph) * 8 + w.px * 30) * dt;
+    g.setAttribute('transform', `translate(${L.x.toFixed(1)} ${(L.y + w.h * 1.5).toFixed(1)}) scale(${L.s.toFixed(2)}) rotate(${(w.px * 12 + Math.sin(time * 1.1 + L.ph) * 3).toFixed(1)})`);
     g.style.opacity = Math.max(0, Math.min(1, L.t / 1.2, (L.life - L.t) / 1.5)).toFixed(2);
     if (L.t >= L.life) { g.remove(); return false; }
   });

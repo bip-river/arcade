@@ -18,6 +18,9 @@ export const DEFS = `
 <radialGradient id="pa-lamp" cx=".5" cy=".45" r=".6"><stop offset="0" class="lp-a"/><stop offset=".7" class="lp-b"/><stop offset="1" class="lp-c"/></radialGradient>
 <radialGradient id="pa-glow" cx=".5" cy=".5" r=".5"><stop offset="0" class="gl-a"/><stop offset="1" class="gl-b"/></radialGradient>
 <radialGradient id="pa-pellet" cx=".35" cy=".32" r=".7"><stop offset="0" class="pe-a"/><stop offset=".6" class="pe-b"/><stop offset="1" class="pe-c"/></radialGradient>
+<radialGradient id="pa-shade" cx=".5" cy=".5" r=".5"><stop offset="0" class="ps-a"/><stop offset=".6" class="ps-b"/><stop offset="1" class="ps-c"/></radialGradient>
+<linearGradient id="pa-lily" x1="0" y1="1" x2="0" y2="0"><stop offset="0" class="li-a"/><stop offset=".55" class="li-b"/><stop offset="1" class="li-b"/></linearGradient>
+<filter id="pa-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
 <radialGradient id="pa-foam" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".6" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
 
 // ---- the turtle: seen from above, head toward -y. The head is its own group (class
@@ -119,3 +122,41 @@ function moon() {
   return `<svg viewBox="-40 -26 80 52" aria-hidden="true"><defs><radialGradient id="mo-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6dc" stop-opacity=".28"/><stop offset=".45" stop-color="#fff3cc" stop-opacity=".1"/><stop offset="1" stop-color="#fff3cc" stop-opacity="0"/></radialGradient><filter id="mo-soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation=".45"/></filter></defs><ellipse rx="40" ry="26" fill="url(#mo-glow)"/><g filter="url(#mo-soft)">${s}</g></svg>`;
 }
 export const MOON = moon();
+
+// ---- a lily pad, floating (js/games/pond.js rocks and carries it): a disc with its notch,
+// a light middle, veins, a lifted rim, a highlight and a bead of water; in flower, a water
+// lily on it (two rings of pointed petals, white flushing pink, a gold heart); or a bud
+// beside it. Drawn round, at radius r; the pond flattens it onto the water. Returns the pad,
+// and the flower or bud, which ride on it but stand up off it.
+function rnd(seed) { let a = seed; return () => (a = (a * 1664525 + 1013904223) % 4294967296) / 4294967296; }
+export function PAD(r, seed, flower, bud) {
+  const R = rnd(seed), notch = 0.2, a0 = notch / 2, a1 = Math.PI * 2 - notch / 2;
+  const P = a => [Math.cos(a) * r, Math.sin(a) * r];
+  const [sx, sy] = P(a0), [ex, ey] = P(a1);
+  const disc = `M0 0L${n(sx)} ${n(sy)}A${r} ${r} 0 1 1 ${n(ex)} ${n(ey)}Z`;
+  let veins = '';
+  for (let i = 0; i < 17; i++) {
+    const a = a0 + 0.08 + (a1 - a0 - 0.16) * i / 16, bend = (R() - 0.5) * 0.12, [vx, vy] = P(a), [mx, my] = P(a + bend);
+    veins += `M${n(Math.cos(a) * r * .1)} ${n(Math.sin(a) * r * .1)}Q${n(mx * .55)} ${n(my * .55)} ${n(vx * .93)} ${n(vy * .93)}`;
+  }
+  const pad = `<path class="lo-pad" d="${disc}" fill="url(#pa-pad)"/>
+<path class="pd-vein" d="${veins}" stroke-width="${n(r / 60)}"/>
+<path class="pd-rim" d="${disc}" stroke-width="${n(r / 22)}"/>
+<path class="pd-edge" d="${disc}" stroke-width="${n(r / 70)}"/>
+<ellipse class="pd-hi" cx="${n(-r * .3)}" cy="${n(-r * .35)}" rx="${n(r * .32)}" ry="${n(r * .14)}" transform="rotate(-30)"/>
+<circle class="pd-dew" cx="${n(r * .32)}" cy="${n(r * .2)}" r="${n(r * .035)}"/>`;
+  let top = '';
+  if (flower) {
+    const q = r * .42, petal = (a, len, w) => `<path class="li-p" d="M0 0C${n(w)} ${n(-len * .3)} ${n(w * .7)} ${n(-len * .8)} 0 ${n(-len)}C${n(-w * .7)} ${n(-len * .8)} ${n(-w)} ${n(-len * .3)} 0 0Z" transform="rotate(${a})" fill="url(#pa-lily)"/>`;
+    let p = '';
+    for (let i = 0; i < 10; i++) p += petal(i * 36 + 8, q, q * .24);
+    for (let i = 0; i < 8; i++) p += petal(i * 45 + 24, q * .72, q * .2);
+    for (let i = 0; i < 6; i++) p += petal(i * 60 + 4, q * .45, q * .16);
+    let st = '';
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; st += `<circle class="li-st" cx="${n(Math.cos(a) * q * .13)}" cy="${n(Math.sin(a) * q * .13)}" r="${n(q * .03)}"/>`; }
+    top = `<g class="li" transform="translate(${n(r * .08)} ${n(-r * .03)})"><ellipse class="li-shadow" rx="${n(q * 1.15)}" ry="${n(q * .75)}" cy="${n(q * .2)}" fill="url(#pa-shade)"/><g class="li-bloom" transform="scale(1 .7)">${p}<circle class="li-heart" r="${n(q * .16)}"/>${st}</g></g>`;
+  } else if (bud) {
+    top = `<g class="li" transform="translate(${n(r * .95)} ${n(r * .2)}) rotate(-20)"><ellipse class="li-budb" rx="${n(r * .1)}" ry="${n(r * .2)}"/><path class="li-budl" d="M0 ${n(-r * .2)}C${n(r * .07)} ${n(-r * .05)} ${n(r * .06)} ${n(r * .12)} 0 ${n(r * .18)}"/><ellipse class="li-stem" rx="${n(r * .05)}" ry="${n(r * .09)}" cy="${n(r * .18)}"/></g>`;
+  }
+  return { pad, top };
+}

@@ -19,7 +19,9 @@ const r = await page.evaluate(async MIN => {
     t += dt; frames++;
     const sp = P.koi.map(k => P.constructor.body(k));         // the pond's own body widths, from the last drawing
     let o = false, f = false;
-    for (let i = 0; i < sp.length; i++) for (let j = i + 1; j < sp.length; j++) for (const a of sp[i]) for (const b of sp[j]) {
+    // koi well apart in depth may cross, one over the other (Jack, 2026-12-08: "Respect 3D
+    // positions"): only koi at about the same depth must keep apart
+    for (let i = 0; i < sp.length; i++) for (let j = i + 1; j < sp.length; j++) if (Math.abs(P.koi[i].z - P.koi[j].z) <= 0.4) for (const a of sp[i]) for (const b of sp[j]) {
       const d = Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2]; if (d < 0) { o = true; overMax = Math.max(overMax, -d); }
     }
     for (const s of sp) {
