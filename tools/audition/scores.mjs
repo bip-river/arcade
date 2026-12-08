@@ -121,7 +121,7 @@ export function session() {
 }
 
 function auditions(only) {
-  NUMBERED.forEach((id, i) => {
+  [...NUMBERED, ...Object.keys(SCORES).filter(id => !NUMBERED.includes(id))].forEach((id, i) => {       // the Scores added later are numbered on from 13, in shelf order
     const S = SCORES[id];
     if (!S || (only && !S.name.toLowerCase().startsWith(only.toLowerCase()))) return;
     const notes = perform(S, session()), m = mix(S, notes, LENGTH, { stems: !!process.env.STEMS });

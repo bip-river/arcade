@@ -24,13 +24,13 @@ Then from `tools/browser/`:
 | `views.mjs` | End-of-game dialogs and their Undo |
 | `standalone.mjs` | Home Screen mode: no history entries, relaunch reopens the game |
 | `offline.mjs` | Service worker caches every file; all games open with the server gone; a recorded Score chosen online plays offline, and one never fetched says so |
-| `sound.mjs` | Renders every sound on every instrument and measures it; drives the Sound sheet (volume, the row of instruments, the listen list) |
+| `sound.mjs` | Renders every sound on every instrument and measures it; drives the Sound sheet (volume, the row of eight instruments, the listen list) |
 | `live.mjs` | Plays every sound live on every instrument, with bursts and switches |
 | `glide.mjs` | Card motion timings and deal length |
 | `fidelity.mjs` | Plays the audition hand through the app and compares with the recordings |
 | `measure.mjs` | Level, length, rise time and brightness of each sound |
 | `limiter.mjs` | Measures the safety limiter's lift (`LIMITER_LIFT` in sound.js) |
-| `scores.mjs` | Scores: a new player's sound sheet (the shelf, nothing fetched), choosing a Score with and without recordings, the lead row, "Hear each game sound" and the five endings coming round, Klondike with a recorded Score on, every Score played into a recording inside the page (loudness, peak, its lost-game ending), fast play through the app's own loudspeaker, the thirteen instruments, and stocking up the recordings |
+| `scores.mjs` | Scores: a new player's sound sheet (the shelf, nothing fetched), choosing a Score with and without recordings, the lead row (two or three leads for each Score), "Hear each game sound" and the five endings coming round, Klondike with a recorded Score on, every Score played into a recording inside the page (loudness, peak, its lost-game ending), fast play through the app's own loudspeaker, the instruments, and stocking up the recordings |
 | `suggested.mjs` | A suggested Score per game (played everywhere, Jack's choice): each game plays its suggestion until a Score is chosen in it, a choice in a game stays with that game, a launcher choice stays on the launcher, and a player from 0.10.0 hears the suggestions |
 | `deals.mjs` | No new deal in the running app is one the app can prove hopeless; time to deal; no-guess Mines; FreeCell refuses an unwinnable number |
 | `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
@@ -54,6 +54,8 @@ Jack chooses look, sound and motion from concrete options shown in chat, before 
 - `tools/audition/synth.mjs`: instruments as plain arithmetic, a Freeverb-style hall, WAV writer. `demo.mjs` and `demo2.mjs` record the same 25-second "hand" on each instrument at matched loudness and encode .m4a files (ffmpeg) into `$OUT` (default `/tmp/audition`). To audition a new instrument, add it to `synth.mjs` and a line to a demo.
 - `tools/audition/synth2.mjs` and `demo3.mjs`: the second audition, nine more instruments (Sounds 9 to 17), kept as they were auditioned. The app's versions are in `js/core/instruments.js`.
 - `tools/audition/music.mjs`: three ways the same stretch of play could sound (Music 1 to 3): as now, a written tune, moving harmony.
+- `tools/audition/newcomers.mjs`: instruments the app does not have yet, each alone on the same short piece ("New 1 Harpsichord.m4a" ...), with how bright each is. A new instrument is heard this way before any Score uses it.
+- `tools/audition/leads.mjs`: each Score on each lead it offers ("Leads Overture.m4a": its own, then the others), with how bright each lead is by itself; `leads.mjs fit` prints the `leadTrim` that keeps a Score as loud on another lead. `loud.mjs` prints `LOUD` and `LEAD_LOUD` for `js/core/voices.js`.
 - `tools/audition/scores.mjs`: plays the app's own Scores (`js/scores/`) through the app's own engine into recordings, with a tape recorder in place of the loudspeaker. To change a Score, change it in `js/scores/` and record it from here for Jack before shipping. `STEMS=1` prints how bright each part is by itself: the check that caught the brush in the dropped "Trio". It also exports `perform`, `mix`, `sound`, `save`, `fastSession` and `wholeGame` for one-off recordings.
 
   | `node tools/audition/scores.mjs ...` | What it does |

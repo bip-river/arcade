@@ -72,8 +72,8 @@ const read = () => page.evaluate(async () => {
 let st = await read();
 // a new player in 2048 hears its suggested Score (scores/suggested.js), so no single instrument is marked
 assert.deepEqual(st.on, ['On']); assert.equal(st.now, (await import('../../js/scores/index.js')).SCORES[(await import('../../js/scores/suggested.js')).SUGGESTED['2048']].name);
-const names = await page.evaluate(async () => { const m = await import('/js/core/sound.js'); return Object.entries(m.INSTRUMENTS).map(([id, I]) => [I.name, id]); });
-assert.equal(names.length, 13);
+const names = await page.evaluate(async () => { const m = await import('/js/core/sound.js'); return m.STRIP.map(id => [m.INSTRUMENTS[id].name, id]); });
+assert.equal(names.length, 8);
 for (const [label, inst] of [...names.slice(1), names[3]]) {
   await page.locator(`.sm-strip .sm-pick[aria-label="${label}"]`).tap();
   await page.waitForTimeout(350);
@@ -81,7 +81,7 @@ for (const [label, inst] of [...names.slice(1), names[3]]) {
   assert.equal(st.inst, inst); assert.deepEqual(st.on, ['On', label]); assert.equal(st.now, label); assert.equal(st.saved[1], JSON.stringify(inst)); assert.equal(st.trouble, '');
   assert.ok(await page.locator('.sm-sheet').isVisible(), 'the sheet stays open while choosing');
 }
-console.log('  ok  each of the thirteen instruments can be chosen from the row; the sheet names the one chosen and stays open');
+console.log('  ok  each of the eight instruments can be chosen from the row; the sheet names the one chosen and stays open');
 await page.locator('.sm-vol button[aria-label="Quiet"]').tap();
 await page.waitForTimeout(150);
 st = await read();

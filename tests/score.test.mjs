@@ -117,7 +117,7 @@ const fresh = (S, far = 0.5) => { const book = notebook(), player = new ScorePla
 const run = (book, player, kinds, gap) => { for (const k of kinds) { book.clock += gap; player.event(k, { rank: 3 }); } };
 
 test('the eleven Scores are here, each with what the sound menu, the lead swap and the endings need', () => {
-  assert.deepEqual(Object.keys(SCORES), ['parlour', 'overture', 'nocturne', 'musicbox', 'cathedral', 'barndance', 'harbour', 'sunday', 'veranda', 'cabinet', 'neon']);
+  assert.deepEqual(Object.keys(SCORES), ['parlour', 'stillwater', 'workshop', 'snowfall', 'gardenatdusk', 'overture', 'nocturne', 'pizzicato', 'alpine', 'pastorale', 'ballroom', 'processional', 'musicbox', 'cathedral', 'invention', 'clockwork', 'fizz', 'barndance', 'harbour', 'silentpicture', 'tavern', 'frontporch', 'courtyard', 'mesa', 'island', 'sunday', 'veranda', 'noir', 'rainyday', 'bluehour', 'cafe', 'cabinet', 'neon', 'countdown', 'starfield', 'stack']);
   for (const [id, S] of Object.entries(SCORES)) {
     assert.equal(S.id, id);
     assert.ok(S.name && S.collection && S.players && S.leadName, `${id}: a name is missing`);
@@ -132,7 +132,16 @@ test('the eleven Scores are here, each with what the sound menu, the lead swap a
     assert.ok(c && c.keys.length === 3 && c.keys.every(k => k >= 48 && k <= 59), `${id}: cast keys`);
     for (const role of ['chord', 'bass', 'sing', 'ring', 'hold']) for (const [part] of c[role]) assert.ok(S.parts[part], `${id}: its cast names a part "${part}" it does not have`);
   }
-  for (const [id, L] of Object.entries(LEADS)) assert.ok(VOICES[L.voice] && LOUD[L.voice] > 0.05 && L.len > 0.5 && L.name, `lead choice "${id}"`);
+  for (const [id, L] of Object.entries(LEADS)) assert.ok((L.part.voice === 'rec' || VOICES[L.part.voice]) && L.loud > 0.05 && L.name && ICONS[L.icon], `lead choice "${id}"`);
+  // each Score offers its own lead and one or two more, and any recording among them is one its band already fetches
+  for (const [id, S] of Object.entries(SCORES)) {
+    assert.ok(S.leads.length >= 1 && S.leads.length <= 2 && new Set(S.leads).size === S.leads.length, `${id}: two or three leads in all`);
+    for (const v of S.leads) {
+      const L = LEADS[v];
+      assert.ok(L && L.name !== S.leadName, `${id}: lead choice "${v}"`);
+      if (L.part.voice === 'rec') assert.ok(banksOf(S).includes(L.part.opt.bank), `${id}: "${v}" needs recordings its band does not use`);
+    }
+  }
 });
 
 test('every recording a Score can ask for is in audio/, and nothing in audio/ is unused', () => {
@@ -369,9 +378,9 @@ test('a timed player lands every tune note on an eighth note of the Score\'s tem
       book.clock += 0.53 + (i % 5) * 0.137;
       const k = book.notes.length; player.event('place');
       const mine = book.notes.slice(k), lead = mine.find(n => n.part === 'lead' && n.tune), touch = mine.find(n => n.touch);
-      const off = ((lead.t - player.zero) / player.E) % 1;
-      assert.ok(lead.t === book.clock || Math.min(off, 1 - off) < 1e-6, `${S.name}: a tune note off the eighth notes`);
-      assert.ok(lead.t - (book.clock) <= player.E + 0.01, `${S.name}: a tune note waited longer than an eighth note`);
+      const sw = S.swing || 0.5, beat = ((lead.t - player.zero) / (2 * player.E)) % 1;          // in a Score that swings, the eighth note off the beat falls late
+      assert.ok(lead.t === book.clock || [0, sw, 1].some(w => Math.abs(beat - w) < 1e-6), `${S.name}: a tune note off the eighth notes`);
+      assert.ok(lead.t - (book.clock) <= 2 * player.E * Math.max(sw, 1 - sw) + 0.01, `${S.name}: a tune note waited longer than an eighth note`);
       if (lead.t - book.clock > 0.03) assert.ok(touch && Math.abs(touch.t - book.clock) < 0.01, `${S.name}: a waiting note had no touch sound`);
       else assert.ok(!touch, `${S.name}: a touch sound on a move already on the beat`);
     }
@@ -414,4 +423,31 @@ test('a player that is not timed plays as before: on the move, no touch sound, n
   book.clock += 0.93; player.event('place');
   assert.ok(book.notes.some(n => n.part === 'lead' && Math.abs(n.t - book.clock) < 0.01));
   assert.ok(!book.notes.some(n => n.touch || n.amb));
+});
+
+test('a Score may swing, or count three beats to the bar', () => {
+  const base = SCORES.parlour, E = 30 / base.bpm;
+  // swing: the eighth note off the beat falls two thirds of the way through it
+  const { book, player } = timed(Object.assign(Object.create(base), { swing: 2 / 3 }));
+  const z = player.zero;
+  assert.ok(Math.abs(player.slot(1) - (z + 2 * E * 2 / 3)) < 1e-9 && Math.abs(player.slot(2) - (z + 2 * E)) < 1e-9 && Math.abs(player.slot(5) - (z + 4 * E + 2 * E * 2 / 3)) < 1e-9);
+  assert.ok(Math.abs(player.snap(z + E) - player.slot(1)) < 1e-9, 'a move at the even eighth waits for the swung one');
+  assert.ok(Math.abs(player.snap(z + 1.6 * E) - player.slot(2)) < 1e-9, 'a move after the swung eighth lands on the beat');
+  assert.ok(Math.abs(player.snap(z + 0.01) - (z + 0.01)) < 1e-9, 'a move just after a beat counts as on it');
+  assert.ok(Math.abs(player.near(z + 1.1 * E) - player.slot(1)) < 1e-9);
+  player.event('deal'); book.clock = z + 3 * E + 0.05; player.event('place', { rank: 1 });
+  const tune = book.notes.filter(n => n.part === 'lead' && !n.touch).pop();
+  const off = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => Math.abs(player.slot(k) - tune.t));
+  assert.ok(Math.min(...off) < 1e-6, 'the tune lands on a swung eighth note');
+  // even time is unchanged
+  const even = timed(base).player;
+  for (const t of [1.01, 1.2, 1.37, 2.5]) assert.ok(Math.abs(((even.snap(t) - even.zero) / E) % 1) < 1e-6 || Math.abs(even.snap(t) - t) < 1e-9 || Math.abs((((even.snap(t) - even.zero) / E) % 1) - 1) < 1e-6);
+  // a waltz: six eighth notes to the bar, and the ambience keeps to them
+  const w = timed(Object.assign(Object.create(base), { beats: 3 }));
+  assert.equal(w.player.per, 6);
+  assert.ok(Math.abs(w.player.down(w.player.zero + 0.1) - (w.player.zero + 6 * E)) < 1e-9);
+  w.player.progress(0.9); w.player.ambient(w.player.zero + 40 * E);
+  const amb = w.book.notes.filter(n => n.amb);
+  assert.ok(amb.length > 4, 'the ambience plays');
+  for (const n of amb) { const k = (n.t - w.player.zero) / E; assert.ok(Math.abs(k - Math.round(k)) < 1e-6, 'an ambience note off the eighth notes'); }
 });

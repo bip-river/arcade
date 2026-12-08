@@ -12,6 +12,7 @@ import { sound } from './scores.mjs';
 import { SCORES } from '../../js/scores/index.js';
 import { hz, HELD } from '../../js/core/score.js';
 import { INSTRUMENTS } from '../../js/core/instruments.js';
+import { LEADS } from '../../js/core/sound.js';
 const level = d => {
   const win = Math.floor(0.2 * SR), hop = Math.floor(0.05 * SR), end = Math.min(d.length, Math.floor(1.5 * SR));
   let best = 0;
@@ -31,3 +32,11 @@ for (const id of Object.keys(INSTRUMENTS)) {
   loud[id] = mean([62, 67, 71, 74, 78, 81].map(m => level(sound({ t: 0, f: hz(m), vel: 0.42, len: 2.5, voice: id }))));
 }
 console.log('export const LOUD = { ' + Object.entries(loud).map(([k, v]) => `${k}: ${v.toFixed(4)}`).join(', ') + ' };');
+// The other instruments a Score may offer in place of its lead, each as LEADS writes it.
+const other = {};
+for (const [id, L] of Object.entries(LEADS)) {
+  if (INSTRUMENTS[id]) continue;
+  const lo = L.part.opt && L.part.opt.bank === 'sax' ? [50, 53, 57, 60, 62, 65] : [62, 67, 71, 74, 78, 81];     // the saxophone's recordings stop at B flat above middle C
+  other[id] = mean(lo.map(m => level(sound({ t: 0, f: hz(m), vel: 0.42, len: L.len || 2.5, voice: L.part.voice, opt: L.part.opt }))));
+}
+console.log('export const LEAD_LOUD = { ' + Object.entries(other).map(([k, v]) => `${k}: ${v.toFixed(4)}`).join(', ') + ' };');
