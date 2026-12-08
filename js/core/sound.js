@@ -24,8 +24,9 @@ export { SCORES };
 
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
-const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home', merge: 'home', rows: 'home', level: 'home',
-  draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
+  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
+  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -43,6 +44,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Blocks    every shape set down is the tune; one that completes a row adds a bell, higher
 //             for two rows; three or four rows at once are a peal; a new level is a landmark.
 //             Turning a shape is a soft ornament
+//   Labyrinth each new square of the way is the tune, so the music moves only as the marble
+//             gets farther; a wall is a soft ornament; the cup is a peal
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
@@ -142,6 +145,11 @@ export const SOUNDS = {
   rows: o => [4, 6, 7, 9, 11].slice(0, Math.min(5, (o.n || 1) + 1)).map((i, k) => [k * 0.06, i, 0.36, 2.4, -0.2 + k * 0.1]),
   level: () => [5, 7, 9, 12].map((i, k) => [k * 0.09, i, 0.38, 3, -0.15 + k * 0.1]),
   turn: () => [[0, 8, 0.12, 1, 0]],
+  // Labyrinth: each new square of the way is a step of the tune; a wall is a low soft
+  // note, louder for a harder knock; a hole is two notes falling.
+  roll: (o, m) => [[0, m.walk('roll', 2, 8), 0.3, 1.8, m.side(0.15)]],
+  knock: o => [[0, 1, 0.12 + 0.2 * Math.min(1, o.hard || 0.5), 1, 0]],
+  drop: () => [[0, 3, 0.32, 2.4, 0], [0.14, 1, 0.3, 2.6, 0]],
 
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
@@ -177,6 +185,9 @@ export const CATALOG = [
   ['Blocks: rows cleared', 'rows'],
   ['Blocks: new level', 'level'],
   ['Blocks: shape turned', 'turn'],
+  ['Labyrinth: farther along the way', 'roll'],
+  ['Labyrinth: marble meets a wall', 'knock'],
+  ['Labyrinth: marble drops into a hole', 'drop'],
   ['Menu button', 'tap'],
 ];
 

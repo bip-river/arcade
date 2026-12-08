@@ -11,6 +11,7 @@ export const GUIDES = {
   mahjong: { load: () => import('./mahjong.js'), lessons: 0 },
   pipes: { load: () => import('./pipes.js'), lessons: 0 },
   blocks: { load: () => import('./blocks.js'), lessons: 0 },
+  labyrinth: { load: () => import('./labyrinth.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;

@@ -34,6 +34,7 @@ Then from `tools/browser/`:
 | `suggested.mjs` | A suggested Score per game (played everywhere, Jack's choice): each game plays its suggestion until a Score is chosen in it, a choice in a game stays with that game, a launcher choice stays on the launcher, and a player from 0.10.0 hears the suggestions |
 | `deals.mjs` | No new deal in the running app is one the app can prove hopeless; time to deal; no-guess Mines; FreeCell refuses an unwinnable number |
 | `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
+| `labyrinth.mjs` | Labyrinth at phone size with the pretend motion sensor: fits, waits for a tap, rolls by tilt and by drag, a fall, Route, the cup, the next board |
 | `hints.mjs` | The Hint button in every game; following hints alone to a win; Klondike's dead-end notice and the streak |
 | `guides.mjs` | Strategy guides: the library on the launcher and the Strategy entry in each game's menu; Golf, Pyramid, FreeCell and Mines lessons answered wrong and right; the game in progress coming back as it was, with nothing counted; the Mines hint saying why; Klondike's and 2048's principles |
 | `figures.mjs` | The pictures in the strategy guides: each draws inside its box at phone size, plays or steps through, and shows its last picture at once with Reduce Motion on; screenshots of each |
