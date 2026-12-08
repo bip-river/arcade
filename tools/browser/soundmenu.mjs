@@ -54,7 +54,7 @@ await page.addStyleTag({ content: CSS });
 const icon = (id, size) => svg(ICONS[id], size);
 const vol = which => `<div class="sm-vol" role="group" aria-label="Volume">${['on', 'quiet', 'off'].map(k => `<button aria-pressed="${k === which}" aria-label="${k}">${svg(VOLUME[k], 26)}</button>`).join('')}</div>`;
 const note = svg('<path d="M18 33V13l16-3.500V29"/><ellipse cx="14" cy="33.500" rx="4.300" ry="3.300"/><ellipse cx="30" cy="29.500" rx="4.300" ry="3.300"/>', 20);
-const listen = `<div class="sm-listen">${note}<span>Hear each game sound</span></div>`;
+const listen = `<div class="sm-listen">${note}<span>Hear every game sound</span></div>`;
 const chosen = 'bowls';
 
 const MENUS = {

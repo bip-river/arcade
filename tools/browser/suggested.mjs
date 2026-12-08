@@ -20,7 +20,7 @@ const { SUGGESTED } = await import('../../js/scores/suggested.js');
 await goto('#/freecell');
 await sheetIn();
 const tag = await page.evaluate(() => ({ sub: document.querySelector('.sm-sub').textContent, marked: [...document.querySelectorAll('.sm-suggested p')].map(p => p.firstChild.textContent), checked: document.querySelectorAll('.sm-card[aria-checked="true"]').length }));
-assert.equal(tag.sub, 'Scores for FreeCell');
+assert.equal(tag.sub, 'Music for FreeCell');
 assert.equal(tag.marked.length, 1, 'not one suggested card');
 assert.equal(tag.checked, 1, 'the suggestion is not the Score playing');
 assert.equal(await score(), SUGGESTED.freecell);
@@ -41,7 +41,7 @@ log('Neon chosen in FreeCell plays in FreeCell only, and is remembered there');
 
 // a launcher choice stays on the launcher; each game keeps its own
 await page.locator('#btn-sound').tap(); await page.waitForTimeout(300);
-assert.equal(await page.locator('.sm-sub').first().textContent(), 'Scores here; each game keeps its own');
+assert.equal(await page.locator('.sm-sub').first().textContent(), 'Music for this screen. Each game keeps its own.');
 assert.equal(await page.locator('.sm-suggested').count(), 0, 'the launcher marked a suggestion');
 await page.locator('.sm-card', { hasText: 'Sunday' }).tap();
 await done();
