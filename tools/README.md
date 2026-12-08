@@ -37,6 +37,7 @@ Then from `tools/browser/`:
 | `hints.mjs` | The Hint button in every game; following hints alone to a win; Klondike's dead-end notice and the streak |
 | `guides.mjs` | Strategy guides: the library on the launcher and the Strategy entry in each game's menu; Golf, Pyramid, FreeCell and Mines lessons answered wrong and right; the game in progress coming back as it was, with nothing counted; the Mines hint saying why; Klondike's and 2048's principles |
 | `figures.mjs` | The pictures in the strategy guides: each draws inside its box at phone size, plays or steps through, and shows its last picture at once with Reduce Motion on; screenshots of each |
+| `checkers.mjs` | Checkers: the New game sheet, play by hints against the computer (thinking in a worker), Undo, a saved game coming back, the board turning for a friend, a win and its statistics |
 | `opponents.mjs` | The shared parts of the Opponents games (`js/core/opponents.js`): the launcher's sections, the "New game" sheet (computer or a friend, Easy / Medium / Hard, a game's own choices), the cover for handing the phone over, and the statistics; screenshots of each |
 
 Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judged by eye.

@@ -2,13 +2,13 @@
 // options sheet (2026-12-07); the game uses the one named in LOOK.
 
 export const LOOKS = {
-  walnut: { name: 'Walnut and maple, ivory and oxblood pieces', dark: '#5a3a1e', light: '#dcbf8a', frame: '#2f1d10', line: '#c9a55b',
+  walnut: { sides: ['Red', 'White'], name: 'Walnut and maple, ivory and oxblood pieces', dark: '#5a3a1e', light: '#dcbf8a', frame: '#2f1d10', line: '#c9a55b',
     a: { face: '#8f2a22', edge: '#5d1712', groove: '#b5463b', mark: '#f0d9a8' }, b: { face: '#f3ead2', edge: '#b9a981', groove: '#d8caa2', mark: '#7a5a2a' } },
-  baize: { name: 'Felt and ivory, navy and brass pieces', dark: '#1d5540', light: '#efe6cb', frame: '#123628', line: '#c9a55b',
+  baize: { sides: ['Blue', 'Gold'], name: 'Felt and ivory, navy and brass pieces', dark: '#1d5540', light: '#efe6cb', frame: '#123628', line: '#c9a55b',
     a: { face: '#213a5c', edge: '#0f1f36', groove: '#3d5a85', mark: '#e6d3a0' }, b: { face: '#c9a55b', edge: '#7c5f24', groove: '#e6cf94', mark: '#3a2a10' } },
-  ink: { name: 'Ink on paper, like a printed diagram', dark: 'url(#hatch)', light: '#f8f3e4', frame: '#1c1917', line: '#1c1917', flat: true,
+  ink: { sides: ['Black', 'White'], name: 'Ink on paper, like a printed diagram', dark: 'url(#hatch)', light: '#f8f3e4', frame: '#1c1917', line: '#1c1917', flat: true,
     a: { face: '#1c1917', edge: '#1c1917', groove: '#f8f3e4', mark: '#f8f3e4' }, b: { face: '#f8f3e4', edge: '#1c1917', groove: '#1c1917', mark: '#1c1917' } },
-  navy: { name: 'Navy and ivory inlay, brass-rimmed pieces', dark: '#1f3554', light: '#f1e9d2', frame: '#b8944d', line: '#b8944d',
+  navy: { sides: ['Red', 'White'], name: 'Navy and ivory inlay, brass-rimmed pieces', dark: '#1f3554', light: '#f1e9d2', frame: '#b8944d', line: '#b8944d',
     a: { face: '#a52a21', edge: '#c9a55b', groove: '#c9574c', mark: '#f3e3b4', rim: '#c9a55b' }, b: { face: '#f6efdc', edge: '#c9a55b', groove: '#cdbf9a', mark: '#8a6a2a', rim: '#c9a55b' } },
 };
 export const LOOK = 'walnut';
@@ -36,7 +36,7 @@ export function pieceSvg({ side, king = false, look = LOOK }) {
   const L = LOOKS[look], P = side > 0 ? L.a : L.b;
   let s = `<g transform="translate(50 50)">`;
   if (!L.flat) s += `<ellipse cx="0" cy="12" rx="38" ry="35" fill="#000" opacity=".28"/>`;
-  if (king === 'stack') s += `<g transform="translate(0 5)">${disc(P, L.flat)}</g>` + disc(P, L.flat, 6) + `<g transform="translate(0 -6) scale(.8)"><path d="${CROWN}" fill="${P.mark}" opacity=".0"/></g>`;
+  if (king === 'stack') s += `<g transform="translate(0 5)">${disc(P, L.flat)}</g>` + disc(P, L.flat, 6) ;
   else s += disc(P, L.flat);
   if (king === 'crown') s += `<path d="${CROWN}" fill="${P.mark}" transform="scale(1.25)"/>`;
   return s + `</g>`;

@@ -333,3 +333,27 @@ export function choose(S, level = 'medium', { rnd = Math.random, now = Date.now,
   } catch (err) { if (!(err instanceof Timeout)) throw err; }
   return best;
 }
+
+// ---------- the hint ----------
+
+// The best move found for the player to move, and why, in a word the game turns into
+// a sentence: 'only', 'jump', 'crown', 'trade' (gives a piece to win more), 'save'
+// (other moves lose a piece), 'least' (every move loses something), or 'safe'.
+export function hint(S, { depth = 6, ms = 1200, now = Date.now } = {}) {
+  const list = moves(S);
+  if (!list.length) return null;
+  if (list.length === 1) return { move: list[0], why: 'only' };
+  const rated = rate(S, depth, { ms, now });
+  const best = rated[0], m = best.move;
+  const stand = S.turn * evaluate(S.b);
+  let why = 'safe';
+  if (m.caps.length) why = 'jump';
+  else if (best.score - stand >= 70) {
+    const T = { b: S.b.slice(), turn: -S.turn, forced: S.forced };
+    make(T.b, m);
+    why = gen(T.b, T.turn, true, true).length ? 'trade' : m.crown ? 'crown' : 'safe';
+  } else if (m.crown) why = 'crown';
+  else if (best.score - stand <= -70) why = 'least';
+  else if (rated[rated.length - 1].score <= best.score - 70 && rated.filter(x => x.score > best.score - 70).length <= 2) why = 'save';
+  return { move: m, why, score: best.score };
+}
