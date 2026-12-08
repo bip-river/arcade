@@ -1,7 +1,7 @@
 # Recordings
 
 Single recorded notes of real instruments, used by the Scores that need them
-(`js/scores/`, played by `js/core/recordings.js`). 152 notes, about 7.2 MB.
+(`js/scores/`, played by `js/core/recordings.js`). 197 notes, about 9.5 MB.
 
 **Where they come from.** Two sample libraries by Versilian Studios, both released
 under Creative Commons 0 (public domain: free to use, change and redistribute, in
@@ -29,6 +29,7 @@ so phones fetch the new files.
 | fiddle | solo violin | VSCO 2 CE |
 | harp | concert harp | VSCO 2 CE |
 | clarinet, flute, horn | solo winds and French horn | VSCO 2 CE |
+| harmontrumpet | trumpet, harmon mute | VSCO 2 CE |
 | grand | grand piano (Steinway B) | VCSL |
 | sax | tenor saxophone | VCSL |
 | folkharp | folk harp | VCSL |
@@ -36,3 +37,4 @@ so phones fetch the new files.
 | organ, pedal | pipe organ, quiet stops | VCSL |
 | chimes | tubular bells | VCSL |
 | timpani, glock, framedrum | timpani, glockenspiel, frame drum | VCSL |
+| vibraphone | vibraphone, soft mallets | VCSL |

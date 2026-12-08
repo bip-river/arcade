@@ -2,7 +2,7 @@
 // into WAV files: for hearing the ambience and the on-beat tune (0.15.0) beside the
 // release before it. Run with the app served (npm run serve, port 8080); BASE picks
 // another copy of the app (an older release served on another port) to hear it as it was.
-//   node tools/browser/ambience.mjs OUT_DIR [before]
+//   node tools/browser/ambience.mjs OUT_DIR [before | menus | scores a,b,c]
 // Each take: a Score, the game it is heard in (or '' for the launcher), and what the player
 // does: [seconds, what the game reports, its options]. Progress climbs from 0 to `to` over
 // the take, as a whole game would, faster.
@@ -45,6 +45,8 @@ const TAKES = [
   { file: '4 Pyramid - Cathedral', score: 'cathedral', game: 'pyramid', play: PYRAMID, to: 1 },
 ];
 
+// `scores a,b,c`: those Scores, each through the Klondike game above (the deal to a win, with the long think in the middle).
+if (process.argv[3] === 'scores') { const { SCORES } = await import('../../js/scores/index.js'); TAKES.splice(0, TAKES.length, ...process.argv[4].split(',').map(id => ({ file: SCORES[id].name, score: id, game: 'klondike', play: KLONDIKE, to: 1 }))); }
 // `menus`: every Score on the launcher, for setting the ambience's loudness.
 if (process.argv[3] === 'menus') { const { SCORES } = await import('../../js/scores/index.js'); TAKES.splice(0, TAKES.length, ...Object.keys(SCORES).map(id => ({ file: 'menu-' + id, score: id, game: '', play: [], seconds: 20 }))); }
 const browser = await launch();

@@ -394,3 +394,27 @@ export const INSTRUMENTS = {
   glass: { name: 'Glass armonica', hint: 'A finger on wet glass', vel: 0.75, len: 0.45, gain: 0.53, hall: ROOM(0.9, 0.38, 0.36), make: glass, shaped: true, tail: GLASS_TAIL },
 };
 export const DEFAULT_INSTRUMENT = 'piano';
+
+// Accordion: two reeds a few cents apart (the slow beating is its shimmer) and a quieter
+// one an octave up; a reed's buzz is every harmonic, falling away, with the top taken off
+// so it stays warm. The bellows sway the level a little. Chosen from the auditions of
+// 2026-12-08 (tools/audition/newcomers.mjs, 0.4% of its sound above 2 kHz).
+export function accordion(f, vel, dur, rate = 44100) {
+  const n = Math.floor(dur * rate), out = new Float32Array(n);
+  for (const [mult, cents, level] of [[1, -5, 1], [1, 6, 0.9], [2, 0, 0.3]]) {
+    const f0 = f * mult * Math.pow(2, cents / 1200);
+    for (let k = 1; k * f0 < 3600 && k <= 14; k++) {
+      const w = TAU * k * f0 / rate, a = level * Math.pow(k, -1.25) * Math.exp(-k * f0 / 2600);
+      for (let i = 0; i < n; i++) out[i] += a * Math.sin(w * i + k);
+    }
+  }
+  for (let i = 0; i < n; i++) out[i] *= vel * 0.22 * (1 + 0.05 * Math.sin(TAU * 0.7 * i / rate));
+  return ease(out, rate, 0.05, 0.14);
+}
+
+// Steel pan: a struck steel note, its octave and a twelfth ringing together, the pitch
+// settling as the dent springs back. Chosen from the same auditions (none of it above 2 kHz).
+export function steelpan(f, vel, dur, rate = 44100) {
+  const k = Math.pow(440 / f, 0.3);
+  return ease(modes(f, vel * 0.7, dur, rate, [[1, 1, 0.9 * k], [2, 0.6, 0.55 * k], [3, 0.22, 0.3 * k], [4, 0.1, 0.16 * k]], { settle: 0.006, beat: 0.6 }), rate, 0.002, 0.08);
+}

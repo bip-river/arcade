@@ -18,7 +18,8 @@ import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, HALL_SEND, BOWL_ATTACK, BOWL_RE
 
 export { INSTRUMENTS };
 import { scoreRig, warmScore } from './scoresound.js';
-import { LOUD } from './voices.js';
+import { LOUD, LEAD_LOUD } from './voices.js';
+import { rec, wind, VIOLIN, FIDDLE } from '../scores/shared.js';
 import { SCORES } from '../scores/index.js';
 import { scoreFor, keyFor, SUGGESTED } from '../scores/suggested.js';
 import { banksOf, load, ready, keep, stockUp, index as recordingsList } from './recordings.js';
@@ -507,8 +508,18 @@ function readLevel() {
   if (level == null) { const v = store.get('opt:sound', 'on'); level = v in LEVELS ? v : 'on'; }
   return level;
 }
+// The row of single instruments is the eight Jack kept (2026-12-07). The other five are
+// still in the app, since Scores play them; a player who had chosen one of those is moved
+// to the nearest of the eight, once, the first time the choice is read.
+export const STRIP = ['piano', 'epiano', 'harp', 'guitar', 'flute', 'kalimba', 'handpan', 'bowls'];
+export const MOVED = { glass: 'flute', naflute: 'flute', shakuhachi: 'flute', koto: 'harp', dulcimer: 'guitar' };
+const offered = v => (STRIP.includes(v) ? v : MOVED[v] || DEFAULT_INSTRUMENT);
 function readInstrument() {
-  if (instrument == null) { const v = store.get('opt:instrument', DEFAULT_INSTRUMENT); instrument = v in INSTRUMENTS ? v : DEFAULT_INSTRUMENT; }
+  if (instrument == null) {
+    const v = store.get('opt:instrument', DEFAULT_INSTRUMENT);
+    instrument = offered(v);
+    if (instrument !== v) store.set('opt:instrument', instrument);
+  }
   return instrument;
 }
 
@@ -536,19 +547,45 @@ function warm() {
 // Since per-game Scores, the choice depends on which game is open (scores/suggested.js).
 let game = '';         // the game open now, '' on the launcher
 function readScore() { return scoreFor(game, (k, f) => store.get(k, f), id => !!SCORES[id]); }
-// A Score's lead can be swapped for any single instrument that is worked out in code
-// (the bowls are not: they ring too long to carry a tune). The rest of the Score stays as
-// written. `len` is how long a note it plays when the Score does not hold the note itself.
-const LEAD_LEN = { piano: 2.6, epiano: 3, flute: 0.9, naflute: 1, shakuhachi: 1.1, harp: 3, handpan: 2.5, dulcimer: 2.2, kalimba: 1.6, koto: 2.4, guitar: 2.6, glass: 1 };
-export const LEADS = Object.fromEntries(Object.entries(LEAD_LEN).map(([id, len]) => [id, { name: INSTRUMENTS[id].name, voice: id, len }]));
-const ownLead = id => SCORES[id].leadIcon || SCORES[id].parts.lead.voice;
-function readLead(id) { const v = store.get('opt:lead:' + id, ''); return SCORES[id] && LEADS[v] && v !== ownLead(id) ? v : ''; }
-function dressed(id) {
-  const base = SCORES[id], v = readLead(id);
+// A Score's lead can be swapped for one or two other instruments, the ones each Score
+// names in `leads` (Jack, 2026-12-07: the top two or three for each Score, drawn from the
+// Score's own band where it has one). The rest of the Score stays as written.
+//   part   the instrument, as a Score's part would name it
+//   len    how long a note it plays when the Score does not hold the note itself
+//   shift  semitones up or down, for an instrument whose range lies elsewhere
+//   loud   how loud it is at a written strength of 1 (tools/audition/loud.mjs), so a
+//          swapped lead plays as loud as the one it replaces
+const single = (id, len) => ({ name: INSTRUMENTS[id].name, icon: id, len, loud: LOUD[id], part: { voice: id } });
+export const LEADS = {
+  piano: single('piano', 2.6), epiano: single('epiano', 3), flute: single('flute', 0.9), harp: single('harp', 3),
+  kalimba: single('kalimba', 1.6), guitar: single('guitar', 2.6), glass: single('glass', 1),
+  mandolin: { name: 'Mandolin', icon: 'mandolin', len: 1.4, loud: LEAD_LOUD.mandolin, part: { voice: 'mandolin' } },
+  hollow: { name: 'Hollow wave', icon: 'hollow', len: 0.7, loud: LEAD_LOUD.hollow, part: { voice: 'chip', opt: { duty: 0.5, vib: 1, tau: 0.8 } } },
+  synth: { name: 'Synth', icon: 'synth', loud: LEAD_LOUD.synth, part: { voice: 'synthLead' } },
+  // recordings: each is offered only by Scores whose band already plays it
+  concertflute: { name: 'Flute', icon: 'flute', loud: LEAD_LOUD.concertflute, part: wind('flute', 1.6) },
+  clarinet: { name: 'Clarinet', icon: 'clarinet', loud: LEAD_LOUD.clarinet, part: wind('clarinet', 1.8) },
+  violins: { name: 'Violins', icon: 'violin', loud: LEAD_LOUD.violins, part: rec('violins', { attack: 0.12, release: 0.5, level: 0.9, soften: 2400 }) },
+  violin: { name: 'Violin', icon: 'violin', loud: LEAD_LOUD.violin, part: VIOLIN },
+  fiddle: { name: 'Fiddle', icon: 'violin', loud: LEAD_LOUD.fiddle, part: FIDDLE },
+  whistle: { name: 'Whistle', icon: 'whistle', loud: LEAD_LOUD.whistle, part: rec('recorder', { attack: 0.04, release: 0.25, level: 1.2, soften: 3000 }) },
+  trumpet: { name: 'Muted trumpet', icon: 'trumpet', shift: -12, loud: LEAD_LOUD.trumpet, part: rec('harmontrumpet', { attack: 0.04, release: 0.25, level: 1.6, soften: 3200 }) },
+  sax: { name: 'Saxophone', icon: 'sax', shift: -12, loud: LEAD_LOUD.sax, part: rec('sax', { attack: 0.05, release: 0.3, level: 2, soften: 2600 }) },
+};
+const leadsOf = id => (SCORES[id].leads || []).filter(v => LEADS[v]);
+// A lead chosen before the rows were narrowed, and no longer offered, goes back to the Score's own.
+function readLead(id) { const v = store.get('opt:lead:' + id, ''); return SCORES[id] && leadsOf(id).includes(v) ? v : ''; }
+function dressed(id) { return dress(SCORES[id], readLead(id)); }
+// A Score with one of its other leads in place of its own (tools/audition records these).
+export function dress(base, v) {
   if (!v) return base;
   const own = base.parts.lead, L = LEADS[v], S = Object.create(base);
-  // as loud as the lead it replaces
-  S.parts = { ...base.parts, lead: { pan: own.pan, linger: own.linger, voice: L.voice, len: L.len, vel: base.loud / LOUD[L.voice] } };
+  // `trim`: a held instrument in place of a plucked one fills more of the time, so matching
+  // their loudest moments leaves the Score louder; a Score may turn that lead down (tools/audition/leads.mjs fit).
+  const part = { pan: own.pan, linger: own.linger, ...L.part, vel: base.loud / L.loud * ((base.leadTrim || {})[v] ?? 1) };
+  if (L.len) part.len = L.len;
+  if (L.shift) part.shift = L.shift;        // a tenor saxophone plays the tune an octave down
+  S.parts = { ...base.parts, lead: part };
   return S;
 }
 
@@ -649,7 +686,7 @@ export const sound = {
 
   // Notes already ringing finish on the old instrument; new ones use the new.
   setInstrument(v) {
-    instrument = v in INSTRUMENTS ? v : DEFAULT_INSTRUMENT;
+    instrument = offered(v);
     store.set('opt:instrument', instrument);
     if (ctx && live && live.id !== instrument) {
       try { live = rig(ctx, instrument, LEVELS[readLevel()]); warm(); } catch (e) { note(e); /* keep the old one */ }
@@ -706,8 +743,8 @@ export const sound = {
   get suggested() { const id = SUGGESTED[game]; return id && SCORES[id] ? id : ''; },
   // The chosen Score's lead: '' is its own, or one of LEADS.
   get lead() { const id = readScore(); return id ? readLead(id) : ''; },
-  get leads() { const id = readScore(); return id ? Object.keys(LEADS).filter(v => v !== ownLead(id)) : []; },
-  setLead(v) { const id = readScore(); if (!id) return; store.set('opt:lead:' + id, LEADS[v] ? v : ''); strike_up(); },
+  get leads() { const id = readScore(); return id ? leadsOf(id) : []; },
+  setLead(v) { const id = readScore(); if (!id) return; store.set('opt:lead:' + id, leadsOf(id).includes(v) ? v : ''); strike_up(); },
   // A Score that uses recordings cannot play until they have been fetched (once; they are
   // kept for offline use after that).
   //   waiting   { id, done, total } while the chosen Score's are on their way, else null

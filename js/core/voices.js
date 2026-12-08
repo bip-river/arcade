@@ -2,7 +2,7 @@
 // takes a pitch in Hz, a strength, a length in seconds and the sample rate, and returns
 // the note as samples. These are the voices Jack approved by ear in the Score auditions.
 // The single instruments (core/instruments.js) can all be played in a Score too.
-import { epiano, piano, flute, naflute, shakuhachi, harp, handpan, dulcimer, kalimba, koto, guitar, glass, strung, modes, knock } from './instruments.js';
+import { bowl, accordion, steelpan, epiano, piano, flute, naflute, shakuhachi, harp, handpan, dulcimer, kalimba, koto, guitar, glass, strung, modes, knock } from './instruments.js';
 
 const TAU = 2 * Math.PI;
 
@@ -132,6 +132,10 @@ export const VOICES = {
     return ease(out, 0.001, 0.02, rate);
   },
   flute, naflute, shakuhachi, harp, handpan, dulcimer, kalimba, koto, guitar, glass,
+  // the singing bowl of the single instruments, for a Score that rings chords on bowls
+  bowl,
+  // chosen from the new-instrument auditions (2026-12-08): Island's steel pan, Café's accordion
+  accordion, steelpan,
 };
 
 // Voices whose tone, and not only loudness, changes with strength. Every other voice is
@@ -142,3 +146,6 @@ export const SHAPED = new Set(['epiano', 'piano', 'banjo', 'mandolin', 'chop', '
 // by its loudest fifth of a second; tools/audition/loud.mjs measures this, and each
 // Score's own `loud`). A swapped lead is set to play as loud as the one it replaces.
 export const LOUD = { piano: 0.2158, epiano: 0.2041, flute: 0.2411, naflute: 0.2393, shakuhachi: 0.2353, harp: 0.2288, handpan: 0.2331, dulcimer: 0.1104, kalimba: 0.2358, koto: 0.1228, guitar: 0.1556, glass: 0.2420 };
+// The same measure for the other instruments a Score may offer in place of its lead
+// (LEADS in core/sound.js), each as the part is written there.
+export const LEAD_LOUD = { mandolin: 0.0684, hollow: 0.0561, synth: 0.1526, concertflute: 0.0811, clarinet: 0.0931, violins: 0.0659, violin: 0.0741, fiddle: 0.0754, whistle: 0.0608, sax: 0.0909, trumpet: 0.0613 };

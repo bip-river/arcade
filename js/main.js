@@ -12,7 +12,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { hasGuide, loadGuide, loadHowto, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.24.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');

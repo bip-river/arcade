@@ -60,3 +60,11 @@ take VCSL framedrum drum1 "Membranophones/Struck Membranophones/Frame Drum/HDrum
 # (The large drum's muted stroke was fetched for the audition but never played; "Harbour" uses these two, in this order.)
 take VCSL framedrum drum2 "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav"
 du -sh "$SAMPLES"/*/ | grep -v /src
+# Instruments auditioned for the 25 Scores added after 0.16.0 (tools/audition/newcomers.mjs).
+# An accordion and a steel pan are in neither library: those two are built in code.
+takematch VCSL harpsichord "Chordophones/Zithers/Harpsichord, French/Sustains" "_rr1_Main"
+takematch VCSL marimba "Idiophones/Struck Idiophones/Marimba" "_(F1|C2|G2|B2|F3|C4|G4|B4|F5)_med_01"     # its top C measures wrongly
+takematch VCSL vibraphone "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets" "_v2_rr1_Main"
+takematch VSCO-2-CE mutedtrumpet "Brass/Trumpet/straightM-sus" "_v1_rr1"
+takematch VSCO-2-CE harmontrumpet "Brass/Trumpet/harmonM-sus" "_v1_rr1"
+for n in C3 E3 C4 E4 G4 C5 E5 G5 C6; do take VCSL harmonica "$n" "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_${n}.wav"; done
