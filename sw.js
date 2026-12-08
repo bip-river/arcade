@@ -135,6 +135,7 @@ const FILES = [
   'js/games/klondike.js',
   'js/games/pond.js',
   'js/games/pondart.js',
+  'js/games/pondplay.js',
   'js/games/freecell.js',
   'js/games/pyramid.js',
   'js/games/golf.js',

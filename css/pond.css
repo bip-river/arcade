@@ -298,3 +298,84 @@
   .li-heart, .li-st { fill: #d9b45a; } .li-budb { fill: #b98fa3; } .li-budl { stroke: #e9d3dc; } .li-stem { fill: #173a2c; }
   .bubble { fill: #d6eef218; stroke: #d6eef299; }
 }
+
+/* ---- round four: play (js/games/pondplay.js) ---- */
+/* a stroke's wake: a dark trough along the line, two bright crests spreading from it */
+.wake path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wake .w-trough { stroke: var(--pond-line); stroke-width: 2.2; }
+.wake .w-crest { stroke: #ffffff; stroke-width: 1; stroke-opacity: .8; }
+.wake.thin .w-trough { stroke-width: 1.2; } .wake.thin .w-crest { stroke-width: .7; }
+/* the whirlpool */
+.whirl path { fill: none; stroke-linecap: round; }
+.whirl .w-trough { stroke: var(--pond-line); stroke-width: 2.6; }
+.whirl .w-crest { stroke: #ffffff; stroke-width: 1.3; }
+.whirl-dip { opacity: 0; }
+/* a pad tipped: its edge under the water; wet: a film over it */
+.pad-sub { fill: #8fbcb8; }
+.pad-wet { fill: #ffffff; opacity: 0; }
+/* the dragonfly: alive at rest, wings catching colour */
+.pond-fly { left: 0; top: 0; will-change: transform; filter: none; }
+.d-iris { opacity: .18; }
+.pond-fly:not(.flying) .d-iris { animation: fly-iris 6s ease-in-out infinite; }
+@keyframes fly-iris { 0%, 100% { opacity: .1; } 50% { opacity: .34; } }
+.pond-fly .d-tail { transform-origin: 0 3px; }
+.pond-fly:not(.flying) .d-tail { animation: fly-tail 4.2s ease-in-out infinite; }
+@keyframes fly-tail { 0%, 70%, 100% { transform: none; } 80% { transform: rotate(4deg) scaleY(.97); } 90% { transform: rotate(-2deg); } }
+.pond-fly .d-head { transform-origin: 0 -5px; }
+.pond-fly:not(.flying) .d-head { animation: fly-head 7s ease-in-out infinite; }
+@keyframes fly-head { 0%, 40%, 100% { transform: none; } 48%, 60% { transform: rotate(-14deg); } 70%, 82% { transform: rotate(10deg); } }
+.pond-fly:not(.flying) .d-wings { animation: fly-rest2 5s ease-in-out infinite; }
+@keyframes fly-rest2 { 0%, 100% { transform: none; } 35% { transform: scaleY(1.06) translateY(-.6px); } 60% { transform: scaleX(.9) scaleY(.96); } 92% { transform: scaleX(.78); } }
+/* fireflies, and their light on the water */
+.ff-core { fill: #fff6b0; }
+.ff-halo { opacity: .9; }
+.firefly .ff-halo { fill: url(#pa-glow); }
+.ff-glow { opacity: 0; }
+/* the frog */
+.fr-body { fill: #6f9a3c; stroke: #2f4a1a; stroke-width: .5; }
+.fr-back { fill: none; stroke: #c8d870; stroke-width: .7; opacity: .7; }
+.fr-leg { fill: none; stroke: #5f8a32; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fr-foot { fill: none; stroke: #5f8a32; stroke-width: .9; stroke-linecap: round; }
+.fr-eye { fill: #d8c050; stroke: #2f4a1a; stroke-width: .4; } .fr-pupil { fill: #111; }
+/* water striders, and the dimples their feet make */
+.st-leg { fill: none; stroke: #2a2a26; stroke-width: .5; stroke-linecap: round; }
+.st-body { fill: #2a2a26; }
+.st-dimple { fill: #ffffff55; stroke: var(--pond-line); stroke-width: .5; stroke-opacity: .6; }
+/* the kingfisher */
+.kf-back { fill: #1e88c8; } .kf-wing { fill: #1b6aa8; } .kf-stripe { stroke: #7fdcff; stroke-width: 1.2; opacity: .8; }
+.kf-beak { fill: #1a1a1a; } .kf-cheek { fill: none; stroke: #e88a3a; stroke-width: 1.6; } .kf-tail { fill: #145a8c; }
+.kingfisher { filter: drop-shadow(4px 10px 4px #0a1a2a40); }
+/* seasons: winter ice at the bank, autumn leaves, summer haze */
+.ice { fill: #f4fbfd; fill-opacity: .42; stroke: #ffffff; stroke-width: .7; stroke-opacity: .75; }
+.ice-frost { fill: none; stroke: #ffffff; stroke-width: .5; stroke-opacity: .6; stroke-linecap: round; }
+.ice.shard { fill-opacity: .5; stroke-width: .6; }
+.mp { stroke: #8a3a14; stroke-width: .3; } .mp-vein { fill: none; stroke: #7a2e10; stroke-width: .35; opacity: .6; }
+.mp0 .mp { fill: #d8542a; } .mp1 .mp { fill: #e88a2a; } .mp2 .mp { fill: #b83a2a; }
+.pond-haze { position: absolute; inset: -20%; pointer-events: none; opacity: .18; background: repeating-linear-gradient(100deg, #ffffff00 0 22px, #ffffff40 30px, #ffffff00 40px); animation: pond-haze 9s ease-in-out infinite alternate; }
+@keyframes pond-haze { from { transform: translate(-12px, 4px) skewX(-3deg); } to { transform: translate(12px, -4px) skewX(3deg); } }
+/* coins on the bottom, a glint now and then */
+.coin { fill: #c9a24a; stroke: #6e5520; stroke-width: .5; opacity: .55; animation: coin-glint 9s ease-in-out infinite; }
+.coin.sinking { animation: none; opacity: 1; }
+@keyframes coin-glint { 0%, 88%, 100% { fill: #c9a24a; } 93% { fill: #fff4c8; } }
+/* a shooting star in the moon's light; a rainbow on the water */
+.shoot { fill: none; stroke: #fff6df; stroke-width: 1.4; stroke-linecap: round; }
+.rainbow { filter: blur(1.4px); }
+.rainbow .rb { fill: none; stroke-width: 6; }
+/* fry, and the koi they grow into */
+.koi-fry { --koi-body: #9a9a84; --koi-fin: #c8c8b4; --koi-edge: #4a4a3a; }
+.koi-shusui { --koi-body: #9fb4c4; --koi-scale: #3a5a78; }
+.koi-shusui .koi-scales { stroke-width: .8; opacity: .4; }
+.koi-chagoi { --koi-body: #a8784a; --koi-fin: #c89a68; --koi-ray: #7a5030; --koi-scale: #f0d0a0; }
+.koi-chagoi .koi-scales { opacity: .3; }
+@media (prefers-color-scheme: dark) {
+  .wake .w-crest, .whirl .w-crest { stroke: #d6eef2; }
+  .wake .w-trough, .whirl .w-trough { stroke: #02080c; }
+  .pad-sub { fill: #1a3a48; }
+  .li-bloom { transform: scale(.55, .38); transition: transform 2s ease; }
+  .ice { fill: #b8d8e8; fill-opacity: .22; stroke: #d6eef2; stroke-opacity: .5; }
+  .ice-frost { stroke: #d6eef2; stroke-opacity: .35; }
+  .coin { opacity: .4; }
+  .koi-fry { --koi-body: #6a6a5a; }
+  .koi-shusui { --koi-body: #7e94a6; } .koi-chagoi { --koi-body: #8a6040; }
+  .st-dimple { fill: #ffffff22; }
+}
