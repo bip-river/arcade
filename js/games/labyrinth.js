@@ -229,7 +229,8 @@ const bests = () => store.get('labyrinth:best', {}) || {};
 
 // ---------- the picture ----------
 
-// The looks. Jack chooses (options first); the game draws whichever is set here.
+// The looks. Jack chose maple and walnut, with the name, notes-only sound and leaning
+// shadows ("1a 2a 3a 4a", 2026-12-07). The other two stay drawn; set LOOK to offer one.
 export const LOOKS = { wood: 'Maple and walnut', ink: 'Ink on paper', felt: 'Brass on felt' };
 export let LOOK = 'wood';
 export const setLook = id => { if (LOOKS[id]) LOOK = id; };
