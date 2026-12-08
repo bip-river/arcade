@@ -110,8 +110,8 @@ if (!onlyEndings) {
   ok(true, 'the golden koi visits');
 
   // 12. the dragonfly on the king of hearts
-  const kh = await page.evaluate(() => { const g = window.arcade.game, c = g.table.cards.get(50); return !!(c && c.up); });
-  if (!kh) await page.evaluate(() => { const g = window.arcade.game, P = g.state.piles; for (const p of Object.keys(P)) { const i = P[p].findIndex(v => v >> 1 === 50); if (i >= 0) { P[p].splice(i, 1); P.t6.push(50 * 2 + 1); } } g.table.render({ instant: true }); });
+  // (it lands only on an exposed king: face up, with nothing on it; see dragonfly.mjs)
+  await page.evaluate(() => { const g = window.arcade.game, P = g.state.piles; for (const p of Object.keys(P)) { const i = P[p].findIndex(v => v >> 1 === 50); if (i >= 0) { P[p].splice(i, 1); P.t6.push(50 * 2 + 1); } } g.table.render({ instant: true }); });
   await page.evaluate(() => { const P = window.arcade.game.pond; P.king = null; P.watchKing(performance.now() - 61000); P.king.since = performance.now() - 61000; });
   await page.waitForTimeout(3500); await shot('dragonfly');
   ok(await page.evaluate(() => !!document.querySelector('.pond-fly')), 'a dragonfly lands on the king of hearts');

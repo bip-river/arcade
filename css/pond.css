@@ -27,6 +27,9 @@
 .koi-sheen.wide { opacity: .14; }
 .koi-scales { fill: none; stroke: var(--koi-scale); stroke-width: .4; opacity: .1; }
 .koi-ogon .koi-scales, .koi-golden .koi-scales { stroke-width: .6; opacity: .38; }
+.koi-barbel { fill: none; stroke: var(--koi-ray); stroke-width: 1.1; stroke-linecap: round; opacity: .8; }
+.koi.belly .koi-barbel { opacity: .4; }
+.koi-anal { fill: var(--koi-fin); opacity: .45; }
 .koi-dorsal { fill: var(--koi-fin); stroke: var(--koi-edge); stroke-width: .4; stroke-opacity: .35; opacity: .8; }
 .koi-eye { fill: #161a22; }
 .koi-glint { fill: #ffffff; opacity: .85; }

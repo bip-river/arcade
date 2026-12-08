@@ -150,7 +150,13 @@ class Koi {
       'M1 0 60-38M1 0 72-34M1 0 70-22M1 0 62-11M1 0 58 0M1 0 62 11M1 0 70 22M1 0 72 34M1 0 60 38');
     this.tail.setAttribute('class', 'koi-tail');
     this.finL = fin(PEC, PEC_RAYS); this.finR = fin(PEC, PEC_RAYS);
-    this.pelL = fin(PEC, PEC_RAYS); this.pelR = fin(PEC, PEC_RAYS);
+    // pelvic fins: a smaller, more pointed pair on the belly, further back
+    const PEL = 'M0 0C6-5 15-12 28-16 34-17 37-14 34-10 27-4 15 1 0 3Z';
+    const PEL_RAYS = 'M2 1 28-15M2 1 34-14M2 1 33-9M2 1 24-3';
+    this.pelL = fin(PEL, PEL_RAYS); this.pelR = fin(PEL, PEL_RAYS);
+    // the anal fin: one, on the belly's midline behind the vent; seen from above it shows
+    // only as it swings out past the body with each beat of the tail
+    this.anal = S('koi-anal');
     this.body = S('koi-body');
     this.marks = svg('g', { class: 'koi-marks', 'clip-path': `url(#${id})` });
     this.dots = KINDS[this.kind].marks.map(m => { const e = svg('ellipse', { fill: `url(#pond-${m[4]})` }); this.marks.append(e); return e; });
@@ -165,8 +171,8 @@ class Koi {
     this.edge = S('koi-edge');
     // the head: eyes set at the sides, two nostrils, a mouth and its barbels
     this.eyes = [0, 1].map(() => { const g = svg('g'); g.append(S('koi-eye', 'circle'), S('koi-glint', 'circle')); return g; });
-    this.face = S('koi-face');
-    this.d.append(this.tail, this.pelL, this.pelR, this.finL, this.finR, this.body, this.marks, this.inner, this.dorsal, this.edge, this.face, ...this.eyes);
+    this.face = S('koi-face'); this.barbels = S('koi-barbel');
+    this.d.append(this.tail, this.barbels, this.anal, this.pelL, this.pelR, this.finL, this.finR, this.body, this.marks, this.inner, this.dorsal, this.edge, this.face, ...this.eyes);
     this.g.append(this.clip, this.fx, this.d);
   }
 
@@ -288,14 +294,22 @@ class Koi {
       g.children[1].setAttribute('cx', f(x + Math.cos(ea) * L * 0.006)); g.children[1].setAttribute('cy', f(y + Math.sin(ea) * L * 0.006)); g.children[1].setAttribute('r', (L * 0.005).toFixed(2));
     });
     const pt = (fwd, side) => [hx + ch * fwd - shh * side, hy + shh * fwd + ch * side];
-    let fd = '';
+    let fd = '', bd = '';
+    // two pairs of barbels: a long pair from the corners of the mouth, trailing back a
+    // little as it swims, and a short pair on the upper lip
+    const drift = Math.min(1, this.v / 30), tw = 0.004 * Math.sin(this.fin * 0.7);
     for (const sg of [1, -1]) {
-      const [ax, ay] = pt(-L * 0.006, L * 0.012 * sg * flat), [qx, qy] = pt(L * 0.018, L * 0.03 * sg), [bx, by] = pt(-L * 0.004, L * 0.042 * sg);
-      fd += `M${f(ax)} ${f(ay)}Q${f(qx)} ${f(qy)} ${f(bx)} ${f(by)}`;                       // a barbel
+      // (they hang from under the snout, drawn beneath the head: from above, only the part
+      // reaching past its outline shows)
+      const [ax, ay] = pt(-L * 0.01, L * 0.03 * sg * flat), [qx, qy] = pt(-L * (0.002 + 0.01 * drift), L * (0.075 + tw) * sg), [bx, by] = pt(-L * (0.034 + 0.026 * drift), L * (0.098 - 0.014 * drift) * sg);
+      bd += `M${f(ax)} ${f(ay)}Q${f(qx)} ${f(qy)} ${f(bx)} ${f(by)}`;                       // long barbel
+      const [cx, cy] = pt(L * 0.002, L * 0.012 * sg * flat), [rx, ry] = pt(L * 0.016, L * 0.03 * sg), [ux, uy] = pt(L * (0.008 - 0.01 * drift), L * 0.05 * sg);
+      bd += `M${f(cx)} ${f(cy)}Q${f(rx)} ${f(ry)} ${f(ux)} ${f(uy)}`;                       // short barbel
     }
     const [m0x, m0y] = pt(-L * 0.01, L * 0.014 * flat), [m1x, m1y] = pt(-L * 0.01, -L * 0.014 * flat), [mcx, mcy] = pt(L * 0.002, 0);
     fd += `M${f(m0x)} ${f(m0y)}Q${f(mcx)} ${f(mcy)} ${f(m1x)} ${f(m1y)}`;                    // the lip of the mouth
     this.face.setAttribute('d', fd);
+    this.barbels.setAttribute('d', bd);
 
     // Tail: a soft, deep fork from the end of the spine, lagging a little behind the body.
     const [tx, ty, ta] = sp[SEG], [, , tb] = sp[SEG - 3];
@@ -309,13 +323,24 @@ class Koi {
     const open = dead ? 1.25 + 0.1 * Math.sin(this.fin * 0.3) : 0.95 - 0.55 * tuck + 0.22 * Math.sin(this.fin) * (1 - tuck * 0.7);
     const place = (el, t, sgn, size, spread, lag) => {
       const [fx, fy, fa] = sp[Math.round(t * SEG)], fw = W(Math.round(t * SEG)) * 0.8;
-      const ang = fa + Math.PI + sgn * spread + lag;
+      const ang = fa + Math.PI - sgn * spread + lag;
       const bx = fx - Math.sin(fa) * fw * sgn, by = fy + Math.cos(fa) * fw * sgn;
-      el.setAttribute('transform', `translate(${f(bx)} ${f(by)}) rotate(${f(ang * 180 / Math.PI)}) scale(${(k * size * sgn).toFixed(3)} ${(k * size).toFixed(3)})`);
+      el.setAttribute('transform', `translate(${f(bx)} ${f(by)}) rotate(${f(ang * 180 / Math.PI)}) scale(${(k * size).toFixed(3)} ${(-k * size * sgn).toFixed(3)})`);
     };
     place(this.finL, 0.24, 1, 1.05, open, 0); place(this.finR, 0.24, -1, 1.05, open, 0);
     const po = dead ? 1.1 : 0.55 - 0.3 * tuck + 0.12 * Math.sin(this.fin - 1.2);
-    place(this.pelL, 0.56, 1, 0.55, po, 0); place(this.pelR, 0.56, -1, 0.55, po, 0);
+    place(this.pelL, 0.52, 1, 0.8, po, 0); place(this.pelR, 0.52, -1, 0.8, po, 0);
+    // anal fin: a short fin hanging under the midline from 0.66 to 0.78, carried sideways by
+    // the body's own wave; drawn under the body, so only what swings past its edge shows
+    {
+      const n0 = Math.round(0.66 * SEG), n1 = Math.round(0.78 * SEG), swing = dead ? 0.5 : Math.sin(this.phase - 3.6);
+      const side = swing >= 0 ? 1 : -1, reach = 0.35 + 0.65 * Math.abs(swing), a = [], b = [];
+      for (let n = n0; n <= n1; n++) {
+        const [x, y, an] = sp[n], t = (n - n0) / (n1 - n0), w = W(n), h = w * (0.9 + 1.0 * reach) * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.95));
+        a.push([x, y]); b.push([x - Math.sin(an) * h * side, y + Math.cos(an) * h * side]);
+      }
+      this.anal.setAttribute('d', a.concat(b.reverse()).map(([x, y], n) => (n ? 'L' : 'M') + f(x) + ' ' + f(y)).join('') + 'Z');
+    }
 
     // up out of the water (a leap), or a dead koi risen to the surface: seen from above it
     // grows toward the eye, and its shadow falls away on the water below
@@ -629,8 +654,20 @@ export class Pond {
     // koi come back on a reload, as on a win or a new deal (Jack, 2026-12-08: "koi should
     // revive one at a time, every few minutes and on wins, reloads, and new deals")
     if (store.get('pond:dead', []).length) { for (const k of HOME) this.ages[k] = store.get('pond:dead', []).includes(k) ? 0 : this.ages[k]; store.set('pond:age', this.ages); store.set('pond:dead', []); }
-    // any touch anywhere on the table ends a pause (and the rain with it)
-    this.woke = () => this.wake();
+    // any touch anywhere on the table ends a pause (and the rain with it); a press on the
+    // king of hearts, or on the dragonfly resting there, sends the dragonfly off
+    this.woke = e => {
+      this.wake();
+      const F = this.fly;
+      if (!e) return;
+      const card = e.target && e.target.closest && e.target.closest('.card');
+      const r = F ? F.el.getBoundingClientRect() : { left: 1e9, right: -1e9, top: 1e9, bottom: -1e9 };
+      const onFly = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
+      const king = card && +card.dataset.id === KING_OF_HEARTS;
+      if (king) this.king = null;                                    // touched: its wait starts again
+      if (!F || !e) return;
+      if (onFly || king) this.flyOff(true);
+    };
     board.addEventListener('pointerdown', this.woke, true);
     this.frame = this.frame.bind(this);
     // pads and the moon keep their places on the painted water as the board changes size
@@ -1081,6 +1118,7 @@ export class Pond {
   lifted(c) {
     this.wake();
     const L = this.table.L;
+    if (c && (c.id === KING_OF_HEARTS || (this.fly && this.fly.card === c))) this.flyOff(true);
     if (this.dead || this.still || !L || !c) return;
     this.ring(this.top, c.x + L.cw / 2, c.y + L.ch * 0.55, 'lift');
   }
@@ -1414,6 +1452,7 @@ export class Pond {
     if (this.dead) return;
     this.clearEnding();
     for (const k of this.koi) if (k.visitor) this.dismiss(k);
+    this.shy = null; this.king = null; if (this.fly) this.flyOff(); this.shy = null;
     if (this.shell && this.shell.t < this.shell.life - 2.5) this.shell.t = this.shell.life - 2.5;
     for (const k of this.koi) if (!k.visitor) {
       if (k.alive) this.ages[k.kind] = (this.ages[k.kind] || 0) + 1;
@@ -1563,15 +1602,33 @@ export class Pond {
     return true;
   }
 
-  // The dragonfly: when the king of hearts has lain face up and untouched for a minute, a
-  // dragonfly lands on it; it flies off when the card moves.
+  // The dragonfly. It lands only on the king of hearts, and only while that card lies face
+  // up with nothing on it (the top of a column, the waste or a home), after the card has
+  // lain so, untouched, for a while. Anything that changes that (the card moves, a card
+  // covers it, a press on the card or on the dragonfly) sends it off. Each time it is sent
+  // off it waits longer before it tries again, and it may not come back this deal at all.
+  exposedKing() {
+    const S = this.game && this.game.state, t = this.table;
+    if (!S || !S.piles || !t.L) return null;
+    for (const [name, p] of Object.entries(S.piles)) {
+      if (!p.length || name === 'stock') continue;
+      const v = p[p.length - 1];
+      if (v >> 1 === KING_OF_HEARTS) {
+        const c = t.cards.get(KING_OF_HEARTS);
+        return c && c.up ? { c, key: name + ':' + Math.round(c.x) + ',' + Math.round(c.y) } : null;
+      }
+    }
+    return null;
+  }
+
   watchKing(now) {
-    const c = this.table.cards.get(KING_OF_HEARTS), L = this.table.L;
-    const key = c && L && c.up ? Math.round(c.x) + ',' + Math.round(c.y) : null;
-    if (!key || (this.king && this.king.key !== key)) { this.king = null; this.flyOff(); }
+    const K = this.exposedKing(), key = K && K.key;
+    if (!key || (this.king && this.king.key !== key)) { if (this.fly) this.flyOff(); this.king = null; }
     if (!key) return;
     if (!this.king) this.king = { key, since: now };
-    if (!this.fly && !this.ending && !this.table.drag && now - this.king.since > 60000) this.land(c);
+    const D = this.shy || (this.shy = { scares: 0, back: 60000, gone: false });
+    if (D.gone || this.fly || this.ending || this.table.drag) return;
+    if (now - this.king.since > D.back && now - (D.left || 0) > D.back) this.land(K.c);
   }
 
   land(c) {
@@ -1586,10 +1643,16 @@ export class Pond {
     a.onfinish = () => d.classList.remove('flying');
   }
 
-  flyOff() {
+  flyOff(scared = false) {
     const F = this.fly;
     if (!F) return;
     this.fly = null;
+    // shyer each time: about 2, then 4, then 8 minutes before it tries again, and each
+    // time a growing chance (1 in 4, 1 in 2, 3 in 4) it stays away for the rest of the deal
+    const D = this.shy || (this.shy = { scares: 0, back: 60000, gone: false });
+    D.scares++; D.left = performance.now();
+    D.back = 60000 * 2 ** D.scares * rand(0.8, 1.25) * (scared ? 1.3 : 1);
+    if (Math.random() < Math.min(0.85, 0.25 * D.scares)) D.gone = true;
     const [W] = this.size(), to = Math.random() < 0.5 ? -W : W;
     F.el.classList.add('flying');
     const a = F.el.animate([{ transform: 'translate(0,0) rotate(-24deg)' }, { transform: `translate(${to * 0.2}px,-60px) rotate(${to < 0 ? -50 : 40}deg)`, offset: 0.25 }, { transform: `translate(${to}px,-320px) rotate(${to < 0 ? -60 : 60}deg)` }], { duration: 1400, easing: 'ease-in', fill: 'forwards' });
