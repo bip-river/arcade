@@ -10,7 +10,7 @@ const browser = await launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: scheme, recordVideo: { dir, size: { width: 390, height: 664 } } });
 const page = await ctx.newPage(); const errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(BASE); await page.evaluate(() => localStorage.clear());
+await page.goto(BASE); await page.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:pond:season', JSON.stringify('spring')); });   // no winter ice to catch taps
 await page.goto(BASE + '#/klondike'); await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.pond);
 await page.waitForTimeout(1200);
 const info = () => page.evaluate(() => { const P = window.arcade.game.pond, b = P.water.getBoundingClientRect(); return { b: [b.left, b.top], top: P.openTop(), size: P.size(), koi: P.koi.map(k => ({ kind: k.kind, x: k.x, y: k.y, mode: k.mode, L: k.L, base: k.base })), food: P.food.length, pellets: P.pellets }; });
@@ -110,11 +110,12 @@ if (!onlyEndings) {
   ok(true, 'the golden koi visits');
 
   // 12. the dragonfly on the king of hearts
-  const kh = await page.evaluate(() => { const g = window.arcade.game, c = g.table.cards.get(50); return !!(c && c.up); });
-  if (!kh) await page.evaluate(() => { const g = window.arcade.game, P = g.state.piles; for (const p of Object.keys(P)) { const i = P[p].findIndex(v => v >> 1 === 50); if (i >= 0) { P[p].splice(i, 1); P.t6.push(50 * 2 + 1); } } g.table.render({ instant: true }); });
+  // (it lands only on an exposed king: face up, with nothing on it; see dragonfly.mjs)
+  await page.evaluate(() => { const g = window.arcade.game, P = g.state.piles; for (const p of Object.keys(P)) { const i = P[p].findIndex(v => v >> 1 === 50); if (i >= 0) { P[p].splice(i, 1); P.t6.push(50 * 2 + 1); } } g.table.render({ instant: true }); });
   await page.evaluate(() => { const P = window.arcade.game.pond; P.king = null; P.watchKing(performance.now() - 61000); P.king.since = performance.now() - 61000; });
   await page.waitForTimeout(3500); await shot('dragonfly');
-  ok(await page.evaluate(() => !!document.querySelector('.pond-fly')), 'a dragonfly lands on the king of hearts');
+  if (scheme === 'dark') ok(await page.evaluate(() => !document.querySelector('.pond-fly')), 'at night no dragonfly comes (fireflies instead)');
+  else ok(await page.evaluate(() => !!document.querySelector('.pond-fly')), 'a dragonfly lands on the king of hearts');
 
   // 13. ghost koi: seven taps on the moon (night only)
   if (scheme === 'dark') {
@@ -135,7 +136,7 @@ for (const way of ['circle', 'leap', 'lotus', 'lanterns', 'spiral']) {
 for (const way of ['still', 'ink', 'rain', 'slow', 'fog']) {
   await page.evaluate(w => { const g = window.arcade.game; g.pond.pickWay = () => w; g.gameOver('No winning moves left'); }, way);
   await page.waitForTimeout(1800); await shot('lose-' + way); await page.waitForTimeout(1700);
-  ok((await info()).koi.filter(q => !['ghost', 'golden'].includes(q.kind)).every(q => q.mode === 'dead'), 'loss "' + way + '": all die within 3.5 s');
+  ok((await info()).koi.filter(q => !['ghost', 'golden', 'fry'].includes(q.kind)).every(q => q.mode === 'dead'), 'loss "' + way + '": all die within 3.5 s');
   await page.waitForTimeout(1200);
   await closeDialog(); await page.waitForTimeout(1500);
   ok((await info()).koi.every(q => q.mode !== 'dead'), 'and come back on the next deal');

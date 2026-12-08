@@ -10,6 +10,7 @@ export const DEFS = `
 <radialGradient id="pa-shell" cx=".42" cy=".38" r=".75"><stop offset="0" class="sh-a"/><stop offset=".65" class="sh-b"/><stop offset="1" class="sh-c"/></radialGradient>
 <radialGradient id="pa-scute" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
 <linearGradient id="pa-wing" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="wg-a"/><stop offset=".55" class="wg-b"/><stop offset="1" class="wg-c"/></linearGradient>
+<linearGradient id="pa-iris" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe0ff"/><stop offset=".3" stop-color="#b48cff"/><stop offset=".55" stop-color="#ffd27f"/><stop offset=".8" stop-color="#8fffc0"/><stop offset="1" stop-color="#7fe0ff"/></linearGradient>
 <linearGradient id="pa-abdo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ab-a"/><stop offset="1" class="ab-b"/></linearGradient>
 <radialGradient id="pa-eye" cx=".35" cy=".35" r=".7"><stop offset="0" class="ey-a"/><stop offset="1" class="ey-b"/></radialGradient>
 <linearGradient id="pa-petal" x1="0" y1="1" x2="0" y2="0"><stop offset="0" class="pt-a"/><stop offset=".6" class="pt-b"/><stop offset="1" class="pt-c"/></linearGradient>
@@ -60,16 +61,16 @@ function dragonfly() {
     const L = front ? 22 : 20, w = front ? 4.4 : 5.4, y0 = front ? -4 : 0.6, a = front ? -8 : 8;
     let veins = '';
     for (let i = 1; i < 7; i++) veins += `M${n(s * L * i / 7)} ${n(-w * 0.65)}L${n(s * L * (i + 0.4) / 7)} ${n(w * 0.55)}`;
-    return `<g transform="translate(${s * 1.6} ${y0}) rotate(${s * a})"><path class="d-wing" d="M0-1C${s * 6}-${w} ${s * L * .6}-${w * 1.05} ${s * L}-${w * .5}C${s * (L + 1.5)} 0 ${s * L} ${w * .6} ${s * L * .7} ${w * .75}C${s * L * .4} ${w * .9} ${s * 4} ${w * .8} 0 1.4Z" fill="url(#pa-wing)"/><path class="d-vein" d="M0 0L${s * L * .97} ${n(-w * .3)}${veins}"/><path class="d-stig" d="M${n(s * L * .8)} ${n(-w * .72)}l${s * 2.4} .3"/></g>`;
+    return `<g transform="translate(${s * 1.6} ${y0}) rotate(${s * a})"><path class="d-wing" d="M0-1C${s * 6}-${w} ${s * L * .6}-${w * 1.05} ${s * L}-${w * .5}C${s * (L + 1.5)} 0 ${s * L} ${w * .6} ${s * L * .7} ${w * .75}C${s * L * .4} ${w * .9} ${s * 4} ${w * .8} 0 1.4Z" fill="url(#pa-wing)"/><path class="d-iris" d="M0-1C${s * 6}-${w} ${s * L * .6}-${w * 1.05} ${s * L}-${w * .5}C${s * (L + 1.5)} 0 ${s * L} ${w * .6} ${s * L * .7} ${w * .75}C${s * L * .4} ${w * .9} ${s * 4} ${w * .8} 0 1.4Z" fill="url(#pa-iris)"/><path class="d-vein" d="M0 0L${s * L * .97} ${n(-w * .3)}${veins}"/><path class="d-stig" d="M${n(s * L * .8)} ${n(-w * .72)}l${s * 2.4} .3"/></g>`;
   };
   let segs = '';
   for (let i = 0; i < 8; i++) segs += `M-1.2 ${n(6 + i * 2.9)}h2.4`;
   return `<g class="d-wings">${wing(-1, true)}${wing(1, true)}${wing(-1, false)}${wing(1, false)}</g>
-<path class="d-abdo" d="M-1.3 3C-1.5 12-1.1 22-.7 29.5-.4 31 .4 31 .7 29.5 1.1 22 1.5 12 1.3 3Z" fill="url(#pa-abdo)"/>
-<path class="d-seg" d="${segs}"/>
+<g class="d-tail"><path class="d-abdo" d="M-1.3 3C-1.5 12-1.1 22-.7 29.5-.4 31 .4 31 .7 29.5 1.1 22 1.5 12 1.3 3Z" fill="url(#pa-abdo)"/>
+<path class="d-seg" d="${segs}"/></g>
 <ellipse class="d-thorax" cy="-1" rx="2.6" ry="4.6"/>
-<circle cy="-7" r="2.2" class="d-face"/><circle cx="-1.9" cy="-7.4" r="2.1" fill="url(#pa-eye)"/><circle cx="1.9" cy="-7.4" r="2.1" fill="url(#pa-eye)"/>
-<circle class="d-glint" cx="-2.4" cy="-8.1" r=".55"/><circle class="d-glint" cx="1.4" cy="-8.1" r=".55"/>`;
+<g class="d-head"><circle cy="-7" r="2.2" class="d-face"/><circle cx="-1.9" cy="-7.4" r="2.1" fill="url(#pa-eye)"/><circle cx="1.9" cy="-7.4" r="2.1" fill="url(#pa-eye)"/>
+<circle class="d-glint" cx="-2.4" cy="-8.1" r=".55"/><circle class="d-glint" cx="1.4" cy="-8.1" r=".55"/></g>`;
 }
 export const DRAGONFLY = dragonfly();
 
@@ -160,3 +161,29 @@ export function PAD(r, seed, flower, bud) {
   }
   return { pad, top };
 }
+
+// ---- visitors for the pond's easter eggs (js/games/pondplay.js) ----
+
+// A frog seen from above, head toward -y, legs folded, about 20 units long.
+export const FROG = `<g class="fr">
+<path class="fr-leg" d="M-5 4C-11 2-13 8-10 11-8 13-5 11-6 9M5 4C11 2 13 8 10 11 8 13 5 11 6 9"/>
+<path class="fr-leg" d="M-4-3C-8-4-9-1-8 1M4-3C8-4 9-1 8 1"/>
+<path class="fr-foot" d="M-10 11l-3 1.6M-10 11l-1.6 2.8M10 11l3 1.6M10 11l1.6 2.8M-8 1l-2.2 .8M8 1l2.2 .8"/>
+<path class="fr-body" d="M0-10C4.5-10 6.5-6 6.5-1 6.5 5 4 9 0 9-4 9-6.5 5-6.5-1-6.5-6-4.5-10 0-10Z"/>
+<path class="fr-back" d="M-2.6-3C-1.6-1-1.8 3-2.4 6M2.6-3C1.6-1 1.8 3 2.4 6"/>
+<circle class="fr-eye" cx="-3.4" cy="-7.4" r="1.8"/><circle class="fr-eye" cx="3.4" cy="-7.4" r="1.8"/>
+<circle class="fr-pupil" cx="-3.6" cy="-7.8" r=".8"/><circle class="fr-pupil" cx="3.2" cy="-7.8" r=".8"/>
+</g>`;
+
+// A kingfisher diving, seen from above: wings half folded, beak toward -y, about 40 units.
+export const KINGFISHER = `<g class="kf">
+<path class="kf-wing" d="M-3-2C-12-4-19 2-20 7-14 6-8 6-3 6ZM3-2C12-4 19 2 20 7 14 6 8 6 3 6Z"/>
+<path class="kf-back" d="M0-12C4-12 5-6 5 0 5 8 3 14 0 18-3 14-5 8-5 0-5-6-4-12 0-12Z"/>
+<path class="kf-stripe" d="M0-9V14"/>
+<path class="kf-beak" d="M-1.4-12L0-22 1.4-12Z"/>
+<path class="kf-cheek" d="M-4.6-8C-3.8-6-3.8-4-4.6-2M4.6-8C3.8-6 3.8-4 4.6-2"/>
+<path class="kf-tail" d="M-2 16L0 23 2 16Z"/>
+</g>`;
+
+// A maple leaf, floating, about 14 units across.
+export const MAPLE = `<path class="mp" d="M0 7L.6 3.6 4.2 5.2 3.4 2.6 7 1.2 5 0 6.2-3.2 3.2-2.6 2.6-5 1-2.8 0-7-1-2.8-2.6-5-3.2-2.6-6.2-3.2-5 0-7 1.2-3.4 2.6-4.2 5.2-.6 3.6Z"/><path class="mp-vein" d="M0 6V-5M0 1L4.6-1.6M0 1L-4.6-1.6M0 3L3 4M0 3L-3 4"/>`;

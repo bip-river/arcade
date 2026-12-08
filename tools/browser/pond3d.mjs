@@ -11,7 +11,7 @@ const browser = await launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: scheme, recordVideo: { dir, size: { width: 390, height: 664 } } });
 const page = await ctx.newPage(); const errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(BASE); await page.evaluate(() => localStorage.clear());
+await page.goto(BASE); await page.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:pond:season', JSON.stringify('spring')); });   // no winter ice to catch taps
 await page.goto(BASE + '#/klondike'); await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.pond);
 await page.waitForTimeout(1200);
 const ok = (c, m) => { assert.ok(c, m); console.log('ok', m); };
