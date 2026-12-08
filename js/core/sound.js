@@ -29,7 +29,7 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
-  stone: 'place' };
+  stone: 'place', move: 'place', bear: 'home', dice: 'flip' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -74,6 +74,10 @@ const WAYS = {
 //   Marble run  every stud rolled over is the tune; a wall or peg struck is a soft ornament;
 //             a ring reached rings a bell, higher down the course; the last ring is a landmark
   ring: o => ['home', { ...o, rank: o.last ? 6 : Math.min(5, 1 + (o.i || 1)) }],
+//   Backgammon  every checker moved is the tune; a hit adds a bell; each checker taken off
+//             rings one bell, climbing; the dice are a soft ornament
+  move: o => ['place', o.hit ? { ...o, ring: 2 } : o],
+  bear: o => ['home', { ...o, rank: o.n }],
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
   clear: o => ['home', o.n ? { ...o, peal: Math.max(2, Math.min(8, Math.round(o.n / 5))) } : o],
@@ -244,6 +248,11 @@ export const SOUNDS = {
 
   // Go: a stone played; a capture adds a higher note.
   stone: (o, m) => { const a = m.walk('stone', 1, 6); return o.captured ? [[0, a, 0.34, 2.0, -0.12], [0.1, step(a + 4), 0.38, 2.4, 0.12]] : [[0, a, 0.34, 2.0, m.side(0.15)]]; },
+  // Backgammon: a checker moved walks the tune (a hit adds a note above it); each checker
+  // taken off is a step higher; the dice are two quick, quiet notes.
+  move: (o, m) => { const a = m.walk('move', 2, 7); return o.hit ? [[0, a, 0.36, 2.0, m.side(0.15)], [0.08, step(a + 4), 0.4, 2.4, 0]] : [[0, a, 0.34, 2.0, m.side(0.15)]]; },
+  bear: o => { const r = step(((o.n || 1) - 1) % 8 + 2); return [[0, r, 0.42, 2.6, -0.2 + r * 0.04]]; },
+  dice: () => [[0, 4, 0.14, 1.0, -0.2], [0.06, 6, 0.14, 1.0, 0.2]],
 
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
@@ -306,6 +315,9 @@ export const CATALOG = [
   ['Checkers: king made', 'crown'],
   ['Chess: a move', 'chess'],
   ['Go: stone played', 'stone'],
+  ['Backgammon: checker moved', 'move'],
+  ['Backgammon: checker taken off', 'bear'],
+  ['Backgammon: dice', 'dice'],
   ['Menu button', 'tap'],
 ];
 
