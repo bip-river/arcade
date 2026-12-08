@@ -367,6 +367,7 @@ export class CardTable {
         c.el.style.zIndex = 5000 + i;
         c.el.style.transitionDelay = '';
       });
+      if (this.game.lifted) this.game.lifted(d.cards[0]);
     }
     d.dx = dx; d.dy = dy;
     for (const c of d.cards) c.el.style.transform = tr(c.x + dx, c.y + dy);

@@ -67,6 +67,21 @@
 .pond .slot .su0, .pond .slot .su3 { fill: #1f2d5a; }
 .pond .slot .su1, .pond .slot .su2 { fill: #cf3f2c; }
 .pond .slot .su { fill-opacity: .42; }
+/* an empty column: a brushed ink circle where a king can go */
+.pond .slot[data-pile^="t"] { border: none; box-shadow: none; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20140%22%3E%3Cfilter%20id%3D%22f%22%3E%3CfeTurbulence%20baseFrequency%3D%22.08%22%20numOctaves%3D%222%22%20seed%3D%223%22/%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20scale%3D%224%22/%3E%3C/filter%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2270%22%20r%3D%2228%22%20fill%3D%22none%22%20stroke%3D%22%231f2d5a%22%20stroke-opacity%3D%22.42%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%22150%2030%22%20transform%3D%22rotate%28-70%2050%2070%29%22%20filter%3D%22url%28%23f%29%22/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+
+/* hint: the card to move, and where it goes, send out slow ripples */
+@keyframes pond-hint {
+  0%, 100% { box-shadow: 0 0 0 .5px #2a3a4c66, 0 0 0 3px #2f6f7759, 0 0 0 8px #2f6f772e, 0 0 0 14px #2f6f7714; }
+  50% { box-shadow: 0 0 0 .5px #2a3a4c66, 0 0 0 5px #2f6f7766, 0 0 0 11px #2f6f7738, 0 0 0 18px #2f6f771a; }
+}
+.pond .card.hint:not(.down) .card-in, .pond .card.aim .card-in { animation: pond-hint 1.4s ease-in-out infinite; }
+.pond .slot.aim { border: 1.5px solid #2f6f7799; animation: pond-hint 1.4s ease-in-out infinite; }
+
+/* picked up: lifted clear of the water, a soft shadow below */
+.pond .card.drag:not(.down) .card-in { transform: translateY(-3%) scale(1.06); box-shadow: 0 0 0 .5px #2a3a4c66, 0 22px 26px -8px #0a1a2a8c; }
+.ring.lift { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+
 .pond .pile-count { color: var(--pond-text); }
 
 /* ---- the game screen around the pond ---- */
@@ -85,7 +100,15 @@
     --pond-line: #9fd0d8; --pond-text: #d8ecee;
     background-color: #12283a; background-image: url("../assets/img/pond/water-night.webp");
   }
-  .pond .slot { border-color: #9fd0d855; background: #9fd0d80f; color: #9fd0d855; }
+  .pond .slot { border-color: #9fd0d855; background-color: #9fd0d80f; color: #9fd0d855; }
+  .pond .slot[data-pile^="t"] { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20140%22%3E%3Cfilter%20id%3D%22f%22%3E%3CfeTurbulence%20baseFrequency%3D%22.08%22%20numOctaves%3D%222%22%20seed%3D%223%22/%3E%3CfeDisplacementMap%20in%3D%22SourceGraphic%22%20scale%3D%224%22/%3E%3C/filter%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2270%22%20r%3D%2228%22%20fill%3D%22none%22%20stroke%3D%22%23d8ecee%22%20stroke-opacity%3D%22.4%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%22150%2030%22%20transform%3D%22rotate%28-70%2050%2070%29%22%20filter%3D%22url%28%23f%29%22/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  @keyframes pond-hint {
+    0%, 100% { box-shadow: 0 0 0 .5px #00000066, 0 0 0 3px #9fd0d866, 0 0 0 8px #9fd0d833, 0 0 0 14px #9fd0d817; }
+    50% { box-shadow: 0 0 0 .5px #00000066, 0 0 0 5px #9fd0d877, 0 0 0 11px #9fd0d83d, 0 0 0 18px #9fd0d81c; }
+  }
+  .pond .slot.aim { border-color: #9fd0d899; }
+  .pond .slot .su0, .pond .slot .su3 { fill: #d8ecee; }
+  .pond .slot .su1, .pond .slot .su2 { fill: #f08a6a; }
   .koi { opacity: .88; --koi-edge: #0c1824; --koi-fin: #e8e2d0; }
   .koi-kohaku { --koi-body: #efe6d2; } .koi-tancho { --koi-body: #e9e2d2; }
   .koi-ogon { --koi-body: #e07a32; --koi-fin: #d9a46a; }
@@ -103,4 +126,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ring { animation: none; }
+  .pond .card.hint:not(.down) .card-in, .pond .card.aim .card-in, .pond .slot.aim { animation: none; box-shadow: 0 0 0 .5px #2a3a4c66, 0 0 0 4px #2f6f7766, 0 0 0 9px #2f6f7733; }
 }
