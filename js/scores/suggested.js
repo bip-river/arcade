@@ -18,6 +18,23 @@ export const SUGGESTED = {
   2048: 'neon',
   mahjong: 'veranda',
   pipes: 'musicbox',
+  blocks: 'barndance',
+  labyrinth: 'harbour',
+  tictactoe: 'barndance',
+  catmouse: 'barndance',
+  slide: 'sunday',
+  bubbles: 'barndance',
+  slalom: 'barndance',
+  walls: 'cathedral',
+  powder: 'harbour',
+  marblerun: 'barndance',
+  escape: 'cathedral',
+  dominoes: 'sunday',
+  checkers: 'barndance',
+  liarsdice: 'barndance',
+  chess: 'nocturne',
+  go: 'nocturne',
+  backgammon: 'parlour',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it

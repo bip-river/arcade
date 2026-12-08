@@ -15,6 +15,7 @@
 import { el } from '../core/util.js';
 import { makeCardEl } from '../core/cards.js';
 import { cardId } from './index.js';
+import { boardSvg, stoneSvg, side, px } from '../games/goart.js';
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const GAP = 5, PAD = 9;
@@ -169,7 +170,26 @@ function tilesView(board, spec) {
   return { show, fit };
 }
 
-const VIEWS = { cards: cardsView, mines: minesView, tiles: tilesView };
+// ---- Go ---------------------------------------------------------------------
+//   board   rows of text for a small board: X black, O white, . empty
+//   step    { board (rows, if the stones change), ring: [[col, row]], dot: [[col, row]] }
+//           ring circles a point; dot marks an empty point (a liberty, an eye)
+function goView(board, spec) {
+  const n = spec.board.length, s = side(n);
+  const box = el('div', { class: 'fig-go' });
+  board.append(box);
+  const show = i => {
+    const st = spec.steps[i] || {}, rows = st.board || spec.board;
+    let h = boardSvg(n, 'wood');
+    rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'X' || ch === 'O') h += stoneSvg(c, r, ch === 'X' ? 1 : 2, 'wood'); }));
+    for (const [c, r] of st.dot || []) h += `<circle cx="${px(c)}" cy="${px(r)}" r="15" fill="#a52a21"/>`;
+    for (const [c, r] of st.ring || []) h += `<circle cx="${px(c)}" cy="${px(r)}" r="52" fill="none" stroke="#a52a21" stroke-width="9"/>`;
+    box.innerHTML = `<svg viewBox="0 0 ${s} ${s}" aria-hidden="true">${h}</svg>`;
+  };
+  return { show, fit() {} };
+}
+
+const VIEWS = { cards: cardsView, mines: minesView, tiles: tilesView, go: goView };
 
 // ---- the figure ------------------------------------------------------------
 

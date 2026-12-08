@@ -1,0 +1,46 @@
+/* Tic-tac-toe: chalk on a slate in a wooden frame. The slate's dark grey takes over the
+   whole game screen while the game is open. */
+
+.play.ttt-on { background: #2c343a; }
+.play.ttt-on .bar, .play.ttt-on .tools { background: #20262b; border-color: #ecebe426; }
+.standalone .play.ttt-on .bar { background: linear-gradient(to bottom, #000 0, #20262b 14px); }
+.play.ttt-on .status { background: #00000038; }
+.play.ttt-on .status span { color: #c5c9c8; }
+.play.ttt-on .status b { color: #f3f2ec; }
+
+.ttt {
+  position: absolute; inset: 0; display: grid; place-items: center; touch-action: manipulation;
+  background: radial-gradient(120% 90% at 50% 20%, #343d44 0%, #2c343a 55%, #252c31 100%);
+}
+.ttt-frame {
+  --size: 320px;
+  position: relative; width: var(--size); height: var(--size);
+  padding: calc(var(--size) * .045); box-sizing: border-box;
+  background: #353e45; border-radius: 6px;
+  border: calc(var(--size) * .026) solid #6b4a2b;
+  box-shadow: inset 0 0 0 1px #0006, inset 0 0 40px #0004, 0 0 0 1px #3d2a17, 0 18px 30px -14px #000d;
+}
+.ttt-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ttt-svg path, .ttt-svg circle { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ttt-grid path { stroke: #ecebe4; stroke-width: 5; opacity: .9; }
+.ttt-mark path { stroke-width: 9; }
+.ttt-x path { stroke: #f3f2ec; }
+.ttt-o path { stroke: #f0d67a; }
+.ttt-mark { transition: opacity .5s ease .5s; }
+.ttt-mark.ttt-off { opacity: .38; }
+.ttt-line { stroke-width: 8; stroke: #f3f2ec; }
+.ttt-line.ttt-o { stroke: #f0d67a; }
+.ttt-hint { stroke: #9fd0c0; stroke-width: 5; stroke-dasharray: 9 11; animation: ttt-hint 1.5s ease-in-out infinite; }
+@keyframes ttt-draw { to { stroke-dashoffset: 0; } }
+@keyframes ttt-hint { 50% { opacity: .45; } }
+
+.ttt-cells { position: absolute; inset: calc(var(--size) * .045); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); }
+.ttt-cell { border-radius: 8px; }
+.ttt-cell:active { background: #ffffff10; }
+.ttt-wait .ttt-cell:active, .ttt-done .ttt-cell:active { background: none; }
+.ttt-cell:focus-visible { outline: 2px solid #9fd0c0; outline-offset: -6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ttt-mark { transition: none; }
+  .ttt-hint { animation: none; }
+}

@@ -34,10 +34,15 @@ Then from `tools/browser/`:
 | `suggested.mjs` | A suggested Score per game (played everywhere, Jack's choice): each game plays its suggestion until a Score is chosen in it, a choice in a game stays with that game, a launcher choice stays on the launcher, and a player from 0.10.0 hears the suggestions |
 | `deals.mjs` | No new deal in the running app is one the app can prove hopeless; time to deal; no-guess Mines; FreeCell refuses an unwinnable number |
 | `tilt.mjs` | The tilt test under About, with Chrome's pretend motion sensor |
+| `labyrinth.mjs` | Labyrinth at phone size with the pretend motion sensor: fits, waits for a tap, rolls by tilt and by drag, a fall, Route, the cup, the next board |
 | `hints.mjs` | The Hint button in every game; following hints alone to a win; Klondike's dead-end notice and the streak |
 | `guides.mjs` | Strategy guides: the library on the launcher and the Strategy entry in each game's menu; Golf, Pyramid, FreeCell and Mines lessons answered wrong and right; the game in progress coming back as it was, with nothing counted; the Mines hint saying why; Klondike's and 2048's principles |
 | `figures.mjs` | The pictures in the strategy guides: each draws inside its box at phone size, plays or steps through, and shows its last picture at once with Reduce Motion on; screenshots of each |
+| `checkers.mjs` | Checkers: the New game sheet, play by hints against the computer (thinking in a worker), Undo, a saved game coming back, the board turning for a friend, a win and its statistics |
+| `go.mjs` | Go: the New game sheet, a stone and the computer's answer, Hint, Undo, coming back to a saved game, passing into the count, marking a group dead, the result and statistics, the full board's magnifier, 13 by 13 as White, and the guide's pictures; screenshots of each |
 | `opponents.mjs` | The shared parts of the Opponents games (`js/core/opponents.js`): the launcher's sections, the "New game" sheet (computer or a friend, Easy / Medium / Hard, a game's own choices), the cover for handing the phone over, and the statistics; screenshots of each |
+| `tictactoe.mjs` | Tic-tac-toe: the Opponents section on the launcher, the first-visit "New game" sheet, marks drawing themselves, the computer's pause, Hint and its reason, Undo, following hints to a win over Easy, resume, twelve random games against Hard with no win, a friend game, statistics and the guide; screenshots |
+| `chess.mjs` | Chess: the New game sheet for a first-time player, tap-tap and drag, the computer answering from its worker, Hint, Undo, promotion, a mate counted, a saved game coming back, and the three ways the board sits for two players; screenshots of each |
 
 Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judged by eye.
 
@@ -78,3 +83,4 @@ Jack chooses look, sound and motion from concrete options shown in chat, before 
 - `make-spare.mjs [how many]`: rewrites `tests/fixtures/winnable-deals.mjs`, a list of deals known to be winnable that the tests use. Run it again if a deal function, a game's rules or a solver changes; `npm test` fails if any listed deal stops being winnable.
 - `freecell-solve.mjs [from] [to] [positions]`: the FreeCell solver on numbered deals: how many it wins, proves lost or gives up on, and how long it takes. With `11982 11982 3000000` it proves that deal cannot be won (about 62,000 positions).
 - `freecell-midgame.mjs [deals] [random moves] [positions]`: the FreeCell solver on positions met in play (a deal, then random legal moves): how often it says won or lost within the limit, and how long that takes. Set `DEEP=1` to run the undecided ones again with a much longer search.
+- `tools/backgammon/train.mjs`: trains the Backgammon computer player by self-play and writes its numbers (see the top of the file). `tools/browser/backgammon.mjs` checks the game in a browser at phone size.

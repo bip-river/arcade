@@ -55,7 +55,7 @@ for (const r of rows) {
 }
 console.log('\nslowest render', Math.max(...rows.map(r => r.ms)), 'ms');
 
-// Live path: the sound sheet inside a game (volume marks, a row of instruments, "Hear each game sound")
+// Live path: the sound sheet inside a game (volume marks, a row of instruments, "Hear every game sound")
 await page.locator('.game-card', { hasText: '2048' }).tap();
 await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
 const first = await page.evaluate(async () => { const m = await import('/js/core/sound.js'); m.sound.play('win'); return { state: m.sound.state, inst: m.sound.instrument, level: m.sound.level }; });

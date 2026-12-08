@@ -357,3 +357,61 @@ test('the organ evening-out changes slowly, leaves the beginning alone and eases
   assert.ok(Math.abs(db[db.length - 26]) < 0.1, 'the correction has eased away by the last half second');
   assert.ok(Math.max(...db) > 4, 'a dip a fifth of a second wide is lifted');
 });
+
+// ---- 0.15.0: the tune on the beat, the touch sound, merging, ambience ----
+const timed = (S, clock = 1) => { const book = notebook(); book.clock = clock; const player = new ScorePlayer(S, book, { endings: ENDINGS, timed: true }); return { book, player }; };
+
+test('a timed player lands every tune note on an eighth note of the Score\'s tempo, and a touch sounds at once when it has to wait', () => {
+  for (const S of Object.values(SCORES)) {
+    const { book, player } = timed(S, 1.003);
+    player.event('deal');
+    for (let i = 0; i < 40; i++) {
+      book.clock += 0.53 + (i % 5) * 0.137;
+      const k = book.notes.length; player.event('place');
+      const mine = book.notes.slice(k), lead = mine.find(n => n.part === 'lead' && n.tune), touch = mine.find(n => n.touch);
+      const off = ((lead.t - player.zero) / player.E) % 1;
+      assert.ok(lead.t === book.clock || Math.min(off, 1 - off) < 1e-6, `${S.name}: a tune note off the eighth notes`);
+      assert.ok(lead.t - (book.clock) <= player.E + 0.01, `${S.name}: a tune note waited longer than an eighth note`);
+      if (lead.t - book.clock > 0.03) assert.ok(touch && Math.abs(touch.t - book.clock) < 0.01, `${S.name}: a waiting note had no touch sound`);
+      else assert.ok(!touch, `${S.name}: a touch sound on a move already on the beat`);
+    }
+  }
+});
+
+test('moves faster than an eighth note merge: one tune note sounds, the tune still moves on by each move', () => {
+  const S = SCORES.parlour, { book, player } = timed(S);
+  player.event('deal'); book.clock += 3;
+  const k0 = player.k;
+  // three taps inside one eighth note, just after a beat
+  book.clock = player.zero + Math.ceil((book.clock - player.zero) / player.E) * player.E + 0.05;
+  for (let i = 0; i < 3; i++) { player.event('place'); book.clock += 0.06; }
+  const tune = book.notes.filter(n => n.part === 'lead' && n.tune);
+  assert.equal(tune.filter(n => !n.cancelled).length, 1, 'more than one tune note in one eighth note');
+  assert.equal(tune.length, 3);
+  assert.equal(player.k, k0 + 3, 'the tune did not move on by each move');
+});
+
+test('the ambience plays a held chord at its calmest before a game, thickens as the game goes on, and fades when asked to rest', () => {
+  for (const S of Object.values(SCORES)) {
+    const calm = timed(S);
+    for (let i = 0; i < 80; i++) { calm.book.clock += 0.25; calm.player.ambient(calm.book.clock + 0.9); }
+    const a = calm.book.notes.filter(n => n.amb);
+    assert.ok(a.length >= 2, `${S.name}: no ambience on the launcher`);
+    assert.ok(a.every(n => n.vel < 0.6), `${S.name}: ambience too strong`);
+    const late = timed(S); late.player.event('deal'); late.player.progress(0.95);
+    for (let i = 0; i < 80; i++) { late.book.clock += 0.25; late.player.ambient(late.book.clock + 0.9); }
+    const b = late.book.notes.filter(n => n.amb);
+    assert.ok(b.length > a.length * 1.5, `${S.name}: the ambience did not thicken (${a.length} notes calm, ${b.length} late)`);
+    const n = late.book.notes.length; late.player.ambient(late.book.clock + 0.9, { rest: true });
+    for (let i = 0; i < 20; i++) { late.book.clock += 0.25; late.player.ambient(late.book.clock + 0.9, { rest: true }); }
+    assert.equal(late.book.notes.length, n, `${S.name}: ambience went on while resting`);
+  }
+});
+
+test('a player that is not timed plays as before: on the move, no touch sound, no ambience unless asked', () => {
+  const book = notebook(), player = new ScorePlayer(SCORES.parlour, book);
+  book.clock = 1.1; player.event('deal');
+  book.clock += 0.93; player.event('place');
+  assert.ok(book.notes.some(n => n.part === 'lead' && Math.abs(n.t - book.clock) < 0.01));
+  assert.ok(!book.notes.some(n => n.touch || n.amb));
+});

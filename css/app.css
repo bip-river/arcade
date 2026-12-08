@@ -264,6 +264,9 @@ input { font: inherit; }
 .dialog h2 { margin: 0 0 10px; font-size: 26px; line-height: 1.1; font-weight: 400; font-style: italic; }
 .dialog p { white-space: pre-line; margin: 8px 0 0; font-size: 15px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
 .dialog p.c { text-align: center; }
+.dialog .lines p { margin-top: 7px; }
+.dialog .lines p.gap { margin-top: 16px; }
+.dialog .lines b { font-weight: 700; }
 .dialog h3 { margin: 18px 4px 0; padding-bottom: 5px; border-bottom: 1px solid #1c191726; font-size: 15px; font-weight: 400; font-style: italic; text-align: left; }
 .dialog h3 + dl { margin-top: 9px; }
 .dialog dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; margin: 14px 4px 0; font-size: 15.5px; text-align: left; font-variant-numeric: lining-nums tabular-nums; }
@@ -345,6 +348,9 @@ input { font: inherit; }
 .sm-lead .sm-pick[aria-checked="true"] { box-shadow: 0 0 0 2px #efe7d0, 0 0 0 3.5px var(--brass); }
 .sm-now { text-align: center; font-size: 15px; font-style: italic; color: var(--ink-soft); margin: 10px 0 0; min-height: 20px; }
 .sm-through { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 12px; padding: 9px 12px; border-radius: 11px; background: #efe7d0; color: var(--ink); text-align: left; }
+.sm-amb { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 12px; padding: 9px 12px; border-radius: 11px; background: #efe7d0; color: var(--ink); }
+.sm-amb[hidden] { display: none; }
+.sm-amb input { flex: 0 1 46%; min-width: 0; accent-color: var(--felt); }
 .sm-through-text { font-size: 15px; font-style: italic; line-height: 1.2; }
 .sm-through-text small { display: block; font-style: normal; font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
 .sm-knob { flex: 0 0 46px; height: 28px; border-radius: 14px; background: #1c191733; position: relative; transition: background .2s; }
@@ -353,3 +359,15 @@ input { font: inherit; }
 .sm-through[aria-checked="true"] .sm-knob::after { transform: translateX(18px); }
 .sm-listen { display: block; margin: 8px auto 0; height: 30px; font-size: 14.5px; color: var(--ink-soft); }
 .sm-done { display: block; width: 100%; height: 48px; margin-top: 12px; border-radius: 10px; background: var(--felt); color: var(--ivory); font-size: 16.5px; font-weight: 700; }
+
+/* The "Tap to go" banner of a held real-time game (js/core/realtime.js). */
+.rt-banner {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  width: min(300px, 82%); padding: 16px 18px; border-radius: 14px; text-align: center;
+  background: #2a1c15ee; color: var(--ivory); box-shadow: 0 6px 24px #0007;
+  display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+}
+.rt-banner[hidden] { display: none; }
+.rt-banner b { font-size: 21px; font-weight: 700; }
+.rt-banner span { font-size: 15px; }
+.rt-banner i { font-size: 14px; color: var(--brass); }

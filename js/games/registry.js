@@ -4,6 +4,7 @@ import { store, stats } from '../core/store.js';
 import { fmtNum, fmtTime } from '../core/util.js';
 import { SUIT_PATHS } from '../core/cards.js';
 import { winsVsComputer } from '../core/opponents.js';
+import { EMBLEM as DICE } from './liarsdiceart.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -106,13 +107,199 @@ export const GAMES = [
       `<path d="M8 20H30A12 12 0 0 1 38.5 23.5" stroke="#2f6fae" stroke-width="5"/>` +
       `<circle cx="11" cy="20" r="7" fill="#c9a55b" stroke="#5c3d1c" stroke-width="2"/><circle cx="11" cy="20" r="4.2" fill="#2f6fae" stroke="none"/>`),
   },
+  {
+    id: 'blocks', name: 'Blocks', blurb: 'Fill the rows',
+    load: () => import('./blocks.js'),
+    note: () => {
+      const s = stats.get('blocks');
+      return s.bestScore == null ? null : `Best ${fmtNum(s.bestScore)}`;
+    },
+    emblem: svg(
+      [[19, 8, '#6b3f73'], [19, 19, '#6b3f73'], [30, 19, '#6b3f73'],
+        [8, 41, '#2f5f96'], [19, 41, '#2f5f96'], [30, 41, '#a52a21'], [41, 41, '#a52a21'], [41, 30, '#a52a21']]
+        .map(([x, y, c]) => `<rect x="${x}" y="${y}" width="11" height="11" rx="2.2" fill="${c}"/>`).join('') +
+      `<path d="M8 52.500H52" stroke-width="2.2"/>`),
+  },
+  {
+    id: 'labyrinth', name: 'Labyrinth', blurb: 'Tilt to roll',
+    load: () => import('./labyrinth.js'),
+    note: () => {
+      const far = store.get('labyrinth:far', 1);
+      return far > 1 ? `Board ${fmtNum(far)}` : null;
+    },
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="5" fill="#e3c590"/>` +
+      `<g stroke="#5a3a22" stroke-width="3.4"><path d="M7 22H32M44 22H53M20 37H42V28M20 37V46"/></g>` +
+      `<circle cx="44" cy="45" r="4.6" fill="${INK}" stroke="none"/>` +
+      `<circle cx="15" cy="14" r="4.6" fill="#c9ced3" stroke="#6d747b" stroke-width="1.2"/><circle cx="13.600" cy="12.600" r="1.4" fill="#fff" stroke="none"/>`),
+  },
+  {
+    id: 'tictactoe', name: 'Tic-tac-toe', blurb: 'Three in a row', section: 'opponents',
+    load: () => import('./tictactoe.js'),
+    note: () => vsNote('tictactoe'),
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="4" fill="#353e45" stroke="#6b4a2b" stroke-width="3"/>` +
+      `<g stroke="#ecebe4" stroke-width="1.5"><path d="M23 12v36M37 12v36M12 23h36M12 37h36"/></g>` +
+      `<g stroke="#f3f2ec" stroke-width="2.2"><path d="M13.500 13.500l6 6M19.500 13.500l-6 6M27 27l6 6M33 27l-6 6"/></g>` +
+      `<g stroke="#f0d67a" stroke-width="2.2"><circle cx="44" cy="16.500" r="3.400"/><circle cx="16.500" cy="44" r="3.400"/></g>`),
+  },
+  {
+    id: 'catmouse', name: 'Cat & Mouse', blurb: 'Box in the cats',
+    load: () => import('./catmouse.js'),
+    note: () => { const n = store.get('catmouse:top', 0); return n ? `Cleared ${fmtNum(n)}` : null; },
+    emblem: svg(
+      `<rect x="6" y="34" width="14" height="14" rx="2.5" fill="#d9bf86"/><rect x="20" y="34" width="14" height="14" rx="2.5" fill="#d9bf86"/><rect x="34" y="34" width="14" height="14" rx="2.5" fill="#d9bf86"/>` +
+      `<path d="M20 22 19 8l9 6zM44 22l1-14-9 6z" fill="${RED}"/><ellipse cx="32" cy="22" rx="12" ry="10.5" fill="${RED}"/>` +
+      `<g fill="${INK}" stroke="none"><ellipse cx="27" cy="21" rx="1.8" ry="2.5"/><ellipse cx="37" cy="21" rx="1.8" ry="2.5"/></g>`),
+  },
+  {
+    id: 'slide', name: 'Sliding blocks', blurb: 'Free the red block',
+    load: () => import('./slide.js'),
+    note: () => { const n = Object.keys(store.get('slide:best', {})).length; return n ? `Solved ${fmtNum(n)}` : null; },
+    emblem: svg(
+      `<rect x="5" y="5" width="50" height="50" rx="5" fill="#33241a" stroke="none"/><rect x="52" y="24" width="6" height="12" fill="#33241a" stroke="none"/>` +
+      `<g stroke="none"><rect x="9" y="9" width="12" height="26" rx="2.5" fill="#c79a63"/><rect x="24" y="9" width="27" height="12" rx="2.5" fill="#c79a63"/>` +
+      `<rect x="9" y="38" width="27" height="12" rx="2.5" fill="#c79a63"/><rect x="39" y="24" width="12" height="26" rx="2.5" fill="#c79a63"/>` +
+      `<rect x="24" y="24" width="12" height="11" rx="2.5" fill="${RED}"/></g>`),
+  },
+  {
+    id: 'bubbles', name: 'Bubbles', blurb: 'Aim, bounce, pop',
+    load: () => import('./bubbles.js'),
+    note: () => {
+      const s = stats.get('bubbles');
+      return s.bestScore == null ? null : `Best ${fmtNum(s.bestScore)}`;
+    },
+    emblem: svg(
+      `<circle cx="18" cy="15" r="10" fill="#b5372c"/><circle cx="40" cy="15" r="10" fill="#2f6fae"/>` +
+      `<circle cx="29" cy="34" r="10" fill="#2f6fae"/>` +
+      `<path d="M30 55 36 46" stroke-dasharray="1 4.500" stroke-width="2.200"/><circle cx="22" cy="52" r="5.500" fill="#dcb04c"/>`),
+  },
+  {
+    id: 'slalom', name: 'Slalom', blurb: 'Through the gates',
+    load: () => import('./slalom.js'),
+    note: () => {
+      const n = [1, 2, 3, 4, 5, 6].filter(c => stats.get('slalom-c' + c).bestTime != null).length;
+      const open = stats.get('slalom-open').bestScore;
+      return n ? `${n} of 6 courses` : open ? `Best ${fmtNum(open)} gates` : null;
+    },
+    emblem: svg(
+      `<path d="M22 4C22 18 44 20 40 32S18 42 24 56" stroke="#a9bccd" stroke-width="3.4"/>` +
+      `<path d="M11 24V11" stroke-width="2"/><path d="M11 11l9 3.200-9 3.600Z" fill="${RED}" stroke="${RED}"/>` +
+      `<path d="M33 24V11" stroke-width="2"/><path d="M33 11l-9 3.200 9 3.600Z" fill="${RED}" stroke="${RED}"/>` +
+      `<path d="M28 50V37" stroke-width="2"/><path d="M28 37l9 3.200-9 3.600Z" fill="#213a5c" stroke="#213a5c"/>` +
+      `<path d="M50 50V37" stroke-width="2"/><path d="M50 37l-9 3.200 9 3.600Z" fill="#213a5c" stroke="#213a5c"/>`),
+  },
+  {
+    id: 'walls', name: 'Walls', blurb: 'Fence the balls in',
+    load: () => import('./walls.js'),
+    note: () => {
+      const s = stats.get('walls');
+      return s.bestScore == null ? null : `Best ${fmtNum(s.bestScore)}`;
+    },
+    emblem: svg(
+      `<rect x="8" y="6" width="44" height="48" fill="#141a26" stroke="#15120f" stroke-width="2.4"/>` +
+      `<g stroke="#15120f" stroke-width="1.4"><rect x="9.500" y="7.500" width="14" height="13" fill="#1f4f9c"/><rect x="9.500" y="20.500" width="14" height="18" fill="#a3262a"/><rect x="9.500" y="38.500" width="14" height="14" fill="#d9a02b"/>` +
+      `<rect x="26.500" y="38.500" width="12" height="14" fill="#2b7d55"/><rect x="38.500" y="38.500" width="12" height="14" fill="#6b3a8c"/></g>` +
+      `<path d="M25 8V52M26 37H51" stroke="#3d3c3f" stroke-width="3"/>` +
+      `<circle cx="39" cy="22" r="6.500" fill="#f3c552" stroke="none" opacity=".45"/><circle cx="39" cy="22" r="3.200" fill="#fffbe0" stroke="none"/>`),
+  },
+  {
+    id: 'powder', name: 'Powder', blurb: 'Tilt to ski or board',
+    load: () => import('./powder.js'),
+    note: () => {
+      const b = Math.max(stats.get('powder-endless-skis').bestScore || 0, stats.get('powder-endless-board').bestScore || 0);
+      return b ? `Best ${fmtNum(b)} m` : null;
+    },
+    emblem: svg(
+      `<path d="M4 50 24 16 34 30 41 21 56 50Z" fill="#b9c8d6"/><path d="M24 16 18.500 25.500 23 23.500 26 27 29.500 23.500Z" fill="${PAPER}" stroke-width="1.2"/>` +
+      `<path d="M4 50H56" /><g stroke="#a9bccd" stroke-width="1.4"><path d="M27 32Q20 38 29 42T26 50"/><path d="M30 32Q23 38 32 42T29 50"/></g>` +
+      `<path d="M46 50V39M46 34 50.500 44H41.500Z" stroke="#17493a" fill="#1e5a43" stroke-width="1.2"/>`),
+  },
+  {
+    id: 'marblerun', name: 'Marble run', blurb: 'Tilt, roll, don’t fall',
+    load: () => import('./marblerun.js'),
+    note: () => {
+      const s = stats.get('marblerun-race');
+      return s.bestScore != null ? 'Race finished' : s.cleared ? `Best ${s.cleared} of 8 courses` : null;
+    },
+    emblem: svg(
+      `<path d="M14 6C14 22 44 16 44 30S18 36 18 50" stroke="#8a6a3c" stroke-width="15" stroke-linecap="round"/>` +
+      `<path d="M14 6C14 22 44 16 44 30S18 36 18 50" stroke="#e0c48f" stroke-width="11" stroke-linecap="round"/>` +
+      `<circle cx="40" cy="27" r="6.5" fill="#b9c0c6" stroke="#1c1917" stroke-width="1.6"/><circle cx="38" cy="25" r="2" fill="#ffffff" stroke="none"/>`),
+  },
+  {
+    id: 'escape', name: 'Escape', blurb: 'Tilt to walk',
+    load: () => import('./escape.js'),
+    note: () => {
+      const top = store.get('escape:rooms', {}).top || 0;
+      return top ? (top >= 30 ? 'All 30 cleared' : `Room ${top + 1}`) : null;
+    },
+    emblem: svg(
+      `<path d="M8 8H52V52H8ZM8 24H26M38 24H52M26 24V38M26 38H38" stroke="#675d4f" stroke-width="4" stroke-linecap="square"/>` +
+      `<path d="M26 24H38" stroke="#c9a55b" stroke-width="5" stroke-linecap="butt"/>` +
+      `<circle cx="18" cy="42" r="5.5" fill="#f3d48a"/>` +
+      `<g stroke="#a52a21" stroke-width="2.4"><circle cx="38" cy="15.500" r="3"/><path d="M41 15.500h7M46 15.500v3"/></g>`),
+  },
+  {
+    id: 'dominoes', name: 'Dominoes', blurb: 'Computer or a friend', section: 'opponents',
+    load: () => import('./dominoes.js'),
+    note: () => vsNote('dominoes'),
+    emblem: svg(
+      `<g transform="rotate(-14 30 30)"><rect x="9" y="19" width="42" height="22" rx="4" fill="#b8944d" stroke="none"/><rect x="9" y="17" width="42" height="22" rx="4" fill="${PAPER}"/>` +
+      `<path d="M30 21v14" stroke-width="1"/>` +
+      [[15, 23], [25, 33], [20, 28], [35, 23], [45, 23], [35, 33], [45, 33], [40, 28]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.1" fill="${INK}" stroke="none"/>`).join('') + `</g>`),
+  },
+  {
+    id: 'checkers', name: 'Checkers', blurb: 'Computer or a friend', section: 'opponents',
+    load: () => import('./checkers.js'),
+    note: () => vsNote('checkers'),
+    emblem: svg(
+      `<rect x="8" y="8" width="44" height="44" rx="3" fill="#dcbf8a"/>` +
+      `<path d="M30 8h22v22H30zM8 30h22v22H8z" fill="#5a3a1e" stroke="none"/><rect x="8" y="8" width="44" height="44" rx="3"/>` +
+      `<circle cx="41" cy="20.500" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="4.200" stroke-width="1"/>` +
+      `<circle cx="19" cy="42.500" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="4.200" stroke-width="1"/>`),
+  },
+  {
+    id: 'liarsdice', name: 'Liar’s Dice', blurb: 'Bid, bluff, call', section: 'opponents',
+    load: () => import('./liarsdice.js'),
+    note: () => vsNote('liarsdice'),
+    emblem: svg(DICE(INK, RED, PAPER)),
+  },
+  {
+    id: 'chess', name: 'Chess', blurb: 'Computer or a friend', section: 'opponents',
+    load: () => import('./chess.js'),
+    note: () => vsNote('chess'),
+    emblem: svg(
+      `<path d="M12 50H48L44 44H16Z" fill="${PAPER}"/>` +
+      `<path d="M17 44C16 35 21 30 29 24C25 25 22 27 18 26C15 26 12 24 12 20C12 17 15 14 19 9C22 5 25 2 28 1L29 -5L35 0C46 4 51 20 47 44Z" transform="translate(0 6) scale(.98)" fill="${PAPER}"/>` +
+      `<circle cx="24.500" cy="15" r="1.300" fill="${INK}" stroke="none"/>`),
+  },
+  {
+    id: 'go', name: 'Go', blurb: 'Surround the most', section: 'opponents',
+    load: () => import('./go.js'),
+    note: () => vsNote('go'),
+    emblem: svg(
+      `<rect x="6" y="6" width="48" height="48" rx="5" fill="#d9ae62" stroke="#7a5524"/>` +
+      `<path d="M18 6V54M30 6V54M42 6V54M6 18H54M6 30H54M6 42H54" stroke="#3d2a12" stroke-width="1"/>` +
+      `<circle cx="18" cy="30" r="5.4" fill="${INK}" stroke="none"/><circle cx="30" cy="18" r="5.4" fill="${INK}" stroke="none"/>` +
+      `<circle cx="30" cy="30" r="5.4" fill="${PAPER}" stroke="${INK}" stroke-width="1"/><circle cx="42" cy="30" r="5.4" fill="${INK}" stroke="none"/>` +
+      `<circle cx="42" cy="42" r="5.4" fill="${PAPER}" stroke="${INK}" stroke-width="1"/>`),
+  },
+  {
+    id: 'backgammon', name: 'Backgammon', blurb: 'Computer or a friend', section: 'opponents',
+    load: () => import('./backgammon.js'),
+    note: () => vsNote('backgammon'),
+    emblem: svg(
+      `<rect x="6" y="9" width="48" height="42" rx="4" fill="#1e5a43" stroke="#3b2416" stroke-width="3"/>` +
+      `<g stroke="none"><path d="M10 12h8l-4 16z" fill="#cdb27a"/><path d="M20 12h8l-4 16z" fill="#2d1d14"/><path d="M32 12h8l-4 16z" fill="#cdb27a"/><path d="M42 12h8l-4 16z" fill="#2d1d14"/>` +
+      `<path d="M10 48h8l-4-16z" fill="#2d1d14"/><path d="M20 48h8l-4-16z" fill="#cdb27a"/><path d="M32 48h8l-4-16z" fill="#2d1d14"/><path d="M42 48h8l-4-16z" fill="#cdb27a"/></g>` +
+      `<circle cx="14" cy="43" r="4.2" fill="${PAPER}" stroke-width="1.2"/><circle cx="46" cy="17" r="4.2" fill="${RED}" stroke-width="1.2"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', ['Blocks', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
-  ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
-  ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
+  ['Against the computer or a friend', ['a mystery game']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];
