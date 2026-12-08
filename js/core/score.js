@@ -78,15 +78,24 @@ export const NEAR = 0.035;               // a move this soon after an eighth not
 const LATE = 0.03;                       // music this long after a move: the touch sound plays first
 const TIMED = new Set(['place', 'home', 'stock', 'flip', 'deal', 'win', 'over']);
 const TOUCHED = new Set(['place', 'home', 'stock', 'flip']);
-// Fast play, smoothed (prototype, 2026-12-08). Jack: notes triggered by taps "must transition
-// smoothly when they overlap". The tune's own notes:
-//   - a held note hands over to the next: it stays full until the next note begins, then fades
-//     over HANDOFF (plus the part's `linger`), on an equal-loudness curve (core/scoresound.js)
-//   - no more than TUNE_MOST notes of one part ring at once; the oldest fades over 0.45 s
-//   - a note on the pitch already ringing takes over from it (the old one fades in 0.12 s)
+// Played as a musician would (prototype, 2026-12-08). Jack: each tapped note "cuts off the
+// preceding note and does not allow it to play out. An actual musical score would not do that."
+// The tune's notes follow how their instrument is really played:
+//   - an instrument that rings (piano, guitar, harp, bells, kalimba, mandolin...) is never
+//     stopped by the next note. It rings out as with the sustain pedal down; when the harmony
+//     changes the pedal lifts, and notes outside the new chord die away over PEDAL seconds. A
+//     string struck again (the same pitch) damps its last note gently, as a real string does.
+//   - an instrument that holds (clarinet, flute, violin, horn, organ, sax, accordion, voice) plays
+//     one note at a time, legato: the note stays full until the next one has begun to sound
+//     (SPEAK: a recorded note takes a moment to speak), then hands over on an equal-loudness
+//     curve in SLUR seconds (plus the part's `linger`); the last note of a run is held and breathes out.
 //   - in quick succession each note is a little softer, so a run does not pile up louder
 //   - the touch sound sounds once to an eighth note, not once to a tap
-const HANDOFF = 0.3, TUNE_MOST = 3, DENSE = 0.5;
+// A part can say which it is with `ring: true | false`.
+const SPEAK = 0.1, SLUR = 0.3, PEDAL = 0.9, RING_MOST = 6, DENSE = 0.5;
+const HOLDS_REC = new Set(['cellos', 'clarinet', 'fiddle', 'flute', 'harmontrumpet', 'horn', 'organ', 'pedal', 'recorder', 'sax', 'violas', 'violins', 'strings', 'low strings', 'choir', 'choir ah', 'chiaki', 'chiakiwin', 'choiralto', 'choiraltoah', 'choirbass', 'choirbassah', 'choirsop', 'choirsopah', 'choirtenor', 'choirtenorah']);
+const HOLDS_CODE = new Set(['synthLead', 'synthPad', 'chipPad', 'accordion', 'naflute', 'shakuhachi', 'flute']);
+export const holds = P => (P.ring != null ? !P.ring : P.voice === 'rec' ? HOLDS_REC.has(P.opt && P.opt.bank) : HOLDS_CODE.has(P.voice));
 export const BPM = 108;                  // a Score's tempo, unless it names its own
 // The quiet sound of a touch: a short soft note of the chord, high up, on one of the Score's
 // own instruments (Jack, 2026-12-07: a knock shared by every Score "sounds mismatched").
@@ -152,7 +161,7 @@ export class ScorePlayer {
 
   reset() {
     Object.assign(this, { sec: 0, c: 0, k: 0, homes: 0, moves: 0, G: 0.9, last: null, p: null, ended: false, closing: false, rush: false, run: 0, trem: 0, ev: 0,
-      lastPulse: -9, lastTurn: -9, pulseEv: -1, skipEv: -1, said: [], pending: [], held: [], ringing: [], visits: new Map(), sounding: new Map(), seen: new Map(),
+      lastPulse: -9, lastTurn: -9, pulseEv: -1, skipEv: -1, said: [], pending: [], held: [], pedal: [], ringing: [], visits: new Map(), sounding: new Map(), seen: new Map(),
       ambChord: null, ambUntil: -9, ambNotes: [], arpI: 0 });
     // What a Score remembers while it plays (its pads, where its bass has got to) is kept
     // here, one copy for each player, so two players of the same Score never share it.
@@ -170,10 +179,22 @@ export class ScorePlayer {
   phrase() { const all = this.chord.phrases; return all[((this.visits.get(this.chord) || 0) + Math.floor(this.k / all[0].length)) % all.length]; }
   tune(j) { const ph = this.phrase(); return ph[((j % ph.length) + ph.length) % ph.length]; }
   // On to the next chord, or the next section. Returns true if a new section has begun.
+  // The harmony has changed: the pedal lifts, and ringing tune notes outside the new chord die away.
+  lift(t) {
+    if (!this.smooth || !this.pedal.length) return;
+    const C = this.chord, pcs = new Set();
+    for (const v of Object.values(C)) if (Array.isArray(v) && typeof v[0] === 'number') for (const m of v) pcs.add(((m % 12) + 12) % 12);
+    if (typeof C.root === 'number') pcs.add(((C.root % 12) + 12) % 12);
+    const pc = f => ((Math.round(12 * Math.log2(f / 440) + 69) % 12) + 12) % 12;
+    this.pedal = this.pedal.filter(n => !n.gone && n.t + n.len > t);
+    for (const n of this.pedal) if (n.f && n.t < t && !pcs.has(pc(n.f))) { this.out.release(n, Math.max(t, n.t) + PEDAL, PEDAL); n.lifted = true; }
+    this.pedal = this.pedal.filter(n => !n.lifted);
+  }
   turn() {
     const S = this.S, want = Math.min(S.sections.length - 1, S.sectionAt ? S.sectionAt(this.homes, this.far) : 0), moved = want > this.sec;
     if (moved) { this.sec = want; this.c = 0; } else this.c = (this.c + 1) % S.sections[this.sec].length;
     this.visits.set(this.chord, (this.visits.get(this.chord) || 0) + 1); this.k = 0;
+    this.lift(this.out.now());
     return moved;
   }
 
@@ -214,15 +235,16 @@ export class ScorePlayer {
     if (this.leading && this.smooth) {
       const recent = alive.filter(n => n.t > when - DENSE && n.t <= when).length;
       if (recent) note.vel *= Math.max(0.7, 1 / Math.sqrt(1 + 0.35 * recent));
-      for (let i = alive.length - 1; i >= 0; i--) { const n = alive[i]; if (n.f && Math.abs(n.f / note.f - 1) < 0.01 && n.t < when) { out.release(n, Math.max(when, n.t) + 0.12, 0.12); alive.splice(i, 1); } }
+      if (!holds(P)) for (let i = alive.length - 1; i >= 0; i--) { const n = alive[i]; if (n.f && Math.abs(n.f / note.f - 1) < 0.01 && n.t < when) { out.release(n, Math.max(when, n.t) + 0.3, 0.3); alive.splice(i, 1); } }
     }
-    const most = this.leading && this.smooth ? Math.min(TUNE_MOST, P.most ?? S.most ?? 6) : (P.most ?? S.most ?? 6);
-    while (alive.length >= most) { const n = alive.shift(); out.release(n, Math.max(when, n.t) + (this.smooth ? 0.45 : 0.35), this.smooth ? 0.45 : 0.3); }
+    const most = this.leading && this.smooth && !holds(P) ? Math.max(RING_MOST, P.most ?? S.most ?? 6) : (P.most ?? S.most ?? 6);
+    while (alive.length >= most) { const n = alive.shift(); out.release(n, Math.max(when, n.t) + (this.smooth ? 0.8 : 0.35), this.smooth ? 0.8 : 0.3); }
     alive.push(note); this.sounding.set(part, alive);
     if (P.fade) note.fade = P.fade;
     out.start(note);
     if (when > now + 0.02) this.pending.push(note);
-    if (this.leading && note.len >= HELD) this.held.push(note);
+    if (this.leading && note.len >= HELD && (!this.smooth || holds(P))) this.held.push(note);
+    if (this.leading && this.smooth && !holds(P)) this.pedal.push(note);
     this.ringing.push(note);
     return note;
   }
@@ -328,7 +350,7 @@ export class ScorePlayer {
     this.pending = this.pending.filter(n => n.t > raw && !n.gone);
     if (kind === 'place' || kind === 'undo' || kind === 'win' || kind === 'over') {
       // (a part may ask to linger a little into the next note, as an organist's fingers do)
-      if (this.smooth) for (const n of this.held) { const end = Math.max(t + HANDOFF + (S.parts[n.part].linger || 0), n.t + 0.6); out.release(n, end, end - Math.max(t, n.t)); }
+      if (this.smooth) for (const n of this.held) { const from = Math.max(t + SPEAK, n.t), end = from + SLUR + (S.parts[n.part].linger || 0); out.release(n, end, end - from, true); }
       else for (const n of this.held) out.release(n, Math.max(t + 0.15 + (S.parts[n.part].linger || 0), n.t + 0.6), 0.3);
       this.held = [];
     }

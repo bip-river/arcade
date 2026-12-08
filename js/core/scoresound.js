@@ -172,10 +172,11 @@ function speaker(r) {
       n.h = h; r.voices.push(h); r.started++;
     },
     // Let a note go early: it fades over its own release (or the time given) and stops.
-    release(n, at, fade) {
+    // (exact: fade over exactly `fade`, not the instrument's own release if that is longer: a legato hand-over begins when the next note does)
+    release(n, at, fade, exact) {
       const h = n.h;
       if (!h || at >= h.end) return;
-      const now = ac.currentTime, end = Math.max(at, now + 0.02), from = Math.max(now, h.t, end - Math.max(fade || 0, h.fade)), g = h.gate.gain;
+      const now = ac.currentTime, end = Math.max(at, now + 0.02), from = Math.max(now, h.t, end - (exact ? fade : Math.max(fade || 0, h.fade))), g = h.gate.gain;
       // where the note's loudness will be when the fade begins (it may still be swelling in,
       // or already fading from an earlier call)
       const was = h.let, level = was && from >= was.from ? was.level * Math.max(0, 1 - (from - was.from) / Math.max(0.001, was.end - was.from)) : h.level * h.at(from);

@@ -43,7 +43,7 @@ for (const id of ids) {
         start0(n);
         if (n.h) log.push({ e: 's', id: n.id, tag: n.tag, part: n.part, t: n.h.t, len: n.h.len, f: n.f, lvl: n.h.level, voice: n.voice });
       };
-      sp.release = (n, at, fade) => { if (n.skip || !n.h) return; const before = n.h.end; rel0(n, at, fade); log.push({ e: 'r', id: n.id, at, fade: fade || 0, from: n.h.let?.from, end: n.h.end, natural: before, lvl: n.h.let?.level }); };
+      sp.release = (n, at, fade, exact) => { if (n.skip || !n.h) return; const before = n.h.end; rel0(n, at, fade, exact); log.push({ e: 'r', id: n.id, at, fade: fade || 0, from: n.h.let?.from, end: n.h.end, natural: before, lvl: n.h.let?.level }); };
       sp.cancel = n => { if (n.skip || !n.h) return; const tt = n.h.t; can0(n); log.push({ e: 'c', id: n.id, now: off.currentTime, t: tt }); };
       const q = 128 / rate, at = t => Math.ceil(t / q - 1e-6) * q, frames = new Set();
       for (let t = 0.25; t < seconds - 0.1; t += 0.25) frames.add(Math.round(at(t) / q));
