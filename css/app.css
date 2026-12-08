@@ -371,3 +371,9 @@ input { font: inherit; }
 .rt-banner b { font-size: 21px; font-weight: 700; }
 .rt-banner span { font-size: 15px; }
 .rt-banner i { font-size: 14px; color: var(--brass); }
+
+/* Vibrate on taps (js/core/haptics.js): the label around the game area takes no room, and
+   its switch and the covers laid over button pieces are never seen. */
+.hx-root { display: contents; }
+.hx-switch { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.hx-cover { position: absolute; inset: 0; display: block; background: none; cursor: inherit; z-index: 1; }

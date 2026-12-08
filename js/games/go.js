@@ -14,6 +14,7 @@
 import { el, clamp } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
 import { loadSetup, askSetup, isNew, setupLabel, makeSeats, Turns, turnText, outcome, record, showStats } from '../core/opponents.js';
 import { replay, step, refusal, over, score, KOMI, BLACK, WHITE, PASS, NAME, other } from './gorules.js';
@@ -78,7 +79,7 @@ export default class Go {
     b.addEventListener('pointermove', e => this.move(e));
     b.addEventListener('pointerup', e => this.up(e));
     b.addEventListener('pointercancel', () => this.dropTouch());
-    this.wrap.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
 
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(this.stage);

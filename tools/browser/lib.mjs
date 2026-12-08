@@ -16,6 +16,8 @@ export async function launch() {
 }
 export async function phone(browser, extra = {}) {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], ...extra });
+  // HAPTICS=switch runs a check the way an iPhone does, with the game area inside the tick label (js/core/haptics.js).
+  if (process.env.HAPTICS) await ctx.addInitScript(m => localStorage.setItem('arcade:dev:haptics', JSON.stringify(m)), process.env.HAPTICS);
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${m.type()}] ${m.text()}`); });
