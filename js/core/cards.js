@@ -346,7 +346,11 @@ export class CardTable {
       pile = c.pile; index = c.index;
     } else if (slotEl) {
       pile = slotEl.dataset.pile; index = -1;
-    } else return;
+    } else {
+      // open table: a game may do something with it (Klondike's pond)
+      if (this.game.openTap) this.game.openTap(e.clientX, e.clientY);
+      return;
+    }
     e.preventDefault();
     const n = index >= 0 ? this.game.grab(pile, index) : 0;
     this.drag = { id: e.pointerId, pile, index, n, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, active: false, cards: null };

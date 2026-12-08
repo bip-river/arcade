@@ -222,6 +222,9 @@ export default class Klondike extends CardGame {
 
   // A card was picked up: the pond keeps a ring where it was.
   lifted(c) { if (this.pond) this.pond.lifted(c); }
+  // A tap on open water, and a lost game, are the pond's to play with.
+  openTap(x, y) { if (this.pond) this.pond.tapAt(x, y); }
+  gameOver(...a) { super.gameOver(...a); if (this.pond) this.pond.lose(); }
   celebrate(order) { return (this.pond && this.pond.celebrate(order)) || super.celebrate(order); }
 
   destroy() {

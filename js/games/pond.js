@@ -1,6 +1,13 @@
 // The pond behind Klondike: three koi under the cards, ripples that spread from
-// each move, and one koi that comes up when a card goes home. All of it is
-// decoration: it never takes a tap, and it holds still for reduced motion.
+// each move, and one koi that comes up when a card goes home. It holds still for
+// reduced motion.
+//
+// A small game of its own (Jack, 2026-12-08: "essentially, this is like a mini game in
+// klondike"): a tap on open water makes a ripple and now and then drops food, which floats
+// a moment and then sinks; koi startle at a splash close by, come to look at one further
+// off, and swim up to eat food, floating or sinking. Three quick taps on the same koi kill
+// it: it rolls belly up and floats. Dead koi stay dead from game to game; a win brings
+// them back. A lost game kills them all, one after another.
 //
 // A koi is drawn fresh each frame from the path its head has swum: the body
 // follows that path, so it bends through turns, and a swimming wave runs down it
@@ -8,6 +15,7 @@
 // then it swims slowly to another spot in open water.
 
 import { el, reducedMotion } from '../core/util.js';
+import { store } from '../core/store.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const SEG = 22;            // points along one side of the body
@@ -49,6 +57,7 @@ class Koi {
     this.mode = 'rest';
     this.wait = rand(2, 9);
     this.target = null;
+    this.pokes = [];
     this.trail = [];
     for (let i = 0; i <= 12; i++) this.trail.push([x - Math.cos(this.h) * i * this.L / 10, y - Math.sin(this.h) * i * this.L / 10]);
     this.build();
@@ -74,7 +83,7 @@ class Koi {
   // Points down the spine, following the swum path, with the swimming wave added.
   spine() {
     const L = this.L, tr = this.trail, pts = [];
-    const amp = L * 0.045 * (0.22 + Math.min(1, this.v / 28));
+    const amp = this.mode === 'dead' ? L * 0.02 * Math.max(0, 1 - this.die / 0.9) : L * 0.045 * (0.22 + Math.min(1, this.v / 28));
     let i = 0, acc = 0, ax = tr[0][0], ay = tr[0][1];
     for (let n = 0; n <= SEG; n++) {
       const s = n / SEG * L;
@@ -157,7 +166,7 @@ class Koi {
     const [fx, fy, fa] = sp[Math.round(0.27 * SEG)];
     const fw = halfWidth(0.27) * L * 1.6;
     const tuck = Math.min(1, this.v / 24);
-    const open = 0.95 - 0.55 * tuck + 0.22 * Math.sin(this.fin) * (1 - tuck * 0.7);
+    const open = this.mode === 'dead' ? 1.35 : 0.95 - 0.55 * tuck + 0.22 * Math.sin(this.fin) * (1 - tuck * 0.7);   // belly up: fins splayed
     const fin = (el, sgn) => {
       const ang = fa + Math.PI + sgn * open;
       const bx = fx - Math.sin(fa) * fw * sgn, by = fy + Math.cos(fa) * fw * sgn;
@@ -170,6 +179,24 @@ class Koi {
 
   step(dt, time) {
     const P = this.pond;
+    if (this.mode === 'dead') {
+      // a last twitch, then still, floating belly up and drifting with the water
+      this.die += dt;
+      const twitch = Math.max(0, 1 - this.die / 0.9);
+      this.v += (0 - this.v) * Math.min(1, dt * 2);
+      this.phase += dt * 14 * twitch;
+      this.h += Math.sin(time * 0.11 + this.seed) * 0.02 * dt;
+      this.shift(Math.sin(time * 0.07 + this.seed) * 1.2 * dt, Math.cos(time * 0.05 + this.seed * 2) * 0.8 * dt);
+      return;
+    }
+    if (this.mode === 'feed') {
+      const f = this.food;
+      if (!f || f.gone) { this.mode = 'rest'; this.wait = rand(0.5, 2); this.food = null; }
+      else {
+        this.target = [f.x, f.y];
+        if (Math.hypot(f.x - this.x, f.y - this.y) < this.L * 0.12 + 5) { P.eat(f, this); this.mode = 'rest'; this.wait = rand(1, 3.5); this.food = null; }
+      }
+    }
     if (this.mode === 'rest') {
       this.v += (0 - this.v) * Math.min(1, dt * 1.1);
       this.h += Math.sin(time * 0.23 + this.seed) * 0.06 * dt;  // a slow, small drift of the nose
@@ -208,9 +235,10 @@ class Koi {
       }
       // ease off when the turn is sharp, and slow down on arrival
       let v = this.cruise * (1 + 0.22 * Math.sin(time * 0.6 + this.seed)) * (1 - 0.6 * Math.min(1, Math.abs(turn) / 2)) * near.slow;
-      if (this.mode !== 'circle') v *= Math.min(1, dist / (this.mode === 'visit' ? 70 : 50));
-      this.v += (v - this.v) * Math.min(1, dt * (this.mode === 'visit' ? 1.6 : 0.8));
-      if (this.mode !== 'circle' && (dist < 5 || (this.mode === 'swim' && Math.random() < dt * 0.04))) {
+      const quick = this.mode === 'visit' || this.mode === 'flee' || this.mode === 'feed';
+      if (this.mode !== 'circle' && this.mode !== 'feed') v *= Math.min(1, dist / (quick ? 70 : 50));
+      this.v += (v - this.v) * Math.min(1, dt * (this.mode === 'flee' ? 4 : quick ? 1.6 : 0.8));
+      if (this.mode !== 'circle' && this.mode !== 'feed' && (dist < 5 || (this.mode === 'swim' && Math.random() < dt * 0.04))) {
         // arrived, or simply lost interest on the way
         this.mode = 'rest';
         this.wait = this.after || rand(6, 18);
@@ -236,6 +264,51 @@ class Koi {
     this.x += dx; this.y += dy;
     for (const p of this.trail) { p[0] += dx; p[1] += dy; }
   }
+
+  // Startled by a splash: a quick dart away from it, then rest.
+  startle(x, y) {
+    const a = Math.atan2(this.y - y, this.x - x) + rand(-0.5, 0.5), d = rand(60, 120);
+    this.mode = 'flee';
+    this.target = this.pond.inWater(this, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d);
+    this.cruise = rand(55, 80);
+    this.turn = rand(2.2, 3);
+    this.after = rand(2, 5);
+  }
+
+  // Curious: comes to see where the water moved, slowly, and stops short of it.
+  look(x, y) {
+    const a = Math.atan2(this.y - y, this.x - x), d = this.L * rand(0.5, 0.9);
+    this.mode = 'visit';
+    this.target = this.pond.inWater(this, x + Math.cos(a) * d, y + Math.sin(a) * d);
+    this.cruise = rand(18, 30);
+    this.turn = rand(0.9, 1.5);
+    this.after = rand(3, 8);
+  }
+
+  // Goes for food it has noticed.
+  hunt(f) {
+    this.mode = 'feed';
+    this.food = f;
+    this.cruise = rand(26, 42);
+    this.turn = rand(1.3, 1.9);
+  }
+
+  kill(now = false) {
+    this.mode = 'dead';
+    this.die = now ? 99 : 0;
+    this.food = null;
+    this.g.classList.add('dead');
+  }
+
+  revive() {
+    if (this.mode !== 'dead') return;
+    this.g.classList.remove('dead');
+    this.mode = 'rest';
+    this.wait = rand(0.5, 2);
+    this.pokes = [];
+  }
+
+  get alive() { return this.mode !== 'dead'; }
 
   // Swims over when a card goes home: from wherever it is, at its own pace.
   visit(x, y) {
@@ -263,10 +336,18 @@ export class Pond {
     this.dead = false;
     this.last = 0;
     this.lastVisitor = null;
+    this.chance = rand(0.2, 0.5);
     const [W, H] = this.size();
     this.koi = ['kohaku', 'tancho', 'ogon'].map((k, i) =>
       new Koi(this, k, rand(0.15, 0.85) * W, (0.6 + i * 0.12) * H));
     this.koi.forEach(k => { this.svg.append(k.g); k.draw(); });
+    // food floats on the surface, over the koi
+    this.feed = svg('g', { class: 'pond-food' });
+    this.svg.append(this.feed);
+    this.food = [];
+    // koi that died in an earlier game are still dead
+    const dead = new Set(store.get('pond:dead', []));
+    for (const k of this.koi) if (dead.has(k.kind)) { k.kill(true); k.draw(); }
     this.frame = this.frame.bind(this);
     if (!this.still) {
       this.raf = requestAnimationFrame(this.frame);
@@ -379,6 +460,7 @@ export class Pond {
     if (now - this.last < 30) return;                       // about 30 frames a second is plenty
     const dt = Math.min(0.06, (now - (this.last || now)) / 1000);
     this.last = now;
+    this.tend(dt);
     for (const k of this.koi) k.step(dt, now / 1000);
     this.settle();
     for (const k of this.koi) k.draw();
@@ -421,6 +503,97 @@ export class Pond {
     this.ring(this.top, c.x + L.cw / 2, c.y + L.ch * 0.55, 'lift');
   }
 
+  // ---- the mini game ----
+
+  // A point a koi may swim to, kept in open water.
+  inWater(k, x, y) {
+    const [W, H] = this.size(), m = k.L * 0.5, top = this.openTop();
+    return [Math.max(m, Math.min(W - m, x)), Math.max(top, Math.min(H - m * 0.6, y))];
+  }
+
+  // The koi at a point, if any (its body, a little generously).
+  koiAt(x, y) {
+    let best = null, bd = 1e9;
+    for (const k of this.koi) for (const [qx, qy, r] of Pond.body(k)) {
+      const d = Math.hypot(qx - x, qy - y) - r - 6;
+      if (d < 0 && d < bd) { bd = d; best = k; }
+    }
+    return best;
+  }
+
+  // A tap on open water, in page coordinates.
+  tapAt(cx, cy) {
+    if (this.dead || this.still) return;
+    const b = this.water.getBoundingClientRect(), x = cx - b.left, y = cy - b.top, now = performance.now() / 1000;
+    this.ring(this.water, x, y);
+    const hit = this.koiAt(x, y);
+    if (hit) {
+      if (!hit.alive) { hit.shift(rand(-2, 2), rand(-2, 2)); return; }           // a dead koi only bobs
+      // three quick taps on the same koi, within two seconds: too hard, and it dies
+      hit.pokes = hit.pokes.filter(t => now - t < 2).concat(now);
+      if (hit.pokes.length >= 3) { hit.kill(); this.remember(); return; }
+      hit.startle(x, y);
+      return;
+    }
+    // now and then the tap drops food: a few pellets, scattered a little
+    const fed = Math.random() < this.chance;
+    this.chance = rand(0.2, 0.5);
+    if (fed) for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) this.drop(x + rand(-9, 9), y + rand(-7, 7));
+    for (const k of this.koi) {
+      if (!k.alive || k.mode === 'circle') continue;
+      const d = Math.hypot(k.x - x, k.y - y);
+      if (d < k.L * 0.9) k.startle(x, y);                                       // too close: a splash beside it
+      else if (!fed && d < 220 && k.mode !== 'feed' && Math.random() < 0.55) k.look(x, y);
+    }
+  }
+
+  drop(x, y) {
+    const r = rand(3, 4.2), dot = svg('circle', { class: 'pellet', cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1) });
+    this.feed.append(dot);
+    this.food.push({ x, y, r, el: dot, age: 0, float: rand(1.6, 3.6), sink: rand(2.6, 3.8), vx: rand(-2, 2), vy: rand(-1.5, 1.5), gone: false });
+  }
+
+  // Food drifts, then sinks and fades; hungry koi notice it and go for it.
+  tend(dt) {
+    for (const f of this.food) {
+      f.age += dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      const s = Math.max(0, (f.age - f.float) / f.sink);
+      if (s >= 1) { f.gone = true; f.el.remove(); continue; }
+      f.el.setAttribute('cx', f.x.toFixed(1)); f.el.setAttribute('cy', f.y.toFixed(1));
+      f.el.setAttribute('r', (f.r * (1 - 0.45 * s)).toFixed(2));
+      f.el.style.opacity = (1 - s * 0.9).toFixed(2);
+      f.depth = s;
+    }
+    this.food = this.food.filter(f => !f.gone);
+    if (!this.food.length) return;
+    for (const k of this.koi) {
+      if (!k.alive || k.mode === 'feed' || k.mode === 'circle' || k.mode === 'flee') continue;
+      let best = null, bd = 1e9;
+      for (const f of this.food) {
+        const d = Math.hypot(f.x - k.x, f.y - k.y), sense = 300 * (1 - 0.6 * (f.depth || 0));
+        const taken = this.koi.some(o => o !== k && o.food === f && Math.hypot(f.x - o.x, f.y - o.y) < d);
+        if (d < sense && d < bd && !taken) { bd = d; best = f; }
+      }
+      if (best && Math.random() < dt * 2.5) k.hunt(best);                     // a moment to notice it
+    }
+  }
+
+  eat(f, k) {
+    f.gone = true; f.el.remove();
+    this.ring(this.water, f.x, f.y, 'faint');
+  }
+
+  // Keeps which koi are dead, from game to game.
+  remember() { store.set('pond:dead', this.koi.filter(k => !k.alive).map(k => k.kind)); }
+
+  // A lost game: every koi dies, one after another, within a couple of seconds.
+  lose() {
+    if (this.dead) return;
+    const live = this.koi.filter(k => k.alive);
+    live.forEach((k, i) => this.later(() => { if (k.alive) { k.kill(); this.remember(); } }, 300 + i * rand(350, 650) + rand(0, 250)));
+    if (this.still) { for (const k of live) k.kill(true); this.remember(); }
+  }
+
   // A won game (Jack picked "the win moment", 2026-12-08). Timed to the Pond Score's own win
   // (scores/quiet.js), which starts 0.3 s in: while its run climbs "the way home", the
   // three koi gather in the middle of the open water; on the home chord (about 2 s) a wide
@@ -431,6 +604,8 @@ export class Pond {
   // when the "You won!" sheet may come up, in ms).
   celebrate(order) {
     const L = this.table.L;
+    // a win brings dead koi back: they right themselves and join the others
+    if (!this.dead && this.koi.some(k => !k.alive)) { for (const k of this.koi) { k.revive(); k.draw(); } this.remember(); }
     if (this.dead || this.still || !L) return null;
     const [W, H] = this.size(), top = this.openTop();
     const cx = W / 2, cy = top + (H - top) * 0.45, r = Math.min(W * 0.17, (H - top) * 0.22);
@@ -485,7 +660,8 @@ export class Pond {
   // stops somewhere a little different each time, under or near that column.
   visit(x) {
     const [W, H] = this.size(), top = this.openTop();
-    const pool = this.koi.filter(k => k !== this.lastVisitor);
+    const pool = this.koi.filter(k => k !== this.lastVisitor && k.alive && k.mode !== 'feed');
+    if (!pool.length) return;
     // usually the nearest of the others, sometimes any of them
     pool.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
     const k = Math.random() < 0.6 ? pool[0] : pick(pool);
