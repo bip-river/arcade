@@ -65,25 +65,28 @@ const back = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="210" v
 <g filter="url(#ink)"><circle cx="75" cy="105" r="38" fill="none" stroke="#f6efdc" stroke-width="9" stroke-dasharray="190 50" stroke-linecap="round" transform="rotate(-60 75 105)"/><circle cx="108" cy="72" r="5" fill="#d8a64a"/></g>
 <rect x="6" y="6" width="138" height="198" rx="8" fill="none" stroke="#f6efdc" stroke-opacity=".5" stroke-width="1.2" filter="url(#ink)"/></svg>`;
 
-// The water: still, with pads and old ripples. The koi and new ripples are live.
+// The water: deep and still, light from the sky lying across it, a few old rings. The lily
+// pads float on it live (js/games/pondart.js PAD), so they can rock and drift.
 function water(night) {
   const c = night
-    ? { a: '#0c1824', b: '#1c3a4e', rip: '#9fd0d8', ro: .16, pad: '#1f4a3f', lotus: '#f0d5d8', mist: '#9fd0d8' }
-    : { a: '#dcebe4', b: '#a8cac6', rip: '#2f6f77', ro: .22, pad: '#5f9a78', lotus: '#f2b8c0', mist: '#ffffff' };
-  const rings = [[250, 1250, 1.6, .5, [60, 120, 190, 270, 360]], [110, 1500, 1.5, .45, [50, 100, 160]], [330, 760, 1.3, .4, [40, 80]]]
-    .map(([x, y, kx, ky, rs]) => rs.map(r => `<ellipse cx="${x}" cy="${y}" rx="${r * kx * 1.6}" ry="${r * ky * 1.6}" fill="none" stroke="${c.rip}" stroke-opacity="${c.ro}" stroke-width="2.4"/>`).join('')).join('');
-  const pads = [[620, 1090, 70], [130, 1170, 52], [660, 1470, 62], [330, 1620, 48], [90, 880, 40]]
-    .map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .38}" fill="${c.pad}" opacity=".85"/><ellipse cx="${x + r * .2}" cy="${y - 3}" rx="${r * .25}" ry="${r * .1}" fill="${c.lotus}" opacity=".9"/>`).join('');
+    ? { a: '#0b1722', b: '#163447', deep: '#071019', rip: '#9fd0d8', ro: .1, padA: '#2f6a4e', padB: '#173a2c', vein: '#6fa58a', rim: '#4d8a6a', petal: '#e9d3dc', petalB: '#b98fa3', heart: '#d9b45a', sky: '#9fd0d8', skyO: .05, shade: '#02080c' }
+    : { a: '#e0eee8', b: '#a6c9c4', deep: '#86b1ae', rip: '#2f6f77', ro: .14, padA: '#8fc38f', padB: '#4f8f62', vein: '#cde8c4', rim: '#b4dca6', petal: '#fff4f6', petalB: '#ef9fb2', heart: '#f0c540', sky: '#ffffff', skyO: .22, shade: '#2c5a5a' };
+  // old rings: thin, a light crest and a dark trough together
+  const rings = [[250, 1250, [70, 140, 230]], [600, 1560, [60, 120]], [330, 760, [50, 105]]]
+    .map(([x, y, rs]) => rs.map((r, i) => `<ellipse cx="${x}" cy="${y}" rx="${r * 1.5}" ry="${r * .82}" fill="none" stroke="#ffffff" stroke-opacity="${(c.ro * (night ? .8 : 1.6) / (i + 1)).toFixed(3)}" stroke-width="1.6"/><ellipse cx="${x}" cy="${y + 2}" rx="${r * 1.5 - 2}" ry="${r * .82 - 1.5}" fill="none" stroke="${c.rip}" stroke-opacity="${(c.ro / (i + 1)).toFixed(3)}" stroke-width="1.4"/>`).join('')).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="780" height="1700" viewBox="0 0 780 1700">${DEFS}
-<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.a}"/><stop offset="1" stop-color="${c.b}"/></linearGradient></defs>
-<rect width="780" height="1700" fill="url(#w)"/><g filter="url(#mist)" opacity="${night ? .06 : .16}"><ellipse cx="200" cy="520" rx="320" ry="60" fill="${c.mist}"/><ellipse cx="620" cy="900" rx="300" ry="50" fill="${c.mist}"/></g>
-${rings}<g filter="url(#ink)">${pads}</g></svg>`;
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.a}"/><stop offset=".55" stop-color="${c.b}"/><stop offset="1" stop-color="${c.deep}"/></linearGradient>
+<filter id="caust" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="3" seed="21"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 ${night ? 2.2 : 3.2} ${night ? -1.35 : -1.9}"/><feGaussianBlur stdDeviation="2"/></filter></defs>
+<rect width="780" height="1700" fill="url(#w)"/>
+<rect width="780" height="1700" filter="url(#caust)" opacity="${night ? .05 : .16}"/>
+<g filter="url(#mist)" opacity="${c.skyO}"><ellipse cx="200" cy="520" rx="340" ry="46" fill="${c.sky}" transform="rotate(-6 200 520)"/><ellipse cx="620" cy="930" rx="300" ry="34" fill="${c.sky}" transform="rotate(-4 620 930)"/><ellipse cx="300" cy="1420" rx="380" ry="28" fill="${c.sky}" opacity=".7"/></g>
+${rings}</svg>`;
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pond-'));
 const jobs = [];
 for (const u of SUITS) { jobs.push([`face-${u}`, face(u, false), 150, 210, 2]); jobs.push([`court-${u}`, face(u, true), 150, 210, 2]); }
-jobs.push(['back', back, 150, 210, 2], ['water-day', water(false), 780, 1700, 1], ['water-night', water(true), 780, 1700, 1]);
+jobs.push(['back', back, 150, 210, 2], ['water-day', water(false), 780, 1700, 1.5], ['water-night', water(true), 780, 1700, 1.5]);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

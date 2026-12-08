@@ -13,29 +13,33 @@
 
 /* ---- koi and ripples ---- */
 .pond-koi { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.koi { opacity: .93; --koi-fin: #fbf6e8; --koi-edge: #2b4a55; }
-.koi-kohaku { --koi-body: #fbf6e8; }
-.koi-tancho { --koi-body: #f4efe2; }
-.koi-ogon { --koi-body: #e98a3a; --koi-fin: #f3c58c; }
+.koi { --koi-fin: #fbf6ec; --koi-edge: #2b4a55; --koi-ray: #8f8576; --koi-scale: #6f6458; --koi-sheen: #ffffff; }
+.koi-kohaku { --koi-body: #fcf8ef; }
+.koi-tancho { --koi-body: #f7f3ea; }
+.koi-ogon { --koi-body: #e8862f; --koi-fin: #f2b56d; --koi-ray: #b8621c; --koi-scale: #fff0c8; --koi-sheen: #fff4d6; }
 .koi-body { fill: var(--koi-body); }
-.koi-tail, .koi-fin { fill: var(--koi-fin); opacity: .55; }
-.koi-edge { fill: none; stroke: var(--koi-edge); stroke-width: .6; opacity: .35; }
-.koi-back { fill: none; stroke: var(--koi-edge); stroke-width: 1.4; stroke-linecap: round; opacity: .16; }
-.koi-fin { opacity: .62; }
-.m-r { stop-color: #d6402b; stop-opacity: .95; } .m-r.mid { stop-opacity: .8; } .m-r.out { stop-opacity: 0; }
-.m-k { stop-color: #1b2233; stop-opacity: .85; } .m-k.mid { stop-opacity: .6; } .m-k.out { stop-opacity: 0; }
-.m-p { stop-color: #fff1d6; stop-opacity: .8; } .m-p.mid { stop-opacity: .5; } .m-p.out { stop-opacity: 0; }
+.koi-fin { fill: var(--koi-fin); opacity: .5; }
+.koi-ray { fill: none; stroke: var(--koi-ray); stroke-width: 1.1; stroke-linecap: round; opacity: .28; vector-effect: non-scaling-stroke; }
+.koi-tail .koi-fin { opacity: .46; }
+.koi-edge { fill: none; stroke: var(--koi-edge); stroke-width: .6; opacity: .32; }
+.koi-shade { fill: none; stroke: var(--koi-edge); opacity: .13; }
+.koi-sheen { fill: none; stroke: var(--koi-sheen); stroke-linecap: round; opacity: .32; }
+.koi-sheen.wide { opacity: .14; }
+.koi-scales { fill: none; stroke: var(--koi-scale); stroke-width: .4; opacity: .1; }
+.koi-ogon .koi-scales, .koi-golden .koi-scales { stroke-width: .6; opacity: .38; }
+.koi-dorsal { fill: var(--koi-fin); stroke: var(--koi-edge); stroke-width: .4; stroke-opacity: .35; opacity: .8; }
+.koi-eye { fill: #161a22; }
+.koi-glint { fill: #ffffff; opacity: .85; }
+.koi-face { fill: none; stroke: var(--koi-edge); stroke-width: .5; stroke-linecap: round; opacity: .45; }
+.m-r { stop-color: #d33a24; stop-opacity: .97; } .m-r.mid { stop-opacity: .9; } .m-r.out { stop-opacity: 0; }
+.m-k { stop-color: #1b2233; stop-opacity: .9; } .m-k.mid { stop-opacity: .75; } .m-k.out { stop-opacity: 0; }
+.m-p { stop-color: #fff3d8; stop-opacity: .75; } .m-p.mid { stop-opacity: .4; } .m-p.out { stop-opacity: 0; }
 
-.ring {
-  position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
-  border: 1.2px solid var(--pond-line); opacity: 0; transform: scale(.2) scaleY(.55);
-  animation: ring 3s ease-out forwards;
-}
-.ring.faint { animation-name: ring-faint; animation-duration: 3.6s; }
-.pond-top .ring { border-color: #ffffffc0; mix-blend-mode: soft-light; animation-name: ring-soft; animation-duration: 1.6s; }
-@keyframes ring { 12% { opacity: .4; } 100% { opacity: 0; transform: scale(6) scaleY(.55); } }
-@keyframes ring-faint { 15% { opacity: .22; } 100% { opacity: 0; transform: scale(7) scaleY(.55); } }
-@keyframes ring-soft { 12% { opacity: .35; } 100% { opacity: 0; transform: scale(4.5) scaleY(.55); } }
+/* rings on the water (drawn in js/games/pond.js): a bright crest, its trough just inside */
+.ring .crest, .ring .trough { fill: none; }
+.ring .crest { stroke: #ffffff; }
+.ring .trough { stroke: var(--pond-line); stroke-opacity: .55; }
+.pond-air .ring .trough { stroke-opacity: .25; }
 
 /* ---- cards ---- */
 .pond .card-in { box-shadow: 0 0 0 .5px #2a3a4c66, 0 2px 6px #0a1a2a4d; }
@@ -80,7 +84,6 @@
 
 /* picked up: lifted clear of the water, a soft shadow below */
 .pond .card.drag:not(.down) .card-in { transform: translateY(-3%) scale(1.06); box-shadow: 0 0 0 .5px #2a3a4c66, 0 22px 26px -8px #0a1a2a8c; }
-.ring.lift { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
 
 .pond .pile-count { color: var(--pond-text); }
 
@@ -125,33 +128,29 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ring { animation: none; }
   .pond .card.hint:not(.down) .card-in, .pond .card.aim .card-in, .pond .slot.aim { animation: none; box-shadow: 0 0 0 .5px #2a3a4c66, 0 0 0 4px #2f6f7766, 0 0 0 9px #2f6f7733; }
 }
 
-/* the win: a wide slow ring where the koi gather */
-.ring.win { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-width: 1.6px; animation-name: ring-win; animation-duration: 4.8s; }
-@keyframes ring-win { 10% { opacity: .5; } 100% { opacity: 0; transform: scale(8) scaleY(.55); } }
 
 /* the mini game: food on the water, and a koi that has died, belly up */
-.pellet { fill: #b8743a; stroke: #7a4a22; stroke-width: .6; }
-.koi .koi-body, .koi .koi-tail, .koi .koi-fin { transition: fill 1.4s ease, opacity 1.4s ease; }
-.koi g[clip-path], .koi .koi-back { transition: opacity 1.2s ease; }
-.koi.dead { --koi-body: #f3eee6; --koi-fin: #e6ddd0; }
-.koi.dead g[clip-path] { opacity: 0; }
-.koi.dead .koi-back { opacity: 0; }
-.koi.dead .koi-edge { opacity: .5; }
+.pellet { stroke: #6a3d1c; stroke-width: .4; stroke-opacity: .6; }
+.pe-a { stop-color: #e9b27a; } .pe-b { stop-color: #b8743a; } .pe-c { stop-color: #86501f; }
+.koi .koi-body, .koi .koi-fin { transition: fill 1.2s ease, opacity 1.2s ease; }
+.koi g[clip-path], .koi .koi-dorsal, .koi .koi-eye { transition: opacity .9s ease, fill .9s ease; }
+/* belly up: pale, the colour and the back fin underneath now, the fins limp */
+.koi.belly { --koi-body: #f5eee8; --koi-fin: #eee3da; --koi-ray: #b9aa9c; --koi-edge: #6d6158; }
+.koi.belly .koi-marks { opacity: 0; }
+.koi.belly .koi-dorsal { opacity: 0; }
+.koi.belly .koi-scales { opacity: .07; }
+.koi.belly .koi-sheen { opacity: .5; }
+.koi.belly .koi-eye { fill: #8d8f94; }
+.koi.belly .koi-glint { opacity: .4; }
 @media (prefers-color-scheme: dark) {
-  .pellet { fill: #c98a4a; stroke: #5a3417; }
-  .koi.dead { --koi-body: #d9d4cb; --koi-fin: #c9c1b4; }
+  .pe-a { stop-color: #d9a26a; } .pe-b { stop-color: #a8692f; } .pe-c { stop-color: #5e3816; }
+  .koi.belly { --koi-body: #ddd6cd; --koi-fin: #cfc6ba; --koi-edge: #0c1824; }
 }
 
 /* ---- round two: what the water holds ---- */
-.ring.trace { width: 12px; height: 12px; margin: -6px 0 0 -6px; animation-name: ring-faint; animation-duration: 2.2s; }
-.ring.rain { width: 8px; height: 8px; margin: -4px 0 0 -4px; animation-name: ring-rain; animation-duration: 1.5s; }
-.pond-top .ring.rain { animation-name: ring-rain-top; }
-@keyframes ring-rain { 8% { opacity: .32; } 100% { opacity: 0; transform: scale(4) scaleY(.55); } }
-@keyframes ring-rain-top { 8% { opacity: .2; } 100% { opacity: 0; transform: scale(3) scaleY(.55); } }
 
 /* a koi's name and age, held under a finger */
 .pond-tag {
@@ -166,32 +165,65 @@
 .koi-golden { --koi-body: #e9b730; --koi-fin: #f6d77a; --koi-edge: #7a5a12; }
 .koi-golden .koi-body { filter: drop-shadow(0 0 4px #ffd96a99); }
 
-/* petals on a win streak */
-.petal { fill: #f3bcc4; stroke: #d98c99; stroke-width: .5; }
+/* drawn in js/games/pondart.js. Gradient stops carry classes so night can recolour them. */
 
-/* lotus, lanterns, the turtle */
-.lotus-pad { fill: #4f7d4a; opacity: .8; }
-.lotus-petal { fill: #f6d6dc; stroke: #d98c99; stroke-width: .6; }
-.lotus-in { fill: #fbeef0; stroke: #e2a6b0; stroke-width: .5; }
-.lotus-heart { fill: #e9c04a; }
-.lantern-glow { fill: #ffc96a; opacity: .28; }
-.lantern-box { fill: #fbe2b0; stroke: #c9703a; stroke-width: 1; }
+/* petals on a win streak */
+.pt { stroke: #e3a3b2; stroke-width: .35; }
+.pt-vein { fill: none; stroke: #e39aac; stroke-width: .35; opacity: .6; }
+.pt-a { stop-color: #f2a7ba; } .pt-b { stop-color: #fbdbe3; } .pt-c { stop-color: #fff7f9; }
+
+/* the lotus on its pad */
+.lo-p { stroke: #d98ca0; stroke-width: .35; stroke-opacity: .7; }
+.lo-vein { fill: none; stroke: #e7a2b4; stroke-width: .3; opacity: .55; }
+.lo-a { stop-color: #e889a3; } .lo-b { stop-color: #fbd8e2; } .lo-c { stop-color: #fffafb; }
+.lo-i .lo-p { filter: brightness(1.04); }
+.lo-heart { fill: #e7c14a; stroke: #b98d22; stroke-width: .4; }
+.lo-seed { fill: #9c7a20; }
+.lo-pad { stroke: none; }
+.pd-a { stop-color: #8ec48c; } .pd-b { stop-color: #4b8a5c; }
+.lo-padvein { fill: none; stroke: #cfe9c3; stroke-width: .35; opacity: .5; }
+.lo-padrim { fill: none; stroke: #b6dca5; stroke-width: 1.2; opacity: .55; }
+.lo-shadow { fill: #1d4a4a; opacity: .22; }
+
+/* paper lanterns */
+.lp-a { stop-color: #fff6d8; } .lp-b { stop-color: #ffc46a; } .lp-c { stop-color: #e0782e; }
+.gl-a { stop-color: #ffcf7a; stop-opacity: .55; } .gl-b { stop-color: #ffcf7a; stop-opacity: 0; }
+.la-rib { fill: none; stroke: #b9581f; stroke-width: .35; opacity: .55; }
+.la-edge { fill: none; stroke: #9a4416; stroke-width: .5; opacity: .6; }
+.la-cap { fill: #2a1d18; }
+.la-ring { fill: none; stroke: #2a1d18; stroke-width: .6; }
+.la-shadow { fill: #1d3a40; opacity: .25; }
+
+/* the turtle */
 .turtle { opacity: 0; }
-.turtle-shell { fill: #5c6b3c; stroke: #2e3a1e; stroke-width: 1; }
-.turtle-mark { fill: none; stroke: #2e3a1e; stroke-width: 1; opacity: .6; }
-.turtle-limb { fill: #7f8c55; }
+.sh-a { stop-color: #8a8a4e; } .sh-b { stop-color: #5b6334; } .sh-c { stop-color: #343b1d; }
+.t-plates { fill: none; stroke: #232811; stroke-width: .55; stroke-linejoin: round; opacity: .7; }
+.t-rim { fill: none; stroke: #1c210d; stroke-width: .8; }
+.t-skin { fill: #6f7a48; stroke: #3a421f; stroke-width: .5; }
+.t-line { fill: none; stroke: #3a421f; stroke-width: .35; opacity: .6; }
+.t-claw { fill: none; stroke: #e8e0c4; stroke-width: .45; stroke-linecap: round; }
+.t-stripe { fill: none; stroke: #e6d27a; stroke-width: .6; stroke-linecap: round; opacity: .85; }
+.t-eye { fill: #1a140c; } .t-glint { fill: #fff; }
+.t-wet { fill: #fff; opacity: .22; }
 
 /* the dragonfly on the king of hearts */
-.pond-fly { position: absolute; width: 40px; height: 40px; pointer-events: none; z-index: 2; }
+.pond-fly { position: absolute; width: 52px; height: 50px; pointer-events: none; z-index: 2; filter: drop-shadow(1px 3px 2px #0a1a2a40); }
 .pond-fly svg { width: 100%; height: 100%; overflow: visible; }
-.pond-fly .wings ellipse { fill: #e6f2f4aa; stroke: #2f6f77; stroke-width: .5; }
-.pond-fly .fly-body { stroke: #2f6f77; stroke-width: 2.6; stroke-linecap: round; }
-.pond-fly .fly-head { fill: #1f2d5a; }
-.pond-fly .wings { transform-origin: 0 -3px; }
-.pond-fly.flying .wings { animation: fly-wings .07s linear infinite alternate; }
-.pond-fly:not(.flying) .wings { animation: fly-rest 5s ease-in-out infinite; }
-@keyframes fly-wings { to { transform: scaleX(.55); } }
-@keyframes fly-rest { 0%, 90%, 100% { transform: none; } 94% { transform: scaleX(.8); } }
+.wg-a { stop-color: #dff3f6; stop-opacity: .75; } .wg-b { stop-color: #e9f6ff; stop-opacity: .45; } .wg-c { stop-color: #f6eaff; stop-opacity: .35; }
+.d-wing { stroke: #3f6f7a; stroke-width: .35; stroke-opacity: .7; }
+.d-vein { fill: none; stroke: #3f6f7a; stroke-width: .25; opacity: .55; }
+.d-stig { stroke: #233b55; stroke-width: 1.1; stroke-linecap: round; }
+.ab-a { stop-color: #2a6f9a; } .ab-b { stop-color: #173e66; }
+.d-seg { fill: none; stroke: #0e2238; stroke-width: .35; opacity: .7; }
+.d-thorax { fill: #2f7a6c; stroke: #13322c; stroke-width: .4; }
+.d-face { fill: #2f7a6c; }
+.ey-a { stop-color: #6fd0c4; } .ey-b { stop-color: #134a52; }
+.d-glint { fill: #fff; opacity: .85; }
+.pond-fly .d-wings { transform-origin: 0 -2px; }
+.pond-fly.flying .d-wings { animation: fly-wings .06s linear infinite alternate; }
+.pond-fly:not(.flying) .d-wings { animation: fly-rest 5s ease-in-out infinite; }
+@keyframes fly-wings { to { transform: scaleX(.5) scaleY(.92); } }
+@keyframes fly-rest { 0%, 90%, 100% { transform: none; } 94% { transform: scaleX(.82); } }
 
 /* losses: ink blooming up, fog coming down */
 .pond-ink, .pond-fog { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; pointer-events: none; }
@@ -200,28 +232,66 @@
 .pond-fog { background: radial-gradient(#f4f1ea, #f4f1eacc 40%, #f4f1ea00 70%); animation: pond-fog 5.5s ease-in-out forwards; }
 @keyframes pond-fog { 0% { opacity: 0; transform: scale(90); } 25%, 60% { opacity: .92; transform: scale(110); } 100% { opacity: 0; transform: scale(120); } }
 
-/* the moon's reflection: there only at night */
-.pond-moon { display: none; position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; pointer-events: none; }
+/* the moon's reflection: there only at night. A disc broken into slivers. */
+.pond-moon { display: none; position: absolute; width: 80px; height: 52px; margin: -26px 0 0 -40px; pointer-events: none; }
+.pond-moon svg { width: 100%; height: 100%; overflow: visible; }
+/* each sliver is moved by the water itself (js/games/pond.js, moonStep) */
+.mo-s { fill: #fff6df; }
+.mo-s.thin { opacity: .4; }
 
 @media (prefers-color-scheme: dark) {
-  .pond-moon {
-    display: block; transform: scaleY(.5);
-    background: radial-gradient(#fff8e0e0, #fff3cc80 40%, #fff3cc00 70%);
-    animation: moon-shimmer 7s ease-in-out infinite;
-  }
-  .pond-moon.shiver { animation: moon-shiver .6s ease-out, moon-shimmer 7s ease-in-out infinite; }
+  .pond-moon { display: block; }
+  .koi-fin { opacity: .6; }
   .pond-tag { color: #d8ecee; background: #0c1824e6; }
   .koi-ghost { --koi-body: #cfe3f6; --koi-fin: #e4f0fb; opacity: .5; }
   .koi-ghost .koi-body { filter: drop-shadow(0 0 5px #bfe0ffaa); }
-  .petal { fill: #e7a9b3; }
-  .lotus-pad { fill: #2f5a35; }
-  .lantern-glow { opacity: .45; }
-  .turtle-shell { fill: #3e4a2a; stroke: #121a0c; }
-  .pond-fly .wings ellipse { fill: #9fd0d855; stroke: #9fd0d8; }
-  .pond-fly .fly-body { stroke: #9fd0d8; }
-  .pond-fly .fly-head { fill: #d8ecee; }
+  .pt-a { stop-color: #c98094; } .pt-b { stop-color: #e6bcc8; } .pt-c { stop-color: #f2dde3; }
+  .lo-a { stop-color: #c76d88; } .lo-b { stop-color: #e9c3cf; } .lo-c { stop-color: #f6e8ec; }
+  .pd-a { stop-color: #3f7a55; } .pd-b { stop-color: #1c4232; }
+  .lo-padrim { stroke: #5c9a72; } .lo-padvein { stroke: #7ab08e; }
+  .lo-shadow, .la-shadow { fill: #000; opacity: .35; }
+  .gl-a { stop-opacity: .75; }
+  .sh-a { stop-color: #6a6a3a; } .sh-b { stop-color: #3e4524; } .sh-c { stop-color: #1d2210; }
+  .t-skin { fill: #535c33; }
+  .wg-a { stop-color: #9fd0d8; stop-opacity: .5; } .wg-b { stop-color: #b8d8f0; stop-opacity: .32; } .wg-c { stop-color: #d6c8f0; stop-opacity: .25; }
+  .d-wing, .d-vein { stroke: #9fd0d8; }
+  .ring .crest { stroke: #d6eef2; }
+  .ring .trough { stroke: #02080c; stroke-opacity: .6; }
   .pond-fog { background: radial-gradient(#3a4c5c, #3a4c5ccc 40%, #3a4c5c00 70%); }
   .pond-ink { background: radial-gradient(#02060cdd, #02060c88 45%, #02060c00 70%); }
 }
-@keyframes moon-shimmer { 0%, 100% { opacity: .85; } 50% { opacity: .6; } }
-@keyframes moon-shiver { 0% { transform: scaleY(.5) scaleX(1); } 30% { transform: scaleY(.42) scaleX(1.18); } 100% { transform: scaleY(.5) scaleX(1); } }
+
+/* splashes: a white burst on the water, and drops thrown up into the air */
+.drop { fill: #f4fbfb; stroke: #2f6f77; stroke-width: .4; stroke-opacity: .35; }
+.pond-air { z-index: 1; }
+@media (prefers-color-scheme: dark) {
+  .drop { fill: #cfe6ea; stroke: #9fd0d8; }
+}
+
+/* ---- in depth (round three) ---- */
+/* the bottom of the pond: soft shadows of the koi and the pads */
+.koi-shadow { fill: #173c42; filter: url(#pa-soft); }
+.pad-shadow { opacity: .9; }
+.ps-a { stop-color: #1d4a4a; stop-opacity: .3; } .ps-b { stop-color: #1d4a4a; stop-opacity: .14; } .ps-c { stop-color: #1d4a4a; stop-opacity: 0; }
+/* the lily pads and their flowers */
+.pd-vein { fill: none; stroke: #cde8c4; stroke-opacity: .45; stroke-linecap: round; }
+.pd-rim { fill: none; stroke: #b4dca6; stroke-opacity: .55; }
+.pd-edge { fill: none; stroke: #4f8f62; stroke-opacity: .9; }
+.pd-hi { fill: #fff; opacity: .16; }
+.pd-dew { fill: #fff; opacity: .6; }
+.li-a { stop-color: #ef9fb2; } .li-b { stop-color: #fff4f6; }
+.li-p { stroke: #ef9fb2; stroke-width: .8; stroke-opacity: .5; }
+.li-heart { fill: #f0c540; opacity: .9; } .li-st { fill: #f0c540; }
+.li-shadow { opacity: .7; }
+.li-budb { fill: #ef9fb2; } .li-budl { fill: none; stroke: #fff4f6; stroke-width: 1.2; opacity: .8; } .li-stem { fill: #4f8f62; }
+/* bubbles rising from a koi deep down */
+.bubble { fill: #ffffff30; stroke: #ffffffcc; stroke-width: .45; }
+@media (prefers-color-scheme: dark) {
+  .koi-shadow { fill: #000; }
+  .ps-a, .ps-b, .ps-c { stop-color: #000; }
+  .pd-vein { stroke: #6fa58a; } .pd-rim { stroke: #4d8a6a; } .pd-edge { stroke: #173a2c; }
+  .pd-hi { opacity: .05; } .pd-dew { opacity: .25; }
+  .li-a { stop-color: #b98fa3; } .li-b { stop-color: #e9d3dc; } .li-p { stroke: #b98fa3; }
+  .li-heart, .li-st { fill: #d9b45a; } .li-budb { fill: #b98fa3; } .li-budl { stroke: #e9d3dc; } .li-stem { fill: #173a2c; }
+  .bubble { fill: #d6eef218; stroke: #d6eef299; }
+}
