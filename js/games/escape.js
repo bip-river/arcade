@@ -4,7 +4,8 @@
 // on, and there is nothing to fall into. The rules are in escaperooms.js, the drawing in
 // escapeart.js; this is the screen.
 //
-// "Escape" is a working name: Jack has not chosen one yet.
+// Jack's choices (2026-12-07): the name Escape, the whole room dim so it can be read, and
+// a soft footstep note for each new square walked into.
 
 import { el, fmtNum, fmtTime, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
@@ -16,6 +17,7 @@ import { GEN, ROOMS, COLORS, T, PUSH, makeRoom, fresh, arrive, openDoor, held, h
 import { baseLayer, paint, keySvg } from './escapeart.js';
 
 export const NAME = 'Escape';
+const STEP_GAP = 0.3;
 const SAVE = 'save:escape', DONE = 'escape:rooms';
 
 // What has been cleared: { top: the farthest room cleared, best: { room: seconds } }.
@@ -35,6 +37,7 @@ export default class Escape {
     this.push = { d: -1, f: 0 };
     this.hintNow = null;
     this.bumped = -9;
+    this.stepped = -9;
     this.act = null;
 
     this.wrap = el('div', { class: 'es-wrap' });
@@ -191,6 +194,10 @@ export default class Escape {
         if (what === 'out') { this.finish(); return; }
         this.music();
         this.refresh();
+      } else if (S.time - this.stepped > STEP_GAP) {
+        // A footstep: a soft note for a new square, never faster than a brisk walk.
+        this.stepped = S.time;
+        sound.play('flow');
       }
     }
 
