@@ -5,6 +5,7 @@ import { fmtNum, fmtTime } from '../core/util.js';
 import { SUIT_PATHS } from '../core/cards.js';
 import { winsVsComputer } from '../core/opponents.js';
 import { EMBLEM as DICE } from './liarsdiceart.js';
+import { EMBLEM as RIBBON } from './blueribbonart.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -295,11 +296,15 @@ export const GAMES = [
       `<path d="M10 48h8l-4-16z" fill="#2d1d14"/><path d="M20 48h8l-4-16z" fill="#cdb27a"/><path d="M32 48h8l-4-16z" fill="#2d1d14"/><path d="M42 48h8l-4-16z" fill="#cdb27a"/></g>` +
       `<circle cx="14" cy="43" r="4.2" fill="${PAPER}" stroke-width="1.2"/><circle cx="46" cy="17" r="4.2" fill="${RED}" stroke-width="1.2"/>`),
   },
+  {
+    id: 'blueribbon', name: 'Blue Ribbon', blurb: 'A county fair mystery', section: 'opponents',
+    load: () => import('./blueribbon.js'),
+    note: () => vsNote('blueribbon'),
+    emblem: svg(RIBBON),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
-// the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Against the computer or a friend', ['a mystery game']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];

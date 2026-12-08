@@ -8,6 +8,7 @@
 // A Sheet is one player's notebook: for every card and every owner, yes, no or not known,
 // plus the looser facts ("Bram holds one of these three"). The same Sheet drives the
 // computer players, the notebook on screen and Hint. Its `level` says how much it works out:
+//  -1  a person's own notes: what was seen, and nothing worked out from it (see FACTS)
 //   0  what it holds and is shown, and now and then who had nothing on another player's turn
 //   1  always who had nothing, and that every card has exactly one owner
 //   2  also "one of these three" and counting how many cards each player holds
@@ -15,6 +16,8 @@
 import { mulberry32, shuffle } from '../core/util.js';
 
 export const YES = 1, NO = -1, UNKNOWN = 0;
+// The level of a notebook that only records: Jack's pick is that working things out is the player's part.
+export const FACTS = -1;
 // How often an Easy player takes in another player's turn.
 export const EASY_HEED = 0.3;
 
@@ -164,6 +167,7 @@ export class Sheet {
     this.clauses = [];      // { p, cards } : p holds at least one of cards
     this.shownTo = [];      // what I have shown: [asker, card]
     this.fresh = [];        // facts set since the last take()
+    this.facts = [];        // every fact, in the order it was learned or worked out
     for (let c = 0; c < this.count; c++) {
       if (G.spare.includes(c)) this.set(c, this.TABLE, YES, { rule: 'table' });
       else this.set(c, this.TABLE, NO, { rule: 'table' });
@@ -176,7 +180,8 @@ export class Sheet {
     const i = card * this.owners + owner;
     if (this.k[i] === v) return false;
     if (this.k[i] !== UNKNOWN) throw new Error(`notebook contradiction: card ${card}, owner ${owner}`);
-    this.k[i] = v; this.why[i] = why; this.fresh.push({ card, owner, v, why });
+    this.k[i] = v; this.why[i] = why;
+    const f = { card, owner, v, why }; this.fresh.push(f); this.facts.push(f);
     return true;
   }
   reason(card, owner) { return this.why[card * this.owners + owner]; }
@@ -195,7 +200,7 @@ export class Sheet {
     if (ev.shower >= 0) {
       if (mine) this.set(ev.card, ev.shower, YES, { rule: 'shown', ev });
       else if (ev.shower === this.me) this.shownTo.push([ev.asker, ev.card]);
-      else if (this.level >= 2) this.clauses.push({ p: ev.shower, cards: ev.trio.slice(), ev });
+      else if (this.level >= 2 || this.level < 0) this.clauses.push({ p: ev.shower, cards: ev.trio.slice(), ev });
     }
     return this.think();
   }
@@ -212,9 +217,9 @@ export class Sheet {
         // A card someone holds is nowhere else.
         if (yes >= 0) for (const o of unknown) put(c, o, NO, { rule: 'owned', by: yes });
         // A card nobody else can hold is here.
-        else if (unknown.length === 1) put(c, unknown[0], YES, { rule: 'nowhere-else' });
+        else if (unknown.length === 1 && this.level >= 0) put(c, unknown[0], YES, { rule: 'nowhere-else' });
       }
-      for (let o = 0; o < owners; o++) {
+      for (let o = 0; o < owners && this.level >= 0; o++) {
         const groups = o === ANSWER ? this.cats : this.level >= 2 || o === this.me ? [this.all()] : [];
         const want = o === ANSWER ? 1 : this.size[o];
         for (const g of groups) {
@@ -234,6 +239,15 @@ export class Sheet {
           cl.open = open;
           return true;
         });
+      } else if (this.level < 0) {
+        // Plain notes keep "one of these three" as it was seen, less what has been crossed off since.
+        this.clauses = this.clauses.filter(cl => {
+          if (cl.cards.some(c => this.get(c, cl.p) === YES)) return false;
+          cl.open = cl.cards.filter(c => this.get(c, cl.p) === UNKNOWN);
+          return true;
+        });
+      }
+      if (this.level >= 2) {
         for (const t of this.wrong || []) {
           const right = t.filter(c => this.get(c, ANSWER) === YES), open = t.filter(c => this.get(c, ANSWER) === UNKNOWN);
           if (right.length === t.length - 1 && open.length === 1) put(open[0], ANSWER, NO, { rule: 'wrong-answer' });

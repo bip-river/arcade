@@ -180,3 +180,70 @@ test('map games between computers end with the right answer and Hard still leads
   const G4 = deal(8, { players: 4, sizes: MAP_SIZES });
   assert.equal(G4.spare.length, 2);
 });
+
+test('a person\'s own notes record what was seen and work nothing out', () => {
+  const G = fixed();
+  const s = new Sheet(G, 0, -1);
+  s.see(ask(G, 1, [0, 10, 12], 10));
+  s.see(ask(G, 1, [0, 6, 12], null));
+  assert.equal(s.get(0, 2), NO);            // player 2 had none of 0, 6, 12: seen
+  assert.equal(s.get(10, 2), UNKNOWN);      // so the card shown was 10: not worked out
+  assert.ok(s.maybe(10, 2));
+  assert.equal(s.known(0), -1);
+  assert.equal(s.get(0, s.ANSWER), UNKNOWN);
+  s.see(ask(G, 0, [3, 6, 12], 3));
+  assert.equal(s.get(3, 1), YES);
+  assert.equal(s.get(3, s.ANSWER), NO);     // a card someone holds is nowhere else: bookkeeping
+  const full = new Sheet(G, 0, 2);
+  for (const ev of G.log) full.see(ev);
+  assert.equal(full.get(10, 2), YES);
+  assert.ok(full.facts.length > s.facts.length);
+});
+
+// ---------- Blue Ribbon: the fair's cards and the words ----------
+
+test('Blue Ribbon has a drawing and a name for every card, and its own cast', async () => {
+  const { CARDS, KINDS, cardSvg, the, EMBLEM, TOKENS } = await import('../js/games/blueribbonart.js');
+  assert.equal(CARDS.length, MAP_SIZES.reduce((a, b) => a + b));
+  assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length);
+  for (let c = 0; c < CARDS.length; c++) assert.match(cardSvg(c), /<svg[^>]*viewBox="0 0 40 40"/);
+  assert.equal(KINDS.length, 3);
+  assert.equal(the(0), 'the Baker');
+  assert.ok(EMBLEM.includes('<path') && TOKENS.length === 4);
+  // An original game: none of the board game's names for its people, rooms or weapons.
+  const theirs = /scarlet|mustard|plum|peacock|orchid|green|white|candlestick|dagger|knife|lead pipe|revolver|rope|wrench|spanner|study|library|billiard|conservatory|ballroom|kitchen|dining|lounge|hall\b|cellar|mansion/i;
+  for (const c of CARDS) assert.ok(!theirs.test(c.name), c.name);
+});
+
+test('Blue Ribbon says a past turn in words without giving away a card to those who did not see it', async () => {
+  const { turnWords, list, seatsFor, nextStep } = await import('../js/games/blueribbon.js');
+  const names = ['You', 'Computer 1', 'Computer 2'];
+  const ev = { type: 'ask', asker: 1, trio: [0, 6, 15], passed: [2], shower: 0, card: 6 };
+  assert.equal(list([0, 6, 15]), 'the Baker, the Pie tent and the Wheelbarrow');
+  assert.equal(turnWords(ev, names, -1), 'Computer 1 asked about the Baker, the Pie tent and the Wheelbarrow. Computer 2 had none. You showed Computer 1 a card.');
+  assert.match(turnWords(ev, names, 0), /You showed Computer 1 the Pie tent\.$/);
+  assert.match(turnWords({ ...ev, asker: 0, passed: [1, 2], shower: -1, card: null }, names, 0), /Computer 1 and Computer 2 had none\. Nobody showed a card\.$/);
+  assert.match(turnWords({ ...ev, asker: 0, shower: 2, passed: [1] }, names, 0), /Computer 2 showed you the Pie tent\.$/);
+  assert.match(turnWords({ type: 'solve', player: 1, trio: [0, 6, 15], right: true }, names), /Right!$/);
+  assert.deepEqual(seatsFor({ mode: 'computer', level: 'hard', players: '4' }).map(s => s.name), ['You', 'Computer 1', 'Computer 2', 'Computer 3']);
+  assert.deepEqual(seatsFor({ mode: 'friend', level: 'easy', friends: '2' }).map(s => `${s.name}:${s.kind}`), ['Player 1:human', 'Player 2:human', 'Computer:computer']);
+  assert.equal(seatsFor({ mode: 'friend', friends: '4' }).length, 4);
+
+  // Hint: the first step the notes do not hold, in the order it can be worked out.
+  const G = onMap(deal(11, { sizes: MAP_SIZES }));
+  const notes = new Sheet(G, 0, -1), full = new Sheet(G, 0, 2);
+  const has = (c, o, v) => notes.get(c, o) === v || (v === NO && o === notes.ANSWER && [0, 1, 2].some(p => notes.get(c, p) === YES));
+  assert.equal(nextStep(full, has, names), null);
+  // Player 2 shows player 1 something; then player 2 turns out to hold neither of the other two.
+  const mine = G.hands[2][0], kind = G.catOf[mine];
+  const trio = [0, 1, 2].map(k => (k === kind ? mine : G.cats[k].find(c => !G.hands[2].includes(c) && !G.hands[0].includes(c))));
+  const e1 = ask(G, 1, trio, mine);
+  const other = trio.filter(c => c !== mine);
+  const e2 = { type: 'ask', asker: 0, trio: [0, 1, 2].map(k => (k === kind ? G.hands[0].find(c => G.catOf[c] === kind) ?? G.answer[kind] : other.find(c => G.catOf[c] === k))), passed: [1, 2], shower: -1, card: null };
+  if (!G.hands[1].some(c => e2.trio.includes(c))) {
+    for (const s of [notes, full]) { s.see(e1); s.see(e2); }
+    const step = nextStep(full, has, names);
+    assert.ok(step && step.text.length > 20, 'a step is explained');
+    assert.ok(!/undefined|NaN/.test(step.text), step.text);
+  }
+});

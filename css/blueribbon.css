@@ -1,0 +1,125 @@
+/* Blue Ribbon: ink on ivory with one blue. From the top: the players, the fairground map,
+   what is happening, the buttons, then your cards. */
+
+.br {
+  --blue: #2f5f9e; --paper: #fffdf6; --line: #1c191730;
+  position: absolute; inset: 0; overflow: hidden; padding: 8px 12px 8px;
+  display: flex; flex-direction: column; gap: 7px;
+  background: var(--ivory); color: var(--ink);
+}
+.br-art { display: block; }
+
+.br-players { flex: none; display: flex; gap: 6px; }
+.br-player { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 4px; padding: 4px 6px 5px; border: 1px solid var(--line); border-radius: 9px; line-height: 1.2; }
+.br-player i { width: 10px; height: 10px; border-radius: 50%; grid-row: 2; }
+.br-player b { grid-column: 1 / -1; font-size: 13.5px; font-weight: 400; white-space: nowrap; }
+.br-players.four .br-player b { font-size: 12.5px; }
+.br-player small { font-size: 11.5px; color: var(--ink-soft); }
+.br-player.turn { background: var(--blue); border-color: var(--blue); color: var(--ivory); }
+.br-player.turn small { color: #d6e2f2; }
+.br-player.turn i { box-shadow: 0 0 0 1.5px var(--ivory); }
+.br-player.out b { text-decoration: line-through; }
+
+.br-map { flex: 1 1 0; min-height: 210px; max-height: 380px; position: relative; }
+.br-paths { position: absolute; inset: 0; width: 100%; height: 100%; }
+.br-paths path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 1 6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.br-place {
+  position: absolute; display: flex; align-items: flex-start; gap: 4px; padding: 5px 5px 0 6px; text-align: left;
+  background: var(--paper); color: var(--ink); border: 1.3px solid var(--ink); border-radius: 9px;
+}
+.br-place b { font-size: 12.5px; line-height: 1.15; font-weight: 400; padding-top: 3px; }
+.br-place:disabled { opacity: 1; }
+.br-place.can { box-shadow: 0 0 0 2.5px var(--blue); }
+.br-place.here { background: #dfe9f6; border-width: 2px; }
+.br-place.no b { text-decoration: line-through; color: var(--ink-soft); }
+.br-token {
+  position: absolute; z-index: 2; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; border-radius: 50%;
+  border: 1.5px solid var(--ivory); color: var(--ivory); font-style: normal; font-size: 8px; line-height: 18px; text-align: center;
+  transition: left .36s ease, top .36s ease; pointer-events: none;
+}
+.br-token.turn { box-shadow: 0 0 0 2px var(--ink); }
+.br-token.out { opacity: .45; }
+
+.br-talk { flex: none; min-height: 58px; display: flex; flex-direction: column; justify-content: center; }
+.br-say { margin: 0; font-size: 14.5px; line-height: 1.35; }
+.br-skip { font-size: 12px; font-style: italic; color: var(--ink-soft); }
+
+.br-acts { flex: none; display: flex; gap: 8px; }
+.br-act { flex: 1; min-height: 44px; padding: 0 10px; border-radius: 22px; border: 1.5px solid var(--ink); font-size: 15.5px; color: var(--ink); }
+.br-act.primary { flex: 2.2; background: var(--ink); color: var(--ivory); }
+.br-act:disabled { opacity: .35; }
+.br-act:active:not(:disabled) { background: #1c191718; }
+.br-act.primary:active:not(:disabled) { background: #3a342c; }
+
+.br-hand { flex: none; }
+.br-hand small { display: block; font-size: 12px; font-style: italic; color: var(--ink-soft); margin-bottom: 3px; }
+.br-cards { display: flex; gap: 5px; justify-content: center; }
+.br-card {
+  flex: 1; max-width: 62px; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 3px 2px;
+  background: var(--paper); border: 1.3px solid var(--ink); border-radius: 7px; text-align: center;
+}
+.br-card small { display: none; }
+.br-card .br-art { width: 26px; height: 26px; }
+.br-card b { font-size: 10px; line-height: 1.05; font-weight: 400; }
+.br-card.long b { font-size: 8.8px; }
+.br-card.big.long b { font-size: 16px; }
+.br-opt.long { font-size: 12px; }
+.br-card.back { background: repeating-linear-gradient(45deg, var(--blue) 0 4px, #3d6fb0 4px 8px); border-color: var(--blue); }
+.br-card.big { flex: none; width: 128px; max-width: none; min-height: 158px; gap: 6px; border-radius: 10px; box-shadow: 0 0 0 3px var(--ivory), 0 0 0 5.5px var(--blue); }
+.br-card.big small { display: block; margin: 0; font-size: 12px; font-style: italic; color: var(--ink-soft); }
+.br-card.big .br-art { width: 66px; height: 66px; }
+.br-card.big b { font-size: 16px; }
+@keyframes br-turn { from { transform: translateY(-40px) rotateY(90deg); opacity: 0; } 55% { transform: translateY(0) rotateY(90deg); opacity: 1; } }
+.br-card.turn { animation: br-turn .5s ease-out; }
+
+/* A card shown to you, or cards for you to show: over the lower part of the table. */
+.br-over {
+  position: absolute; left: 0; right: 0; bottom: 0; top: 60px; z-index: 5; padding: 14px 18px 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: #f8f3e4f5; text-align: center; border-top: 1.5px solid var(--ink);
+}
+.br-over p { margin: 0; font-size: 15px; line-height: 1.4; max-width: 320px; text-wrap: balance; }
+.br-over .br-lead { font-size: 17px; font-style: italic; }
+.br-over .br-acts { align-self: stretch; margin-top: 6px; }
+.br-picks { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; }
+.br-pick { padding: 6px; }
+
+/* The sheets: choosing cards to ask about or to solve with, and the notes. */
+.br-sheet { padding-left: 12px; padding-right: 12px; }
+.br-sheet .sheet-title { margin-left: 2px; }
+.br-sheet .opp-label { margin: 8px 2px 5px; }
+.br-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.br-opt { display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 4px 6px; text-align: left; font-size: 13.5px; line-height: 1.1; color: var(--ink); background: #fffdf6; border: 1.2px solid #1c191755; border-radius: 8px; }
+.br-opt span { flex: none; }
+.br-opt.no { color: #8d8372; text-decoration: line-through; background: none; }
+.br-opt.no .br-art { opacity: .45; }
+.br-opt.star { border-color: #2f5f9e; box-shadow: inset 0 0 0 1px #2f5f9e; }
+.br-opt[aria-pressed="true"] { background: #2f5f9e; border-color: #2f5f9e; color: var(--ivory); text-decoration: none; }
+.br-fine { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+.br-go { display: block; width: 100%; margin: 12px 0 6px; flex: none; }
+.br-go:disabled { opacity: .4; }
+
+.br-sheet.notes { max-height: 92%; }
+.br-notes { display: grid; max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch; grid-template-columns: 1fr repeat(var(--cols), 46px); align-items: stretch; background: #fffdf6; border: 1px solid #1c191740; border-radius: 8px; font-variant-numeric: lining-nums; }
+.br-col, .br-notes > span:first-child { position: sticky; top: 0; z-index: 1; background: #fffdf6; }
+.br-col { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 3px; font-size: 11.5px; color: var(--ink-soft); }
+.br-col i { width: 9px; height: 9px; border-radius: 50%; }
+.br-kind { grid-column: 1 / -1; margin: 0; padding: 4px 10px 1px; font-size: 12.5px; font-style: italic; color: var(--ink-soft); border-top: 1px solid #1c191726; }
+.br-row { min-height: 27px; padding: 0 4px 0 10px; text-align: left; font-size: 14.5px; color: var(--ink); }
+.br-row.no { color: #9a8f7c; text-decoration: line-through; }
+.br-row.star { color: #2f5f9e; font-weight: 700; }
+.br-row.star::after { content: " ★"; }
+.br-cell { min-height: 27px; border-left: 1px solid #1c191718; font-size: 16px; line-height: 1; color: #b3a78d; }
+.br-cell.fact { color: var(--ink); }
+.br-cell.fact:disabled { opacity: 1; }
+.br-cell.fact.yes { color: var(--felt); font-weight: 700; }
+.br-cell.mine { color: #2f5f9e; }
+.br-cell:not(.fact):not(.mine) { color: var(--red); font-size: 14px; }
+
+@media (max-height: 640px) {
+  .br { gap: 5px; padding-top: 6px; }
+  .br-talk { min-height: 50px; }
+  .br-card { min-height: 54px; }
+  .br-card .br-art { width: 22px; height: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .br-token { transition: none; } .br-card.turn { animation: none; } }
