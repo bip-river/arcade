@@ -288,3 +288,78 @@ export const Snowfall = {
     x.add('lead', x.t + 0.6, 68, 0.22, 5); x.add('bass', end, 49, 0.26, 4);
   },
 };
+
+// ============================== Garden at Dusk ==============================
+// The watering is done and the light is going. A harp has the tune; under it the harp's
+// low strings run upward through each chord, the way water climbs a pipe. Strings hold,
+// very softly, and now and then a bird has two notes to say before the dark.
+// 1  G: the harp over held strings
+// 2  to E minor: a cello takes the tune, low and long; the harp runs up under it
+// 3  back in G, higher: the harp in octaves, the cello holding the middle of the chord
+// Lost: three slow harp notes down to E minor; the cello holds the low E as the light goes.
+const CELLO = rec('strings', { attack: 0.14, release: 0.6, level: 1, soften: 2200 });
+const GD = (root, chord, high, a, b) => ({ root, bed: chord, chord, high, phrases: [a, b] });
+const GC = {
+  G: (a, b) => GD(43, [55, 59, 62], [67, 71, 74], a, b), Em: (a, b) => GD(40, [55, 59, 64], [67, 71, 76], a, b),
+  C: (a, b) => GD(36, [55, 60, 64], [72, 76, 79], a, b), D: (a, b) => GD(38, [54, 57, 62], [69, 74, 78], a, b),
+  Am: (a, b) => GD(45, [57, 60, 64], [69, 72, 76], a, b), Bm: (a, b) => GD(47, [54, 59, 62], [71, 74, 78], a, b),
+};
+export const GardenAtDusk = {
+  id: 'gardenatdusk', bpm: 84, touch: { part: 'bells', vel: 0.12, len: 0.8 }, amb: { level: 0.9, hold: 'bed', notes: 'bed', arp: 'water', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Garden at Dusk', collection: 'Quiet rooms', players: 'harp, cello, strings', leadName: 'Concert harp', leads: ['flute', 'glass'], leadTrim: { flute: 0.36, glass: 0.54 }, leadIcon: 'harp', loud: 0.1816, gain: 0.96, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.45, wet: 0.3 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 91 },
+  cast: { level: [1.3, 1.37], keys: [55, 52, 55], chord: [['bed']], rolled: 0.09, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['cello', -12, 0.8]], top: 91 },
+  parts: {
+    lead: { ...HARP, vel: 1.5, len: 3, pan: -0.1 }, water: { ...HARP, vel: 0.9, len: 2, pan: -0.3, most: 16 }, bells: { ...HARP, vel: 0.7, len: 2.4, pan: 0.25, most: 24 },
+    cello: { ...CELLO, pan: 0.15 }, bed: { ...SECTION, vel: 0.7, len: 7, most: 14 }, bass: { ...HARP, vel: 0.7, len: 3.5, pan: -0.05 },
+    bird: { voice: 'flute', vel: 1.5, len: 0.3, pan: 0.35 }, orn: { ...HARP, vel: 0.6, len: 1, pan: 0.2 },
+  },
+  sections: [
+    [GC.G([71, 74, 79, 74], [76, 74, 71, 67]), GC.Em([71, 76, 79, 76], [74, 71, 67, 71]), GC.C([72, 76, 79, 84], [79, 76, 72, 76]), GC.D([74, 78, 81, 78], [74, 72, 69, 74])],
+    [GC.Em([76, 79, 83, 79], [76, 71, 67, 71]), GC.Am([72, 76, 81, 76], [72, 69, 72, 76]), GC.C([76, 79, 84, 79], [76, 72, 67, 72]), GC.D([78, 81, 86, 81], [78, 74, 69, 74])],
+    [GC.G([79, 83, 86, 83], [79, 74, 71, 74]), GC.Bm([78, 83, 86, 83], [78, 74, 71, 74]), GC.C([79, 84, 88, 84], [79, 76, 72, 76]), GC.D([81, 86, 88, 86], [81, 78, 74, 69])],
+  ],
+  state: () => ({ n: 0, held: [], bedC: null, until: 0 }),
+  lay(x) {
+    if (this.bedC === x.C && x.t < this.until - 2.5) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 2.2);
+    this.held = voices(x, x.C.chord).map(m => x.add('bed', x.t, m, 0.2));
+    this.bedC = x.C; this.until = x.t + 7;
+  },
+  intro(x) { this.lay(x); roll(x, 'water', x.t + 0.3, [43, 50, 55, 59, 62, 67], x.G / 2, j => 0.18 + j * 0.01); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.42, held);
+    else if (x.sec === 1) { x.add('cello', x.t, note - 24 < 48 ? note - 12 : note - 24, 0.46, Math.max(held || 0, 2.2)); x.add('lead', x.t, note, 0.3, held); }
+    else { x.add('lead', x.t, note, 0.4, held); x.add('lead', x.t, note - 12, 0.28, held); if (this.n % 2 === 0) x.add('cello', x.t, x.C.chord[1], 0.22, 2.8); }
+  },
+  change(x) { this.lay(x); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.26); },
+  answer(x, kind) {
+    this.lay(x);
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++, up = [C.root + 12, C.chord[0], C.chord[1], C.chord[2], C.high[0]];            // up through the chord
+    const many = x.sec === 1 ? 4 : [2, 2, 3, 3, 4, 5][x.stage];
+    x.add('bass', x.t, C.root, 0.26);
+    for (let j = 0; j < many; j++) at(x, 0.5 + j * 0.5, w => x.add('water', w, up[j], 0.16 + j * 0.015));
+    if (n % 3 === 2 && x.stage >= 1) at(x, 2.5, w => { const m = C.high[2] + 12; x.add('bird', w, m, 0.14); x.add('bird', w + 0.16, m - (C.high[2] - C.high[1]), 0.16); });     // a bird: two notes, the second lower
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.28); x.add('bells', x.t + 0.12, tone + (x.C.high.includes(tone + 3) ? 3 : x.C.high.includes(tone + 4) ? 4 : 5), 0.18); },
+  flip(x, tone) { x.add('orn', x.t, tone, 0.22); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.26, 0.3); },
+  win(x) {
+    const t = x.t, home = t + 1.2;
+    roll(x, 'water', t, [43, 50, 55, 59, 62, 67, 71, 74], 0.13, j => 0.2 + j * 0.012);
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 1.2);
+    for (const m of [55, 59, 62, 66]) x.add('bed', home, m, 0.24, 6.5);
+    x.add('bass', home, 31, 0.3, 4); x.add('bass', home, 43, 0.3, 4); x.add('cello', home, 59, 0.3, 4.6); x.add('cello', home, 50, 0.26, 4.6);
+    roll(x, 'lead', home, [67, 71, 74, 79, 83], 0.05, 0.32, 4);
+    [86, 83, 79, 83, 86, 91].forEach((m, j) => x.add('bells', home + 0.9 + j * 0.3, m, 0.24 - j * 0.015));
+    x.add('bird', home + 2.4, 91, 0.14); x.add('bird', home + 2.56, 88, 0.16); x.add('bird', home + 3.3, 91, 0.1); x.add('bird', home + 3.46, 88, 0.12);
+  },
+  over(x) {
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.5);
+    this.held = []; this.until = 0; this.bedC = null;
+    for (const m of [52, 55, 59]) x.add('bed', x.t + 0.2, m, 0.2, 6.5);
+    const end = fall(x, 'lead', [71, 67, 64], { vel: 0.28, len: 3, gap: 0.7, slow: 1.4 });
+    x.add('cello', x.t + 0.5, 52, 0.24, 5); x.add('bass', end, 40, 0.26, 4);
+  },
+};

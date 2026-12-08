@@ -286,3 +286,69 @@ export const Clockwork = {
     if (x.sec >= 1) x.add('clar', end, 61, 0.18, 2.8);
   },
 };
+
+// ============================== Fizz ==============================
+// Something cold and sparkling, just poured. A mandolin has the tune, quick and light;
+// under it a plucked bass bounces and plucked violins answer after the beat. Bubbles
+// rise: three quick notes on a glockenspiel, always upward, more of them as the game goes.
+// 1  D: mandolin over the bouncing bass
+// 2  to G: a clarinet takes the tune, the mandolin trembles on a chord note behind it
+// 3  back in D: mandolin and clarinet together, bubbles after every move
+// Lost: it goes flat. The mandolin's tremble slows on a falling line, on to B minor, and stops.
+const FZ = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const FC = {
+  D: (a, b) => FZ(50, [57, 62, 66], [69, 74, 78], a, b), G: (a, b) => FZ(43, [59, 62, 67], [71, 74, 79], a, b),
+  A: (a, b) => FZ(45, [57, 61, 64], [69, 73, 76], a, b), Bm: (a, b) => FZ(47, [59, 62, 66], [71, 74, 78], a, b),
+  Em: (a, b) => FZ(52, [59, 64, 67], [71, 76, 79], a, b),
+};
+export const Fizz = {
+  id: 'fizz', bpm: 138, touch: { part: 'pop', vel: 0.12, len: 0.3 }, amb: { level: 1.05, hold: null, arp: 'tick', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Fizz', collection: 'Chamber', players: 'mandolin, clarinet, plucked strings, glockenspiel', leadName: 'Mandolin', leads: ['clarinet', 'kalimba'], leadTrim: { clarinet: 0.47 }, leadIcon: 'mandolin', loud: 0.0685, gain: 2.94, sectionAt: THIRDS, hall: { room: 0.76, damp: 0.55, wet: 0.16 }, most: 14,
+  crown: { part: 'bells', vel: 0.12, top: 90 },
+  cast: { level: [1.34, 1.16], keys: [50, 55, 50], chord: [['tick']], rolled: 0.02, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['clar', 0, 0.8]], top: 90 },
+  parts: {
+    lead: { voice: 'mandolin', len: 1.2, pan: -0.1, most: 16 }, trem: { voice: 'mandolin', vel: 0.6, len: 0.5, pan: -0.3, most: 20 }, orn: { voice: 'mandolin', vel: 0.27, len: 0.5, pan: 0.2 },
+    clar: { ...wind('clarinet', 0.82), pan: 0.15 }, tick: { ...TICK, vel: 0.5, len: 0.5, pan: 0.25, most: 16, pulse: true }, bass: { ...CPIZZ, vel: 0.45, len: 0.8, pan: -0.05, pulse: true },
+    bells: { voice: 'glock', vel: 0.09, len: 1, pan: 0.3, most: 24 }, pop: { voice: 'glock', vel: 0.09, len: 0.5, pan: -0.3, most: 24 },
+  },
+  sections: [
+    [FC.D([66, 69, 74, 69], [78, 74, 69, 74]), FC.G([67, 71, 74, 79], [74, 71, 67, 71]), FC.A([69, 73, 76, 73], [76, 73, 69, 64]), FC.D([66, 69, 74, 78], [74, 69, 66, 62])],
+    [FC.G([71, 74, 79, 74], [71, 67, 71, 74]), FC.Em([67, 71, 76, 71], [79, 76, 71, 67]), FC.A([69, 73, 76, 79], [76, 73, 69, 73]), FC.D([66, 74, 69, 78], [74, 69, 66, 69])],
+    [FC.D([74, 78, 74, 69], [74, 78, 81, 78]), FC.Bm([71, 74, 78, 74], [78, 74, 71, 66]), FC.G([71, 74, 79, 74], [79, 74, 71, 67]), FC.A([73, 76, 79, 76], [73, 69, 73, 76])],
+  ],
+  state: () => ({ n: 0 }),
+  rise(x, w, k, vel = 0.18) { const h = x.C.high; [h[k % 3], h[(k + 1) % 3] + (k % 3 === 2 ? 12 : 0), h[(k + 2) % 3] + (k % 3 ? 12 : 0)].sort((a, b) => a - b).forEach((m, j) => x.add('pop', w + j * 0.07, m, vel + j * 0.02)); },   // a bubble: three notes, upward
+  intro(x) { x.add('bass', x.t, 38, 0.3); x.add('bass', x.t + x.G, 50, 0.24); this.rise(x, x.t + 1.5 * x.G, 0); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.42, held);
+    else if (x.sec === 1) { x.add('clar', x.t, note, 0.46, held); for (let j = 0; j < 5; j++) x.add('trem', x.t + x.G / 2 + j * 0.07, x.C.chord[2] + 12, 0.22 - j * 0.02); }
+    else { x.add('lead', x.t, note, 0.4, held); x.add('clar', x.t, note - 12, 0.28, held); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('bass', x.t, C.root, 0.32);
+    at(x, 1, w => { roll(x, 'tick', w, C.chord, 0.01, 0.22); x.add('bass', w, C.root + 12, 0.2); });
+    if (x.sec >= 1 || (x.stage >= 1 && n % 2 === 0)) at(x, 1.5, w => this.rise(x, w, n));
+    if (x.stage >= 3 || x.sec === 1) at(x, 2, w => x.add('bass', w, C.root + 7, 0.24));
+    if (x.stage >= 3 || x.sec === 1) at(x, 3, w => roll(x, 'tick', w, C.chord, 0.01, 0.2));
+    if (x.stage >= 5) at(x, 2.5, w => this.rise(x, w, n + 1, 0.14));
+  },
+  home(x, tone) { const m = tone > 86 ? tone - 12 : tone; x.add('bells', x.t, m - (x.C.high.includes(m - 4) ? 4 : 5), 0.2); x.add('bells', x.t + 0.07, m, 0.28); },      // up, and pop
+  flip(x, tone) { x.add('orn', x.t, tone - 12, 0.2); x.add('orn', x.t + 0.08, tone > 79 ? tone - 12 : tone, 0.24); },
+  invalid(x) { x.add('tick', x.t, 57, 0.26, 0.12); x.add('bass', x.t, x.C.root, 0.26, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.0;
+    roll(x, 'lead', t, [62, 66, 69, 74, 78], 0.16, j => 0.3 + j * 0.01, 0.5);
+    x.add('bass', t, 45, 0.3, 0.8); x.add('bass', home, 38, 0.38, 3); x.add('bass', home, 50, 0.28, 3);
+    roll(x, 'tick', home, [57, 62, 66], 0.01, 0.3); x.add('clar', home, 66, 0.3, 4); x.add('clar', home, 74, 0.3, 4);
+    for (let j = 0; j < 22; j++) x.add('trem', home + j * 0.065, j % 2 ? 74 : 78, 0.3 - j * 0.011);
+    for (let k = 0; k < 5; k++) [74, 78, 81, 86].forEach((m, j) => x.add('pop', home + 0.5 + k * 0.42 + j * 0.06, m + (k % 2 ? 0 : -12) + (k === 4 ? 0 : 0), 0.22 - k * 0.02));      // the whole glass
+    x.add('bass', home + 2.4, 38, 0.34, 3); roll(x, 'tick', home + 2.4, [57, 62, 66, 69], 0.012, 0.26);
+  },
+  over(x) {
+    let when = x.t + 0.25, g = 0.07;
+    [78, 78, 78, 76, 76, 76, 74, 74, 71, 71, 71, 71].forEach((m, j) => { x.add('trem', when, m, 0.26 - j * 0.014); when += g; g *= 1.17; });
+    x.add('bass', when, 47, 0.28, 3); x.add('lead', when + 0.02, 66, 0.2, 2.5); if (x.sec >= 1) x.add('clar', when, 59, 0.18, 2.8);
+  },
+};

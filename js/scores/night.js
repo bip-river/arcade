@@ -212,3 +212,70 @@ export const Noir = {
     x.add('bass', end, 43, 0.28, 2); roll(x, 'comp', end + 0.5, [53, 56, 59, 63], 0.05, j => 0.18 - j * 0.02, 3.5);
   },
 };
+
+// ============================== Rainy Day ==============================
+// Indoors, with nowhere to go and no wish to. A viola has the tune, low and warm; an
+// electric piano puts a soft chord after the beat, a string bass plays on it, and high on
+// a piano single notes fall like rain on the window: few at first, steady by the end.
+// It swings a little.
+// 1  E flat: the viola over bass and chords, a drop here and there
+// 2  to C minor: the electric piano takes the tune an octave up; the viola holds long notes under it
+// 3  back in E flat: viola and electric piano together, the rain steady
+// Lost: the rain eases off. The viola comes down to C and holds; three last drops, each later than the last.
+const VIOLA = rec('violas', { attack: 0.1, release: 0.5, level: 1.3, soften: 2200 });
+const RAIN = [75, 77, 79, 82, 84, 87];
+const RD = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const RC = {
+  Eb: (a, b) => RD(39, [55, 58, 62, 65], [67, 70, 75], a, b), Cm: (a, b) => RD(36, [55, 58, 60, 63], [67, 72, 75], a, b),
+  Ab: (a, b) => RD(44, [56, 60, 63, 67], [68, 72, 75], a, b), Bb: (a, b) => RD(34, [56, 58, 62, 65], [70, 74, 77], a, b),
+  Fm: (a, b) => RD(41, [56, 60, 63, 65], [68, 72, 77], a, b), Gm: (a, b) => RD(43, [53, 58, 62, 65], [70, 74, 77], a, b),
+};
+export const RainyDay = {
+  id: 'rainyday', bpm: 76, swing: 0.6, touch: { part: 'bells', vel: 0.1, len: 0.5 }, amb: { level: 0.9, hold: 'comp', notes: 'chord', arp: 'bells', arpNotes: 'high', arpDown: -12, low: 'bass' }, name: 'Rainy Day', collection: 'Late night', players: 'viola, electric piano, string bass, piano', leadName: 'Viola', leads: ['epiano', 'piano'], leadTrim: { epiano: 2.41, piano: 2.47 }, leadIcon: 'violin', loud: 0.0862, gain: 1.0, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.5, wet: 0.24 }, most: 12,
+  crown: { part: 'bells', vel: 0.1, top: 91 },
+  cast: { level: [0.95, 0.99], keys: [51, 48, 51], chord: [['comp']], rolled: 0.03, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['keys', 12, 0.7]], top: 91 },
+  parts: {
+    lead: { ...VIOLA, pan: -0.15 }, keys: { voice: 'epiano', len: 2.2, pan: 0.15 }, comp: { voice: 'epiano', vel: 0.5, len: 2.4, pan: 0.2, most: 16 },
+    bass: { ...UPRIGHT, vel: 0.6, len: 1.4, pan: -0.05, pulse: true }, bells: { ...GRAND, vel: 1.3, len: 1.2, pan: 0.3, most: 28 }, orn: { ...GRAND, vel: 0.5, len: 0.8, pan: -0.3 },
+  },
+  sections: [
+    [RC.Eb([67, 65, 63, 58], [63, 65, 67, 70]), RC.Cm([67, 63, 60, 63], [65, 63, 60, 58]), RC.Ab([68, 67, 63, 60], [63, 65, 68, 67]), RC.Bb([65, 62, 58, 62], [65, 68, 67, 65])],
+    [RC.Cm([63, 67, 70, 67], [63, 60, 58, 60]), RC.Fm([65, 68, 72, 68], [65, 63, 60, 65]), RC.Bb([65, 70, 68, 65], [62, 65, 68, 70]), RC.Eb([67, 70, 67, 63], [65, 63, 62, 58])],
+    [RC.Eb([70, 67, 63, 67], [70, 72, 70, 67]), RC.Gm([70, 67, 62, 65], [67, 70, 72, 70]), RC.Ab([72, 68, 63, 68], [72, 70, 68, 67]), RC.Bb([70, 68, 65, 62], [65, 68, 70, 72])],
+  ],
+  state: () => ({ n: 0, r: 0 }),
+  drop(x, w, vel = 0.16) { const m = RAIN[(this.r = (this.r * 5 + 3) % 7) % 6]; x.add('bells', w, m, vel); },          // the same drops never twice running
+  intro(x) { x.add('bass', x.t, 39, 0.28); at(x, 1, w => roll(x, 'comp', w, [55, 58, 62, 65], 0.03, 0.18)); this.drop(x, x.t + 1.7, 0.14); this.drop(x, x.t + 2.6, 0.1); },
+  lead(x, note, held) {
+    const long = Math.max(held || 0, 1.0);
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, long);
+    else if (x.sec === 1) { x.add('keys', x.t, note + 12, 0.4, held); if (this.n % 2 === 0) x.add('lead', x.t, below(note - 2, x.C.chord), 0.28, 3); }
+    else { x.add('lead', x.t, note, 0.4, long); x.add('keys', x.t, note + 12, 0.24, held); }
+  },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.28); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('bass', x.t, n % 4 === 3 ? C.root + 7 : C.root, 0.3);
+    if (n % 2 === 0 || x.sec >= 1) at(x, 0.5, w => roll(x, 'comp', w, x.sec === 0 ? C.chord.slice(1) : C.chord, 0.03, 0.18));       // after the beat, and the swing puts it later still
+    const drops = [0, 1, 1, 2, 3, 3][x.stage] + (x.sec === 2 ? 1 : 0);
+    for (let j = 0; j < drops; j++) at(x, 1 + j * 0.5 + (n % 2 ? 0.5 : 0), w => this.drop(x, w, 0.16 - j * 0.02));
+    if (drops === 0 && n % 3 === 0) at(x, 1.5, w => this.drop(x, w, 0.12));
+  },
+  home(x, tone) { let m = tone; while (m < 75) m += 12; x.add('bells', x.t, m, 0.26); x.add('bells', x.t + 0.13, m - (RAIN.includes(m - 2) ? 2 : 3), 0.16); },
+  flip(x, tone) { let m = tone; while (m < 70) m += 12; x.add('orn', x.t, m, 0.2); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.28, 0.16); },
+  win(x) {
+    const t = x.t, home = t + 1.3;
+    [34, 36, 38].forEach((m, j) => x.add('bass', t + j * 0.4, m, 0.28));
+    roll(x, 'lead', t, [58, 62, 65], 0.4, j => 0.28 + j * 0.02, 0.5);
+    x.add('bass', home, 39, 0.36, 4); roll(x, 'comp', home, [55, 58, 62, 65, 70], 0.04, 0.26, 5);                    // E flat with its seventh and ninth: the sun through the last of it
+    x.add('lead', home, 67, 0.36, 4.8); x.add('lead', home, 58, 0.26, 4.8); x.add('keys', home + 0.4, 79, 0.2, 3);
+    [87, 84, 82, 79, 77, 75, 79, 82].forEach((m, j) => x.add('bells', home + 0.5 + j * 0.27, m, 0.22 - j * 0.015));
+  },
+  over(x) {
+    const end = fall(x, 'lead', [63, 62, 60], { vel: 0.28, len: 1.6, gap: 0.6 });
+    x.add('lead', end + 0.02, 60, 0.2, 4.2); x.add('bass', end, 36, 0.28, 3); roll(x, 'comp', end + 0.4, [55, 58, 63], 0.06, 0.16, 4);
+    [84, 79, 75].forEach((m, j) => x.add('bells', end + 0.5 + j * (0.5 + j * 0.2), m, 0.16 - j * 0.03));
+  },
+};
