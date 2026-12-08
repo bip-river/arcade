@@ -41,6 +41,7 @@ Then from `tools/browser/`:
 | `checkers.mjs` | Checkers: the New game sheet, play by hints against the computer (thinking in a worker), Undo, a saved game coming back, the board turning for a friend, a win and its statistics |
 | `opponents.mjs` | The shared parts of the Opponents games (`js/core/opponents.js`): the launcher's sections, the "New game" sheet (computer or a friend, Easy / Medium / Hard, a game's own choices), the cover for handing the phone over, and the statistics; screenshots of each |
 | `tictactoe.mjs` | Tic-tac-toe: the Opponents section on the launcher, the first-visit "New game" sheet, marks drawing themselves, the computer's pause, Hint and its reason, Undo, following hints to a win over Easy, resume, twelve random games against Hard with no win, a friend game, statistics and the guide; screenshots |
+| `chess.mjs` | Chess: the New game sheet for a first-time player, tap-tap and drag, the computer answering from its worker, Hint, Undo, promotion, a mate counted, a saved game coming back, and the three ways the board sits for two players; screenshots of each |
 
 Screenshots go to `$SHOTS` (default `/tmp/shots`). Look at them; layout is judged by eye.
 

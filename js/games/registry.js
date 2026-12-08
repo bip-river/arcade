@@ -265,13 +265,22 @@ export const GAMES = [
     note: () => vsNote('liarsdice'),
     emblem: svg(DICE(INK, RED, PAPER)),
   },
+  {
+    id: 'chess', name: 'Chess', blurb: 'Computer or a friend', section: 'opponents',
+    load: () => import('./chess.js'),
+    note: () => vsNote('chess'),
+    emblem: svg(
+      `<path d="M12 50H48L44 44H16Z" fill="${PAPER}"/>` +
+      `<path d="M17 44C16 35 21 30 29 24C25 25 22 27 18 26C15 26 12 24 12 20C12 17 15 14 19 9C22 5 25 2 28 1L29 -5L35 0C46 4 51 20 47 44Z" transform="translate(0 6) scale(.98)" fill="${PAPER}"/>` +
+      `<circle cx="24.500" cy="15" r="1.300" fill="${INK}" stroke="none"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
   ['Solo', []],
-  ['Against the computer or a friend', ['Backgammon', 'Chess', 'a mystery game', 'Go']],
+  ['Against the computer or a friend', ['Backgammon', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', []],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];

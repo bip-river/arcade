@@ -4,7 +4,7 @@ const { page, errors } = await phone(browser);
 await page.goto(BASE);
 await page.waitForTimeout(1500);
 await page.screenshot({ path: SHOTS + '/home.png' });
-for (const id of ['klondike', 'freecell', 'pyramid', 'golf', 'mines', '2048', 'mahjong', 'pipes', 'blocks', 'labyrinth', 'slide', 'bubbles', 'slalom', 'walls', 'powder', 'marblerun', 'escape', 'checkers']) {
+for (const id of ['klondike', 'freecell', 'pyramid', 'golf', 'mines', '2048', 'mahjong', 'pipes', 'blocks', 'labyrinth', 'slide', 'bubbles', 'slalom', 'walls', 'powder', 'marblerun', 'escape', 'checkers', 'chess']) {
   await page.goto(BASE + '#/' + id);
   await page.waitForTimeout(1800);
   await page.screenshot({ path: `${SHOTS}/${id}.png` });

@@ -32,6 +32,7 @@ export const SUGGESTED = {
   dominoes: 'sunday',
   checkers: 'barndance',
   liarsdice: 'barndance',
+  chess: 'nocturne',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it

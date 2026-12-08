@@ -28,7 +28,8 @@ export { SCORES };
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
-  stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place' };
+  stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place',
+  chess: 'place' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -64,6 +65,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             every 250 meters down the hill is a landmark
 //   Checkers  every move is the tune, whoever makes it; a jump adds a bell, higher for each
 //             piece taken in a run; a new king is a landmark
+//   Chess     every move is the tune; a capture adds a bell, higher for a bigger piece;
+//             castling moves the harmony; check and a pawn made into a piece are landmarks
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
@@ -85,6 +88,7 @@ const WAYS = {
   domino: o => (o.out ? ['home', { ...o, rank: 6 }] : o.scored ? ['home', { ...o, rank: Math.min(8, o.scored / 5) }] : ['place', o.double ? { ...o, ring: 2 } : o]),
   jump: o => ['place', { ...o, ring: Math.min(5, o.n || 1) }],
   crown: o => ['home', { ...o, rank: 6 }],
+  chess: o => (o.promo ? ['home', { ...o, rank: 6 }] : o.check ? ['home', { ...o, rank: 3 }] : o.castle ? ['stock', o] : ['place', o.taken ? { ...o, ring: o.taken } : o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
   scurry: o => ['place', o],
   push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
@@ -228,6 +232,14 @@ export const SOUNDS = {
   jump: o => [[0, step(3 + (o.n || 1)), 0.36, 2.2, -0.1], [0.08, step(5 + (o.n || 1)), 0.36, 2.4, 0.1]],
   crown: () => [[0, 5, 0.36, 2.6, -0.15], [0.1, 7, 0.36, 2.8, 0], [0.2, 9, 0.38, 3.2, 0.15]],
 
+  // Chess: a move; a capture adds a second note, higher for a bigger piece; check is a
+  // brighter pair.
+  chess: (o, m) => {
+    const a = m.walk('chess', 2, 6);
+    if (o.check || o.promo) return [[0, a, 0.36, 2.2, -0.1], [0.1, step(a + 4), 0.4, 2.6, 0.1]];
+    return o.taken ? [[0, a, 0.36, 2.2, -0.15], [0.08, step(a + 1 + Math.min(4, o.taken)), 0.32, 2.2, 0.15]] : [[0, a, 0.34, 2.0, m.side(0.15)]];
+  },
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -287,6 +299,7 @@ export const CATALOG = [
   ['Checkers: piece moved', 'step'],
   ['Checkers: jump', 'jump'],
   ['Checkers: king made', 'crown'],
+  ['Chess: a move', 'chess'],
   ['Menu button', 'tap'],
 ];
 
