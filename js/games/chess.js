@@ -5,6 +5,7 @@
 import { el, clamp } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
 import {
   loadSetup, askSetup, isNew, setupLabel, makeSeats, Turns, outcome as result, record, statsGroups, LEVEL_NAMES,
@@ -139,7 +140,7 @@ export default class Chess {
     this.boardEl.addEventListener('pointermove', e => this.move(e));
     this.boardEl.addEventListener('pointerup', e => this.up(e));
     this.boardEl.addEventListener('pointercancel', () => this.dropDrag(true));
-    this.wrap.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(this.stage);
   }

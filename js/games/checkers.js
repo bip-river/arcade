@@ -5,6 +5,7 @@
 import { el, sleep, clamp, fmtNum, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
 import { loadSetup, askSetup, isNew, makeSeats, Turns, turnText, outcome, record, showStats, LEVEL_NAMES } from '../core/opponents.js';
 import { newGame, moves, play, choose, hint, keyOf, count, lastOf, DARK, LIGHT } from '../solve/checkers.js';
@@ -77,7 +78,7 @@ export default class Checkers {
       if (!t) { this.choose(null); return; }
       if (t.classList.contains('ck-dot')) this.tapDot(+t.dataset.sq); else this.tapPiece(+t.dataset.sq);
     });
-    this.wrap.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(this.stage);
   }

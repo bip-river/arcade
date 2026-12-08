@@ -8,6 +8,7 @@
 import { el, sleep, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
 import { loadSetup, askSetup, isNew, setupLabel, makeSeats, Turns, turnText, outcome, record, showStats } from '../core/opponents.js';
 import * as R from './backgammonrules.js';
@@ -91,7 +92,7 @@ export default class Backgammon {
     });
     this.trays.forEach((t, i) => t.addEventListener('click', () => this.tapTray(i)));
     this.diceEl.addEventListener('click', () => this.primary());
-    this.boardEl.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.boardEl.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
 
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(this.stage);

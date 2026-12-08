@@ -5,6 +5,7 @@ import { guideHint } from '../guides/index.js';
 import { el, fmtTime, fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { layMines, safeSquare, workOut } from '../solve/mines.js';
 
 export const LEVELS = {
@@ -380,7 +381,7 @@ export default class Mines {
         this.suppressClick = true;
         this.lastLong = performance.now();
         if (this.B.open[i]) this.doChord(i); else this.doFlag(i);
-        if (navigator.vibrate) navigator.vibrate(12);
+        haptics.tick();
       }, 380);
     });
     b.addEventListener('pointermove', e => {

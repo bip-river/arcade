@@ -13,6 +13,7 @@
 import { el, fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import { blockSvg, WELL } from './blocksart.js';
@@ -400,7 +401,7 @@ export default class Blocks {
     this.wrap.addEventListener('pointermove', e => this.moved(e));
     this.wrap.addEventListener('pointerup', e => this.up(e));
     this.wrap.addEventListener('pointercancel', () => { this.drag = null; });
-    this.wrap.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
 
     this.ro = new ResizeObserver(() => { this.fit(); this.paint(); });
     this.ro.observe(this.stage);

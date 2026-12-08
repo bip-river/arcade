@@ -4,15 +4,15 @@
 import { GAMES, COMING, SECTIONS } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
+import { haptics } from './core/haptics.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
-import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/sound.js';
-import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
+import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES } from './core/sound.js';
+import { openSettings, soundSummary } from './core/settings.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
-import { PLAY_SUGGESTED } from './scores/suggested.js';
 import { hasGuide, loadGuide, loadHowto, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.18.1';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -77,6 +77,71 @@ function sheet({ title, items }) {
     });
     box.append(b);
   }
+  s.append(box);
+  return () => closeNode(s);
+}
+
+// A game's menu. The game lists its items as for sheet(); here they are sorted by what
+// they are: things to do as buttons along the top (a fresh game, Statistics, How to
+// play), then the game's own choices (ticks, switches, side-by-side choices), then
+// the rest, then the way to Settings.
+const MENU_ART = {
+  again: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v3.4h-3.4"/>',
+  go: '<path d="M5 6.5h14M5 12h14M5 17.5h14"/>',
+  stats: '<path d="M6 19v-6M12 19V5M18 19v-9"/>',
+  how: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9M12 16.6v.2"/>',
+};
+function menuSheet(title, items) {
+  const s = scrim(false);
+  const box = el('div', { class: 'sheet menu', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
+  box.append(el('h2', { class: 'sheet-title', text: title }));
+  const isOn = it => !!(typeof it.checked === 'function' ? it.checked() : it.checked);
+  const marks = [];
+  const redraw = () => { for (const m of marks) m(); };
+  const tap = it => () => { if (!it.stay) closeNode(s); if (it.onTap) it.onTap(); if (it.stay) redraw(); };
+  const fixed = { Statistics: 'stats', 'How to play': 'how' };
+  const isChoice = it => it.seg || it.checked != null || it.hint === 'On' || it.hint === 'Off';
+  const plain = items.filter(it => !isChoice(it) && !fixed[it.label] && it.label !== 'Strategy');
+  const first = plain.find(it => /\b(new|again|restart|start)\b/i.test(it.label)) || plain[0];
+  const acts = [first, ...items.filter(it => fixed[it.label])].filter(Boolean);
+  if (acts.length) {
+    box.append(el('div', { class: 'menu-acts' }, acts.map(it => {
+      const b = el('button', { class: 'menu-act', type: 'button' });
+      b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_ART[fixed[it.label] || (/\b(new|again|restart|start)\b/i.test(it.label) ? 'again' : 'go')]}</svg>`;
+      b.append(el('span', { text: it.label }), it.hint ? el('small', { text: it.hint }) : '');
+      b.addEventListener('click', tap(it));
+      return b;
+    })));
+  }
+  const rowOf = (it, i, list) => {
+    if (it.seg) {
+      const seg = el('div', { class: 'sheet-seg', role: 'group', 'aria-label': it.label });
+      for (const o of it.seg) {
+        const b = el('button', { type: 'button', text: o.label });
+        marks.push(() => b.setAttribute('aria-pressed', String(isOn(o))));
+        b.addEventListener('click', () => { if (o.onTap) o.onTap(); redraw(); });
+        seg.append(b);
+      }
+      return el('div', { class: 'menu-choice' }, el('p', { text: it.label }), seg);
+    }
+    // One thing that is on or off is a switch; one of several is a tick.
+    const lone = it.checked != null && !(list[i - 1] && list[i - 1].checked != null) && !(list[i + 1] && list[i + 1].checked != null);
+    const onOff = it.hint === 'On' || it.hint === 'Off';
+    const sw = onOff || lone, radio = it.checked != null && !sw;
+    const on = () => (it.checked != null ? isOn(it) : it.hint === 'On');
+    const b = el('button', { class: 'sheet-item' + (it.stay ? ' own-sound' : ''), type: 'button', role: sw ? 'switch' : radio ? 'menuitemradio' : 'menuitem' },
+      el('span', {}, it.label, sw && it.hint && !onOff ? el('small', { text: it.hint }) : null),
+      sw ? el('span', { class: 'set-switch' }) : el('span', { class: 'hint' + (radio || !it.hint ? '' : ' chev'), text: it.hint || '' }));
+    if (sw || radio) marks.push(() => b.setAttribute('aria-checked', String(on())));
+    b.addEventListener('click', tap(it));
+    return b;
+  };
+  const choices = items.filter(isChoice), rest = items.filter(it => !isChoice(it) && !acts.includes(it));
+  if (choices.length) box.append(el('div', { class: 'set-group' }, choices.map(rowOf)));
+  if (rest.length) box.append(el('div', { class: 'set-group' }, rest.map(rowOf)));
+  const more = { label: 'Sound and settings', hint: soundSummary(), onTap: () => settings() };
+  box.append(el('div', { class: 'set-group' }, rowOf(more, 0, [more])));
+  redraw();
   s.append(box);
   return () => closeNode(s);
 }
@@ -302,132 +367,15 @@ const shell = {
 
 // ---------- launcher ----------
 
-function soundLabel() { return `Sound: ${LEVEL_NAMES[sound.level]}`; }
-
-// Sound settings: how loud, which Score or instrument, and a way to hear each sound.
-// A shelf of Scores to swipe through, then single instruments in a row (the layout Jack
-// chose, "Menu F"). The sheet stays open while choosing, and each choice plays its
-// opening, so they can be compared one after another.
-function soundSheet() {
-  const s = scrim(false);
-  const box = el('div', { class: 'sheet sm-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sound' });
-  const art = (cls, html) => { const b = el('button', { class: cls, type: 'button' }); b.innerHTML = html; return b; };
-  const marks = [];
-  let drawLead = () => {};
-  const redraw = () => { for (const [node, attr, on] of marks) node.setAttribute(attr, String(!!on())); drawLead(); $('btn-sound').textContent = soundLabel(); };
-  // A choice is heard at once: its opening plays. A Score whose recordings are still on
-  // their way plays its opening when they arrive.
-  let awaited = '';
-  const hear = fn => () => { fn(); sound.unlock(); if (sound.waiting) awaited = sound.waiting.id; else { awaited = ''; sound.play('deal'); } redraw(); };
-  const stop = sound.watch(() => {
-    if (!box.isConnected) { stop(); return; }
-    if (awaited && !sound.waiting) { const id = awaited; awaited = ''; if (sound.score === id && sound.playing) sound.play('deal'); }
-    redraw();
-  });
-
-  const vol = el('div', { class: 'sm-vol', role: 'group', 'aria-label': 'Volume' });
-  for (const k of Object.keys(LEVEL_NAMES)) {
-    const b = art('', svg(VOLUME[k], 26));
-    b.setAttribute('aria-label', LEVEL_NAMES[k]);
-    marks.push([b, 'aria-pressed', () => sound.level === k]);
-    b.addEventListener('click', hear(() => sound.setLevel(k)));
-    vol.append(b);
-  }
-  box.append(el('div', { class: 'sm-head' }, el('h2', { class: 'sm-title', text: 'Sound' }), vol));
-
-  // With a game open, the Scores are chosen for that game, and its suggested one is marked.
-  const here = current ? current.def.name : '', tip = sound.suggested;
-  const shelf = el('div', { class: 'sm-shelf', role: 'radiogroup', 'aria-label': here ? `Music for ${here}` : 'Music' });
-  for (const S of Object.values(SCORES)) {
-    const b = art('sm-card own-sound', svg(EMBLEMS[S.id], 64) + '<p></p>');
-    b.setAttribute('role', 'radio');
-    b.querySelector('p').append(S.name, el('small', { text: S.players }));
-    if (S.id === tip) { b.classList.add('sm-suggested'); b.prepend(el('span', { class: 'sm-tag', text: 'Suggested' })); }
-    marks.push([b, 'aria-checked', () => sound.score === S.id]);
-    b.addEventListener('click', hear(() => sound.setScore(S.id)));
-    shelf.append(b);
-  }
-  box.append(el('div', { class: 'sm-sub', text: here ? `Music for ${here}` : PLAY_SUGGESTED === 'all' ? 'Music for this screen. Each game keeps its own.' : 'Music for every game you haven’t set' }), shelf);
-
-  // The chosen Score's lead instrument, and the ones it can be swapped for. The first is
-  // the one the Score was written for.
-  const lead = el('div', { class: 'sm-lead' }), leadName = el('small'), leadTitle = el('p', {}, el('span'), leadName);
-  const leadRow = el('div', { class: 'sm-leads', role: 'radiogroup', 'aria-label': 'Lead instrument' });
-  lead.append(leadTitle, leadRow);
-  box.append(lead);
-  let leadFor = null;
-  drawLead = () => {
-    const id = sound.score;
-    lead.hidden = !id;
-    if (!id) { leadFor = null; return; }
-    const S = SCORES[id], now = sound.lead;
-    if (leadFor !== id) {
-      leadFor = id;
-      leadTitle.firstChild.textContent = S.name + ' lead';
-      leadRow.replaceChildren(...['', ...sound.leads].map(v => {
-        const b = art('sm-pick own-sound', svg(v ? ICONS[v] : S.leadIcon ? ICONS[S.leadIcon] : EMBLEMS[id], v || S.leadIcon ? 28 : 26));
-        b.setAttribute('role', 'radio'); b.dataset.lead = v;
-        b.setAttribute('aria-label', v ? LEADS[v].name : S.leadName);
-        b.addEventListener('click', () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); });
-        return b;
-      }));
-      leadRow.scrollLeft = 0;
-    }
-    leadName.textContent = now ? LEADS[now].name : S.leadName;
-    for (const b of leadRow.children) b.setAttribute('aria-checked', String(b.dataset.lead === now));
-  };
-
-  box.append(el('div', { class: 'sm-sub', text: 'One instrument' }));
-  const strip = el('div', { class: 'sm-strip', role: 'radiogroup', 'aria-label': 'One instrument' });
-  for (const k of Object.keys(INSTRUMENTS)) {
-    const b = art('sm-pick own-sound', svg(ICONS[k], 30));
-    b.setAttribute('role', 'radio'); b.setAttribute('aria-label', INSTRUMENTS[k].name);
-    marks.push([b, 'aria-checked', () => !sound.score && sound.instrument === k]);
-    b.addEventListener('click', hear(() => { sound.setScore(''); sound.setInstrument(k); }));
-    strip.append(b);
-  }
-  box.append(strip);
-  const now = el('div', { class: 'sm-now' });
-  marks.push([now, 'data-on', () => {
-    const w = sound.waiting, id = sound.score;
-    now.textContent = w ? `Downloading ${SCORES[w.id].name}…${w.total ? ` ${w.done} of ${w.total}` : ''}`
-      : sound.failed ? (navigator.onLine === false ? `Connect to the internet to download ${SCORES[sound.failed].name}. You only need to do this once.` : `Couldn’t download ${SCORES[sound.failed].name}. Tap it to try again.`)
-        : id ? SCORES[id].name : INSTRUMENTS[sound.instrument].name;
-    return true;
-  }]);
-  box.append(now);
-
-  // Ambience: how loud the Score's soft bed is, under the tune (0 is none). Only a Score
-  // has one, so it shows with a Score chosen.
-  const ambRange = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Ambience' });
-  ambRange.value = String(sound.ambience);
-  ambRange.addEventListener('input', () => { sound.unlock(); sound.setAmbience(ambRange.value); });
-  const amb = el('label', { class: 'sm-amb' }, el('span', { class: 'sm-through-text' }, 'Ambience', el('small', { text: 'Soft music under the tune' })), ambRange);
-  marks.push([amb, 'data-on', () => { amb.hidden = !sound.score; return true; }]);
-  box.append(amb);
-
-  // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
-  // whatever else is playing; offered only where Safari can do it.
-  if (sound.canPlaySilenced) {
-    const knob = el('span', { class: 'sm-knob' });
-    const through = el('button', { class: 'sm-through', type: 'button', role: 'switch' },
-      el('span', { class: 'sm-through-text' }, 'Play when silenced', el('small', { text: 'Pauses other audio, like podcasts' })), knob);
-    marks.push([through, 'aria-checked', () => sound.playSilenced]);
-    through.addEventListener('click', hear(() => sound.setPlaySilenced(!sound.playSilenced)));
-    box.append(through);
-  }
-
-  const hearAll = el('button', { class: 'sm-listen', type: 'button', text: 'Hear every game sound' });
-  hearAll.addEventListener('click', () => { closeNode(s); listen(); });
-  box.append(hearAll);
-  const done = el('button', { class: 'sm-done', type: 'button', text: 'Done' });
-  done.addEventListener('click', () => closeNode(s));
-  box.append(done);
-  redraw();
-  s.append(box);
-  requestAnimationFrame(() => {
-    for (const row of [shelf, leadRow, strip]) { const on = row.querySelector('[aria-checked="true"]') || (row === shelf && row.querySelector('.sm-suggested')); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 16); }
-  });
+// Settings: sound, saves and help on one page (js/core/settings.js). Opened by the gear
+// on the launcher and from every game's menu; with a game open, its music is chosen
+// for that game.
+function settings(page) {
+  return openSettings({
+    game: current ? current.def : null,
+    version: VERSION, standalone,
+    guides: guidesSheet, listen, tiltTest, details, saveBackup, pickBackup,
+  }, page);
 }
 
 function listen() {
@@ -441,7 +389,7 @@ function listen() {
 }
 
 // What this copy of the app can see about the device: for sorting out display problems.
-function about() {
+function details() {
   const probe = el('div', { style: 'position:fixed;left:0;top:0;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)' });
   document.body.append(probe);
   const cs = getComputedStyle(probe);
@@ -450,14 +398,11 @@ function about() {
   const d = document.documentElement, vv = window.visualViewport, box = $('app').getBoundingClientRect();
   const size = (w, h) => `${Math.round(w)} × ${Math.round(h)}`;
   dialog({
-    title: 'About this copy',
+    title: 'Details',
     rows: [
       ['Version', VERSION],
-      ['On the Home Screen', standalone ? 'Yes' : 'No'],
-      ['Offline copy', navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready' : 'Not yet'],
       ['Sound', `${sound.score ? SCORES[sound.score].name + (sound.playing ? '' : ' (not playing yet)') : INSTRUMENTS[sound.instrument].name}, ${LEVEL_NAMES[sound.level].toLowerCase()} (${sound.state})`],
       ...(sound.trouble ? [['Sound problem', sound.trouble]] : []),
-      ['Recorded instruments', 'Versilian Studios, public domain'],
       ['Window', size(window.innerWidth, window.innerHeight)],
       ['Page', size(d.clientWidth, d.clientHeight)],
       ['App area', size(box.width, box.height)],
@@ -467,26 +412,12 @@ function about() {
       ['Pixel ratio', window.devicePixelRatio || 1],
     ],
     fine: navigator.userAgent,
-    buttons: [{ label: 'Tilt test', onTap: tiltTest }],
     actions: [{ label: 'Close', primary: true }],
   });
 }
 
 // Backup: everything this copy has saved, as a file the player keeps. Safari and the
 // Home Screen app keep separate saves, and removing the icon erases its copy.
-function backup() {
-  dialog({
-    title: 'Backup',
-    text: 'Your wins, games in progress and settings are saved only in this copy of the app. Save a backup to keep them safe, or to move them to another phone or to Safari.',
-    center: true,
-    buttons: [
-      { label: 'Save a backup', onTap: saveBackup },
-      { label: 'Restore a backup', onTap: pickBackup },
-    ],
-    actions: [{ label: 'Done', primary: true }],
-  });
-}
-
 async function saveBackup() {
   const now = new Date();
   const name = backupName(now);
@@ -617,12 +548,8 @@ function renderHome() {
 
 function setupHome() {
   $('deck-list').replaceChildren(...COMING.map(([kind, names]) => el('p', {}, el('span', { class: 'deck-kind', text: kind }), names.join(', '))));
-  $('btn-about').textContent = `Version ${VERSION}`;
-  $('btn-about').addEventListener('click', about);
-  $('btn-sound').textContent = soundLabel();
-  $('btn-sound').addEventListener('click', soundSheet);
-  $('btn-backup').addEventListener('click', backup);
-  $('btn-guides').addEventListener('click', guidesSheet);
+  $('home-version').textContent = `Version ${VERSION}`;
+  $('btn-settings').addEventListener('click', () => settings());
   document.documentElement.classList.toggle('standalone', standalone);
   const ua = navigator.userAgent || '';
   const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -693,20 +620,14 @@ function route() {
 }
 
 // A handle for the browser console and for automated checks.
-window.arcade = { get game() { return current ? current.game : null; }, version: VERSION };
+window.arcade = { get game() { return current ? current.game : null; }, version: VERSION, settings };
 
 // ---------- wiring ----------
 
 $('btn-back').addEventListener('click', () => go(''));
 $('btn-menu').addEventListener('click', () => {
   if (!current || !current.game.menu) return;
-  sheet({
-    title: current.def.name,
-    items: [
-      ...current.game.menu(),
-      { label: 'Sound', hint: LEVEL_NAMES[sound.level], onTap: soundSheet },
-    ],
-  });
+  menuSheet(current.def.name, current.game.menu());
 });
 
 // Audio may only start from inside a touch, click or key press.
@@ -716,7 +637,7 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
 // A quiet note for menus, dialogs and the launcher. Game moves make their own
 // sounds, and so do the choices in the sound sheet.
 document.addEventListener('click', e => {
-  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .btn, .key, .bar-btn, .game-card, .seg button, .opp-seg button, .home-btn, .lesson-btn') : null;
+  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .set-row:not(.own-sound):not(div):not(label), .set-back, .menu-act, .btn, .key, .bar-btn, .game-card, .seg button, .opp-seg button, .home-btn, .lesson-btn') : null;
   if (t) sound.play('tap');
 }, true);
 
@@ -747,6 +668,7 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
 
+haptics.start($('stage'));
 setupHome();
 // Relaunched from the home screen while a game was open: go straight back to it.
 const reopen = standalone && !location.hash.replace(/^#\/?/, '') ? store.get('open') : null;

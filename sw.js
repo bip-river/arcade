@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.16.0';
+const VERSION = '0.18.1';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.2';
 const WAIT_MS = 2500;
@@ -30,6 +30,7 @@ const FILES = [
   'css/labyrinth.css',
   'css/dominoes.css',
   'css/liarsdice.css',
+  'css/blueribbon.css',
   'css/chess.css',
   'css/backgammon.css',
   'css/opponents.css',
@@ -47,6 +48,7 @@ const FILES = [
   'js/main.js',
   'js/core/util.js',
   'js/core/store.js',
+  'js/core/haptics.js',
   'js/core/backup.js',
   'js/core/cards.js',
   'js/core/cardgame.js',
@@ -74,10 +76,12 @@ const FILES = [
   'js/core/motion.js',
   'js/core/realtime.js',
   'js/core/opponents.js',
+  'js/core/settings.js',
   'js/solve/klondike.js',
   'js/solve/pyramid.js',
   'js/solve/golf.js',
   'js/solve/mines.js',
+  'js/solve/mystery.js',
   'js/solve/freecell.js',
   'js/solve/mahjong.js',
   'js/solve/tictactoe.js',
@@ -115,6 +119,7 @@ const FILES = [
   'js/guides/checkersfig.js',
   'js/guides/liarsdice.js',
   'js/guides/liarsdicefig.js',
+  'js/guides/blueribbon.js',
   'js/guides/chess.js',
   'js/guides/chessfig.js',
   'js/guides/go.js',
@@ -160,6 +165,8 @@ const FILES = [
   'js/games/liarsdicerules.js',
   'js/games/liarsdiceart.js',
   'js/games/liarsdicesound.js',
+  'js/games/blueribbon.js',
+  'js/games/blueribbonart.js',
   'js/games/chess.js',
   'js/games/chessart.js',
   'js/games/chessrules.js',

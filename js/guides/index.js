@@ -24,6 +24,7 @@ export const GUIDES = {
   dominoes: { load: () => import('./dominoes.js'), lessons: 0 },
   checkers: { load: () => import('./checkers.js'), lessons: 0 },
   liarsdice: { load: () => import('./liarsdice.js'), lessons: 0 },
+  blueribbon: { load: () => import('./blueribbon.js'), lessons: 0 },
   chess: { load: () => import('./chess.js'), lessons: 0 },
   go: { load: () => import('./go.js'), lessons: 0 },
   backgammon: { load: () => import('./backgammon.js'), lessons: 0 },
