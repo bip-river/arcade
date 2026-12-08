@@ -8,8 +8,8 @@
 // points are closer together than a fingertip (the full board on a phone) a magnifier
 // shows the point under the finger.
 //
-// PLACEHOLDERS, Jack's to choose (options sheet sent 2026-12-07): the look (STYLE), how a
-// stone is placed on the full board, and how the game is counted (RULE).
+// Jack's picks (2026-12-07, from the options sheet): honey wood with shiny stones (STYLE),
+// slide and lift with a magnifier on the full board, and counting by area (RULE).
 
 import { el, clamp } from '../core/util.js';
 import { store } from '../core/store.js';
