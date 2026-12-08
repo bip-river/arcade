@@ -3,6 +3,7 @@
 import { store, stats } from '../core/store.js';
 import { fmtNum, fmtTime } from '../core/util.js';
 import { SUIT_PATHS } from '../core/cards.js';
+import { winsVsComputer } from '../core/opponents.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -12,6 +13,16 @@ const card = (x, y, w = 22, h = 30) => `<rect x="${x}" y="${y}" width="${w}" hei
 
 const wins = keys => keys.reduce((n, k) => n + stats.get(k).won, 0);
 const won = n => (n ? `Won ${fmtNum(n)}` : null);
+// For a game in the Opponents section: games won against the computer, at any level.
+export const vsNote = id => won(winsVsComputer(id));
+
+// The launcher's sections, in order. A game with no `section` is a solo game; a game
+// played against the computer or a friend has `section: 'opponents'` (js/core/opponents.js
+// says how such a game is put together).
+export const SECTIONS = [
+  { id: 'solo', name: 'Solo' },
+  { id: 'opponents', name: 'Opponents', sub: 'Against the computer or a friend' },
+];
 
 export const GAMES = [
   {
@@ -121,13 +132,23 @@ export const GAMES = [
       `<circle cx="44" cy="45" r="4.6" fill="${INK}" stroke="none"/>` +
       `<circle cx="15" cy="14" r="4.6" fill="#c9ced3" stroke="#6d747b" stroke-width="1.2"/><circle cx="13.600" cy="12.600" r="1.4" fill="#fff" stroke="none"/>`),
   },
+  {
+    id: 'tictactoe', name: 'Tic-tac-toe', blurb: 'Three in a row', section: 'opponents',
+    load: () => import('./tictactoe.js'),
+    note: () => vsNote('tictactoe'),
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="4" fill="#353e45" stroke="#6b4a2b" stroke-width="3"/>` +
+      `<g stroke="#ecebe4" stroke-width="1.5"><path d="M23 12v36M37 12v36M12 23h36M12 37h36"/></g>` +
+      `<g stroke="#f3f2ec" stroke-width="2.2"><path d="M13.500 13.500l6 6M19.500 13.500l-6 6M27 27l6 6M33 27l-6 6"/></g>` +
+      `<g stroke="#f0d67a" stroke-width="2.2"><circle cx="44" cy="16.500" r="3.400"/><circle cx="16.500" cy="44" r="3.400"/></g>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
   ['Solo', ['Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
-  ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
+  ['Against the computer or a friend', ['Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];

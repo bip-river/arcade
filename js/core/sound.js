@@ -26,7 +26,7 @@ export { SCORES };
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
-  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid' };
+  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -38,6 +38,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pyramid   the move that clears a row of the pyramid rings the bells (seven in a game)
 //   Mahjong   every pair is the tune; a pair of flowers or seasons adds a bell; the pair that
 //             clears a whole layer away is a landmark (two or three in a game)
+//   Tic-tac-toe  X and O answer each other: your marks are the tune (X's, between friends),
+//             and each of the other side's moves the harmony on, as turning the stock does
 //   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
 //             through a crossing the second way rings a bell; the pipe that makes the
 //             board's length is a landmark; a board cleared is a peal
@@ -150,6 +152,9 @@ export const SOUNDS = {
   roll: (o, m) => [[0, m.walk('roll', 2, 8), 0.3, 1.8, m.side(0.15)]],
   knock: o => [[0, 1, 0.12 + 0.2 * Math.min(1, o.hard || 0.5), 1, 0]],
   drop: () => [[0, 3, 0.32, 2.4, 0], [0.14, 1, 0.3, 2.6, 0]],
+  // Tic-tac-toe: your mark, then the other side's a little lower, like a question and its answer.
+  mark: (o, m) => [[0, m.walk('mark', 5, 9), 0.4, 2.2, -0.15]],
+  reply: (o, m) => [[0, m.walk('reply', 0, 4), 0.36, 2.4, 0.15]],
 
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
@@ -188,6 +193,8 @@ export const CATALOG = [
   ['Labyrinth: farther along the way', 'roll'],
   ['Labyrinth: marble meets a wall', 'knock'],
   ['Labyrinth: marble drops into a hole', 'drop'],
+  ['Tic-tac-toe: your mark', 'mark'],
+  ['Tic-tac-toe: the other side’s mark', 'reply'],
   ['Menu button', 'tap'],
 ];
 

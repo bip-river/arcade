@@ -12,6 +12,7 @@ export const GUIDES = {
   pipes: { load: () => import('./pipes.js'), lessons: 0 },
   blocks: { load: () => import('./blocks.js'), lessons: 0 },
   labyrinth: { load: () => import('./labyrinth.js'), lessons: 0 },
+  tictactoe: { load: () => import('./tictactoe.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;

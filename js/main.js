@@ -1,7 +1,7 @@
 // App shell: the launcher, the game screen chrome, and the small set of
 // controls every game shares (status line, toolbar, sheets, dialogs, toasts).
 
-import { GAMES, COMING } from './games/registry.js';
+import { GAMES, COMING, SECTIONS } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
@@ -581,18 +581,26 @@ function tiltTest() {
 }
 
 function renderHome() {
-  hand.replaceChildren(...GAMES.map((g, i) => {
-    let note = null;
-    try { note = g.note ? g.note() : null; } catch { note = null; }
-    const a = el('a', { class: 'game-card', href: '#/' + g.id, style: `--i:${i}`, draggable: 'false', html: g.emblem },
-      el('span', {}, el('span', { class: 'game-name', text: g.name }), el('span', { class: 'game-note', text: note || g.blurb })));
-    a.addEventListener('click', e => { e.preventDefault(); go(g.id); });
-    return a;
+  // The games in their sections. A heading is shown only once two sections have games.
+  const groups = SECTIONS.map(sec => [sec, GAMES.filter(g => (g.section || SECTIONS[0].id) === sec.id)]).filter(([, list]) => list.length);
+  let i = 0;
+  hand.replaceChildren(...groups.flatMap(([sec, list]) => {
+    const grid = el('div', { class: 'hand' }, list.map(g => {
+      let note = null;
+      try { note = g.note ? g.note() : null; } catch { note = null; }
+      const a = el('a', { class: 'game-card', href: '#/' + g.id, style: `--i:${i++}`, draggable: 'false', html: g.emblem },
+        el('span', {}, el('span', { class: 'game-name', text: g.name }), el('span', { class: 'game-note', text: note || g.blurb })));
+      a.addEventListener('click', e => { e.preventDefault(); go(g.id); });
+      return a;
+    }));
+    if (groups.length < 2) return [grid];
+    return [el('h2', { class: 'home-section', text: sec.name }, sec.sub ? el('small', { text: sec.sub }) : null), grid];
   }));
   if (!dealtOnce) {
     dealtOnce = true;
-    hand.classList.add('dealing');
-    setTimeout(() => hand.classList.remove('dealing'), 1200);
+    const grids = [...hand.children];
+    for (const g of grids) g.classList.add('dealing');
+    setTimeout(() => { for (const g of grids) g.classList.remove('dealing'); }, 1200 + i * 70);
   }
 }
 
@@ -697,7 +705,7 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
 // A quiet note for menus, dialogs and the launcher. Game moves make their own
 // sounds, and so do the choices in the sound sheet.
 document.addEventListener('click', e => {
-  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .btn, .key, .bar-btn, .game-card, .seg button, .home-btn, .lesson-btn') : null;
+  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .btn, .key, .bar-btn, .game-card, .seg button, .opp-seg button, .home-btn, .lesson-btn') : null;
   if (t) sound.play('tap');
 }, true);
 

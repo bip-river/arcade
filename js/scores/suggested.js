@@ -20,6 +20,7 @@ export const SUGGESTED = {
   pipes: 'musicbox',
   blocks: 'barndance',
   labyrinth: 'harbour',
+  tictactoe: 'barndance',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it
