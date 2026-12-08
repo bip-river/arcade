@@ -130,3 +130,81 @@ export const Neon = {
     fall(x, 'bells', [83, 79, 76, 71, 64].map(m => m + up), { from: 0.5, gap: 0.55, slow: 1.22, vel: 0.26, len: 4 });
   },
 };
+
+// ============================== Countdown ==============================
+// A clock is running. A plucked synthesizer has the tune, mostly on one repeated note; a
+// low tone ticks, a deep bass pulses in octaves, and held chords swell in as time goes on.
+// It never rushes: the tension is in the ticking, which fills in as the game nears its end.
+// 1  E minor: the tune over the tick and the bass
+// 2  to A minor: held chords under it, a hollow second voice a sixth below, the tick twice as often
+// 3  back in E minor, higher: the tune in octaves, quick broken chords between the notes
+// Lost: time runs out. The ticks come faster and stop dead; the tune drops two octaves on to a bare low E.
+const E_MINOR = [64, 66, 67, 69, 71, 72, 74];
+const CD = (root, arp, high, a, b) => ({ root, arp, high, phrases: [a, b] });
+const CN = {
+  Em: (a, b) => CD(40, [52, 55, 59, 64], [71, 76, 79], a, b), C: (a, b) => CD(36, [52, 55, 60, 64], [72, 76, 79], a, b),
+  D: (a, b) => CD(38, [54, 57, 62, 66], [74, 78, 81], a, b), Bm: (a, b) => CD(35, [54, 59, 62, 66], [71, 74, 78], a, b),
+  Am: (a, b) => CD(33, [52, 57, 60, 64], [72, 76, 81], a, b), G: (a, b) => CD(31, [55, 59, 62, 67], [71, 74, 79], a, b),
+};
+export const Countdown = {
+  id: 'countdown', bpm: 132, touch: { part: 'bells', vel: 0.12, len: 0.3 }, amb: { level: 0.45, hold: 'pad', notes: 'arp', arp: 'arp', arpNotes: 'arp', arpDown: 0, low: 'bass' }, name: 'Countdown', collection: 'Arcade', players: 'synthesizers, a ticking clock', leadName: 'Plucked synth', leads: ['synth', 'hollow'], leadTrim: { synth: 0.36 }, leadIcon: 'synth', loud: 0.1222, gain: 1.93, sectionAt: THIRDS, hall: { room: 0.8, damp: 0.5, wet: 0.22 }, most: 14,
+  crown: { part: 'bells', vel: 0.14, top: 91 },
+  cast: { level: [0.8, 0.7], keys: [52, 57, 52], chord: [['pad']], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['second', 0, 0.8]], top: 91 },
+  parts: {
+    lead: { voice: 'synthPluck', len: 1.1, most: 16 }, second: { voice: 'chip', opt: hollow, vel: 1.3, len: 0.8, pan: 0.2 }, arp: { voice: 'chip', opt: hollow, vel: 1.2, len: 0.16, pan: -0.25, most: 16 },
+    pad: { voice: 'synthPad', vel: 0.9, len: 5, most: 12 }, bass: { voice: 'synthSub', vel: 0.35, len: 0.5, pulse: true }, tick: { voice: 'chipThump', vel: 1.0, len: 0.12, pulse: true },
+    bells: { voice: 'synthPluck', vel: 0.6, len: 0.8, pan: 0.25, most: 24 }, orn: { voice: 'chip', opt: hollow, vel: 0.6, len: 0.14, pan: 0.2 },
+  },
+  sections: [
+    [CN.Em([76, 76, 79, 76], [78, 76, 74, 71]), CN.C([76, 76, 79, 76], [84, 83, 79, 76]), CN.D([78, 78, 81, 78], [81, 78, 74, 78]), CN.Em([79, 76, 71, 76], [74, 71, 67, 71])],
+    [CN.Am([76, 81, 84, 81], [76, 72, 76, 81]), CN.G([74, 79, 83, 79], [74, 71, 74, 79]), CN.C([76, 79, 84, 79], [83, 79, 76, 72]), CN.Bm([78, 74, 71, 74], [78, 83, 81, 78])],
+    [CN.Em([83, 79, 76, 79], [83, 88, 86, 83]), CN.C([84, 79, 76, 79], [84, 88, 86, 84]), CN.D([86, 81, 78, 81], [86, 90, 88, 86]), CN.Bm([83, 78, 74, 78], [83, 86, 83, 78])],
+  ],
+  state: () => ({ n: 0, held: [], padC: null, until: 0 }),
+  swell(x) {
+    if (x.sec === 0 && x.stage < 2) return;
+    if (this.padC === x.C && x.t < this.until - 2) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.2);
+    this.held = x.C.arp.slice(0, 3).map(m => x.add('pad', x.t, m, 0.16));
+    this.padC = x.C; this.until = x.t + 5;
+  },
+  intro(x) { for (let j = 0; j < 4; j++) x.add('tick', x.t + j * x.G, 36, 0.3 - (j % 2) * 0.1); x.add('bass', x.t + 2 * x.G, 40, 0.3); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.42, held);
+    else if (x.sec === 1) { x.add('lead', x.t, note, 0.4, held); x.add('second', x.t, below(note - 8, x.C.arp.concat(x.C.high)), 0.26, held); }
+    else { x.add('lead', x.t, note, 0.38, held); x.add('lead', x.t, note - 12, 0.3, held); }
+  },
+  change(x) { this.swell(x); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); x.add('tick', x.t, 36, 0.24); },
+  answer(x, kind) {
+    this.swell(x);
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('tick', x.t, 36, 0.3); x.add('bass', x.t, C.root, 0.32);
+    at(x, 1, w => { x.add('tick', w, 36, 0.2); x.add('bass', w, C.root + 12, 0.24); });
+    if (x.sec >= 1 || x.stage >= 2) { at(x, 0.5, w => x.add('tick', w, 36, 0.14)); at(x, 1.5, w => x.add('tick', w, 36, 0.14)); }
+    if (x.sec === 2) for (let j = 0; j < 4; j++) at(x, 0.5 + j * 0.5, w => x.add('arp', w, C.arp[(n + j) % 4] + 12, 0.16));
+    if (x.stage >= 4) { at(x, 2, w => { x.add('tick', w, 36, 0.26); x.add('bass', w, C.root, 0.26); }); at(x, 2.5, w => x.add('tick', w, 36, 0.14)); }
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.3); x.add('bells', x.t + 0.11, tone + 12 > 91 ? tone : tone + 12, 0.18); },
+  flip(x, tone) { x.add('orn', x.t, tone - 12, 0.2); x.add('orn', x.t + 0.07, tone - 5, 0.16); },
+  invalid(x) { x.add('tick', x.t, 36, 0.34); x.add('bass', x.t, 39, 0.26, 0.2); },
+  win(x) {
+    const t = x.t, home = t + 1.0;
+    for (let j = 0; j < 8; j++) x.add('tick', t + j * 0.125, 36, 0.2 + j * 0.015);
+    roll(x, 'lead', t, [64, 68, 71, 76, 80, 83], 0.15, j => 0.3 + j * 0.01, 0.4);
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 0.6);
+    for (const m of [52, 56, 59, 64]) x.add('pad', home, m, 0.2, 5.5);                                 // E major, and the ticking has stopped
+    x.add('bass', home, 40, 0.4, 3); x.add('bass', home, 28, 0.3, 3);
+    x.add('lead', home, 76, 0.4, 3); x.add('lead', home, 83, 0.34, 3); x.add('second', home, 68, 0.26, 3.5);
+    [76, 80, 83, 88, 83, 80, 88].forEach((m, j) => x.add('bells', home + 0.5 + j * 0.22, m, 0.26 - j * 0.015));
+  },
+  over(x) {
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.2);
+    this.held = []; this.until = 0; this.padC = null;
+    let when = x.t + 0.1, g = 0.3;
+    for (let j = 0; j < 9; j++) { x.add('tick', when, 36, 0.2 + j * 0.015); when += g; g *= 0.82; }       // faster, then nothing
+    const end = when + 0.35;
+    x.add('lead', end, 64, 0.3, 2); x.add('lead', end + 0.02, 52, 0.3, 2.5); x.add('bass', end, 28, 0.36, 3.5); x.add('bass', end, 40, 0.26, 3.5);
+  },
+};

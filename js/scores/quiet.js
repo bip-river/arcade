@@ -217,3 +217,74 @@ export const Workshop = {
     if (x.sec >= 1) x.add('lead', end + 1.0, 69, 0.18, 2.5);
   },
 };
+
+// ============================== Snowfall ==============================
+// Snow coming down past a window with no wind: everything here falls. A glass armonica
+// has the tune, which comes down more than it goes up; a harp lets single notes drop
+// through each chord; low strings hold very softly underneath.
+// 1  E: glass over the strings, the harp one or two notes at a time
+// 2  to C sharp minor: a flute doubles the glass, held; the harp falls through the whole chord
+// 3  back in E, higher: glass with the harp an octave under it, note for note
+// Lost: the harp's last notes fall slowly to C sharp minor; the glass holds one note over them.
+const SN = (root, chord, high, a, b) => ({ root, bed: chord, chord, high, phrases: [a, b] });
+const SF = {
+  E: (a, b) => SN(40, [56, 59, 64], [68, 71, 76], a, b), A: (a, b) => SN(45, [57, 61, 64], [69, 73, 76], a, b),
+  Cm: (a, b) => SN(49, [56, 61, 64], [68, 73, 76], a, b), B: (a, b) => SN(47, [54, 59, 63], [71, 75, 78], a, b),
+  Fm: (a, b) => SN(42, [57, 61, 66], [69, 73, 78], a, b), Gm: (a, b) => SN(44, [56, 59, 63], [71, 75, 80], a, b),
+};
+export const Snowfall = {
+  id: 'snowfall', bpm: 76, touch: { part: 'bells', vel: 0.12, len: 0.8 }, amb: { level: 0.79, hold: 'bed', notes: 'bed', arp: 'harp', arpNotes: 'high', arpDown: 0, low: 'bass' }, name: 'Snowfall', collection: 'Quiet rooms', players: 'glass armonica, harp, strings', leadName: 'Glass armonica', leads: ['harp', 'flute'], leadTrim: { flute: 0.69 }, leadIcon: 'glass', loud: 0.2354, gain: 0.43, sectionAt: THIRDS, hall: { room: 0.92, damp: 0.45, wet: 0.34 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 92 },
+  cast: { level: [0.87, 0.96], keys: [52, 49, 52], chord: [['bed']], rolled: 0.09, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['flute', 12, 0.7]], top: 92 },
+  parts: {
+    lead: { voice: 'glass', len: 3, most: 14 }, flute: { ...wind('flute', 2.6), pan: 0.2 },
+    harp: { ...HARP, vel: 1.7, len: 2.6, pan: -0.25, most: 16 }, bells: { ...HARP, vel: 1.5, len: 2.6, pan: 0.25, most: 24 }, orn: { ...HARP, vel: 0.7, len: 1.2, pan: 0.2 },
+    bed: { ...SECTION, vel: 1.4, len: 7, most: 14 }, bass: { ...HARP, vel: 1.4, len: 3.5, pan: -0.1 },
+  },
+  sections: [
+    [SF.E([83, 80, 76, 71], [80, 76, 75, 71]), SF.A([81, 76, 73, 69], [76, 73, 71, 69]), SF.Cm([80, 76, 73, 68], [76, 73, 71, 68]), SF.B([78, 75, 71, 66], [75, 71, 68, 66])],
+    [SF.Cm([76, 80, 85, 80], [83, 80, 76, 73]), SF.Fm([73, 78, 81, 78], [81, 78, 73, 69]), SF.A([76, 81, 85, 81], [83, 81, 76, 73]), SF.B([75, 78, 83, 78], [80, 78, 75, 71])],
+    [SF.E([88, 83, 80, 76], [83, 80, 76, 71]), SF.Gm([87, 83, 80, 75], [83, 80, 75, 71]), SF.A([85, 81, 76, 73], [81, 76, 73, 69]), SF.B([83, 78, 75, 71], [78, 75, 71, 68])],
+  ],
+  state: () => ({ n: 0, held: [], bedC: null, until: 0 }),
+  lay(x) {
+    if (this.bedC === x.C && x.t < this.until - 2.5) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 2.2);
+    this.held = voices(x, x.C.chord).map(m => x.add('bed', x.t, m, 0.2));
+    this.bedC = x.C; this.until = x.t + 7;
+  },
+  intro(x) { this.lay(x); [83, 76, 71, 64].forEach((m, j) => x.add('harp', x.t + 0.4 + j * x.G * 0.75, m, 0.24 - j * 0.02)); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, held);
+    else if (x.sec === 1) { x.add('lead', x.t, note, 0.38, held); x.add('flute', x.t, note, 0.24, Math.max(held || 0, 1.4)); }
+    else { x.add('lead', x.t, note, 0.4, held); x.add('harp', x.t, note - 12, 0.28); }
+  },
+  change(x) { this.lay(x); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.26); },
+  answer(x, kind) {
+    this.lay(x);
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++, drop = [C.high[2], C.high[1], C.high[0], C.chord[2], C.chord[1]];          // down through the chord, a flake at a time
+    const many = x.sec === 1 ? 4 : [1, 2, 2, 3, 3, 4][x.stage];
+    if (n % 2 === 0 || x.stage >= 2) x.add('bass', x.t, C.root, 0.26);
+    for (let j = 0; j < many; j++) at(x, 0.5 + j * 0.5, w => x.add('harp', w, drop[(n + j) % 5], 0.22 - j * 0.02));
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.28); x.add('bells', x.t + 0.14, tone - (x.C.high.includes(tone - 3) ? 3 : x.C.high.includes(tone - 4) ? 4 : 5), 0.18); },   // one flake, then one just below
+  flip(x, tone) { x.add('orn', x.t, tone, 0.22); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.26, 0.3); },
+  win(x) {
+    const t = x.t, home = t + 1.2;
+    [71, 76, 80, 83].forEach((m, j) => x.add('harp', t + j * 0.26, m, 0.26 + j * 0.01));
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 1.2);
+    for (const m of [52, 59, 64, 68]) x.add('bed', home, m, 0.24, 6.5);
+    x.add('bass', home, 40, 0.34, 4); x.add('lead', home, 76, 0.34, 5); x.add('lead', home, 83, 0.3, 5); x.add('flute', home, 80, 0.2, 4.4);
+    [88, 83, 80, 76, 71, 68, 64, 59, 52].forEach((m, j) => x.add('bells', home + 0.3 + j * 0.3, m, 0.28 - j * 0.015));      // the whole chord, falling
+  },
+  over(x) {
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.5);
+    this.held = []; this.until = 0; this.bedC = null;
+    for (const m of [49, 56, 61]) x.add('bed', x.t + 0.2, m, 0.2, 6.5);
+    const end = fall(x, 'harp', [76, 73, 68, 64, 61], { vel: 0.26, len: 3, gap: 0.5, slow: 1.35 });
+    x.add('lead', x.t + 0.6, 68, 0.22, 5); x.add('bass', end, 49, 0.26, 4);
+  },
+};

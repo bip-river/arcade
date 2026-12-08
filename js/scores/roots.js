@@ -448,3 +448,81 @@ export const Courtyard = {
     if (x.sec >= 1) x.add('flute', end + 0.05, 75, 0.16, 2.8);
   },
 };
+
+// ============================== Mesa ==============================
+// Open country, a long way to the horizon, late in the day. A cedar flute has the tune
+// in a five-note scale (A, C, D, E, G) and leaves room after every phrase; a guitar puts
+// one low note under it, a hand drum beats like a slow heart, and two low strings hold.
+// 1  the flute alone over the drum and the held note
+// 2  to C, the light changes: the guitar takes the tune low down, the flute answers each note late and higher
+// 3  back to A: the flute an octave up, the guitar under it note for note, the drum's second beat filled in
+// Lost: the flute falls to a low E and holds; one heartbeat, and the held note goes on alone.
+const A_FIVE = [57, 60, 62, 64, 67];
+const MS = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const MC = {
+  Am: (a, b) => MS(45, [57, 60, 64], [69, 72, 76], a, b), G: (a, b) => MS(43, [55, 59, 62], [67, 71, 74], a, b),
+  C: (a, b) => MS(48, [55, 60, 64], [72, 76, 79], a, b), Em: (a, b) => MS(40, [55, 59, 64], [71, 76, 79], a, b),
+  D: (a, b) => MS(50, [57, 62, 64], [69, 74, 76], a, b),
+};
+export const Mesa = {
+  id: 'mesa', bpm: 80, touch: { part: 'bells', vel: 0.12, len: 0.6 }, amb: { level: 2.75, hold: 'drone', notes: 'chord', arp: 'pick', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Mesa', collection: 'Roots', players: 'cedar flute, guitar, hand drum', leadName: 'Cedar flute', leads: ['guitar', 'flute'], leadTrim: { guitar: 1.96 }, leadIcon: 'naflute', loud: 0.2392, gain: 0.4, sectionAt: THIRDS, hall: { room: 0.93, damp: 0.45, wet: 0.36 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 88 },
+  cast: { level: [0.86, 1.03], keys: [57, 48, 57], chord: [['pick']], rolled: 0.12, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['gtr', -12, 0.8]], top: 88 },
+  parts: {
+    lead: { voice: 'naflute', len: 2.6, most: 12 }, far: { voice: 'naflute', vel: 0.8, len: 2, pan: 0.3 }, orn: { voice: 'naflute', vel: 0.6, len: 0.3, pan: 0.15 },
+    gtr: { voice: 'guitar', vel: 1.6, len: 2.6, pan: -0.15 }, pick: { voice: 'guitar', vel: 1.2, len: 2, pan: -0.25, most: 16 }, bells: { voice: 'guitar', vel: 1.0, len: 1.6, pan: 0.25, most: 24 },
+    bass: { ...CPIZZ, vel: 1.7, len: 1.6, pan: -0.05, pulse: true }, drum: { ...hit('framedrum', { level: 1.7 }), len: 2.5, pulse: true }, drone: { ...HOLD, vel: 1.1, len: 7 },
+  },
+  sections: [
+    [MC.Am([76, 72, 69, 72], [69, 67, 64, 69]), MC.G([74, 72, 67, 69], [67, 64, 62, 67]), MC.C([72, 76, 79, 76], [72, 69, 67, 72]), MC.Am([69, 72, 76, 74], [72, 69, 67, 69])],
+    [MC.C([76, 79, 84, 79], [76, 74, 72, 76]), MC.D([74, 76, 81, 76], [74, 72, 69, 74]), MC.Em([76, 79, 81, 79], [76, 74, 71, 76]), MC.Am([72, 76, 81, 79], [76, 72, 69, 72])],
+    [MC.Am([81, 84, 88, 84], [81, 79, 76, 81]), MC.C([79, 84, 88, 86], [84, 79, 76, 79]), MC.G([79, 83, 86, 83], [79, 74, 71, 74]), MC.Am([76, 81, 84, 81], [79, 76, 72, 69])],
+  ],
+  state: () => ({ n: 0, held: [], humSec: -1, until: 0 }),
+  hum(x) {
+    if (this.humSec === x.sec && x.t < this.until - 2.5) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.9);
+    this.held = (x.sec === 1 ? [48] : [45, 52]).map(m => x.add('drone', x.t, m, 0.26));
+    this.humSec = x.sec; this.until = x.t + 7;
+  },
+  beat(x, vel = 0.3) { x.add('drum', x.t, DUM, vel); x.add('drum', x.t + 0.22, DUM, vel * 0.6); },             // a heart: strong, then weak
+  intro(x) { this.hum(x); this.beat(x, 0.26); at(x, 2, w => x.add('pick', w, 45, 0.24)); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, held);
+    else if (x.sec === 1) { x.add('gtr', x.t, note - 12, 0.44, held); at(x, 1, w => x.add('far', w, below(note + 5, A_FIVE.map(m => m + 12).concat(A_FIVE.map(m => m + 24))), 0.2)); }
+    else { x.add('lead', x.t, note, 0.4, held); x.add('gtr', x.t, note - 12, 0.3, held); }
+  },
+  change(x) { this.hum(x); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.28); },
+  answer(x, kind) {
+    this.hum(x);
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    this.beat(x, 0.28); x.add('pick', x.t, C.root + 12, 0.24);
+    if (x.stage >= 1 || x.sec >= 1) at(x, 1, w => x.add('pick', w, C.chord[1 + n % 2], 0.2));
+    if (x.sec === 2 || x.stage >= 3) at(x, 2, w => { x.add('drum', w, TEK, 0.18); x.add('pick', w, C.chord[2 - n % 2] + (x.sec === 2 ? 12 : 0), 0.2); x.add('bass', w, C.root, 0.22); });
+    if (x.stage >= 5) at(x, 3, w => x.add('drum', w, TEK, 0.16));
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.3); x.add('bells', x.t, tone + 12 > 88 ? tone - 12 : tone + 12, 0.14); },          // a harmonic over the note
+  flip(x, tone) { x.add('orn', x.t, below(tone + 4, A_FIVE.map(m => m + 12).concat(A_FIVE.map(m => m + 24))), 0.2); x.add('orn', x.t + 0.08, tone, 0.24, 0.5); },   // the flute's bark: a quick fall on to the note
+  invalid(x) { x.add('drum', x.t, DUM, 0.3); x.add('pick', x.t, 45, 0.22, 0.15); },
+  win(x) {
+    const t = x.t, home = t + 1.2;
+    roll(x, 'lead', t, [64, 67, 69, 72, 76], 0.22, j => 0.3 + j * 0.01, 0.4);
+    this.beat(x, 0.28);
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 1.0);
+    for (const m of [45, 52, 57]) x.add('drone', home, m, 0.28, 6);
+    x.add('drum', home, DUM, 0.36); x.add('drum', home + 0.22, DUM, 0.22); x.add('bass', home, 45, 0.34, 3.5);
+    roll(x, 'gtr', home, [45, 52, 57, 61, 64, 69], 0.05, 0.3, 4);                                   // A major: the sun comes through
+    x.add('lead', home, 81, 0.36, 4.6); x.add('far', home + 0.8, 85, 0.2, 3.4);
+    [69, 73, 76, 81, 76, 73].forEach((m, j) => x.add('bells', home + 0.8 + j * 0.3, m, 0.26 - j * 0.02));
+    x.add('drum', home + 2.6, DUM, 0.3); x.add('drum', home + 2.82, DUM, 0.18); roll(x, 'gtr', home + 2.6, [45, 57, 64, 69, 73], 0.07, 0.24, 3.5);
+  },
+  over(x) {
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 7);
+    this.held = []; this.until = 0; this.humSec = -1;
+    const end = fall(x, 'lead', [72, 69, 67, 64], { vel: 0.28, len: 1.6, gap: 0.55 });
+    x.add('lead', end + 0.02, 64, 0.2, 4.2); x.add('drum', end + 0.8, DUM, 0.24); x.add('drum', end + 1.02, DUM, 0.14);
+    x.add('pick', end, 40, 0.24, 3.5);
+  },
+};

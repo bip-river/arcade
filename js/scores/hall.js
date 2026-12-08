@@ -244,3 +244,149 @@ export const Pizzicato = {
     x.add('bells', end + 1.3, 83, 0.14);
   },
 };
+
+// ============================== Alpine ==============================
+// A village band above the tree line: a zither picks the tune in wide leaps, the way a
+// yodel leaps, over a plucked bass on the beat and plucked violins after it. A horn calls
+// across the valley when the chord changes.
+// 1  F: the zither over bass and after-beats
+// 2  to B flat, as the middle of a country dance goes: a clarinet takes the tune, the horn holds under it, the zither trembles on one note between
+// 3  back in F: zither and clarinet together, the horn calling at every change
+// Lost: the horn alone, falling a fifth, on to D minor; the zither trembles and fades.
+const ZPLUCK = rec('violinpizz', { release: 0.12, level: 1.2, soften: 2600 });
+const AL = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const AC = {
+  F: (a, b) => AL(41, [57, 60, 65], [69, 72, 77], a, b), Bb: (a, b) => AL(46, [58, 62, 65], [70, 74, 77], a, b),
+  C: (a, b) => AL(48, [58, 60, 64], [72, 76, 79], a, b), Dm: (a, b) => AL(50, [57, 62, 65], [69, 74, 77], a, b),
+};
+export const Alpine = {
+  id: 'alpine', bpm: 132, touch: { part: 'bells', vel: 0.14, len: 0.4 }, amb: { level: 0.65, hold: 'horn', notes: 'chord', arp: 'pah', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Alpine', collection: 'Concert hall', players: 'zither, clarinet, horn', leadName: 'Zither', leads: ['clarinet', 'harp'], leadTrim: { clarinet: 0.62, harp: 0.69 }, leadIcon: 'dulcimer', loud: 0.1066, gain: 1.03, sectionAt: THIRDS, hall: { room: 0.86, damp: 0.5, wet: 0.24 }, most: 14,
+  crown: { part: 'bells', vel: 0.14, top: 89 },
+  cast: { level: [1.24, 0.73], keys: [53, 58, 53], chord: [['pah']], rolled: 0.02, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['clar', 12, 0.8], ['horn', 0, 0.8]], top: 89 },
+  parts: {
+    lead: { voice: 'dulcimer', len: 1.8, pan: -0.1, most: 16 }, bells: { voice: 'dulcimer', vel: 0.6, len: 1.2, pan: 0.25, most: 24 }, orn: { voice: 'dulcimer', vel: 0.6, len: 0.6, pan: 0.2 },
+    clar: { ...wind('clarinet', 1.8), pan: 0.15 }, horn: { ...HORN, vel: 1.7, len: 4, pan: 0.25 },
+    pah: { ...ZPLUCK, vel: 1.2, len: 0.5, pan: -0.25, most: 16, pulse: true }, bass: { ...CPIZZ, vel: 1.2, len: 0.9, pan: -0.05, pulse: true },
+  },
+  sections: [
+    [AC.F([72, 77, 81, 77], [84, 81, 77, 72]), AC.Bb([74, 77, 82, 77], [82, 77, 74, 70]), AC.C([72, 76, 79, 84], [82, 79, 76, 72]), AC.F([69, 77, 72, 81], [77, 72, 69, 65])],
+    [AC.Bb([70, 77, 74, 82], [77, 74, 70, 65]), AC.F([69, 77, 72, 81], [77, 72, 69, 72]), AC.C([67, 76, 72, 79], [76, 72, 70, 67]), AC.Bb([70, 74, 77, 82], [77, 74, 70, 74])],
+    [AC.F([77, 81, 84, 81], [86, 84, 81, 77]), AC.Dm([74, 77, 81, 77], [81, 77, 74, 69]), AC.Bb([74, 77, 82, 77], [86, 82, 77, 74]), AC.C([76, 79, 84, 79], [82, 79, 76, 72])],
+  ],
+  state: () => ({ n: 0 }),
+  call(x, vel = 0.26) { const r = x.C.root + (x.C.root < 46 ? 12 : 0); x.add('horn', x.t, r, vel, 0.5); x.add('horn', x.t + x.G, r + 7 > 60 ? r - 5 : r + 7, vel, 2.2); },      // root, then the fifth, held
+  intro(x) { x.add('horn', x.t, 53, 0.26, 0.5); x.add('horn', x.t + x.G, 60, 0.26, 2.4); at(x, 3, w => roll(x, 'pah', w, [57, 60, 65], 0.02, 0.2)); },
+  lead(x, note, held) {
+    if (x.sec === 0) x.add('lead', x.t, note, 0.42, held);
+    else if (x.sec === 1) { x.add('clar', x.t, note, 0.4, held); for (let j = 0; j < 4; j++) x.add('bells', x.t + x.G / 2 + j * 0.07, x.C.high[0], 0.16 - j * 0.02); }
+    else { x.add('lead', x.t, note, 0.4, held); x.add('clar', x.t, note - 12, 0.3, held); }
+  },
+  change(x) { if (x.sec === 2 || (x.sec === 1 && x.c % 2 === 0)) this.call(x, 0.22); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.3); },
+  answer(x, kind) {
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('bass', x.t, n % 2 ? C.root + 7 : C.root, 0.3);
+    at(x, 1, w => roll(x, 'pah', w, C.chord, 0.012, 0.22));
+    if (x.sec === 1 && n % 2 === 0) x.add('horn', x.t, C.chord[1] - 12 < 46 ? C.chord[1] : C.chord[1] - 12, 0.2, 2.5);
+    if (x.sec === 2 || x.stage >= 2) { at(x, 2, w => x.add('bass', w, C.root + 7, 0.24)); at(x, 3, w => roll(x, 'pah', w, C.chord, 0.012, 0.2)); }
+    if (x.stage >= 4) at(x, 1.5, w => x.add('pah', w, C.chord[2], 0.16));
+  },
+  home(x, tone) { for (let j = 0; j < 5; j++) x.add('bells', x.t + j * 0.065, tone > 84 ? tone - 12 : tone, 0.3 - j * 0.03); },         // the zither trembles on the note
+  flip(x, tone) { x.add('orn', x.t, tone - 12, 0.2); x.add('orn', x.t + 0.09, tone, 0.26); },                                   // a yodel's break: up the octave
+  invalid(x) { x.add('pah', x.t, 53, 0.26, 0.12); x.add('bass', x.t, x.C.root, 0.26, 0.12); },
+  win(x) {
+    const t = x.t, home = t + 1.1;
+    x.add('horn', t, 48, 0.3, 0.45); x.add('horn', t + 0.5, 53, 0.3, 0.45); x.add('horn', t + 0.8, 57, 0.3, 0.3);
+    roll(x, 'lead', t, [65, 69, 72, 77, 81], 0.2, j => 0.3 + j * 0.01, 0.6);
+    x.add('bass', home, 41, 0.38, 3); x.add('bass', home, 53, 0.28, 3); roll(x, 'pah', home, [57, 60, 65, 69], 0.02, 0.3, 2);
+    x.add('horn', home, 60, 0.34, 4.4); x.add('horn', home, 53, 0.3, 4.4); x.add('clar', home, 69, 0.3, 4.2); x.add('clar', home, 77, 0.3, 4.2);
+    for (let j = 0; j < 20; j++) x.add('bells', home + 0.1 + j * 0.065, j % 2 ? 77 : 81, 0.28 - j * 0.01);
+    [72, 77, 81, 84].forEach((m, j) => x.add('lead', home + 1.6 + j * 0.22, m, 0.3 + j * 0.01, 2.5));
+    x.add('bass', home + 2.5, 41, 0.34, 3); roll(x, 'pah', home + 2.5, [57, 60, 65, 69], 0.02, 0.26, 2);
+  },
+  over(x) {
+    x.add('horn', x.t + 0.25, 57, 0.28, 1.2); x.add('horn', x.t + 1.4, 50, 0.26, 4.2);
+    for (let j = 0; j < 14; j++) x.add('bells', x.t + 1.5 + j * 0.08 * (1 + j * 0.04), 69, 0.2 - j * 0.012);
+    x.add('bass', x.t + 1.4, 50, 0.26, 3); if (x.sec >= 1) x.add('clar', x.t + 1.5, 65, 0.16, 3.2);
+  },
+};
+
+// ============================== Pastorale ==============================
+// A hillside in the long light, sheep somewhere: the old shepherd's rhythm, three eighth
+// notes to each beat, lilting (the Score swings by a full third to get it). A flute has
+// the tune, stepping rather than leaping, over two low strings holding a fifth like a
+// bagpipe's drone.
+// 1  F: the flute over the held fifth, a harp on the beats
+// 2  to D minor: a clarinet takes the tune lower down, the flute holds a note above it
+// 3  back in F: flute and clarinet a sixth apart, a horn holding the middle
+// Lost: the clarinet alone comes down to D minor, and the fifth under it thins to one note.
+const MUSETTE = rec('low strings', { attack: 0.7, release: 1.8, level: 0.5, soften: 2000 });
+const PA = (root, chord, high, a, b) => ({ root, chord, high, phrases: [a, b] });
+const PT = {
+  F: (a, b) => PA(41, [57, 60, 65], [69, 72, 77], a, b), C: (a, b) => PA(48, [55, 60, 64], [72, 76, 79], a, b),
+  Bb: (a, b) => PA(46, [58, 62, 65], [70, 74, 77], a, b), Dm: (a, b) => PA(50, [57, 62, 65], [69, 74, 77], a, b),
+  Gm: (a, b) => PA(43, [58, 62, 67], [70, 74, 79], a, b),
+};
+export const Pastorale = {
+  id: 'pastorale', bpm: 72, swing: 0.667, touch: { part: 'bells', vel: 0.12, len: 0.6 }, amb: { level: 2.1, hold: 'drone', notes: 'fifth', arp: 'harp', arpNotes: 'chord', arpDown: 0, low: 'bass' }, name: 'Pastorale', collection: 'Concert hall', players: 'flute, clarinet, horn, harp', leadName: 'Concert flute', leads: ['clarinet', 'harp'], leadIcon: 'flute', loud: 0.0821, gain: 0.87, sectionAt: THIRDS, hall: { room: 0.88, damp: 0.5, wet: 0.28 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 91 },
+  cast: { level: [1.03, 0.86], keys: [53, 50, 53], chord: [['harp']], rolled: 0.05, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['clar', 0, 0.8], ['horn', -12, 0.7]], top: 91 },
+  parts: {
+    lead: { ...wind('flute', 1.7), pan: -0.1 }, clar: { ...wind('clarinet', 1.8), pan: 0.2 }, horn: { ...HORN, vel: 2, len: 5, pan: 0.25 },
+    harp: { ...HARP, vel: 0.8, len: 2.4, pan: -0.25, most: 16, pulse: true }, bells: { ...HARP, vel: 0.8, len: 2.5, pan: 0.25, most: 24 }, orn: { ...HARP, vel: 0.7, len: 1, pan: 0.2 },
+    bass: { ...CPIZZ, vel: 1, len: 1.6, pan: -0.05, pulse: true }, drone: { ...MUSETTE, vel: 0.5, len: 7 },
+  },
+  sections: [
+    [PT.F([72, 74, 77, 76], [74, 72, 69, 72]), PT.Bb([74, 77, 79, 77], [74, 72, 70, 74]), PT.C([76, 79, 77, 76], [72, 74, 76, 72]), PT.F([77, 76, 74, 72], [69, 72, 74, 77])],
+    [PT.Dm([74, 77, 81, 79], [77, 76, 74, 69]), PT.Gm([74, 79, 82, 79], [77, 74, 70, 74]), PT.C([76, 79, 84, 82], [79, 76, 72, 76]), PT.F([77, 81, 84, 81], [77, 74, 72, 69])],
+    [PT.F([81, 84, 86, 84], [81, 79, 77, 81]), PT.Bb([82, 86, 84, 82], [79, 77, 74, 77]), PT.Gm([79, 82, 81, 79], [77, 74, 70, 74]), PT.C([76, 79, 84, 82], [79, 76, 74, 72])],
+  ].map(sec => sec.map(C => ({ ...C, fifth: [C.root < 43 ? C.root + 12 : C.root, (C.root < 43 ? C.root + 12 : C.root) + 7] }))),
+  state: () => ({ n: 0, held: [], humC: null, until: 0 }),
+  hum(x) {                                             // the held fifth moves with the chord, slowly
+    if (this.humC === x.C && x.t < this.until - 2.5) return;
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.9);
+    this.held = x.C.fifth.map(m => x.add('drone', x.t, m, 0.24));
+    this.humC = x.C; this.until = x.t + 7;
+  },
+  intro(x) { this.hum(x); roll(x, 'harp', x.t + x.G, [53, 60, 65, 69], x.G * 0.333, j => 0.22 - j * 0.01); },
+  lead(x, note, held) {
+    const long = Math.max(held || 0, 1.0);
+    if (x.sec === 0) x.add('lead', x.t, note, 0.4, long);
+    else if (x.sec === 1) { x.add('clar', x.t, note - 12, 0.42, long); if (this.n % 2 === 0) x.add('lead', x.t, x.C.high[1], 0.2, 2.6); }
+    else { x.add('lead', x.t, note, 0.4, long); x.add('clar', x.t, below(note - 8, x.C.chord.concat(x.C.high)), 0.3, long); }
+  },
+  change(x) { this.hum(x); if (x.sec === 2) x.add('horn', x.t, x.C.chord[1] > 60 ? x.C.chord[1] - 12 : x.C.chord[1], 0.2); },
+  stock(x) { x.add('bass', x.t, x.C.root, 0.28); },
+  answer(x, kind) {
+    this.hum(x);
+    if (kind === 'stock') return;
+    const C = x.C, n = this.n++;
+    x.add('bass', x.t, C.root, 0.28);
+    at(x, 0.5, w => x.add('harp', w, C.chord[n % 3], 0.2));                     // long, short: the swing puts this one two thirds of the way through the beat
+    at(x, 1, w => x.add('harp', w, C.chord[(n + 1) % 3] + 12, 0.24));
+    if (x.sec >= 1 || x.stage >= 2) at(x, 1.5, w => x.add('harp', w, C.chord[(n + 2) % 3], 0.18));
+    if (x.sec === 2 || x.stage >= 3) at(x, 2, w => { x.add('harp', w, C.chord[n % 3] + 12, 0.22); x.add('bass', w, C.root + 7, 0.2); });
+  },
+  home(x, tone) { x.add('bells', x.t, tone, 0.3); x.add('bells', x.t + 0.1, tone + (x.C.high.includes(tone + 3) ? 3 : 4), 0.16); },
+  flip(x, tone) { x.add('orn', x.t, tone, 0.24); },
+  invalid(x) { x.add('bass', x.t, x.C.root, 0.28, 0.14); x.add('harp', x.t, 53, 0.2, 0.2); },
+  win(x) {
+    const t = x.t, home = t + 1.2;
+    roll(x, 'lead', t, [72, 74, 76, 77], 0.28, j => 0.3 + j * 0.01, 0.4);
+    for (const b of this.held) b.dur = Math.min(b.dur, home - b.t + 1.0);
+    for (const m of [41, 53, 60]) x.add('drone', home, m, 0.28, 6);
+    x.add('bass', home, 41, 0.34, 3.5); roll(x, 'harp', home, [53, 57, 60, 65, 69, 72, 77], 0.05, 0.3, 4);
+    x.add('lead', home, 81, 0.36, 4.4); x.add('clar', home, 72, 0.3, 4.4); x.add('horn', home, 57, 0.3, 4.6);
+    [77, 81, 84, 89, 84, 81].forEach((m, j) => x.add('bells', home + 0.8 + j * 0.28, m, 0.26 - j * 0.02));
+    roll(x, 'harp', home + 2.8, [53, 60, 65, 69, 77], 0.07, 0.24, 3.5);
+  },
+  over(x) {
+    for (const b of this.held) b.dur = Math.min(b.dur, x.t - b.t + 1.5);
+    this.held = []; this.until = 0; this.humC = null;
+    x.add('drone', x.t + 0.2, 50, 0.24, 6.5);
+    const end = fall(x, 'clar', [69, 67, 65, 64, 62], { vel: 0.28, len: 1.3, gap: 0.5 });
+    x.add('clar', end + 0.02, 62, 0.2, 3.6); x.add('bass', end, 50, 0.24, 3);
+    roll(x, 'harp', end + 0.4, [57, 62, 65], 0.2, j => 0.18 - j * 0.02, 3);
+  },
+};
