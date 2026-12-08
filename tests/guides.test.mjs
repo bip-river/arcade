@@ -185,7 +185,7 @@ test('figures: every one has a caption, a known kind and steps that make sense',
   assert.ok(all.length >= 6);
   for (const [id, head, f] of all) {
     const w = id + ': ' + head;
-    assert.ok(['cards', 'mines', 'tiles'].includes(f.kind), w);
+    assert.ok(['cards', 'mines', 'tiles', 'go'].includes(f.kind), w);
     assert.ok(['still', 'play', 'steps'].includes(f.mode), w);
     assert.ok(f.alt, w + ' needs a description for a screen reader');
     assert.ok(f.steps.length && f.steps.every(s => typeof s.say === 'string' && s.say), w);

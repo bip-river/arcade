@@ -106,13 +106,24 @@ export const GAMES = [
       `<path d="M8 20H30A12 12 0 0 1 38.5 23.5" stroke="#2f6fae" stroke-width="5"/>` +
       `<circle cx="11" cy="20" r="7" fill="#c9a55b" stroke="#5c3d1c" stroke-width="2"/><circle cx="11" cy="20" r="4.2" fill="#2f6fae" stroke="none"/>`),
   },
+  {
+    id: 'go', name: 'Go', blurb: 'Surround the most', section: 'opponents',
+    load: () => import('./go.js'),
+    note: () => vsNote('go'),
+    emblem: svg(
+      `<rect x="6" y="6" width="48" height="48" rx="5" fill="#d9ae62" stroke="#7a5524"/>` +
+      `<path d="M18 6V54M30 6V54M42 6V54M6 18H54M6 30H54M6 42H54" stroke="#3d2a12" stroke-width="1"/>` +
+      `<circle cx="18" cy="30" r="5.4" fill="${INK}" stroke="none"/><circle cx="30" cy="18" r="5.4" fill="${INK}" stroke="none"/>` +
+      `<circle cx="30" cy="30" r="5.4" fill="${PAPER}" stroke="${INK}" stroke-width="1"/><circle cx="42" cy="30" r="5.4" fill="${INK}" stroke="none"/>` +
+      `<circle cx="42" cy="42" r="5.4" fill="${PAPER}" stroke="${INK}" stroke-width="1"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
   ['Solo', ['Blocks', 'Cat & Mouse', 'Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
-  ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
+  ['Against the computer or a friend', ['Tic-tac-toe', 'Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game']],
   ['Steered by tilting the phone', ['a marble labyrinth', 'a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];
