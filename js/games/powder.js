@@ -565,7 +565,7 @@ export default class Powder {
       { label: 'New run', onTap: () => this.askNew() },
       { label: 'Steer with your thumb', hint: 'No tilt', checked: this.thumb, onTap: () => this.setThumb(!this.thumb) },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Powder', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('powder', 'Powder', this.rules) },
       { label: 'Strategy', hint: guideHint('powder'), onTap: () => this.shell.guide('powder') },
     ];
   }

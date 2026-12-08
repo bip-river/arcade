@@ -511,7 +511,7 @@ export default class Labyrinth {
       { label: 'Drag on the board', hint: 'No tilting', checked: this.touch, onTap: () => this.setTouch(true) },
       { label: 'Boards', hint: `Reached ${this.farthest()}`, onTap: () => this.pickBoard() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: NAME, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('labyrinth', NAME, this.rules) },
       { label: 'Strategy', hint: guideHint('labyrinth'), onTap: () => this.shell.guide('labyrinth') },
     ];
   }

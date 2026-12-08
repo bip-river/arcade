@@ -702,7 +702,7 @@ export default class Walls {
     return [
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.shell.dialog({ title: 'Statistics', rows: statRows(), actions: [{ label: 'Close', primary: true }] }) },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Walls', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('walls', 'Walls', this.rules) },
       { label: 'Strategy', hint: guideHint('walls'), onTap: () => this.shell.guide('walls') },
     ];
   }
