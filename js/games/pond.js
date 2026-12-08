@@ -316,6 +316,13 @@ export class Pond {
     }, 70);
   }
 
+  // A card was lifted off the water: a ring spreads from where it lay.
+  lifted(c) {
+    const L = this.table.L;
+    if (this.dead || this.still || !L || !c) return;
+    this.ring(this.top, c.x + L.cw / 2, c.y + L.ch * 0.55, 'lift');
+  }
+
   // One koi comes up: not always the same one, not always the same way, and it
   // stops somewhere a little different each time, under or near that column.
   visit(x) {
