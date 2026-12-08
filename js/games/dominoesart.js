@@ -1,6 +1,6 @@
 // Dominoes: how a tile is drawn. A tile lying on its side is 20 by 10, standing it is
 // 10 by 20; each is the inside of an SVG with that viewBox. Three looks were drawn for
-// Jack to choose from (see LOOKS); the game uses LOOK.
+// Jack to choose from (see LOOKS); he picked ivory with ink spots (2026-12-07).
 
 const INK = '#1c1917', RED = '#a52a21', GRN = '#1e6b4a', NAVY = '#213a5c', IV = '#f8f3e4', BRASS = '#c9a55b', RUST = '#c56c2e', PLUM = '#7c1f2c';
 

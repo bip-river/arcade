@@ -2,9 +2,9 @@
 // computer player are in dominoesrules.js, the drawing and the folded line in
 // dominoesart.js; this is the screen.
 //
-// Not yet chosen by Jack (asked 2026-12-07): which game, how long a match is, the tile
-// look and how the line fits. Until then: the draw game, first to 50, ivory tiles, the
-// line folded. GAMES_OFFERED and LENGTHS_OFFERED decide what the New game sheet offers.
+// Jack's picks (2026-12-07): the draw game, first to 50, ivory tiles with ink spots, the
+// line folded back and forth. GAMES_OFFERED and LENGTHS_OFFERED decide what the New game
+// sheet offers; the block and fives rules are written and tested but not offered.
 
 import { el, fmtNum, clamp, randomSeed } from '../core/util.js';
 import { store } from '../core/store.js';
