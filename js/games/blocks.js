@@ -778,7 +778,7 @@ export default class Blocks {
     return [
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.shell.dialog({ title: 'Statistics', rows: statRows(), actions: [{ label: 'Close', primary: true }] }) },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Blocks', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('blocks', 'Blocks', this.rules) },
       { label: 'Strategy', hint: guideHint('blocks'), onTap: () => this.shell.guide('blocks') },
     ];
   }

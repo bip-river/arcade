@@ -501,7 +501,7 @@ export default class Mines {
         { label: 'Leave the lesson', onTap: () => this.endLesson() },
         { label: 'Restart the lesson', onTap: () => this.startLesson(this.lesson.guide, this.lesson.n) },
         { label: 'Strategy', hint: guideHint('mines'), onTap: () => this.shell.guide('mines') },
-        { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Mines', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+        { label: 'How to play', onTap: () => this.shell.howto('mines', 'Mines', this.rules) },
       ];
     }
     return [
@@ -512,7 +512,7 @@ export default class Mines {
       },
       { label: 'New game', onTap: () => this.newGame() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Mines', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('mines', 'Mines', this.rules) },
       { label: 'Strategy', hint: guideHint('mines'), onTap: () => this.shell.guide('mines') },
     ];
   }

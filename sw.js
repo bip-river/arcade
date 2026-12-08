@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.18.1';
+const VERSION = '0.23.0';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.3';
 const WAIT_MS = 2500;
@@ -104,6 +104,7 @@ const FILES = [
   'js/guides/labyrinth.js',
   'js/guides/tictactoe.js',
   'js/games/tictactoe.js',
+  'js/games/tictactoeart.js',
   'js/guides/catmouse.js',
   'js/guides/slide.js',
   'js/guides/bubbles.js',
@@ -113,12 +114,22 @@ const FILES = [
   'js/guides/marblerun.js',
   'js/guides/escape.js',
   'js/guides/dominoes.js',
+  'js/guides/dominoesfig.js',
   'js/guides/checkers.js',
+  'js/guides/checkersfig.js',
   'js/guides/liarsdice.js',
+  'js/guides/liarsdicefig.js',
+  'js/guides/mahjongfig.js',
+  'js/guides/slidefig.js',
+  'js/guides/pipesfig.js',
+  'js/guides/catmousefig.js',
+  'js/guides/sketch.js',
   'js/guides/blueribbon.js',
   'js/guides/chess.js',
+  'js/guides/chessfig.js',
   'js/guides/go.js',
   'js/guides/backgammon.js',
+  'js/guides/backgammonfig.js',
   'js/games/registry.js',
   'js/games/klondike.js',
   'js/games/freecell.js',

@@ -759,7 +759,7 @@ export default class Slalom {
       { label: 'Start again', onTap: () => this.askNew() },
       { label: 'Ghost of your best run', hint: this.ghostOn ? 'On' : 'Off', onTap: () => { this.ghostOn = !this.ghostOn; store.set('opt:slalom:ghost', this.ghostOn); this.draw(0); } },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Slalom', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('slalom', 'Slalom', this.rules, { penalty: PENALTY, chances: CHANCES }) },
       { label: 'Strategy', hint: guideHint('slalom'), onTap: () => this.shell.guide('slalom') },
     ];
   }

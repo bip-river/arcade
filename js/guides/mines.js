@@ -7,13 +7,89 @@
 // can be proved safe from what is showing, and `how` the kind of reasoning that proves
 // it; tests/guides.test.mjs checks both with the app's own reasoning (js/solve/mines.js).
 
+// How to play, in pictures. One small board, its numbers worked out from where the mines
+// are, so every picture shows what the game would.
+const COLS = 5, ROWS = 4, MINES = [4, 15, 19];
+function shown(digs) {
+  const M = new Set(MINES), open = new Set();
+  const near = k => {
+    const out = [], x = k % COLS, y = (k / COLS) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if ((dx || dy) && xx >= 0 && xx < COLS && yy >= 0 && yy < ROWS) out.push(yy * COLS + xx);
+    }
+    return out;
+  };
+  const count = k => near(k).filter(j => M.has(j)).length;
+  const dig = k => { if (open.has(k)) return; open.add(k); if (!M.has(k) && !count(k)) near(k).forEach(dig); };
+  digs.forEach(dig);
+  return Array.from({ length: ROWS }, (_, y) => Array.from({ length: COLS }, (_, x) => {
+    const k = y * COLS + x;
+    return !open.has(k) ? '#' : M.has(k) ? '*' : count(k) ? String(count(k)) : '.';
+  }).join(''));
+}
+export const howto = {
+  title: 'Mines',
+  panels: [
+    { head: 'Dig', fig: {
+      kind: 'mines', mode: 'play', alt: 'A square is tapped and a patch of the board opens, with numbers along its edge.',
+      board: shown([]),
+      start: 'Mines hide under some squares.',
+      steps: [
+        { say: 'Tap a square to dig.', tap: 6 },
+        { say: 'Safe squares open. Numbers appear.', board: shown([6]) },
+      ] } },
+    { head: 'Numbers', fig: {
+      kind: 'mines', mode: 'play', alt: 'A 1 touches only one closed square, so that square is a mine.',
+      board: shown([6]),
+      start: 'A number counts the mines touching it.',
+      steps: [
+        { say: 'This 1 touches one mine…', why: [10] },
+        { say: '…and only one closed square.', why: [10], ring: [15] },
+        { say: 'So that square is the mine!', why: [10], must: [15] },
+      ] } },
+    { head: 'Flag', fig: {
+      kind: 'mines', mode: 'play', alt: 'A flag is put on the square that must be a mine.',
+      board: shown([6]),
+      start: 'Found a mine? Mark it.',
+      steps: [
+        { say: 'Press and hold to plant a flag.', tap: 15, flag: [15] },
+        { say: 'Now you won’t dig there by mistake.', flag: [15] },
+      ] } },
+    { head: 'Don’t dig mines', fig: {
+      kind: 'mines', mode: 'play', alt: 'A mine is dug up and the game ends.',
+      board: shown([6]),
+      start: 'Dig only where you’re sure.',
+      steps: [
+        { say: 'Dig a mine…', tap: 4, flag: [15] },
+        { say: '…and the game is over.', board: shown([6, 4]), flag: [15] },
+      ] } },
+    { head: 'Win', fig: {
+      kind: 'mines', mode: 'play', alt: 'The last safe squares are opened and only the mines are left.',
+      board: shown([6]),
+      start: 'Open every safe square to win.',
+      steps: [
+        { say: 'This one is safe…', tap: 14, board: shown([6, 14]), flag: [15] },
+        { say: '…and this one.', tap: 9, board: shown([6, 14, 9]), flag: [15, 19] },
+        { say: 'Only mines are left. You win!', board: shown([6, 14, 9]), flag: [4, 15, 19] },
+      ] } },
+  ],
+  fine: 'You can also switch the toolbar to Flag and tap. With a mouse, right-click to flag.\nTap a number whose mines are all flagged to open the squares around it.\nYour first dig is always safe, and you never need to guess. Hint rings a square you can work out.',
+};
+
 export const guide = {
   game: 'mines',
   title: 'Playing Mines well',
   tips: [
     { head: 'Never guess.', text: 'After your first dig, every board here can be finished by reasoning alone. If you feel forced to guess, there’s a square somewhere you can work out. Hint rings one and says why.' },
-    { head: 'Start with the numbers that have no room.', text: 'If a number touches exactly that many closed squares, every one of them is a mine.' },
-    { head: 'Then the numbers that are full.', text: 'If a number already touches that many mines, every other square around it is safe.', lesson: 0 },
+    { head: 'Start with the numbers that have no room.', text: 'If a number touches exactly that many closed squares, every one of them is a mine.', fig: {
+      kind: 'mines', mode: 'still', alt: 'A 1 with only one closed square beside it. That square is marked as a mine.',
+      board: shown([6]),
+      steps: [{ say: 'This 1 touches just one closed square. That’s its mine.', why: [10], must: [15] }] } },
+    { head: 'Then the numbers that are full.', text: 'If a number already touches that many mines, every other square around it is safe.', lesson: 0, fig: {
+      kind: 'mines', mode: 'still', alt: 'A 1 with a flag beside it. Its other closed square is marked safe.',
+      board: shown([6]),
+      steps: [{ say: 'This 1 already has its flag. Its other square is safe.', why: [18], flag: [19], safe: [14] }] } },
     { head: 'Compare two numbers side by side.', text: 'What one number says about the squares they share limits what the other can have in the squares it doesn’t share.', lesson: 1 , fig: {
       kind: 'mines', mode: 'steps', alt: 'A row of numbers 1, 2, 2, 1 below four closed squares',
       board: ['####', '1221', '....'],

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { newGame, startRound, bid, call, nextRound, legalBid, lowestBid, canCall, canSpot, countAll, countIn, counts, totalDice, alive, after, odds, chance, choose, play, weigh, hint, bidWords, oddsWords, LEVELS } from '../js/games/liarsdicerules.js';
 import { mulberry32 } from '../js/core/util.js';
 import { guide } from '../js/guides/liarsdice.js';
-import { dieSvg, cupSvg, EMBLEM } from '../js/games/liarsdiceart.js';
+import { dieSvg, cupSvg, faceSvg, badgeSvg, PEOPLE, MOODS, DEFS, EMBLEM } from '../js/games/liarsdiceart.js';
 
 const seats = (n, level = 'medium') => Array.from({ length: n }, (_, i) => ({ name: i ? `Computer ${i}` : 'You', kind: i ? 'cpu' : 'you', level }));
 // A table with the dice set by hand; seat 0 to bid first.
@@ -199,6 +199,14 @@ test('the guide, the dice and the cup', () => {
   assert.ok(guide.tips.length >= 6 && guide.tips.every(t => t.head && t.text));
   for (let v = 0; v <= 6; v++) assert.equal((dieSvg(v).match(/<circle/g) || []).length, v);
   assert.match(cupSvg(), /ld-cup-body/);
+  assert.match(cupSvg(true), /tipped/);
+  // every gradient and shadow a drawing asks for is defined once, in DEFS
+  const asked = new Set([dieSvg(1), dieSvg(6), cupSvg(), cupSvg(true)].join('').match(/url\(#[a-z0-9-]+\)/g));
+  for (const u of asked) assert.ok(DEFS.includes(`id="${u.slice(5, -1)}"`), u);
+  assert.equal(PEOPLE.length, 3);
+  for (let i = 0; i < 3; i++) for (const m of MOODS) assert.match(faceSvg(i, m), /<svg/);
+  assert.notEqual(faceSvg(0, 'sore'), faceSvg(0, 'pleased'));
+  assert.match(badgeSvg(2), />2</);
   assert.match(EMBLEM('#000', '#a00', '#fff'), /<rect/);
   startRound(newGame(seats(2)), 0);
 });

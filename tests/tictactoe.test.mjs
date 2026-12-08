@@ -114,3 +114,15 @@ test('who goes first against the computer', async () => {
   assert.equal(firstIsHuman({ first: 'computer' }, 2), false);
   assert.deepEqual([0, 1, 2, 3].map(n => firstIsHuman({ first: 'turns' }, n)), [true, false, true, false]);
 });
+
+test('the guide’s pictures show what the search finds', async () => {
+  const { guide, howto } = await import('../js/guides/tictactoe.js');
+  const fig = head => [...guide.tips, ...howto.panels].find(t => t.head === head).fig;
+  assert.equal(winner(fig('Make two lines at once.').end).player, 'X');
+  assert.equal(winner(fig('Win first.').end).player, 'X');
+  assert.equal(winner(fig('Tie').end), null);
+  assert.ok(full(fig('Tie').end));
+  // the block shown is the one move that doesn't lose
+  const before = B('X.. .OX ...'); before[1] = 'O';
+  for (let i = 0; i < 9; i++) if (!before[i]) { const b = before.slice(); b[i] = 'X'; assert.equal(value(b, 'O') === 1, i !== 7, 'square ' + i); }
+});

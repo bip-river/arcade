@@ -8,6 +8,7 @@ import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { LEVEL_NAMES, loadSetup, isNew, askSetup, setupLabel, makeSeats, Turns, turnText, outcome, record, vsStats, statsKey, showStats } from '../core/opponents.js';
 import { empty, winner, full, choose, hint, LINES } from '../solve/tictactoe.js';
+import { strokes, center, CHALK, GRID } from './tictactoeart.js';
 
 const ID = 'tictactoe';
 const MARKS = ['X', 'O'];
@@ -15,15 +16,6 @@ const PLACE = ['Top left', 'Top center', 'Top right', 'Middle left', 'Center', '
 const DRAW_MS = 330;              // a mark draws itself in about a third of a second
 const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
-const center = i => [(i % 3) * 100 + 50, Math.floor(i / 3) * 100 + 50];
-
-// Each stroke of a mark, as a path. Drawn by hand, so none is quite straight or round.
-function strokes(mark, i) {
-  const [x, y] = center(i);
-  return mark === 'X'
-    ? [`M${x - 27} ${y - 28}q28 26 55 56`, `M${x + 28} ${y - 27}q-30 27-56 55`]
-    : [`M${x + 4} ${y - 30}c-38-6-44 54-6 60 40 4 44-56 2-61`];
-}
 
 // Who moves first in a game against the computer: the setup says, or the two take turns.
 export function firstIsHuman(setup, gameNumber) {
@@ -54,8 +46,7 @@ export default class TicTacToe {
     this.frame = el('div', { class: 'ttt-frame' });
     this.svg = svgEl('svg', { viewBox: '0 0 300 300', class: 'ttt-svg', 'aria-hidden': 'true' });
     this.svg.innerHTML =
-      '<defs><filter id="ttt-chalk" filterUnits="userSpaceOnUse" x="-20" y="-20" width="340" height="340"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2"/></filter></defs>' +
-      '<g class="ttt-grid" filter="url(#ttt-chalk)"><path d="M100 8q3 140-1 284M200 10q-4 150 2 282M8 100q150-4 284 1M9 200q140 4 283-2"/></g>' +
+      CHALK + GRID +
       '<g class="ttt-marks" filter="url(#ttt-chalk)"></g><g class="ttt-over" filter="url(#ttt-chalk)"></g>';
     this.marksEl = this.svg.querySelector('.ttt-marks');
     this.overEl = this.svg.querySelector('.ttt-over');
@@ -328,7 +319,7 @@ export default class TicTacToe {
       { label: 'New game', onTap: () => this.newGame() },
       { label: 'Players', hint: setupLabel(this.setup), onTap: () => this.pickPlayers() },
       { label: 'Statistics', onTap: () => showStats(this.shell, ID, { names: MARKS }) },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Tic-tac-toe', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('tictactoe', 'Tic-tac-toe', this.rules) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },
     ];
   }

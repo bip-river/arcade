@@ -2,11 +2,12 @@
 // gives is what an exhaustive search finds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GUIDES, loadGuide, cardId, cardCode } from '../js/guides/index.js';
+import { GUIDES, loadGuide, loadHowto, cardId, cardCode } from '../js/guides/index.js';
 import * as golf from '../js/games/golf.js';
 import * as pyramid from '../js/games/pyramid.js';
 import * as freecell from '../js/games/freecell.js';
 import * as mines from '../js/games/mines.js';
+import { slide } from '../js/games/g2048.js';
 import { mk, faceUp } from '../js/core/cards.js';
 import { GAMES } from '../js/games/registry.js';
 
@@ -29,7 +30,7 @@ test('every guide has principles, and tips point at lessons that exist', async (
     assert.equal(g.game, id);
     assert.ok(g.tips.length >= 4, id);
     for (const t of g.tips) {
-      assert.ok(t.head && t.text, id);
+      assert.ok(t.head && (t.text || t.fig), id);          // a picture may say it all
       if (t.lesson != null) assert.ok(g.lessons[t.lesson], `${id}: tip points at lesson ${t.lesson}`);
     }
     // Messages name cards in words: an iPhone may draw suit symbols as emoji.
@@ -176,7 +177,11 @@ test('Mines: a hint says why its square is safe', () => {
 
 const figures = async () => {
   const out = [];
-  for (const id of Object.keys(GUIDES)) for (const t of (await loadGuide(id)).tips) if (t.fig) out.push([id, t.head, t.fig]);
+  for (const id of Object.keys(GUIDES)) {
+    for (const t of (await loadGuide(id)).tips) if (t.fig) out.push([id, t.head, t.fig]);
+    const h = await loadHowto(id);
+    for (const p of h ? h.panels : []) out.push([id, 'How to play: ' + p.head, p.fig]);
+  }
   return out;
 };
 
@@ -185,7 +190,7 @@ test('figures: every one has a caption, a known kind and steps that make sense',
   assert.ok(all.length >= 6);
   for (const [id, head, f] of all) {
     const w = id + ': ' + head;
-    assert.ok(['cards', 'mines', 'tiles', 'go'].includes(f.kind), w);
+    assert.ok(['cards', 'mines', 'tiles', 'go', 'scene'].includes(f.kind), w);
     assert.ok(['still', 'play', 'steps'].includes(f.mode), w);
     assert.ok(f.alt, w + ' needs a description for a screen reader');
     assert.ok(f.steps.length && f.steps.every(s => typeof s.say === 'string' && s.say), w);
@@ -197,18 +202,21 @@ test('figures: card figures use real cards, each once, and only move cards that 
   for (const [id, head, f] of (await figures()).filter(x => x[2].kind === 'cards')) {
     const w = id + ': ' + head, seen = new Set(), where = new Map();
     f.piles.forEach((p, k) => (p.cards ? p.cards.split(/\s+/) : []).forEach(c => {
-      cardId(c); assert.ok(!seen.has(c), w + ' repeats ' + c); seen.add(c); where.set(c, k);
+      if (c[0] !== '#') cardId(c);                       // '#1' is a face-down card
+      assert.ok(!seen.has(c), w + ' repeats ' + c); seen.add(c); where.set(c, k);
     }));
     for (const s of f.steps) {
       for (const [c, to] of s.move || []) { assert.ok(where.has(c), w + ' moves ' + c + ' before it is there'); assert.ok(to >= 0 && to < f.piles.length, w); where.set(c, to); }
+      for (const [c, face] of s.flip || []) { cardId(face); assert.ok(where.has(c) && c[0] === '#', w + ' flips ' + c); assert.ok(!where.has(face), w + ' repeats ' + face); where.set(face, where.get(c)); where.delete(c); }
       for (const [c, to] of s.add || []) { cardId(c); assert.ok(!where.has(c), w + ' adds ' + c + ' twice'); where.set(c, to); }
-      for (const c of [...(s.ring || []), ...(s.bad || []), ...(s.ok || [])]) assert.ok(where.has(c), w + ' marks ' + c + ' which is not on the table');
+      for (const c of [...(s.ring || []), ...(s.bad || []), ...(s.ok || []), ...(s.tap ? [s.tap] : [])]) assert.ok(where.has(c), w + ' marks ' + c + ' which is not on the table');
+      for (const c of s.drop || []) { assert.ok(where.has(c), w + ' drops ' + c + ' which is not there'); where.delete(c); }
     }
   }
 });
 
 test('figures: Mines figure agrees with every mine layout the numbers allow', async () => {
-  const f = (await figures()).find(x => x[2].kind === 'mines')[2];
+  const f = (await figures()).find(x => x[2].kind === 'mines' && x[1].startsWith('Compare'))[2];
   const rows = f.board.length, cols = f.board[0].length, closed = [];
   f.board.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '#') closed.push(y * cols + x); }));
   const layouts = [];
@@ -235,8 +243,126 @@ test('figures: Mines figure agrees with every mine layout the numbers allow', as
 });
 
 test('figures: 2048 figure is a chain that halves at every step', async () => {
-  const f = (await figures()).find(x => x[2].kind === 'tiles')[2];
+  const f = (await figures()).find(x => x[2].kind === 'tiles' && x[1].startsWith('Line the tiles'))[2];
   const num = f.steps[0].num, order = Object.entries(num).sort((a, b) => a[1] - b[1]).map(e => f.board[e[0]]);
   assert.equal(order.length, 9);
   for (let i = 1; i < order.length; i++) assert.equal(order[i], order[i - 1] / 2);
+});
+
+test('How to play in pictures: each panel has a short heading and a picture', async () => {
+  let n = 0;
+  for (const id of Object.keys(GUIDES)) {
+    const h = await loadHowto(id);
+    if (!h) continue;
+    n++;
+    assert.ok(h.panels.length >= 2, id);
+    for (const p of h.panels) {
+      assert.ok(p.head && p.head.split(' ').length <= 4, `${id}: "${p.head}" is a heading of a few words`);
+      assert.ok(p.fig && p.fig.steps.length, id + ': ' + p.head);
+    }
+  }
+  assert.ok(n >= 1);
+});
+
+test('figures: scenes only name pieces they have, and their words stay short', async () => {
+  for (const [id, head, f] of (await figures()).filter(x => x[2].kind === 'scene')) {
+    const w = id + ': ' + head;
+    assert.equal(f.view.length, 4, w);
+    for (const s of f.steps) {
+      for (const k of [...Object.keys(s.set || {}), ...(s.ring || []), ...(s.ok || []), ...(s.bad || [])]) assert.ok(k in f.items, `${w}: no piece ${k}`);
+      // a caption is read while the picture moves: a few words, not a paragraph
+      assert.ok(s.say.replace(/<[^>]+>/g, '').split(/\s+/).length <= 9, `${w}: "${s.say}" is too long`);
+    }
+  }
+});
+
+test('Checkers figures: every move shown is one the game allows, and each ends where it says', async () => {
+  // Building a figure plays its moves by the game's rules and throws on one it doesn't allow,
+  // so loading the guide is most of this test.
+  const m = await import('../js/guides/checkers.js');
+  const end = head => [...m.howto.panels, ...m.guide.tips].find(t => t.head === head).fig.end;
+  assert.deepEqual(end('Win').over, { winner: 1, why: 'blocked' });
+  assert.deepEqual(end('Leave them no move.').over, { winner: 1, why: 'blocked' });
+  assert.equal(end('Give one, take two.').b.filter(p => p < 0).length, 0);
+  const trade = end('Ahead? Trade.').b;
+  assert.deepEqual([trade.filter(p => p > 0).length, trade.filter(p => p < 0).length], [2, 1]);
+  assert.ok(end('King').b.includes(2) && end('Get the first king.').b.includes(2));
+  const { ckFig, board } = await import('../js/guides/checkersfig.js');
+  assert.throws(() => ckFig({ rows: board('r b2, w c3'), script: [{ go: 'b2 a3' }] }), /Not a legal move/);  // a jump must be taken
+  assert.throws(() => board('r a2'), /Not a dark square/);
+});
+
+test('Chess figures: every move is legal, and the mate and the fork are what they say', async () => {
+  const m = await import('../js/guides/chess.js');
+  const { outcome } = await import('../js/games/chessrules.js');
+  const end = head => [...m.howto.panels, ...m.guide.tips].find(t => t.head === head).fig.end;
+  assert.equal(outcome(end('Checkmate')).over, 'mate');
+  assert.match(end('Attack two things at once.').fen(), /^N7\//);            // the knight took the rook
+  assert.match(end('New queen').fen(), /^4Q3\//);
+  assert.match(end('Castle').fen(), /5RK1 b/);
+  const { chFig } = await import('../js/guides/chessfig.js');
+  assert.throws(() => chFig({ fen: '4k3/8/8/8/8/8/8/4K2R w - - 0 1', script: [{ go: 'e1 g1' }] }), /Not a legal move/);  // no right to castle
+});
+
+test('Liar’s Dice pictures: the counts shown are the game’s, with 1s wild or not', async () => {
+  const m = await import('../js/guides/liarsdice.js');
+  for (const wild of [true, false]) {
+    const end = head => m.howto({ wild }).panels.find(p => p.head === head).fig.end;
+    const liar = end('Call “Liar!”'), good = end('Good bid');
+    assert.ok(liar.total < liar.bid[0] && liar.theirs === 4, 'the bid called was too high, and the bidder lost a die');
+    assert.ok(good.total >= good.bid[0] && good.mine === 4, 'the good bid stood, and the caller lost a die');
+  }
+  const tip = head => m.guide.tips.find(t => t.head === head).fig.end;
+  assert.equal(tip('Count a third of the dice you can’t see.').total, 2);
+  assert.equal(tip('Bid 1s with care.').total, 2);
+});
+
+test('figures: 2048 pictures slide and join the way the game does', async () => {
+  let n = 0;
+  for (const [id, head, f] of (await figures()).filter(x => x[2].kind === 'tiles' && x[2].tiles)) {
+    const w = id + ': ' + head;
+    const S = {};
+    for (const k in f.tiles) S[k] = { ...f.tiles[k] };
+    const showing = () => Object.values(S).filter(t => !t.hide && !t.gone).map(t => t.at + ':' + t.v).sort().join(' ');
+    for (const st of f.steps) {
+      const before = Object.values(S).filter(t => !t.hide && !t.gone).map(t => ({ ...t }));
+      assert.equal(new Set(before.map(t => t.at)).size, before.length, w + ' has two tiles on one square');
+      for (const [k, v] of Object.entries(st.set || {})) { assert.ok(S[k], w + ' has no tile ' + k); Object.assign(S[k], v); }
+      if (!st.swipe) continue;
+      n++;
+      const G = { tiles: before.map((t, i) => ({ id: i + 1, v: t.v, r: (t.at / 4) | 0, c: t.at % 4 })), nextId: 99, score: 0, moves: 0 };
+      assert.ok(slide(G, st.swipe).moved, w + ': nothing moves on that swipe');
+      assert.equal(showing(), G.tiles.map(t => t.r * 4 + t.c + ':' + t.v).sort().join(' '), w + ' after swiping ' + st.swipe);
+    }
+  }
+  assert.ok(n >= 4);
+});
+
+test('How to play: Golf only shows plays the rules allow, with and without kings wrapping', async () => {
+  const RANK = 'A23456789TJQK';
+  for (const wrap of [false, true]) {
+    const h = await loadHowto('golf', { wrap });
+    for (const p of h.panels) {
+      const f = p.fig, waste = f.piles.length - 1;
+      let top = f.piles[waste].cards.split(' ').pop();
+      for (const st of f.steps) {
+        for (const [c, to] of st.add || []) if (to === waste) top = c;
+        for (const [c, to] of st.move || []) {
+          assert.equal(to, waste, p.head);
+          const a = RANK.indexOf(c[0]), b = RANK.indexOf(top[0]), d = Math.abs(a - b);
+          assert.ok(wrap ? d === 1 || d === 12 : d === 1 && b !== 12, `${p.head} (wrap ${wrap}): ${c} on ${top}`);
+          top = c;
+        }
+      }
+    }
+  }
+});
+
+test('How to play: the full 2048 board shown as game over really has no move', async () => {
+  const f = (await loadHowto('2048')).panels.find(p => p.head === 'Game over').fig;
+  assert.equal(f.board.filter(Boolean).length, 16);
+  f.board.forEach((v, k) => {
+    if (k % 4 < 3) assert.notEqual(v, f.board[k + 1]);
+    if (k < 12) assert.notEqual(v, f.board[k + 4]);
+  });
 });
