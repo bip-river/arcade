@@ -9,6 +9,55 @@
 // The solver that checks them knows the order of the stock and a player does not, so a
 // position whose answer depends on the stock would teach hindsight; none is used.
 
+// How to play, in pictures. `o.wrap` is the easier game, where kings and aces connect.
+const cols = (...bottoms) => bottoms.map((c, x) => ({ cards: c, x, y: 0 }));
+export const howto = (o = {}) => ({
+  title: 'Golf',
+  panels: [
+    { head: 'Play', fig: {
+      kind: 'cards', mode: 'play', span: 5, alt: 'An 8 is showing. A 9 plays on it, then a 10, then another 9.',
+      piles: [...cols('4c 9s', '6d Ts', '3h 9d', '5s Qc', '7c 2h'), { cards: '#1 #2', x: 1, y: 1.8, fan: 'none' }, { cards: '8h', x: 2.5, y: 1.8, fan: 'none' }],
+      start: 'The 8 is showing.',
+      steps: [
+        { say: 'Tap a card one higher or one lower.', tap: '9s', move: [['9s', 6]] },
+        { say: 'Up…', tap: 'Ts', move: [['Ts', 6]] },
+        { say: '…or back down. Suits don’t matter.', tap: '9d', move: [['9d', 6]] },
+      ] } },
+    { head: 'Stock', fig: {
+      kind: 'cards', mode: 'play', span: 5, alt: 'Nothing plays on the 9, so the stock is tapped and turns up a 6. Now the 7 plays.',
+      piles: [...cols('4c', '6d Jc', '3h', '5s Qc', '2h 7c'), { cards: '#1 #2', x: 1, y: 1.8, fan: 'none' }, { cards: '9d', x: 2.5, y: 1.8, fan: 'none' }],
+      start: 'Nothing plays on the 9.',
+      steps: [
+        { say: 'Nothing plays? Tap the stock.', tap: '#2', add: [['6s', 6]] },
+        { say: 'A new card. Now the 7 plays.', tap: '7c', move: [['7c', 6]] },
+      ] } },
+    o.wrap
+      ? { head: 'Kings and aces', fig: {
+        kind: 'cards', mode: 'play', span: 5, alt: 'A king plays on a queen, then an ace plays on the king.',
+        piles: [...cols('4c', '6d Kh', '3h', '5s Ac', '7c'), { cards: '#1 #2', x: 1, y: 1.8, fan: 'none' }, { cards: 'Qd', x: 2.5, y: 1.8, fan: 'none' }],
+        start: 'In this game, kings and aces connect.',
+        steps: [
+          { say: 'The king plays on the queen…', tap: 'Kh', move: [['Kh', 6]] },
+          { say: '…and an ace plays on the king.', tap: 'Ac', move: [['Ac', 6]], ok: ['Ac'] },
+        ] } }
+      : { head: 'Kings and aces', fig: {
+        kind: 'cards', mode: 'play', span: 5, alt: 'A king plays on a queen. Then nothing plays on the king.',
+        piles: [...cols('4c', '6d Kh', '3h', '5s Ac', '7c'), { cards: '#1 #2', x: 1, y: 1.8, fan: 'none' }, { cards: 'Qd', x: 2.5, y: 1.8, fan: 'none' }],
+        start: 'A king plays on a queen.',
+        steps: [
+          { say: 'A king plays on a queen.', tap: 'Kh', move: [['Kh', 6]] },
+          { say: '<b>Nothing plays on a king.</b> Not even an ace.', bad: ['Kh'] },
+        ] } },
+    { head: 'Win', fig: {
+      kind: 'cards', mode: 'play', span: 5, alt: 'The last card on the table is played. Every column is clear.',
+      piles: [...cols('', '', '5s', '', ''), { cards: '#1', x: 1, y: 1.8, fan: 'none' }, { cards: '4c', x: 2.5, y: 1.8, fan: 'none' }],
+      start: 'One card left on the table…',
+      steps: [{ say: 'Clear every column to win!', tap: '5s', move: [['5s', 6]] }] } },
+  ],
+  fine: (o.wrap ? '' : 'In the classic rules only a 2 plays on an ace. For an easier game, choose “Kings and aces connect” in the menu.\n') +
+    'Your score is the number of cards left. Lower is better.\nDeals are random, so many can’t be cleared. Hint knows the order of the stock and shows a winning move when there is one.',
+});
+
 export const guide = {
   game: 'golf',
   title: 'Playing Golf well',

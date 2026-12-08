@@ -1,6 +1,47 @@
 // Labyrinth's strategy guide: principles only. It is a game of the hands, so there is no
 // position a lesson could settle; the advice is about how to hold and how to roll.
 
+import { scene, marble, flatPhone } from './sketch.js';
+
+// How to play, in pictures: a small wooden board with walls, a hole and the cup.
+const BOARD = `<rect x="14" y="4" width="56" height="62" rx="2.5" fill="#e3c58d" stroke="#6b432a" stroke-width="2.4"/>`
+  + `<path d="M36 5v30M36 35h14M52 66v-18" fill="none" stroke="#6b432a" stroke-width="2" stroke-linecap="round"/>`;
+const hole = `<circle r="4.4" fill="#1b120d"/>`;
+const goal = `<circle r="4.800" fill="#3a2a1d" stroke="#c9a55b" stroke-width="1"/><path d="M0 0v-9" stroke="#3a332e" stroke-width=".8"/><path d="M0 -9l5 1.800-5 1.800z" fill="#a52a21"/>`;
+const lab = o => scene({ h: 70, ground: BOARD, ...o });
+export const howto = (o = {}) => ({
+  title: 'Labyrinth',
+  panels: [
+    { head: 'Tilt', fig: lab({
+      alt: 'The phone tilts and the marble rolls along the walls of the board.',
+      items: { h1: { svg: hole, at: [46, 22], r: 6 }, g: { svg: goal, at: [61, 57], r: 7 }, m: { svg: marble(), at: [24, 14], r: 6 }, ph: { svg: flatPhone(), at: [86, 35], r: 14 } },
+      start: o.tilt === false ? 'Drag on the board to lean it.' : 'Tilt the phone. The marble rolls downhill.',
+      steps: [
+        { say: 'It rolls the way you lean.', set: { ph: { svg: flatPhone('S') }, m: { at: [24, 46] } } },
+        { say: 'It rolls the way you lean.', set: { ph: { svg: flatPhone('E') }, m: { at: [44, 46] } } },
+        { say: 'Walls stop it.', set: { ph: { svg: flatPhone('E') }, m: { at: [47.800, 52] } } },
+      ] }) },
+    { head: 'Holes', fig: lab({
+      alt: 'The marble rolls into a hole and starts again from the beginning.',
+      items: { h1: { svg: hole, at: [46, 22], r: 6 }, g: { svg: goal, at: [61, 57], r: 7 }, m: { svg: marble(), at: [60, 44], r: 6 } },
+      start: 'Keep away from the holes.',
+      steps: [
+        { say: 'Too close…', set: { m: { at: [57, 24] } }, bad: ['h1'] },
+        { say: '…and in it goes.', set: { m: { at: [46, 22], hide: true } }, bad: ['h1'] },
+        { say: 'The board starts again.', set: { m: { at: [24, 14], hide: false } } },
+      ] }) },
+    { head: 'The cup', fig: lab({
+      alt: 'The marble rolls around the last wall and into the cup with the flag.',
+      items: { h1: { svg: hole, at: [46, 22], r: 6 }, g: { svg: goal, at: [61, 57], r: 7 }, m: { svg: marble(), at: [44, 44], r: 6 } },
+      start: 'The cup has a flag.',
+      steps: [
+        { say: 'Roll around the wall…', set: { m: { at: [61, 42] } } },
+        { say: '…and into the cup. Solved!', set: { m: { at: [61, 57] } }, ok: ['g'] },
+      ] }) },
+  ],
+  fine: 'The way you’re holding the phone when you start counts as level. Tap Level to set it again.\nA marble that drops into a hole starts the board again, and the clock keeps running.\nRoute shows the way through for a few seconds. Each board keeps your best time and whether you finished it without a fall.',
+});
+
 export const guide = {
   game: 'labyrinth',
   title: 'Playing Labyrinth well',

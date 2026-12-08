@@ -2,6 +2,46 @@
 // the line through the gates, so the advice is about that line. Hint draws it. The tips
 // on the new things follow the order the courses bring them in (7 to 11).
 
+import { scene, skier, tree, rock, flag, SNOW } from './sketch.js';
+
+// How to play, in pictures: the hill from above, the skier heading down the page.
+const gate = (w, color) => `<path d="M${-w / 2} 3H${w / 2}" stroke="#3a332e" stroke-opacity=".35" stroke-width=".5" stroke-dasharray="1.5 1.5"/><g transform="translate(${-w / 2} 0)">${flag(color)}</g><g transform="translate(${w / 2} 0)">${flag(color, -1)}</g>`;
+const track = pts => `<path d="M${pts.map(p => p.join(' ')).join('L')}" fill="none" stroke="#9fb3c4" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0.1 2.4"/>`;
+const snowScene = o => scene({ h: 72, bg: SNOW, cls: 'fig-light', ...o });
+export const howto = (o = {}) => ({
+  title: 'Slalom',
+  panels: [
+    { head: 'Steer', fig: snowScene({
+      alt: 'A thumb slides left and right on the snow, and the skier follows it down the hill.',
+      items: { s: { svg: skier(), at: [50, 8], r: 6 } },
+      start: 'The skier heads downhill.',
+      steps: [
+        { say: 'Slide your thumb left…', set: { s: { at: [30, 24], svg: skier(28) } }, tap: [30, 62], marks: track([[50, 8], [30, 24]]) },
+        { say: '…or right. The skier follows.', set: { s: { at: [66, 42], svg: skier(-32) } }, tap: [66, 62], marks: track([[50, 8], [30, 24], [66, 42]]) },
+        { say: 'Turning hard costs a little speed.', set: { s: { at: [50, 56], svg: skier(26) } }, tap: [50, 62], marks: track([[50, 8], [30, 24], [66, 42], [50, 56]]) },
+      ] }) },
+    { head: 'Gates', fig: snowScene({
+      alt: 'The skier passes between the two flags of one gate, then goes wide of the next.',
+      items: { g1: { svg: gate(22, '#a52a21'), at: [38, 24], box: [30, 13] }, g2: { svg: gate(22, '#22386b'), at: [66, 50], box: [30, 13] }, s: { svg: skier(), at: [50, 6], r: 6 } },
+      start: 'A gate is two flags.',
+      steps: [
+        { say: 'Ski between them.', set: { s: { at: [38, 24], svg: skier(20) } }, ok: ['g1'] },
+        { say: 'Go around a gate…', set: { s: { at: [40, 50], svg: skier(0) } }, bad: ['g2'] },
+        { say: '…and seconds are added to your time.', set: { s: { at: [42, 64] } }, bad: ['g2'] },
+      ] }) },
+    { head: 'Trees and rocks', fig: snowScene({
+      alt: 'The skier steers around a tree and a rock.',
+      items: { t1: { svg: tree, at: [46, 26], r: 8 }, t2: { svg: tree, at: [18, 40], r: 8 }, r1: { svg: rock, at: [62, 48], r: 7 }, s: { svg: skier(), at: [48, 6], r: 6 } },
+      start: 'Trees and rocks stand on the hill.',
+      steps: [
+        { say: 'Steer around them.', set: { s: { at: [62, 26], svg: skier(-25) } }, marks: track([[48, 6], [62, 26]]) },
+        { say: 'Steer around them.', set: { s: { at: [44, 50], svg: skier(28) } }, marks: track([[48, 6], [62, 26], [44, 50]]) },
+        { say: 'Hit one and you fall. That costs time.', set: { s: { at: [46, 64], svg: skier(0) } }, bad: ['t1', 'r1'], marks: track([[48, 6], [62, 26], [44, 50], [46, 64]]) },
+      ] }) },
+  ],
+  fine: `Twelve set courses, and one more that is new every day. Each missed gate adds ${o.penalty || 3} seconds. A fast time earns a bronze, silver or gold medal.\nFrom course 7 on: pass a single flag on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log.\nOpen hill never ends and keeps getting faster. You get ${o.chances || 3} chances: a missed gate or a fall uses one.\nHint draws a good line through the next gates. Your best run skis beside you as a ghost; you can turn it off in the menu.`,
+});
+
 export const guide = {
   game: 'slalom',
   title: 'Skiing Slalom well',

@@ -742,7 +742,7 @@ export default class BlueRibbon {
     return [
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Blue Ribbon', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('blueribbon', 'Blue Ribbon', this.rules) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },
     ];
   }

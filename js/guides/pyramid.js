@@ -8,11 +8,58 @@
 // Every lesson turns on the same question a player can answer from the table: which
 // cards can still pair with which. None depends on the order of the stock.
 
+// How to play, in pictures. A small pyramid: each card is covered by the two below it.
+const pyr = rows => rows.flatMap((row, r) => row.split(' ').map((c, k) => ({ cards: c, x: (rows.length - 1 - r) / 2 + k + 0.5, y: r * 0.5, fan: 'none' })));
+export const howto = {
+  title: 'Pyramid',
+  panels: [
+    { head: 'Pairs that make 13', fig: {
+      kind: 'cards', mode: 'play', span: 4, alt: 'A 6 and a 7 are tapped and leave. Then a king leaves on its own.',
+      piles: pyr(['4s', 'Kh 9d', '6c 7d 3h']),
+      start: 'Find two cards that add up to 13.',
+      steps: [
+        { say: 'Tap one…', tap: '6c', ring: ['6c'] },
+        { say: '…and the other. 6 + 7 = 13!', tap: '7d', drop: ['6c', '7d'] },
+        { say: 'A king is 13 by itself. Tap it alone.', tap: 'Kh', drop: ['Kh'] },
+      ] } },
+    { head: 'Free cards', fig: {
+      kind: 'cards', mode: 'play', span: 4, alt: 'A covered card can’t be used. When the two cards on it are gone, it’s free.',
+      piles: pyr(['4s', '9d Kh', '6c 7d 3h']),
+      start: 'A card is free when nothing covers it.',
+      steps: [
+        { say: 'This 9 is covered. Not yet!', bad: ['9d'] },
+        { say: 'Take away the two on top of it…', drop: ['6c', '7d'] },
+        { say: '…and now it’s free.', ok: ['9d'] },
+      ] } },
+    { head: 'Stock', fig: {
+      kind: 'cards', mode: 'play', span: 4, alt: 'The stock turns up a 10, which pairs with a 3 in the pyramid.',
+      piles: [...pyr(['4s', '9d Kh', '6c 8d 3h']), { cards: '#1 #2', x: 1, y: 2.3, fan: 'none' }, { cards: '', x: 2.1, y: 2.3, fan: 'none' }],
+      start: 'No pair in the pyramid?',
+      steps: [
+        { say: 'Tap the stock to turn a card.', tap: '#2', add: [['Ts', 7]] },
+        { say: 'You can pair it with a free card.', tap: 'Ts', ring: ['Ts'] },
+        { say: '10 + 3 = 13!', tap: '3h', drop: ['Ts', '3h'] },
+      ] } },
+    { head: 'Card values', fig: {
+      kind: 'cards', mode: 'still', span: 4.6, alt: 'An ace counts 1, a jack 11, a queen 12 and a king 13.',
+      piles: [{ cards: 'Ah', x: 0, y: 0, fan: 'none' }, { cards: 'Jc', x: 1.2, y: 0, fan: 'none' }, { cards: 'Qd', x: 2.4, y: 0, fan: 'none' }, { cards: 'Ks', x: 3.6, y: 0, fan: 'none' }],
+      steps: [{ say: 'Ace 1, jack 11, queen 12, king 13.', num: { Ah: 1, Jc: 11, Qd: 12, Ks: 13 } }] } },
+  ],
+  fine: 'Clear the whole pyramid to win.\nWhen the stock runs out, you can deal it again twice.\nDeals are random, so some can’t be cleared. Hint shows a winning move when there is one.',
+};
+
 export const guide = {
   game: 'pyramid',
   title: 'Playing Pyramid well',
   tips: [
-    { head: 'Take kings right away.', text: 'A king goes on its own and costs nothing, so there’s never a reason to leave one.' },
+    { head: 'Take kings right away.', text: 'A king goes on its own and costs nothing, so there’s never a reason to leave one.', fig: {
+      kind: 'cards', mode: 'play', span: 4, alt: 'A free king is tapped and leaves, and the card it covered is free.',
+      piles: pyr(['4s', '9d 5c', 'Kh 2d 8s']),
+      start: 'A king is free.',
+      steps: [
+        { say: 'Tap it. It goes by itself.', tap: 'Kh', drop: ['Kh'] },
+        { say: 'One card fewer, and nothing lost.' },
+      ] } },
     { head: 'A card can never pair with a card covering it.', text: 'One of the two would have to go first, and neither can. So before you use a card, ask which other card needs it.', lesson: 0 , fig: {
       kind: 'cards', mode: 'still', span: 3, alt: 'A six resting on a seven and a nine',
       piles: [

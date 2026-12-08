@@ -8,6 +8,50 @@
 // A move is named by the card that moves and where it goes: "5c>home", "5c>cell",
 // "5c>6d" (onto that card) or "5c>empty".
 
+// How to play, in pictures.
+// Four cells on the left and one foundation on the right (the game has four).
+const TOP = [0, 1, 2, 3].map(x => ({ cards: '', x, y: 0, fan: 'none', slot: true }));
+const HOME = [{ cards: '', x: 4.3, y: 0, fan: 'none', slot: true }];
+export const howto = {
+  title: 'FreeCell',
+  panels: [
+    { head: 'Build down', fig: {
+      kind: 'cards', mode: 'play', span: 4, alt: 'A black 7 moves onto a red 8, then a red 6 onto the 7.',
+      piles: [{ cards: 'Kd 7c', x: 0.5, y: 0 }, { cards: '2s 8d', x: 1.5, y: 0 }, { cards: 'Jc 6h', x: 2.5, y: 0 }],
+      start: 'Every card is face up.',
+      steps: [
+        { say: 'Tap a card. It goes one lower, on the other color.', tap: '7c', move: [['7c', 1]] },
+        { say: 'Red on black, black on red.', tap: '6h', move: [['6h', 1]] },
+      ] } },
+    { head: 'Cells', fig: {
+      kind: 'cards', mode: 'play', span: 5.3, alt: 'A card in the way is parked in a free cell, and the ace under it goes up.',
+      piles: [...TOP, ...HOME, { cards: '9d As Qh', x: 1.4, y: 1.25 }, { cards: '5c', x: 2.9, y: 1.25 }],
+      start: 'Each of the four cells holds one card.',
+      steps: [
+        { say: 'Card in the way? Park it in a cell.', tap: 'Qh', move: [['Qh', 0]] },
+        { say: 'Now the ace is free. Up it goes!', tap: 'As', move: [['As', 4]] },
+      ] } },
+    { head: 'Win', fig: {
+      kind: 'cards', mode: 'play', span: 5.3, alt: 'An ace, 2 and 3 of the same suit go up in order.',
+      piles: [...TOP, ...HOME, { cards: 'Td 3d', x: 0.9, y: 1.25 }, { cards: '8s 2d', x: 2.15, y: 1.25 }, { cards: 'Ad', x: 3.4, y: 1.25 }],
+      start: 'Build each suit up from its ace.',
+      steps: [
+        { say: 'Ace…', tap: 'Ad', move: [['Ad', 4]] },
+        { say: '…2…', tap: '2d', move: [['2d', 4]] },
+        { say: '…3, up to the king. Finish all four suits to win!', tap: '3d', move: [['3d', 4]] },
+      ] } },
+    { head: 'Runs', fig: {
+      kind: 'cards', mode: 'play', span: 5.3, alt: 'Three cards in order move together onto another column.',
+      piles: [...TOP, ...HOME, { cards: 'Ks 9c 8h 7s', x: 1.4, y: 1.25 }, { cards: 'Td', x: 2.9, y: 1.25 }],
+      start: '9, 8, 7: these are in order.',
+      steps: [
+        { say: 'Cards in order can move together…', tap: '9c', move: [['9c', 6], ['8h', 6], ['7s', 6]] },
+        { say: '…if you have empty cells to carry them.', ring: ['9c', '8h', '7s'] },
+      ] } },
+  ],
+  fine: 'You can drag cards too. Cards you no longer need go up on their own.\nEvery game here can be won. Hint shows a winning move, and tells you if the game can no longer be won.',
+};
+
 export const guide = {
   game: 'freecell',
   title: 'Playing FreeCell well',

@@ -382,7 +382,7 @@ export default class Escape {
       { label: 'Rooms', hint: `${Object.keys(progressOf().best).length} of ${ROOMS} cleared`, onTap: () => this.pickRoom() },
       { label: 'Start this room again', onTap: () => this.again() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: NAME, text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('escape', NAME, this.rules) },
       { label: 'Strategy', hint: guideHint('escape'), onTap: () => this.shell.guide('escape') },
     ];
   }
