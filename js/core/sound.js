@@ -546,7 +546,9 @@ function warm() {
 // player who has never chosen one hears the single instrument, as before.
 // Since per-game Scores, the choice depends on which game is open (scores/suggested.js).
 let game = '';         // the game open now, '' on the launcher
-function readScore() { return scoreFor(game, (k, f) => store.get(k, f), id => !!SCORES[id]); }
+// A game's own Score (one with `game`, Jack 2026-12-08 "3b") plays only in that game.
+export const playsIn = (id, where) => !!SCORES[id] && (!SCORES[id].game || SCORES[id].game === where);
+function readScore() { return scoreFor(game, (k, f) => store.get(k, f), id => playsIn(id, game)); }
 // A Score's lead can be swapped for one or two other instruments, the ones each Score
 // names in `leads` (Jack, 2026-12-07: the top two or three for each Score, drawn from the
 // Score's own band where it has one). The rest of the Score stays as written.

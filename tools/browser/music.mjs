@@ -20,10 +20,22 @@ const listed = await page.evaluate(() => ({
   drawn: [...document.querySelectorAll('.set-score')].filter(b => b.querySelector('svg path, svg circle, svg rect')).length,
   one: [...document.querySelectorAll('.set-grid .set-pick')].map(b => b.textContent),
 }));
-assert.deepEqual(listed.scores, Object.values(SCORES).map(S => S.name), 'every Score is listed, in shelf order');
+const open = Object.values(SCORES).filter(S => !S.game);          // a game's own Score is offered only in its game
+assert.deepEqual(listed.scores, open.map(S => S.name), 'every Score is listed, in shelf order');
 assert.equal(listed.drawn, listed.scores.length, 'every Score has its drawing');
-assert.deepEqual(listed.shelves, [...new Set(Object.values(SCORES).map(S => S.collection)), 'One instrument']);
+assert.deepEqual(listed.shelves, [...new Set(open.map(S => S.collection)), 'One instrument']);
 assert.equal(listed.one.length, 8, 'eight single instruments');
+// a game's own Score: listed in its game (as the suggestion), nowhere else
+for (const [hash, want] of [['#/klondike', true], ['#/2048', false]]) {
+  await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(600);
+  await page.evaluate(() => window.arcade.settings('music'));
+  await page.waitForSelector('.set-score');
+  const names = await page.evaluate(() => [...document.querySelectorAll('.set-score em')].map(e => e.textContent));
+  assert.equal(names.includes('Pond'), want, `Pond ${want ? 'missing from' : 'offered in'} ${hash}`);
+  await page.evaluate(() => { location.hash = '#/'; }); await page.waitForTimeout(400);
+}
+console.log('  ok  Pond is offered in Klondike only');
+await page.evaluate(() => window.arcade.settings('music')); await page.waitForSelector('.set-score');
 console.log(`  ok  ${listed.scores.length} Scores on ${listed.shelves.length - 1} shelves, each with a drawing; eight single instruments`);
 await page.screenshot({ path: SHOTS + '/music-list.png', fullPage: false });
 await page.evaluate(() => { const b = document.querySelector('.set-body'); b.scrollTop = b.scrollHeight; });

@@ -363,3 +363,114 @@ export const GardenAtDusk = {
     x.add('cello', x.t + 0.5, 52, 0.24, 5); x.add('bass', end, 40, 0.26, 4);
   },
 };
+
+// Pond: Klondike's own Score, written for its "Night pond" look (Jack, 2026-12-08: koto
+// lead, shakuhachi at the moments that matter, singing bowls under it, kalimba drops; kept
+// apart from Still Water, which strikes and holds where this plucks and moves).
+//   - D in the Dorian mode, soft and open (chords voiced in fourths and fifths), at a slow
+//     66 to the minute. The last section darkens with the notes of the in scale (E flat
+//     over G minor and E flat), and only there.
+//   - Day and night: the same Score, brighter by day (Jack's "3a"). By day the drops ring
+//     high and more often over the tune; by night they fall an octave, the bowls reach
+//     lower and the shakuhachi joins the tune sooner. It follows the phone's light or dark
+//     setting, as the pond's look does.
+//   - The pond's own sounds, from the Score's own instruments: a card landing is heard at
+//     once as a soft high drop (the touch); a card sent home is a koi coming up, a bowl
+//     and a two-note breath on the shakuhachi, its shape different each time.
+const night = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+const P = (root, bed, high, a, b) => ({ root, bed, high, phrases: [a, b] });
+// The koi's breath: two notes, the second held, in three shapes taken in turn.
+const BREATH = [m => [m - 2, m], m => [m + 3, m], m => [m - 5, m]];
+export const Pond = {
+  id: 'pond', game: 'klondike', bpm: 66, touch: { part: 'drop', vel: 0.13, len: 0.9 }, amb: { level: 0.8, hold: 'bed', notes: 'bed', arp: 'drop', arpNotes: 'high', arpDown: 12, low: 'low' }, name: 'Pond', collection: 'Quiet rooms', players: 'koto, shakuhachi, bowls, kalimba', leadName: 'Koto', leads: ['kalimba'], leadIcon: 'koto', loud: 0.1228, gain: 0.85, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.35, wet: 0.38 }, most: 12,
+  crown: { part: 'bells', vel: 0.12, top: 93 },
+  cast: { level: [1.11, 1.71], keys: [48, 48, 48], chord: [['bed']], rolled: 0.11, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['shaku', 12, 0.6]], top: 93 },
+  parts: {
+    lead: { voice: 'koto', len: 3.2, pan: -0.05, most: 6 }, orn: { voice: 'koto', vel: 0.55, len: 1.2, pan: -0.2 }, bass: { voice: 'koto', vel: 0.8, len: 4, pan: -0.15 },
+    bells: { voice: 'kalimba', vel: 0.8, len: 1.8, pan: 0.25, most: 24 }, drop: { voice: 'kalimba', vel: 0.85, len: 1.4, pan: 0.3, most: 5 },
+    bed: { voice: 'bowl', vel: 0.5, len: 8, most: 8, pan: -0.1 }, koi: { voice: 'bowl', vel: 0.5, len: 5, most: 2, pan: 0.2 }, low: { voice: 'bowl', vel: 0.45, len: 8, most: 6, pan: 0.05 },
+    shaku: { voice: 'shakuhachi', vel: 0.45, len: 2.4, pan: 0.12, solo: true, fade: 0.35 },
+  },
+  // The koi's theme: up a fourth, a step more, and back (D G A F). It is the first phrase of
+  // the game, sequenced down the first section, raised and turned in the second, and back
+  // an octave higher at the start of the third: the homecoming. The third ends on A major,
+  // whose C sharp leans hard toward D, and the next D minor is the release.
+  sections: [
+    // still water: D minor, C, G, A minor. The theme, sparse, in the middle of the koto.
+    [P(50, [50, 57, 64, 65], [74, 76, 81], [62, 67, 69, 65], [69, 67, 64, 62]), P(48, [48, 55, 62, 64], [72, 74, 79], [60, 65, 67, 64], [67, 64, 62, 60]),
+      P(55, [55, 62, 67, 69], [74, 79, 83], [62, 67, 69, 71], [74, 71, 69, 67]), P(57, [57, 64, 67, 72], [76, 79, 84], [64, 69, 72, 71], [69, 67, 64, 69])],
+    // the koi stir: F, D minor, E minor, G. The theme raised, climbing to the B of G.
+    [P(53, [53, 60, 64, 69], [77, 81, 84], [69, 74, 76, 72], [77, 76, 72, 69]), P(50, [50, 57, 60, 65], [74, 77, 81], [69, 74, 77, 76], [74, 72, 69, 65]),
+      P(52, [52, 59, 62, 67], [76, 79, 83], [71, 76, 79, 74], [76, 74, 71, 67]), P(55, [55, 60, 62, 67], [74, 79, 84], [74, 79, 81, 79], [83, 81, 79, 74])],
+    // evening: the theme an octave up over D minor, the in scale's colour (G minor, E flat),
+    // and A major leaning home
+    [P(50, [50, 57, 64, 65], [76, 81, 86], [74, 79, 81, 77], [81, 79, 76, 74]), P(55, [55, 62, 65, 70], [74, 79, 82], [74, 75, 79, 74], [70, 67, 63, 62]),
+      P(51, [51, 58, 62, 67], [74, 79, 82], [70, 75, 79, 74], [75, 74, 70, 67]), P(57, [57, 64, 69, 73], [76, 81, 85], [69, 74, 76, 73], [76, 74, 73, 69])],
+  ],
+  state: () => ({ under: still(), deep: still(), n: 0, koi: 0 }),
+  pads(x) {
+    // by day the bowls' lowest note is lifted an octave; by night a deep bowl sounds under them
+    const dark = night(), bed = voices(x, x.C.bed);
+    pad(x, this.under, 'bed', dark ? bed : [...bed.slice(1), bed[0] + 12], 0.22, 8);
+    if (dark) pad(x, this.deep, 'low', [x.C.root - 12], 0.14, 8);
+    else if (x.sec >= 1) pad(x, this.deep, 'low', [x.C.root + 7], 0.14, 8);
+  },
+  intro(x) {
+    const dark = night();
+    x.add('bed', x.t, 50, 0.28); x.add('low', x.t + 0.2, dark ? 38 : 57, dark ? 0.14 : 0.2);
+    roll(x, 'lead', x.t + 0.9, [57, 62, 64, 69, 72], 0.22, j => 0.24 + j * 0.012);
+    if (dark) x.add('shaku', x.t + 2.2, 69, 0.2, 3); else x.add('drop', x.t + 2.3, 86, 0.14);
+  },
+  lead(x, note, held) {
+    const n = this.n++, dark = night();
+    x.add('lead', x.t, note, [0.46, 0.37, 0.42, 0.39][n % 4], held);
+    if (!dark && (x.sec >= 1 ? n % 2 === 1 : n % 3 === 2)) x.add('drop', x.t + 0.03, note + 12 > 93 ? note : note + 12, 0.1);
+    if (x.sec >= 1 && n % 2 === 0) x.add('orn', x.t + 0.02, note - 12, 0.2, 2);
+    if ((x.sec === 2 || (dark && x.sec === 1)) && n % 4 === 0) x.add('shaku', x.t, note - 12 < 60 ? note : note - 12, 0.22, Math.max(held || 0, 2.2));
+  },
+  change(x) { this.pads(x); },
+  stock(x) { x.add('bed', x.t + 0.3, x.C.bed[1], 0.18); if (night()) x.add('low', x.t + 0.1, x.C.root - 12, 0.12); },
+  // Drops between the player's moves: high by day, an octave lower and fewer by night.
+  answer(x, kind) {
+    this.pads(x);
+    if (kind === 'stock' || x.moves < 2) return;
+    const C = x.C, dark = night(), at0 = dark ? -12 : 0;
+    if (x.sec === 0) { if (x.moves % 2 === 0) at(x, 0.5, w => x.add('drop', w, C.high[x.moves % 3] + at0, 0.13)); return; }
+    const many = Math.max(1, fills(x) - (dark ? 1 : 0));
+    [C.high[2], C.high[1], C.high[0]].slice(0, many).forEach((m, j, all) => at(x, (j + 1) / (all.length + 1), w => x.add('drop', w, m + at0, 0.13 - j * 0.01)));
+  },
+  // A new section: the drops climb the new chord and the shakuhachi takes a long breath.
+  arrive(x) {
+    const h = x.C.high;
+    [h[0] - 12, h[1] - 12, h[2] - 12, h[0]].forEach((m, j) => x.add('bells', x.t + 0.05 + j * 0.12, m, 0.12 + j * 0.01));
+    x.add('shaku', x.t + 0.35, h[0] - 12, 0.22, 2.8);
+  },
+  // A card home: a koi comes up. A bowl, and two notes on the shakuhachi.
+  home(x, tone) {
+    const [a, b] = BREATH[this.koi++ % BREATH.length](tone - 12);
+    x.add('koi', x.t, x.C.bed[0] + 12, 0.18);
+    x.add('shaku', x.t + 0.04, a, 0.2, 0.42); x.add('shaku', x.t + 0.4, b, 0.24, 1.8);
+    if (!night()) x.add('bells', x.t + 0.9, tone, 0.14);
+  },
+  flip(x, tone) { x.add('orn', x.t, tone - 14, 0.18, 0.5); x.add('orn', x.t + 0.1, tone - 12, 0.22); },
+  invalid(x) { x.add('lead', x.t, x.C.root + 12, 0.26, 0.16); },
+  win(x) {
+    const t = x.t, home = t + 1.7, dark = night();
+    for (const b of this.under.notes) b.dur = Math.min(b.dur, t - b.t + 1.8);
+    for (const m of [55, 62, 67, 69]) x.add('bed', t, m, 0.22, 3);                                     // G, open: the way home
+    roll(x, 'lead', t + 0.1, [62, 64, 67, 69, 72, 74, 76, 79], 0.17, j => 0.22 + j * 0.012);
+    roll(x, 'bed', home, [50, 57, 64, 69, 74], 0.13, 0.3, 9);                                          // D, open fifths: no third, still water
+    x.add('bass', home, 50, 0.32, 6); x.add('low', home, dark ? 38 : 62, dark ? 0.16 : 0.2, 7);
+    roll(x, 'lead', home + 0.1, [62, 69, 74, 76, 81], 0.22, 0.32, 5);
+    roll(x, 'lead', home + 1.6, [74, 79, 81, 77], 0.45, j => 0.3 - j * 0.02, 3);                   // the koi's theme, once more, an octave up
+    x.add('shaku', home + 0.6, 69, 0.24, 2.4); x.add('shaku', home + 3, 74, 0.22, 4);
+    if (dark) x.add('drop', home + 1.6, 74, 0.16); else { x.add('bells', home + 1.6, 86, 0.2, 4); x.add('drop', home + 2.2, 93, 0.12); }
+  },
+  over(x) {
+    this.under = still(); this.deep = still();
+    for (const m of [48, 55, 62]) x.add('bed', x.t + 0.15, m, 0.22, 7);
+    const end = fall(x, 'lead', [72, 69, 67, 62], { vel: 0.32, gap: 0.6, len: 4 });
+    x.add('bass', end, 50, 0.26); x.add('shaku', end + 0.3, 62, 0.2, 3);
+    if (x.sec >= 1) x.add('low', end, night() ? 38 : 57, 0.16, 5);
+  },
+};

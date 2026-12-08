@@ -52,3 +52,16 @@ test('a stored Score that no longer exists is ignored (Bronze, removed in 0.10.0
   assert.equal(scoreFor('golf', get, known, 'mark'), '');
   assert.equal(scoreFor('golf', get, known, 'all'), SUGGESTED.golf);
 });
+
+test("a game's own Score plays only in that game (Jack, 2026-12-08: Pond is Klondike's alone)", async () => {
+  const { playsIn } = await import('../js/core/sound.js');
+  for (const S of Object.values(SCORES)) if (S.game) assert.ok(GAMES.some(g => g.id === S.game), `${S.id} names a game "${S.game}" that does not exist`);
+  assert.equal(SCORES.pond.game, 'klondike');
+  assert.ok(playsIn('pond', 'klondike'));
+  assert.ok(!playsIn('pond', '2048') && !playsIn('pond', ''), 'Pond offered outside Klondike');
+  assert.ok(playsIn('parlour', '2048') && playsIn('parlour', ''));
+  // chosen on the launcher before it was locked: Klondike still plays it, other games fall back
+  const got = { 'opt:score': 'pond' }, get = (k, f) => (k in got ? got[k] : f);
+  assert.equal(scoreFor('2048', get, id => playsIn(id, '2048')), SUGGESTED[2048]);
+  assert.equal(scoreFor('klondike', get, id => playsIn(id, 'klondike')), 'pond');
+});
