@@ -24,8 +24,8 @@ export { SCORES };
 
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
-const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', home: 'home', clear: 'home', merge: 'home',
-  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', mark: 'place', home: 'home', clear: 'home', merge: 'home',
+  draw: 'stock', gather: 'stock', reply: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -37,6 +37,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pyramid   the move that clears a row of the pyramid rings the bells (seven in a game)
 //   Mahjong   every pair is the tune; a pair of flowers or seasons adds a bell; the pair that
 //             clears a whole layer away is a landmark (two or three in a game)
+//   Tic-tac-toe  X and O answer each other: your marks are the tune (X's, between friends),
+//             and each of the other side's moves the harmony on, as turning the stock does
 //   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
 //             through a crossing the second way rings a bell; the pipe that makes the
 //             board's length is a landmark; a board cleared is a peal
@@ -131,6 +133,10 @@ export const SOUNDS = {
   lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
   flow: (o, m) => (o.long ? [[0, 7, 0.4, 2.6, -0.1], [0.08, 9, 0.4, 2.8, 0.1]] : o.cross ? [[0, 6, 0.36, 2.4, 0]] : [[0, m.turn('flow', [0, 1]), 0.14, 1.2, 0]]),
 
+  // Tic-tac-toe: your mark, then the other side's a little lower, like a question and its answer.
+  mark: (o, m) => [[0, m.walk('mark', 5, 9), 0.4, 2.2, -0.15]],
+  reply: (o, m) => [[0, m.walk('reply', 0, 4), 0.36, 2.4, 0.15]],
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -161,6 +167,8 @@ export const CATALOG = [
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
   ['Pipes: water fills a pipe', 'flow'],
+  ['Tic-tac-toe: your mark', 'mark'],
+  ['Tic-tac-toe: the other side’s mark', 'reply'],
   ['Menu button', 'tap'],
 ];
 

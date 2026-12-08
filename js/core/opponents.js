@@ -60,6 +60,10 @@
 //    `<id>-friend`, from the first seat's side (won = seat 0 won). All of it is in the
 //    backup file like any other statistic.
 //
+// With a friend, a board that has two sides (Checkers, Chess) turns round after each
+// move, for a phone passed hand to hand: Jack's choice for Checkers (2026-12-08), and the
+// default for such boards. A game where that makes no sense decides for itself.
+//
 // Rules decided for every game here (2026-12-06): the computer runs on the phone with no
 // network; Easy / Medium / Hard for every computer player, never adjusting by itself;
 // two people share one phone, never two phones.
