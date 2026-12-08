@@ -123,6 +123,7 @@ const FILES = [
   'js/guides/slidefig.js',
   'js/guides/pipesfig.js',
   'js/guides/catmousefig.js',
+  'js/guides/sketch.js',
   'js/guides/blueribbon.js',
   'js/guides/chess.js',
   'js/guides/chessfig.js',

@@ -100,3 +100,5 @@
 .fig.still .fig-tap.quiet { display: none; }
 /* Cat & Mouse pictures take the game's ink-on-paper colors (see .cm-wrap in catmouse.css). */
 .fig-cm { --cm-ground: #f8f3e4; --cm-line: #1c191712; --cm-block: #d9bf86; --cm-block-edge: #9c7b3e; --cm-wall: #2a1c15; --cm-mouse: #7d7468; --cm-mouse-ink: #1c1917; --cm-cat: #a52a21; --cm-cat-ink: #1c1917; }
+/* On snow, the finger's ring is drawn dark. */
+.fig-light .fig-tap circle { stroke: #1c1917; fill: #1c19171f; }

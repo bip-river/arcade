@@ -483,7 +483,7 @@ export default class MarbleRun {
       { label: this.mode === 'race' ? 'New race' : 'Restart course', onTap: () => this.askRestart() },
       { label: 'Courses', hint: `${tally().done} of ${COURSES.length} finished`, onTap: () => this.pickCourse() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Marble run', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('marblerun', 'Marble run', this.rules) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },
     ];
   }
