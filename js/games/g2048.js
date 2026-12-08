@@ -368,7 +368,7 @@ export default class Game2048 {
     return [
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: '2048', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('2048', '2048', this.rules) },
       { label: 'Strategy', hint: guideHint('2048'), onTap: () => this.shell.guide('2048') },
     ];
   }

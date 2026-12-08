@@ -77,3 +77,24 @@
 .fig-replay .fig-i-play { display: none; }
 .fig.waiting .fig-replay .fig-i-play { display: block; }
 .fig.waiting .fig-replay .fig-i-replay { display: none; }
+/* A finger's tap on a card, in figures drawn with the app's own cards. */
+.fig-tapdot { position: absolute; left: 0; top: 0; z-index: 400; width: 30px; height: 30px; border-radius: 50%; background: #ffffff40; border: 2.2px solid #fff; box-shadow: 0 0 0 1px #0004; pointer-events: none; display: none; }
+.fig-tapdot.on { display: block; animation: fig-tap 1s ease-out both; }
+.fig.still .fig-tapdot { animation: none; }
+/* In figures, 2048 tiles slide slowly enough to follow, and a joined tile fades as it lands. */
+.fig-board .tile { transition: transform .4s cubic-bezier(.3, .7, .3, 1), opacity .2s ease .3s; }
+.fig-board .g2048-tiles.no-anim .tile, .fig.still .fig-board .tile { transition: none; }
+.fig-swipe {
+  position: absolute; left: 50%; top: 50%; z-index: 5; width: 56px; height: 56px; margin: -28px; border-radius: 50%;
+  display: none; place-items: center; background: #1c1917b8; color: var(--ivory); font-size: 32px; line-height: 1; font-family: system-ui, sans-serif;
+}
+.fig-swipe.on { display: grid; animation: fig-swipe 1.1s ease-out both; }
+.fig-swipe.left { --dx: -46px; --dy: 0; } .fig-swipe.right { --dx: 46px; --dy: 0; }
+.fig-swipe.up { --dx: 0; --dy: -46px; } .fig-swipe.down { --dx: 0; --dy: 46px; }
+@keyframes fig-swipe { 0% { opacity: 0; transform: translate(calc(var(--dx) * -.6), calc(var(--dy) * -.6)); } 25% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.fig.still .fig-swipe.on { animation: none; }
+/* A finger's tap on a Mines square, and cards that fade when they leave a figure. */
+.cell.fig-tapped { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4.5px #0005; }
+.fig-board .card { transition: transform .36s cubic-bezier(.2, .75, .2, 1), opacity .3s ease; }
+.fig.still .fig-board .card { transition: none; }
+.fig.still .fig-tap.quiet { display: none; }

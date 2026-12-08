@@ -102,6 +102,8 @@ export default class Golf extends CardGame {
     return 'Goal: Clear all seven columns.\nPlay: Tap the bottom card of a column to play it on the waste if it’s one rank higher or lower than the card showing. When nothing plays, tap the stock for a new card.\nKings and aces: In the classic rules, nothing plays on a king, and only a 2 plays on an ace. For an easier game, choose “Kings and aces connect” in the menu.\nScore: The number of cards left. Lower is better.\n\nDeals are random, so many can’t be cleared. Hint knows the order of the stock and shows a winning move when there is one.';
   }
 
+  howtoOpts() { return { wrap: this.state ? this.state.wrap : this.wrap }; }
+
   statsKey() { return (this.state ? this.state.wrap : this.wrap) ? 'golf-wrap' : 'golf'; }
 
   deal(opts) {
