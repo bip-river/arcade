@@ -6,7 +6,8 @@
   position: relative; border-radius: 10px; padding: 9px; overflow: hidden;
   background: radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
 }
-.fig-mines, .fig-tiles { display: grid; place-items: center; }
+.fig-mines, .fig-tiles, .fig-go { display: grid; place-items: center; }
+.fig-go svg { display: block; width: min(100%, 210px); height: auto; border-radius: 5px; }
 .fig-board .mines-board { margin: 0; --cell: 34px; }
 .fig-board .g2048-board { --size: 300px; --gap: 7px; --cell: 66px; }
 .fig-board .card { cursor: default; }

@@ -25,6 +25,7 @@ export const GUIDES = {
   checkers: { load: () => import('./checkers.js'), lessons: 0 },
   liarsdice: { load: () => import('./liarsdice.js'), lessons: 0 },
   chess: { load: () => import('./chess.js'), lessons: 0 },
+  go: { load: () => import('./go.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;
