@@ -74,6 +74,7 @@ const FILES = [
   'js/core/motion.js',
   'js/core/realtime.js',
   'js/core/opponents.js',
+  'js/core/settings.js',
   'js/solve/klondike.js',
   'js/solve/pyramid.js',
   'js/solve/golf.js',

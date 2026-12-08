@@ -1,0 +1,208 @@
+// Settings: one page for everything that is not a game. Sound (volume, music, lead,
+// ambience), saves, and help, as grouped rows in the iPhone manner; Music and About
+// are pages of their own, reached by a row and left by the link at the top.
+// (The layout Jack chose: direction B, list of Scores, icons with words under them.)
+
+import { el } from './util.js';
+import * as S from './sound.js';
+import { ICONS, EMBLEMS, svg } from './soundart.js';
+import { PLAY_SUGGESTED } from '../scores/suggested.js';
+
+const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
+// The single instruments the menu offers: a chosen few where sound.js names them.
+const strip = () => S.STRIP || Object.keys(INSTRUMENTS);
+const leadIcon = v => ICONS[(LEADS[v] && LEADS[v].icon) || v];
+
+export function soundSummary() {
+  return `${LEVEL_NAMES[sound.level]}, ${sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name}`;
+}
+
+// ctx: { game: { name } | null, version, standalone, onChange(),
+//        guides(), listen(), tiltTest(), details(), saveBackup(), pickBackup() }
+// page: 'home' | 'music' | 'about', the page to open on.
+export function openSettings(ctx, page = 'home') {
+  const overlay = document.getElementById('overlay');
+  const box = el('div', { class: 'set', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' });
+  const back = el('button', { class: 'set-back', type: 'button' });
+  const title = el('h2', { class: 'set-title' });
+  const body = el('div', { class: 'set-body' });
+  box.append(el('div', { class: 'set-nav' }, back, title, el('span', { class: 'set-back', 'aria-hidden': 'true' })), body);
+  const close = () => { stop(); box.remove(); };
+  const home = ctx.game ? ctx.game.name : 'Games';
+
+  let marks = [];
+  const redraw = () => { for (const m of marks) m(); if (ctx.onChange) ctx.onChange(); };
+  // A choice is heard at once: its opening plays. A Score whose recordings are still on
+  // their way plays its opening when they arrive.
+  let awaited = '';
+  const hear = fn => () => { fn(); sound.unlock(); if (sound.waiting) awaited = sound.waiting.id; else { awaited = ''; sound.play('deal'); } redraw(); };
+  const stop = sound.watch(() => {
+    if (!box.isConnected) { stop(); return; }
+    if (awaited && !sound.waiting) { const id = awaited; awaited = ''; if (sound.score === id && sound.playing) sound.play('deal'); }
+    redraw();
+  });
+
+  const group = (label, ...rows) => {
+    const g = el('div', { class: 'set-group' }, rows.filter(Boolean));
+    return label ? [el('h3', { class: 'set-label', text: label }), g] : [g];
+  };
+  const note = text => el('p', { class: 'set-note', text });
+  // A row that goes somewhere or does something.
+  const row = (label, hint, onTap, { chev = true } = {}) => {
+    const h = el('span', { class: 'set-hint' });
+    const b = el('button', { class: 'set-row' + (chev ? ' chev' : ''), type: 'button' }, el('span', { text: label }), h);
+    if (typeof hint === 'function') marks.push(() => { h.textContent = hint(); }); else h.textContent = hint || '';
+    b.addEventListener('click', onTap);
+    return b;
+  };
+  const fact = (label, value) => el('div', { class: 'set-row' }, el('span', { text: label }), el('span', { class: 'set-hint', text: value }));
+  const toggle = (label, small, isOn, onTap) => {
+    const b = el('button', { class: 'set-row own-sound', type: 'button', role: 'switch' },
+      el('span', {}, label, small ? el('small', { text: small }) : null), el('span', { class: 'set-switch' }));
+    marks.push(() => b.setAttribute('aria-checked', String(!!isOn())));
+    b.addEventListener('click', onTap);
+    return b;
+  };
+  // A round picture with its name under it.
+  const pick = (art, name, isOn, onTap) => {
+    const b = el('button', { class: 'set-pick own-sound', type: 'button', role: 'radio' });
+    b.innerHTML = `<i>${art}</i>`;
+    b.append(el('span', { text: name }));
+    marks.push(() => b.setAttribute('aria-checked', String(!!isOn())));
+    b.addEventListener('click', onTap);
+    return b;
+  };
+
+  const pages = {
+    home() {
+      const vol = el('div', { class: 'set-seg', role: 'group', 'aria-label': 'Volume' });
+      for (const k of Object.keys(LEVEL_NAMES)) {
+        const b = el('button', { class: 'own-sound', type: 'button', text: LEVEL_NAMES[k] });
+        marks.push(() => b.setAttribute('aria-pressed', String(sound.level === k)));
+        b.addEventListener('click', hear(() => sound.setLevel(k)));
+        vol.append(b);
+      }
+      // The chosen Score's lead instrument and the ones it can be swapped for. The first
+      // is the one the Score was written for.
+      const leadTitle = el('span'), leads = el('div', { class: 'set-picks', role: 'radiogroup', 'aria-label': 'Lead instrument' });
+      const lead = el('div', { class: 'set-row set-tall' }, leadTitle, leads);
+      let leadFor = null;
+      marks.push(() => {
+        const id = sound.score;
+        lead.hidden = !id;
+        if (!id) { leadFor = null; return; }
+        if (leadFor === id) return;
+        leadFor = id;
+        const Sc = SCORES[id];
+        leadTitle.textContent = `${Sc.name} lead`;
+        const own = marks.length;
+        leads.replaceChildren(...['', ...sound.leads].map(v => pick(
+          svg(v ? leadIcon(v) : Sc.leadIcon ? ICONS[Sc.leadIcon] : EMBLEMS[id], 28), v ? LEADS[v].name : Sc.leadName,
+          () => sound.score === id && sound.lead === v,
+          () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); })));
+        for (const m of marks.slice(own)) m();
+      });
+      // Ambience: how loud the Score's soft bed is, under the tune (0 is none). Only a
+      // Score has one, so it shows with a Score chosen.
+      const range = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Ambience' });
+      range.value = String(sound.ambience);
+      range.addEventListener('input', () => { sound.unlock(); sound.setAmbience(range.value); });
+      const amb = el('label', { class: 'set-row' }, el('span', {}, 'Ambience', el('small', { text: 'Soft music under the tune' })), range);
+      marks.push(() => { amb.hidden = !sound.score; });
+      const state = el('p', { class: 'set-note', 'aria-live': 'polite' });
+      marks.push(() => {
+        const w = sound.waiting;
+        state.textContent = w ? `Downloading ${SCORES[w.id].name}…${w.total ? ` ${w.done} of ${w.total}` : ''}`
+          : sound.failed ? (navigator.onLine === false ? `Connect to the internet to download ${SCORES[sound.failed].name}. You only need to do this once.` : `Couldn’t download ${SCORES[sound.failed].name}. Choose it again in Music to retry.`) : '';
+        state.hidden = !state.textContent;
+      });
+      return ['Settings', [
+        ...group('Sound',
+          el('div', { class: 'set-row' }, el('span', { text: 'Volume' }), vol),
+          row(ctx.game ? `Music for ${ctx.game.name}` : 'Music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music')),
+          lead, amb,
+          // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
+          // whatever else is playing; offered only where Safari can do it.
+          sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced))) : null,
+          row('Hear every game sound', '', () => ctx.listen())),
+        state,
+        ...group('Your saves',
+          row('Save a backup', '', () => ctx.saveBackup(), { chev: false }),
+          row('Restore a backup', '', () => ctx.pickBackup(), { chev: false })),
+        note('Your wins, games in progress and settings are saved only in this copy of the app. A backup keeps them safe, or moves them to another phone or to Safari.'),
+        ...group('Help',
+          row('Strategy guides', '', () => { close(); ctx.guides(); }),
+          row('Tilt test', '', () => ctx.tiltTest()),
+          row('About', ctx.version, () => go('about'))),
+      ]];
+    },
+
+    music() {
+      const tip = ctx.game ? sound.suggested : '';
+      const score = (Sc, tag) => {
+        const small = el('small');
+        const b = el('button', { class: 'set-row set-score own-sound', type: 'button', role: 'radio' });
+        b.innerHTML = svg(EMBLEMS[Sc.id], 40);
+        b.append(el('span', { class: 'set-name' }, el('em', { text: Sc.name }), tag ? el('b', { class: 'set-tag', text: tag }) : null, small), el('span', { class: 'set-check', 'aria-hidden': 'true' }));
+        marks.push(() => {
+          const w = sound.waiting;
+          b.setAttribute('aria-checked', String(sound.score === Sc.id));
+          small.textContent = w && w.id === Sc.id ? `Downloading…${w.total ? ` ${w.done} of ${w.total}` : ''}`
+            : sound.failed === Sc.id ? (navigator.onLine === false ? 'Connect to the internet, then tap again' : 'Couldn’t download. Tap to try again.') : Sc.players;
+        });
+        b.addEventListener('click', hear(() => sound.setScore(Sc.id)));
+        return b;
+      };
+      const shelves = new Map();
+      for (const Sc of Object.values(SCORES)) {
+        if (Sc.id === tip) continue;
+        const k = Sc.collection || 'Scores';
+        if (!shelves.has(k)) shelves.set(k, []);
+        shelves.get(k).push(score(Sc));
+      }
+      const one = el('div', { class: 'set-picks set-grid', role: 'radiogroup', 'aria-label': 'One instrument' }, strip().map(k => pick(
+        svg(ICONS[k], 30), INSTRUMENTS[k].name, () => !sound.score && sound.instrument === k, hear(() => { sound.setScore(''); sound.setInstrument(k); }))));
+      return ['Music', [
+        ctx.game ? null : note(PLAY_SUGGESTED === 'all' ? 'Music for this screen. Each game keeps its own.' : 'Music for every game you haven’t set.'),
+        ...(tip ? group(`For ${ctx.game.name}`, score(SCORES[tip], 'Suggested')) : []),
+        ...[...shelves].flatMap(([name, rows]) => group(name, ...rows)),
+        ...group('One instrument', el('div', { class: 'set-row set-tall' }, one)),
+        note('Tap any one to hear it.'),
+      ]];
+    },
+
+    about() {
+      return ['About', [
+        ...group('',
+          fact('Version', ctx.version),
+          fact('Works offline', navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready' : 'Not yet'),
+          fact('On your Home Screen', ctx.standalone ? 'Yes' : 'No'),
+          fact('Recorded instruments', 'Versilian Studios, public domain'),
+          sound.trouble ? fact('Sound problem', sound.trouble) : null),
+        ...group('', row('Details for fixing problems', '', () => ctx.details())),
+        note('Screen sizes and other details to send along if something looks wrong.'),
+      ]];
+    },
+  };
+
+  const stack = [];
+  function show() {
+    const name = stack[stack.length - 1];
+    marks = [];
+    const [heading, nodes] = pages[name]();
+    title.textContent = heading;
+    back.textContent = '‹ ' + (stack.length > 1 ? pages[stack[stack.length - 2]].label : home);
+    body.replaceChildren(...nodes.filter(Boolean));
+    body.scrollTop = 0;
+    for (const m of marks) m();
+    if (name === 'music') requestAnimationFrame(() => { const on = body.querySelector('.set-score[aria-checked="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' }); });
+  }
+  pages.home.label = 'Settings'; pages.music.label = 'Music'; pages.about.label = 'About';
+  function go(name) { stack.push(name); show(); }
+  back.addEventListener('click', () => { stack.pop(); if (stack.length) show(); else close(); });
+
+  if (page !== 'home' && pages[page]) stack.push('home');
+  overlay.append(box);
+  go(pages[page] ? page : 'home');
+  return close;
+}
