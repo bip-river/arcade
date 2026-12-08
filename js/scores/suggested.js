@@ -30,6 +30,7 @@ export const SUGGESTED = {
   marblerun: 'barndance',
   escape: 'cathedral',
   dominoes: 'sunday',
+  checkers: 'barndance',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it
