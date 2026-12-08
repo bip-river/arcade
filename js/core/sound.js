@@ -50,6 +50,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             gets farther; a wall is a soft ornament; the cup is a peal
 //   Cat & Mouse  every step of the mouse is the tune; pushing three or more blocks adds a bell;
 //             each cat caught is a landmark, climbing with each one
+//   Sliding blocks  every slide is the tune; the red block moving adds a bell; the red block
+//             getting nearer the gap than ever before on the level is a landmark
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
@@ -60,6 +62,7 @@ const WAYS = {
   pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
+  shift: o => (o.reach ? ['home', { ...o, rank: o.reach * 3 }] : ['place', o.red ? { ...o, ring: 1 } : o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
   scurry: o => ['place', o],
   push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
@@ -145,6 +148,8 @@ export const SOUNDS = {
   // way, or the pipe that makes the board's length, a brighter note.
   lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
   flow: (o, m) => (o.long ? [[0, 7, 0.4, 2.6, -0.1], [0.08, 9, 0.4, 2.8, 0.1]] : o.cross ? [[0, 6, 0.36, 2.4, 0]] : [[0, m.turn('flow', [0, 1]), 0.14, 1.2, 0]]),
+  // Sliding blocks: a block slid, a low woody note; the red block answers a little higher.
+  shift: (o, m) => { const a = m.walk('shift', 1, 5); return o.reach || o.red ? [[0, a, 0.34, 1.8, -0.1], [0.08, step(a + (o.reach ? 4 : 2)), 0.34, 2.2, 0.1]] : [[0, a, 0.32, 1.7, m.side(0.15)]]; },
 
   // Blocks: a shape set down; rows cleared, a rising figure with a note more for each row;
   // a new level; a shape turned, barely there.
@@ -208,6 +213,7 @@ export const CATALOG = [
   ['Cat & Mouse: a step', 'scurry'],
   ['Cat & Mouse: blocks pushed', 'push'],
   ['Cat & Mouse: a cat caught', 'pen'],
+  ['Sliding blocks: block slid', 'shift'],
   ['Menu button', 'tap'],
 ];
 

@@ -14,6 +14,7 @@ export const GUIDES = {
   labyrinth: { load: () => import('./labyrinth.js'), lessons: 0 },
   tictactoe: { load: () => import('./tictactoe.js'), lessons: 0 },
   catmouse: { load: () => import('./catmouse.js'), lessons: 0 },
+  slide: { load: () => import('./slide.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;

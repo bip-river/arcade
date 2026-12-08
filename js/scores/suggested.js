@@ -22,6 +22,7 @@ export const SUGGESTED = {
   labyrinth: 'harbour',
   tictactoe: 'barndance',
   catmouse: 'barndance',
+  slide: 'sunday',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it

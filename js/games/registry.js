@@ -151,12 +151,22 @@ export const GAMES = [
       `<path d="M20 22 19 8l9 6zM44 22l1-14-9 6z" fill="${RED}"/><ellipse cx="32" cy="22" rx="12" ry="10.5" fill="${RED}"/>` +
       `<g fill="${INK}" stroke="none"><ellipse cx="27" cy="21" rx="1.8" ry="2.5"/><ellipse cx="37" cy="21" rx="1.8" ry="2.5"/></g>`),
   },
+  {
+    id: 'slide', name: 'Sliding blocks', blurb: 'Free the red block',
+    load: () => import('./slide.js'),
+    note: () => { const n = Object.keys(store.get('slide:best', {})).length; return n ? `Solved ${fmtNum(n)}` : null; },
+    emblem: svg(
+      `<rect x="5" y="5" width="50" height="50" rx="5" fill="#33241a" stroke="none"/><rect x="52" y="24" width="6" height="12" fill="#33241a" stroke="none"/>` +
+      `<g stroke="none"><rect x="9" y="9" width="12" height="26" rx="2.5" fill="#c79a63"/><rect x="24" y="9" width="27" height="12" rx="2.5" fill="#c79a63"/>` +
+      `<rect x="9" y="38" width="27" height="12" rx="2.5" fill="#c79a63"/><rect x="39" y="24" width="12" height="26" rx="2.5" fill="#c79a63"/>` +
+      `<rect x="24" y="24" width="12" height="11" rx="2.5" fill="${RED}"/></g>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', ['Walls', 'Sliding blocks', 'Slalom', 'Bubbles']],
+  ['Solo', ['Walls', 'Slalom', 'Bubbles']],
   ['Against the computer or a friend', ['Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
   ['Steered by tilting the phone', ['a marble run', 'skiing and snowboarding', 'a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
