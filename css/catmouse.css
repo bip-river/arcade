@@ -1,0 +1,64 @@
+/* Cat & Mouse: ink on paper. An ivory board like a card face, tan blocks with a line of
+   grain, walnut walls, the mouse and cats drawn in ink. */
+
+.cm-wrap {
+  position: absolute; inset: 0; display: flex; overflow: hidden; padding: 8px;
+  touch-action: none; background: #efe7d2;
+  --cm-ground: #f8f3e4; --cm-line: #1c191712; --cm-block: #d9bf86; --cm-block-edge: #9c7b3e; --cm-wall: #2a1c15;
+  --cm-mouse: #7d7468; --cm-mouse-ink: #1c1917; --cm-cat: #a52a21; --cm-cat-ink: #1c1917; --cm-arrow: #a52a21;
+}
+
+.cm-board {
+  --c: 30px; position: relative; flex: none; margin: auto; border-radius: 6px;
+  background-color: var(--cm-ground);
+  background-image: linear-gradient(var(--cm-line) 1px, transparent 1px), linear-gradient(90deg, var(--cm-line) 1px, transparent 1px);
+  background-size: var(--c) var(--c); background-position: -1px -1px;
+  box-shadow: 0 0 0 1px #00000033, 0 6px 18px #0000004d;
+}
+.cm-board > * { position: absolute; left: 0; top: 0; width: var(--c); height: var(--c); }
+.cm-block, .cm-mouse, .cm-cat { transition: transform .11s ease-out; }
+.cm-board.still > * { transition: none; }
+.cm-block::before {
+  content: ""; position: absolute; inset: calc(var(--c) * .05); border-radius: calc(var(--c) * .14);
+  box-shadow: inset 0 0 0 1.5px var(--cm-block-edge);
+  background: linear-gradient(var(--cm-block) 30%, #9c7b3e66 31%, var(--cm-block) 34%, var(--cm-block) 64%, #9c7b3e66 65%, var(--cm-block) 68%);
+}
+.cm-wall::before { content: ""; position: absolute; inset: calc(var(--c) * .02); border-radius: calc(var(--c) * .1); background: var(--cm-wall); }
+.cm-mouse svg, .cm-cat svg { position: absolute; inset: 4%; width: 92%; height: 92%; display: block; }
+.cm-mouse { z-index: 3; }
+.cm-cat { z-index: 2; }
+.cm-cat .asleep, .cm-cat.sleep .awake { display: none; }
+.cm-cat.sleep .asleep { display: block; }
+.cm-cat.sleep { transition: transform .11s ease-out, opacity .3s; }
+.cm-mouse.lost { opacity: .35; }
+/* A life lost: the mouse blinks. */
+@keyframes cm-hit { 0%, 40%, 80% { opacity: .2; } 20%, 60%, 100% { opacity: 1; } }
+.cm-mouse.hit { animation: cm-hit .7s linear; }
+
+/* A hint: an arrow beside the mouse, pointing the way to go. */
+.cm-arrow { z-index: 4; pointer-events: none; }
+.cm-arrow::before {
+  content: ""; position: absolute; left: 50%; top: -38%; width: 0; height: 0; margin-left: calc(var(--c) * -.22);
+  border-left: calc(var(--c) * .22) solid transparent; border-right: calc(var(--c) * .22) solid transparent;
+  border-bottom: calc(var(--c) * .3) solid var(--cm-arrow);
+  animation: cm-hint 1.05s ease-in-out infinite;
+}
+@keyframes cm-hint { 50% { translate: 0 calc(var(--c) * -.08); } }
+
+/* A move that can't be made: the mouse nudges that way and back. */
+@keyframes cm-bump-0 { 40% { margin-top: -4px; } }
+@keyframes cm-bump-1 { 40% { margin-left: 4px; } }
+@keyframes cm-bump-2 { 40% { margin-top: 4px; } }
+@keyframes cm-bump-3 { 40% { margin-left: -4px; } }
+.cm-mouse.bump-0 { animation: cm-bump-0 .2s ease-out; }
+.cm-mouse.bump-1 { animation: cm-bump-1 .2s ease-out; }
+.cm-mouse.bump-2 { animation: cm-bump-2 .2s ease-out; }
+.cm-mouse.bump-3 { animation: cm-bump-3 .2s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-block, .cm-mouse, .cm-cat { transition: none; }
+  .cm-arrow::before, .cm-mouse[class*="bump-"] { animation: none; }
+}
+
+/* A message moved up out of the mouse's way. */
+.toast.cm-high { bottom: auto; top: calc(var(--sat) + 150px); }

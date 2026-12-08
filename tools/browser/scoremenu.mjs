@@ -64,7 +64,7 @@ const vol = which => `<div class="sm-vol" role="group" aria-label="Volume">${['o
 const head = `<div class="sm-head"><h2 class="sm-title">Sound</h2>${vol('on')}</div>`;
 const seg = which => `<div class="sm-seg" role="group">${['Scores', 'Solo'].map(k => `<button aria-pressed="${k === which}">${k}</button>`).join('')}</div>`;
 const note = svg('<path d="M18 33V13l16-3.500V29"/><ellipse cx="14" cy="33.500" rx="4.300" ry="3.300"/><ellipse cx="30" cy="29.500" rx="4.300" ry="3.300"/>', 20);
-const foot = `<div class="sm-listen">${note}<span>Hear each game sound</span></div><button class="sm-done">Done</button>`;
+const foot = `<div class="sm-listen">${note}<span>Hear every game sound</span></div><button class="sm-done">Done</button>`;
 const chosen = 'parlour';
 // the chosen Score's lead, and three it could be swapped for
 const lead = `<div class="sm-lead"><p>Parlour<small>Lead: soft piano</small></p>${['piano', 'harp', 'kalimba', 'guitar'].map((id, i) => `<button class="sm-pick" role="radio" aria-checked="${i === 0}">${icon(id, 28)}</button>`).join('')}</div>`;

@@ -10,6 +10,23 @@ export const GUIDES = {
   2048: { load: () => import('./g2048.js'), lessons: 0 },
   mahjong: { load: () => import('./mahjong.js'), lessons: 0 },
   pipes: { load: () => import('./pipes.js'), lessons: 0 },
+  blocks: { load: () => import('./blocks.js'), lessons: 0 },
+  labyrinth: { load: () => import('./labyrinth.js'), lessons: 0 },
+  tictactoe: { load: () => import('./tictactoe.js'), lessons: 0 },
+  catmouse: { load: () => import('./catmouse.js'), lessons: 0 },
+  slide: { load: () => import('./slide.js'), lessons: 0 },
+  bubbles: { load: () => import('./bubbles.js'), lessons: 0 },
+  slalom: { load: () => import('./slalom.js'), lessons: 0 },
+  walls: { load: () => import('./walls.js'), lessons: 0 },
+  powder: { load: () => import('./powder.js'), lessons: 0 },
+  marblerun: { load: () => import('./marblerun.js'), lessons: 0 },
+  escape: { load: () => import('./escape.js'), lessons: 0 },
+  dominoes: { load: () => import('./dominoes.js'), lessons: 0 },
+  checkers: { load: () => import('./checkers.js'), lessons: 0 },
+  liarsdice: { load: () => import('./liarsdice.js'), lessons: 0 },
+  chess: { load: () => import('./chess.js'), lessons: 0 },
+  go: { load: () => import('./go.js'), lessons: 0 },
+  backgammon: { load: () => import('./backgammon.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;

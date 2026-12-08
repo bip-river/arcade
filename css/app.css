@@ -82,6 +82,11 @@ input { font: inherit; }
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 14px;
   max-width: 460px; margin: 0 auto;
 }
+/* A heading over each section of games, once there is more than one section. */
+.home-section { max-width: 460px; margin: 30px auto 14px; font-size: 19px; font-weight: 400; font-style: italic; color: var(--ivory); display: flex; align-items: baseline; gap: 10px; }
+.home-section:first-child { margin-top: 0; }
+.home-section small { font-size: 12.5px; color: #a9c0ac; }
+.home-section::after { content: ""; flex: 1; height: 1px; background: #c9a55b66; align-self: center; }
 .game-card {
   position: relative; aspect-ratio: 5 / 7;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
@@ -148,6 +153,7 @@ input { font: inherit; }
   .home-title { font-size: 60px; }
   .hand { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 940px; gap: 20px; }
   .deck, .home-tip, .home-foot { max-width: 560px; }
+  .home-section { max-width: 940px; }
   .game-card:hover { transform: rotate(0deg) translateY(-4px); }
 }
 
@@ -353,3 +359,15 @@ input { font: inherit; }
 .sm-through[aria-checked="true"] .sm-knob::after { transform: translateX(18px); }
 .sm-listen { display: block; margin: 8px auto 0; height: 30px; font-size: 14.5px; color: var(--ink-soft); }
 .sm-done { display: block; width: 100%; height: 48px; margin-top: 12px; border-radius: 10px; background: var(--felt); color: var(--ivory); font-size: 16.5px; font-weight: 700; }
+
+/* The "Tap to go" banner of a held real-time game (js/core/realtime.js). */
+.rt-banner {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  width: min(300px, 82%); padding: 16px 18px; border-radius: 14px; text-align: center;
+  background: #2a1c15ee; color: var(--ivory); box-shadow: 0 6px 24px #0007;
+  display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+}
+.rt-banner[hidden] { display: none; }
+.rt-banner b { font-size: 21px; font-weight: 700; }
+.rt-banner span { font-size: 15px; }
+.rt-banner i { font-size: 14px; color: var(--brass); }

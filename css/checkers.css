@@ -1,0 +1,58 @@
+/* Checkers: the board on the felt, with a name above and below it. */
+
+.ck-wrap {
+  --board: 340px;
+  position: absolute; inset: 0; overflow: hidden; padding: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.ck-who {
+  flex: none; height: 30px; display: flex; align-items: center; gap: 8px;
+  font-style: italic; font-size: 15.5px; color: var(--ivory); opacity: .6;
+  transition: opacity .3s ease;
+}
+.ck-who.on { opacity: 1; }
+.ck-who svg { width: 24px; height: 28px; overflow: visible; }
+.ck-who.across { transform: rotate(180deg); }
+
+.ck-board {
+  position: relative; flex: none; width: var(--board); height: var(--board);
+  border-radius: calc(var(--board) * .02); box-shadow: 0 6px 18px #00000059;
+  transition: transform .5s cubic-bezier(.4, 0, .2, 1);
+  touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.ck-board.flip { transform: rotate(180deg); }
+.ck-ground, .ck-layer { position: absolute; inset: 0; }
+.ck-ground svg { display: block; width: 100%; height: 100%; }
+
+.ck-pc, .ck-dot { position: absolute; width: 12.077%; height: 12.077%; }
+.ck-pc {
+  z-index: 1; cursor: pointer;
+  transition: left .3s cubic-bezier(.4, 0, .2, 1), top .3s cubic-bezier(.4, 0, .2, 1), opacity .3s ease, transform .5s cubic-bezier(.4, 0, .2, 1);
+}
+.ck-pc svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ck-board.flip .ck-pc { transform: rotate(180deg); }
+.ck-pc.moving { z-index: 3; }
+.ck-pc.gone { opacity: 0; pointer-events: none; }
+.ck-pc::after {
+  content: ""; position: absolute; inset: 3%; border-radius: 50%;
+  box-shadow: 0 0 0 0 transparent; transition: box-shadow .2s ease;
+}
+.ck-pc.must::after { box-shadow: 0 0 0 2px #f3d98a99; }
+.ck-pc.sel::after { box-shadow: 0 0 0 3px #f3d98a; }
+.ck-pc.hint::after { box-shadow: 0 0 0 3px var(--brass); animation: ck-hint 1.05s ease-in-out infinite; }
+.ck-dot { cursor: pointer; }
+.ck-dot::after {
+  content: ""; position: absolute; inset: 34%; border-radius: 50%; background: var(--ivory); opacity: .62;
+}
+.ck-dot.hint::after { inset: 30%; background: var(--brass); opacity: .95; animation: ck-hint 1.05s ease-in-out infinite; }
+@keyframes ck-hint { 50% { opacity: .4; } }
+@keyframes ck-shake { 25% { margin-left: -3px; } 50% { margin-left: 2.5px; } 75% { margin-left: -1.5px; } }
+.ck-pc.shake { animation: ck-shake .3s ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ck-board, .ck-pc { transition: none; }
+  .ck-pc.hint::after, .ck-dot.hint::after, .ck-pc.shake { animation: none; }
+}

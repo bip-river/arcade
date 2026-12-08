@@ -78,7 +78,7 @@ await page.waitForTimeout(300);
 assert.equal(await page.evaluate(async () => (await import('/js/core/sound.js')).sound.lead), '');
 log(`the lead can be swapped (${leads - 1} choices besides its own; tried "${swapped.label}") and put back`);
 
-// "Hear each game sound" with a Score on: every entry plays, and none of them silences what follows
+// "Hear every game sound" with a Score on: every entry plays, and none of them silences what follows
 await page.locator('.sm-listen').tap();
 await page.waitForTimeout(250);
 const heard = await page.evaluate(async () => {
@@ -94,7 +94,7 @@ assert.equal(heard.trouble, '');
 assert.ok(heard.counts.length > 15, 'the list of sounds was not found');
 const lost = heard.counts.find(c => /no moves/i.test(c[0]));
 assert.ok(lost[1] >= 4, 'the lost-game ending is only ' + lost[1] + ' notes');
-log(`"Hear each game sound" with a Score on: ${heard.counts.length} entries, all sound; "No moves left" plays an ending of ${lost[1]} notes (silent by design: ${silent.join(', ') || 'none'})`);
+log(`"Hear every game sound" with a Score on: ${heard.counts.length} entries, all sound; "No moves left" plays an ending of ${lost[1]} notes (silent by design: ${silent.join(', ') || 'none'})`);
 // the five endings: tapping "Game won" or "No moves left" again plays the next one
 const five = await page.evaluate(async () => {
   const { sound } = await import('/js/core/sound.js'), sleep = ms => new Promise(r => setTimeout(r, ms)), out = {};

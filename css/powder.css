@@ -1,0 +1,35 @@
+/* Powder: the hill is one canvas; the card before a run and the pause banner sit on it.
+   The card sits at the top, over the sky, so the rider below it can be seen. */
+
+.pw-wrap { position: absolute; inset: 0; overflow: hidden; background: #e9eff3; touch-action: none; -webkit-user-select: none; user-select: none; }
+.pw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.pw-card {
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5;
+  width: min(350px, calc(100% - 24px)); padding: 12px; border-radius: 14px;
+  background: #2a1c15ee; color: var(--ivory); box-shadow: 0 6px 24px #0007;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.pw-card[hidden], .pw-banner[hidden] { display: none; }
+.pw-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pw-chip {
+  min-height: 50px; padding: 6px 8px; border-radius: 10px; text-align: center; color: var(--ivory);
+  background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff26;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+}
+.pw-chip b { font-size: 16px; font-weight: 700; }
+.pw-chip span { font-size: 12.5px; color: var(--brass); }
+.pw-chip.on { background: var(--ivory); color: #2a1c15; box-shadow: 0 0 0 2px var(--brass); }
+.pw-chip.on span { color: #675d4f; }
+.pw-how { margin: 2px 0 0; font-size: 14px; text-align: center; font-style: italic; }
+.pw-go { height: 50px; border-radius: 10px; background: var(--felt); color: var(--ivory); font-size: 17.5px; font-weight: 700; }
+
+.pw-banner {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  width: min(300px, 82%); padding: 16px 18px; border-radius: 14px; text-align: center;
+  background: #2a1c15ee; color: var(--ivory); box-shadow: 0 6px 24px #0007;
+  display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+}
+.pw-banner b { font-size: 21px; font-weight: 700; }
+.pw-banner span { font-size: 15px; }
+.pw-banner i { font-size: 14px; color: var(--brass); }

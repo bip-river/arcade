@@ -20,8 +20,19 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | 2048 | Swipe or arrow keys, one-step undo |
 | Mahjong | Tiles taken off in matching pairs. Four shapes of 84 tiles made for a tall phone screen (Tower, Steps, Gate, Castle), tiles drawn plainly so they read small, every deal clearable, undo all the way back, Shuffle when stuck |
 | Pipes | Lay pipe from a row of five coming pieces before the water gets there. Boards in a run, each asking for a longer pipe and giving less time: a countdown, then water that flows by itself, a little faster each board. Any interruption holds the water until you tap |
+| Blocks | Shapes of two, three and four squares fall into a well nine wide; a full row clears. Three shapes to come are shown, Keep sets one aside, and the game speeds up every eight rows. The first real-time game: any interruption pauses it until you tap |
+| Labyrinth | Tilt the phone to roll a steel marble through a maple board with walnut walls, past the holes, into the cup. Boards in a numbered ladder, each made from its number, so board 12 is the same for everyone. A fall starts the board again with the clock running. Without tilt, drag on the board or use the arrow keys |
+| Cat & Mouse | Push rows of blocks to shut in the cats. Cats step on a steady beat, quicker on later boards; a cat shut into three squares or fewer is caught. Three lives a board. A series of 60 boards, then fresh ones; swipe, tap or arrow keys |
+| Sliding blocks | Wooden blocks in a 6 by 6 yard, each sliding only along its length; slide them aside until the red block can leave by the gap. A ladder of 1,279 levels from 3 moves to 50, each with its exact fewest moves; play any level at any time; undo all the way back |
+| Bubbles | Shoot colored bubbles up into the field: drag to aim, let go to shoot, bounce off the walls. Three of a color touching pop, and bubbles left hanging drop. Only a shot that pops nothing costs a miss, and when the misses run out the ceiling comes down a row. Boards in a run, each with more to clear. No clock |
+| Slalom | A skier heads down a snowy slope, steered by sliding a thumb, between the two flags of each gate and around trees and rocks. Six set courses on a clock, where a missed gate adds three seconds, and an open hill that never ends and allows three misses or falls. Any interruption holds the run until you tap |
+| Walls | Balls bounce around a window. Swipe to grow a wall both ways from your finger; when it sets, every part with no ball in it is fenced off and turns to stained glass. Fence off 75% to clear a board; each board adds a ball. A ball that hits an end still growing breaks it and costs a life |
+| Powder | Skiing and snowboarding steered by tilting the phone, seen from behind the rider. Skis turn quickly and brake as they turn; a board turns slowly and keeps its speed. An endless mountain (three falls, best distance) and three set runs on a clock (Meadow, Glades, Chute). Plays by thumb or arrow keys when there is no tilt |
+| Marble run | Tilt the phone to roll a marble down a raised track to the cup, against the clock. The course is seen at an angle, so its drops show: open edges, brass rails, slopes, pegs, holes, narrow parts, shortcuts and turning brass arms; fall and the marble comes back to the last ring. Race all eight courses on a countdown, where time left at the cup carries to the next course, or play one course for a best time and its brass time. Plays by drag or arrow keys where there's no tilt |
+| Escape (working name) | Thirty stone rooms by lantern light, each a puzzle of keys, doors, gates and switches. Steered by leaning the phone: the walker walks where you lean and stops when the phone is level. A finger or the arrow keys do the same. A key opens one door of its color; a switch flips every gate. Undo all the way back; any interruption waits for a tap |
+| Liar’s Dice | Against one to three computer players (Easy, Medium, Hard) or with friends on one phone, where a cover hides the dice while the phone changes hands. Bid on all the dice at the table, raise or call “Liar!”; a wrong call costs a die and the last player with dice wins. 1s are wild. “Spot on” says the bid is exactly right: right, and every other player loses a die. Dice rattle in the cup at each roll. No stakes of any kind. Hint gives a move and the odds behind it |
 
-Still to come: Blocks, Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
+Still to come: a mystery game against the computer; then, if they earn their place, Pinball and Marbles.
 
 ## Deals
 
@@ -33,6 +44,8 @@ Deals are plain shuffles. They are not picked for being winnable, so they are no
 - **The check is given a moment** (150 thousandths of a second). If it runs out, the next shuffle is dealt unchecked.
 - **Mines.** After the first dig, a board never needs a guess. Most squares fall to what a careful player uses (a number whose mines are all found, two neighbouring numbers compared, counting the mines left), but boards are also allowed that need longer chains of thought: a square counts as workable if it is clear in every arrangement of mines that fits the numbers showing. About 1 expert board in 4 has such a step; on the smaller levels, about 1 in 20 to 1 in 40.
 - **Mahjong.** The one game where every deal is known to be clearable. Tiles are laid by a plain shuffle (four each of 21 of the 36 kinds), and the shuffle is kept if a quick search finds a way to clear it; about 9 shuffles in 10 are kept. Nearly all the rest are not shown to be lost, only not settled in the moment allowed, so the deals lean very slightly towards boards whose way through is quicker to find. `tools/deals/mahjong.mjs` measures it.
+- **Cat & Mouse.** Boards are laid at random and kept only if a search finds a way to catch every cat. The search plays at a fixed pace (two moves of the mouse to each step of the cats), so on the beat its way through is a guide, not a promise. `tools/deals/catmouse.mjs` makes the tables: the series of 60, and 240 fresh boards (about 1 layout in 6 of the hardest kind is kept).
+- **Sliding blocks.** Not dealt but made ahead: `tools/deals/slide-levels.mjs` lays blocks at random, improves a yard a block at a time, charts every position its blocks can reach, and keeps the position farthest from a way out. The ladder in `js/games/slidelevels.js` takes those in order of fewest moves. Every level can be solved, and no position in a level is a dead end.
 - **FreeCell.** Of the first million numbered games, eight cannot be won (11982, 146692, 186216, 455889, 495505, 512118, 517776, 781948). They are never dealt, and are refused if chosen by number.
 
 Until version 0.6.0 only deals with a known win were dealt. That leaned towards easier deals, because a deal whose win was found quickly was the one kept.
@@ -65,6 +78,16 @@ Every game has a **Hint** button (and the H key on a desktop).
 | 2048 | A direction to slide | A rule of thumb: keep the board open and the biggest tile in a corner |
 | Mahjong | A pair to take, ringed, with the kind of choice it is: safe because every tile of its kind is free; one of three free, where it matters which two go; or a step on a winning line | A search that knows every tile, including the hidden ones. The line that showed the deal could be cleared is carried along from move to move, so the pair shown keeps the board clearable. If the board can no longer be cleared, it says so. |
 | Pipes | A square for the next piece, ringed, and why: it fits the end of the pipe, it replaces a dry piece that doesn’t connect, it can wait a square beyond the end, or it belongs out of the way. Once the pipe is long enough it says so | A search over the five pieces showing: lay each at the end of the pipe or set it aside, keeping the plan that makes the longest pipe still leading into open space. It doesn’t plan a whole route, and it ignores the clock. A player who only follows it at 1.5 seconds a piece clears about four boards |
+| Blocks | A place for the falling shape, outlined, and why: it completes rows, it sits flat, it covers no gap, or it leaves the fewest gaps | Every place a straight drop can reach, weighed by the stack it leaves (rows cleared, covered gaps, height, bumps) and by the best place the next shape would then have. It ignores Keep, slides under an overhang and the clock. A player who only follows it, with no clock, never fills the well: about 790 rows in 2,000 shapes (`tools/deals/blocks.mjs`) |
+| Labyrinth | Route: the way through, dotted, for five seconds | The shortest way across the board's squares, bent around any hole that sits on it. A test follows it with a simple steady hand on boards 1 to 40 and reaches the cup without a fall |
+| Cat & Mouse | An arrow from the mouse: the first move of a way to shut a cat in, and about how many moves it takes; or a move that keeps out of reach | A search that tries first the positions where the cats have least room. The cats don't wait, so it is a guide |
+| Sliding blocks | The block to slide, ringed, with an outline where it goes, what the move is for (the way is clear; the block is in the red block's way; it makes room) and how many moves are left at best | A chart of every position the level's blocks can reach, each with its exact distance from a way out. The move shown is always on a shortest way out from where the player is. |
+| Bubbles | The shot to make, drawn as a whole path with its landing spot, and why: it pops a group, it pops one that others hang from, the waiting bubble is the one to use (swap), or nothing pops and the bubble should go beside its own color or high out of the way | A sweep of every aim from the launcher, flown by the same rules as a real shot. It takes the shot that clears the most now (a dropped bubble counts double), preferring a straight shot and room for error. It doesn’t look past this shot |
+| Slalom | A dotted line through the next four gates, and which flag of the next gate to pass near | The line a racer takes: through each gate on the side the following gate is on, so the next turn starts sooner. It doesn’t steer |
+| Walls | Stops the balls and shows a wall as a dashed line, with how much it fences off | Every other square is tried, across and up and down, on a copy of the game run forward until the wall sets or breaks. The rules are exact, so the trial is what will happen. It shows the wall that fences off the most with neither end broken, and it is right for that instant only. A game that uses it sets no best score |
+| Powder | Line: gold dots down a way through that is always clear, for six seconds | Every hill is made around one clear line; the trees and rocks are placed off it. It isn’t the fastest way |
+| Marble run | Look ahead: the screen travels down the rest of the course to the cup and back while the clock waits | No search: in a game of touch, the help is seeing what's coming |
+| Escape | The next key, door or switch on the way out, ringed, with the squares to walk marked, and why. It warns when a key has two doors to choose from, and says so when there is no way out from here | A search of everything that can still happen in the room from where the walker stands, for the way out that needs the fewest keys, doors and switches |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
 - When every line has been tried and none wins, the hint says the deal cannot be won from here. If the deal could not be won even before a card was played, it says that instead, since Undo would not help.
@@ -111,6 +134,16 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | 2048 | Swipe | Arrow keys or W A S D, `H` hints |
 | Mahjong | Tap two free tiles that match | Click; `U` or Ctrl+Z undoes, `N` new game, `H` hints |
 | Pipes | Tap a square to lay the next piece; tap a dry pipe to lay over it. Any pause waits for a tap | Click; `N` new game, `H` hints, `F` flow, space to go on |
+| Blocks | Drag sideways to slide, tap to turn, drag down to lower, swipe down to drop. Any pause waits for a tap | Arrow keys or W A S D (up turns, down lowers), space drops, `K` keeps, `H` hints, `P` pauses, `N` new game |
+| Labyrinth | Tilt; or drag on the board to lean it. Any pause waits for a tap | Arrow keys or `W` `A` `S` `D` to lean; space to start, `R` restart, `H` route |
+| Cat & Mouse | Swipe, or tap a square, to step that way | Arrow keys or WASD; `U` or Ctrl+Z undoes, `R` starts the board again, `H` hints |
+| Sliding blocks | Drag a block along its length | Drag with the mouse; `U` or Ctrl+Z undoes, `R` resets, `L` picks a level, `H` hints |
+| Bubbles | Drag to aim and let go to shoot, or tap where the bubble should go. Let go below the launcher to call a shot off. Tap the waiting bubble to swap | Click or drag; left and right arrows aim (Shift for fine), space shoots, `S` swaps, `N` new game, `H` hints |
+| Slalom | Slide a thumb left or right anywhere on the snow; the skier follows. Any pause waits for a tap | Left and right arrows steer; `N` new run, `H` hints, space to go on |
+| Walls | Swipe across or up and down from where the wall should start. A touch on a wall moves to the open square beside it. Any pause waits for a tap | Drag with the mouse; `N` new game, `H` hints, `P` pauses, space to go on |
+| Powder | Tilt left or right to steer; tap the hill to pause. Without tilt, slide a thumb left or right | Arrow keys or A D steer, space pauses and goes on, `N` new run, `H` shows the clear line |
+| Marble run | Tilt the phone; however it's held at the tap to go is level. Or drag anywhere | Arrow keys or W A S D; space to go, `R` restarts or starts a new race, `H` looks ahead |
+| Escape | Lean the phone to walk; Level sets how you hold it as standing still. Or drag a finger. Any pause waits for a tap | Arrow keys or W A S D walk; `U` or Ctrl+Z undoes, `H` hints, space to go on |
 
 ## Publish with GitHub Pages
 
@@ -149,9 +182,14 @@ js/core/soundart.js   line drawings for the sound sheet
 js/scores/            the Scores themselves, a file for each collection (index.js lists them)
 audio/                the recordings (README.md there says where they come from)
 js/core/instruments.js the thirteen instruments and the hall, as plain arithmetic
+js/core/marble.js     a marble on a board (rolling, walls, holes) for the tilt games; steer() in motion.js feeds it
 js/core/store.js      saved games, options, statistics (localStorage)
 js/core/deals.js      deals a plain shuffle, passing over any that is provably hopeless
 js/core/motion.js     phone tilt, for games to come; feeds the tilt test under About
+js/core/realtime.js   the loop real-time games share: fixed steps, holds, beats, the Tap to go banner
+js/core/motion.js     phone tilt: asks for motion, the level the player set, lean from tilt, touch or keys
+js/core/marble.js     a marble on a board: rolling, walls and holes, for the tilt games with a ball
+js/games/marblecourses.js  Marble run's courses and rules (the track and its heights, falls, slopes, rings, turning arms), on top of js/core/marble.js
 js/solve/             solvers: Klondike, Pyramid, Golf, Mines
 js/games/             one file per game, plus registry.js (the launcher list)
 tests/                Node tests; no browser needed
