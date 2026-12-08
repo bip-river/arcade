@@ -13,7 +13,7 @@ const SAX = rec('sax', { attack: 0.05, release: 0.3, level: 2, soften: 2600 });
 const GRAND = rec('grand', { release: 0.3, level: 1 });
 const KS = (walk, bed, high, a, b) => ({ root: walk[0] + 12, walk, bed, high, phrases: [a, b] });
 export const Sunday = {
-  id: 'sunday', bpm: 100, amb: { level: 2.0 }, name: 'Sunday', collection: 'Late night', players: 'electric piano, saxophone', leadName: 'Electric piano', leadIcon: 'epiano', loud: 0.2044, gain: 0.84, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.5, wet: 0.22 }, most: 12,
+  id: 'sunday', bpm: 100, amb: { level: 2.0 }, name: 'Sunday', collection: 'Late night', players: 'electric piano, saxophone', leadName: 'Electric piano', leads: ['sax', 'piano'], leadTrim: { sax: 0.53 }, leadIcon: 'epiano', loud: 0.2044, gain: 0.84, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.5, wet: 0.22 }, most: 12,
   crown: { part: 'bells', vel: 0.16 },
   cast: { level: [0.8, 1.5], keys: [48, 53, 50], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['sax', 7, 1]] },
   parts: {
@@ -93,7 +93,7 @@ export const Sunday = {
 // a time from the bass up.
 const KV = (bed, high, a, b) => ({ root: bed[0] + 12, bed, high, phrases: [a, b] });
 export const Veranda = {
-  id: 'veranda', bpm: 108, amb: { level: 2.8 }, name: 'Veranda', collection: 'Late night', players: 'guitar, bass, flute', leadName: 'Classical guitar', leadIcon: 'guitar', loud: 0.1561, gain: 0.66, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.5, wet: 0.24 }, most: 12,
+  id: 'veranda', bpm: 108, amb: { level: 2.8 }, name: 'Veranda', collection: 'Late night', players: 'guitar, bass, flute', leadName: 'Classical guitar', leads: ['concertflute', 'epiano'], leadTrim: { concertflute: 0.65 }, leadIcon: 'guitar', loud: 0.1561, gain: 0.66, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.5, wet: 0.24 }, most: 12,
   crown: { part: 'bells', vel: 0.16 },
   cast: { level: [1.4, 1.47], keys: [50, 48, 50], chord: [['strum']], rolled: 0.016, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['flute', 28, 0.7]] },
   parts: {

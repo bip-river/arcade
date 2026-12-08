@@ -20,12 +20,12 @@ await page.locator('#btn-sound').tap();
 await page.waitForTimeout(300);
 const cards = await page.locator('.sm-card').count();
 assert.equal(cards, 11, 'not eleven Score cards');
-assert.equal(await page.locator('.sm-strip .sm-pick').count(), 13, 'not thirteen instruments');
+assert.equal(await page.locator('.sm-strip .sm-pick').count(), 8, 'not eight instruments');
 await page.screenshot({ path: `${SHOTS}/v10-sound-sheet.png` });
 const fresh = await page.evaluate(async () => { const { sound } = await import('/js/core/sound.js'); return { score: sound.score, instrument: sound.instrument, now: document.querySelector('.sm-now').textContent, stored: (await caches.keys()).filter(k => k.startsWith('arcade.audio.')).length, lead: !!document.querySelector('.sm-lead') && getComputedStyle(document.querySelector('.sm-lead')).display !== 'none' }; });
 assert.equal(fresh.score, ''); assert.equal(fresh.instrument, 'piano'); assert.equal(fresh.now, 'Soft piano'); assert.equal(fresh.stored, 0, 'recordings were fetched before any Score was chosen');
 const fit = await page.evaluate(() => { const r = document.querySelector('.sm-sheet').getBoundingClientRect(); return [Math.round(r.height), innerHeight, document.querySelector('.sm-shelf').scrollWidth > document.querySelector('.sm-shelf').clientWidth]; });
-log(`a new player's sound sheet shows ${cards} Scores and 13 instruments, with the soft piano chosen and no recordings fetched (${fit[0]} px tall of ${fit[1]}; shelf scrolls: ${fit[2]})`);
+log(`a new player's sound sheet shows ${cards} Scores and 8 instruments, with the soft piano chosen and no recordings fetched (${fit[0]} px tall of ${fit[1]}; shelf scrolls: ${fit[2]})`);
 const state = () => page.evaluate(async () => { const { sound } = await import('/js/core/sound.js'); return { score: sound.score, band: sound.band, playing: sound.playing, waiting: sound.waiting, failed: sound.failed, state: sound.state, trouble: sound.trouble, now: document.querySelector('.sm-now').textContent, lead: document.querySelector('.sm-lead small').textContent }; });
 for (const name of ['Neon', 'Cabinet']) {
   await page.locator('.sm-card', { hasText: name }).tap();
@@ -63,12 +63,12 @@ for (const [name, own] of [['Overture', 'Clarinet'], ['Parlour', 'Soft piano'], 
   await page.waitForTimeout(150);
   const row = await page.evaluate(() => ({ title: document.querySelector('.sm-lead p span').textContent, now: document.querySelector('.sm-lead small').textContent, labels: [...document.querySelectorAll('.sm-lead .sm-pick')].map(b => b.getAttribute('aria-label')), checked: [...document.querySelectorAll('.sm-lead .sm-pick')].findIndex(b => b.getAttribute('aria-checked') === 'true') }));
   assert.equal(row.title, name + ' lead'); assert.equal(row.now, own); assert.equal(row.labels[0], own); assert.equal(row.checked, 0);
-  assert.ok(!row.labels.some(l => /as written/i.test(l)) && new Set(row.labels).size === row.labels.length && row.labels.length >= 12, row.labels.join(', '));
+  assert.ok(!row.labels.some(l => /as written/i.test(l)) && new Set(row.labels).size === row.labels.length && row.labels.length >= 2 && row.labels.length <= 3, row.labels.join(', '));
   if (name === 'Parlour') await page.screenshot({ path: `${SHOTS}/v10-lead-parlour.png` });
 }
 log('each Score names its own lead (Clarinet, Soft piano, Pulse wave) and offers the others by name; none says "as written"');
 const leads = await page.locator('.sm-lead .sm-pick').count();
-await page.locator('.sm-lead .sm-pick').nth(5).tap();
+await page.locator('.sm-lead .sm-pick').nth(1).tap();
 await page.waitForTimeout(900);
 const swapped = await page.evaluate(async () => { const { sound } = await import('/js/core/sound.js'); return { lead: sound.lead, started: sound.band.started, label: document.querySelector('.sm-lead small').textContent, trouble: sound.trouble }; });
 assert.ok(swapped.lead && swapped.started >= 1 && !swapped.trouble, 'swapping the lead: ' + JSON.stringify(swapped));

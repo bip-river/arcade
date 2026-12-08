@@ -180,7 +180,7 @@ export class ScorePlayer {
     // A pitch is a note number, or { hz } for a pitch outside the scale, or { which } for
     // the n-th recording of a drum, which has no pitch to change.
     const drum = typeof pitch === 'object' && pitch.which != null;
-    const note = { part, t: when, f: drum ? 0 : typeof pitch === 'object' ? pitch.hz : (S.hz || hz)(pitch), vel: vel * (P.vel ?? 1) * this.swell(part, P, when), pan: P.pan ?? 0, voice: P.voice, opt: P.opt,
+    const note = { part, t: when, f: drum ? 0 : typeof pitch === 'object' ? pitch.hz : (S.hz || hz)(pitch + (P.shift || 0)), vel: vel * (P.vel ?? 1) * this.swell(part, P, when), pan: P.pan ?? 0, voice: P.voice, opt: P.opt,
       len: dur ?? P.len ?? 2, soft, ev: this.ev, pulse: !!P.pulse, beat };
     if (P.hall != null) note.hall = P.hall;
     if (this.amb) note.amb = true;

@@ -142,3 +142,6 @@ export const SHAPED = new Set(['epiano', 'piano', 'banjo', 'mandolin', 'chop', '
 // by its loudest fifth of a second; tools/audition/loud.mjs measures this, and each
 // Score's own `loud`). A swapped lead is set to play as loud as the one it replaces.
 export const LOUD = { piano: 0.2158, epiano: 0.2041, flute: 0.2411, naflute: 0.2393, shakuhachi: 0.2353, harp: 0.2288, handpan: 0.2331, dulcimer: 0.1104, kalimba: 0.2358, koto: 0.1228, guitar: 0.1556, glass: 0.2420 };
+// The same measure for the other instruments a Score may offer in place of its lead
+// (LEADS in core/sound.js), each as the part is written there.
+export const LEAD_LOUD = { mandolin: 0.0684, hollow: 0.0561, synth: 0.1526, concertflute: 0.0811, clarinet: 0.0931, violins: 0.0659, violin: 0.0741, fiddle: 0.0754, whistle: 0.0608, sax: 0.0909 };

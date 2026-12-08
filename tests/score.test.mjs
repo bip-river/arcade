@@ -132,7 +132,16 @@ test('the eleven Scores are here, each with what the sound menu, the lead swap a
     assert.ok(c && c.keys.length === 3 && c.keys.every(k => k >= 48 && k <= 59), `${id}: cast keys`);
     for (const role of ['chord', 'bass', 'sing', 'ring', 'hold']) for (const [part] of c[role]) assert.ok(S.parts[part], `${id}: its cast names a part "${part}" it does not have`);
   }
-  for (const [id, L] of Object.entries(LEADS)) assert.ok(VOICES[L.voice] && LOUD[L.voice] > 0.05 && L.len > 0.5 && L.name, `lead choice "${id}"`);
+  for (const [id, L] of Object.entries(LEADS)) assert.ok((L.part.voice === 'rec' || VOICES[L.part.voice]) && L.loud > 0.05 && L.name && ICONS[L.icon], `lead choice "${id}"`);
+  // each Score offers its own lead and one or two more, and any recording among them is one its band already fetches
+  for (const [id, S] of Object.entries(SCORES)) {
+    assert.ok(S.leads.length >= 1 && S.leads.length <= 2 && new Set(S.leads).size === S.leads.length, `${id}: two or three leads in all`);
+    for (const v of S.leads) {
+      const L = LEADS[v];
+      assert.ok(L && L.name !== S.leadName, `${id}: lead choice "${v}"`);
+      if (L.part.voice === 'rec') assert.ok(banksOf(S).includes(L.part.opt.bank), `${id}: "${v}" needs recordings its band does not use`);
+    }
+  }
 });
 
 test('every recording a Score can ask for is in audio/, and nothing in audio/ is unused', () => {

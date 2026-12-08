@@ -10,7 +10,7 @@ import { roll, below, pad, still, THIRDS, at, fall, voices } from './shared.js';
 const CH = (root, arp, high, a, b) => ({ root, arp, high, phrases: [a, b] });
 const lead25 = { duty: 0.25, vib: 1 }, thin = { duty: 0.125 }, hollow = { duty: 0.5 };
 export const Cabinet = {
-  id: 'cabinet', bpm: 128, amb: { level: 1.2 }, name: 'Cabinet', collection: 'Arcade', players: 'game-chip voices', leadName: 'Pulse wave', leadIcon: 'pulse', loud: 0.0595, gain: 2.68, sectionAt: THIRDS, hall: { room: 0.75, damp: 0.6, wet: 0.16 },
+  id: 'cabinet', bpm: 128, amb: { level: 1.2 }, name: 'Cabinet', collection: 'Arcade', players: 'game-chip voices', leadName: 'Pulse wave', leads: ['hollow'], leadIcon: 'pulse', loud: 0.0595, gain: 2.68, sectionAt: THIRDS, hall: { room: 0.75, damp: 0.6, wet: 0.16 },
   crown: { part: 'bells', vel: 0.2 },
   cast: { level: [1, 1.4], keys: [48, 48, 50], chord: [['pad']], bass: [['sub', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['harm', 12, 0.8]] },
   parts: {
@@ -79,7 +79,7 @@ export const Cabinet = {
 // Lost: the pads sink to a minor chord and the bells fall through it, far apart.
 const KN = (bed, a, b) => ({ root: bed[0], bed, high: [bed[1] + 12, bed[2] + 12, bed[3] + 12], phrases: [a, b] });
 export const Neon = {
-  id: 'neon', bpm: 116, amb: { level: 1.4, arp: 'pluck' }, name: 'Neon', collection: 'Arcade', players: 'synthesizers', leadName: 'Electric piano', leadIcon: 'epiano', loud: 0.2595, gain: 0.4, sectionAt: THIRDS, hall: { room: 0.93, damp: 0.4, wet: 0.42 }, most: 12,
+  id: 'neon', bpm: 116, amb: { level: 1.4, arp: 'pluck' }, name: 'Neon', collection: 'Arcade', players: 'synthesizers', leadName: 'Electric piano', leads: ['glass', 'synth'], leadTrim: { synth: 0.46 }, leadIcon: 'epiano', loud: 0.2595, gain: 0.4, sectionAt: THIRDS, hall: { room: 0.93, damp: 0.4, wet: 0.42 }, most: 12,
   crown: { part: 'bells', vel: 0.16, top: 95 },
   cast: { level: [1, 1.24], keys: [55, 48, 55], chord: [['pad']], bass: [['deep', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['voice', 16, 0.9], ['voice', 7, 0.7]] },
   parts: {

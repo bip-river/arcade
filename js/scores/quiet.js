@@ -10,7 +10,7 @@ import { roll, pad, still, THIRDS, at, fall, voices, fills, HARP, CPIZZ, SECTION
 // string, then one high note.
 const SCALE_UP = [57, 59, 61, 62, 64, 66, 67, 69, 71, 73, 74, 76, 78, 79, 81, 83, 85, 86];   // D major, for a harp run
 export const Parlour = {
-  id: 'parlour', bpm: 104, amb: { level: 0.9 }, name: 'Parlour', collection: 'Quiet rooms', players: 'piano, harp, strings', leadName: 'Soft piano', leadIcon: 'piano', loud: 0.2155, gain: 0.69, sectionAt: THIRDS, hall: { room: 0.86, damp: 0.5, wet: 0.3 }, most: 12,
+  id: 'parlour', bpm: 104, amb: { level: 0.9 }, name: 'Parlour', collection: 'Quiet rooms', players: 'piano, harp, strings', leadName: 'Soft piano', leads: ['harp', 'guitar'], leadTrim: { harp: 0.52, guitar: 0.74 }, leadIcon: 'piano', loud: 0.2155, gain: 0.69, sectionAt: THIRDS, hall: { room: 0.86, damp: 0.5, wet: 0.3 }, most: 12,
   crown: { part: 'bells', vel: 0.14 },
   cast: { level: [1.08, 1.36], keys: [50, 55, 50], chord: [['bed']], bass: [['low', -12], ['bass', 0]], sing: [['lead']], ring: [['bells']], hold: [['line', 12, 0.9], ['glass', 31, 0.6]] },
   parts: {

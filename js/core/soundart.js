@@ -26,6 +26,12 @@ export const ICONS = {
   organ: `<path d="M8.4 20h5.200V35l-2.600 4-2.600-4z"/><path d="M9.7 30.500h2.600" stroke-width="1.600"/><path d="M14.9 12h5.200V35l-2.600 4-2.600-4z"/><path d="M16.2 30.500h2.600" stroke-width="1.600"/><path d="M21.4 5h5.200V35l-2.600 4-2.600-4z"/><path d="M22.7 30.500h2.600" stroke-width="1.600"/><path d="M27.9 12h5.200V35l-2.600 4-2.600-4z"/><path d="M29.2 30.500h2.600" stroke-width="1.600"/><path d="M34.4 20h5.200V35l-2.600 4-2.600-4z"/><path d="M35.7 30.500h2.600" stroke-width="1.600"/><path d="M5 42.500h38"/>`,
   banjo: `<g transform="rotate(32 24 24)"><circle cx="24" cy="33" r="10.500"/><circle cx="24" cy="33" r="7.800" stroke-width="1.100"/><path d="M22.600 22.500V7M25.400 22.500V7"/><path d="M21.400 7l-.4-3.500h6l-.4 3.500z"/><path d="M22.600 14.500h-2.200"/><circle cx="19.8" cy="14.5" r="1.2" fill="currentColor" stroke="none"/><path d="M21.500 36.500h5" stroke-width="2"/></g>`,
   pulse: `<path d="M4 33h5V15h5v18h9V15h5v18h9V15h5v18h2"/>`,
+  // Instruments a Score offers in place of its lead that are not single instruments.
+  mandolin: `<g transform="rotate(35 24 24)"><path d="M24 22c-5.500 0-9 4-9 10s4 10.500 9 10.500 9-4.500 9-10.500-3.500-10-9-10z"/><circle cx="24" cy="31" r="2.600"/><path d="M21 38.500h6"/><path d="M22.600 22V10h2.800v12"/><path d="M21.600 10l-.6-6.500h6l-.6 6.500z"/></g>`,
+  whistle: `<g transform="rotate(-30 24 24)"><path d="M5 21.500h34c2.500 0 4 1 4 2.500s-1.500 2.500-4 2.500H5z"/><path d="M9.500 21.500l2.500 2.500"/>${dot(18, 24)}${dot(22.5, 24)}${dot(27, 24)}${dot(31.500, 24)}${dot(36, 24)}</g>`,
+  sax: `<path d="M30 5.500l-5 3.500v20.500c0 4.500-2.500 7-6 7s-5.500-2.500-5.500-6"/><path d="M29.500 9.500V30c0 7-4.500 11.500-10.500 11.500S8.500 37 8.500 30.500"/><path d="M8.500 30.500c0-2.500 1.500-5 2.500-7.500l5 2c-1.500 2.500-2.500 4-2.500 5.500"/>${dot(27.2, 15)}${dot(27.2, 20)}${dot(27.2, 25)}`,
+  hollow: `<path d="M4 33h6V15h10v18h8V15h10v18h6"/>`,
+  synth: `<path d="M4 24c3.300-12 6.700-12 10 0s6.700 12 10 0 6.700-12 10 0 6.700 12 10 0"/>`,
 };
 
 const speaker = '<path d="M8.500 19.500h6.500l8-6.500v22l-8-6.500H8.500z"/>';

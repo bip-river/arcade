@@ -5,7 +5,7 @@ import { GAMES, COMING, SECTIONS } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
-import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES, LEADS } from './core/sound.js';
+import { sound, LEVEL_NAMES, INSTRUMENTS, STRIP, CATALOG, SCORES, LEADS } from './core/sound.js';
 import { ICONS, EMBLEMS, VOLUME, svg } from './core/soundart.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 import { PLAY_SUGGESTED } from './scores/suggested.js';
@@ -354,7 +354,7 @@ function soundSheet() {
       leadFor = id;
       leadTitle.firstChild.textContent = S.name + ' lead';
       leadRow.replaceChildren(...['', ...sound.leads].map(v => {
-        const b = art('sm-pick own-sound', svg(v ? ICONS[v] : S.leadIcon ? ICONS[S.leadIcon] : EMBLEMS[id], v || S.leadIcon ? 28 : 26));
+        const b = art('sm-pick own-sound', svg(v ? ICONS[LEADS[v].icon] : S.leadIcon ? ICONS[S.leadIcon] : EMBLEMS[id], v || S.leadIcon ? 28 : 26));
         b.setAttribute('role', 'radio'); b.dataset.lead = v;
         b.setAttribute('aria-label', v ? LEADS[v].name : S.leadName);
         b.addEventListener('click', () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); });
@@ -368,7 +368,7 @@ function soundSheet() {
 
   box.append(el('div', { class: 'sm-sub', text: 'One instrument' }));
   const strip = el('div', { class: 'sm-strip', role: 'radiogroup', 'aria-label': 'One instrument' });
-  for (const k of Object.keys(INSTRUMENTS)) {
+  for (const k of STRIP) {
     const b = art('sm-pick own-sound', svg(ICONS[k], 30));
     b.setAttribute('role', 'radio'); b.setAttribute('aria-label', INSTRUMENTS[k].name);
     marks.push([b, 'aria-checked', () => !sound.score && sound.instrument === k]);
