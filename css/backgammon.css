@@ -51,3 +51,9 @@
   .bg-man { transition: none; }
   .bg-die.tumble svg, .bg-zone.hint .bg-mark, .bg-man.ring { animation: none; }
 }
+.bg-cube {
+  position: absolute; left: 0; top: 0; display: grid; place-items: center; border-radius: 5px; pointer-events: none;
+  background: var(--ivory); color: var(--ink); font-size: 13px; font-weight: 700; box-shadow: 0 1px 3px #0008, inset 0 0 0 1px #0003;
+  transition: transform .36s cubic-bezier(.3, .1, .2, 1); z-index: 90;
+}
+.bg-cube[hidden] { display: none; }

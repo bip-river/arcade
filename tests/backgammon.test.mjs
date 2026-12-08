@@ -208,3 +208,12 @@ test('Hint says what its play does', () => {
   assert.match(AI.hintWords(d, hit, 0, 5), /hits a checker/);
   assert.deepEqual(AI.joined([{ from: 13, to: 9 }, { from: 9, to: 7 }, { from: 6, to: 4 }]), [{ from: 13, to: 7 }, { from: 6, to: 4 }]);
 });
+
+test('the cube: no double at the start, a double and a pass when far ahead in a race', () => {
+  const start = AI.cubeAdvice(net, R.startBoard(), 0);
+  assert.ok(!start.double && start.take, JSON.stringify(start));
+  // Both sides home and racing: mine nearly off, theirs spread across their home.
+  const ahead = board([[1, 3]], [[6, 5], [5, 5], [4, 5]]);
+  const a = AI.cubeAdvice(net, ahead, 0);
+  assert.ok(a.win > 0.9 && !a.take, JSON.stringify(a));
+});

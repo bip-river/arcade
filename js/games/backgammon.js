@@ -15,10 +15,13 @@ import { STYLES, geometry, boardSvg, checkerSvg, dieSvg } from './backgammonart.
 
 const ID = 'backgammon';
 const SIDES = ['Light', 'Dark'];
-// The look and the way the board lies are waiting on Jack's choice (options sheet,
-// 2026-12-07). Until then: felt, the usual way round.
-const LOOK = () => { const v = store.get('opt:backgammon:look', 'felt'); return STYLES[v] ? v : 'felt'; };
-const LAY = () => (store.get('opt:backgammon:lay', 'wide') === 'tall' ? 'tall' : 'wide');
+// Jack's picks (2026-12-07): leather points on green felt, the board the usual way
+// round, music only (no dice or checker noises). backgammonart.js can also draw two
+// other looks and a board turned on its side; they were on the options sheet.
+const LOOK = 'felt', LAY = 'wide';
+// How long a game can be: one game, or a match to 3, 5 or 7 points with the doubling cube.
+const LENGTHS = [[1, 'One game'], [3, '3 points'], [5, '5 points'], [7, '7 points']];
+const lengthOf = setup => (LENGTHS.some(([n]) => n === setup.match) ? setup.match : 1);
 
 // How far along the game is, for the music: the leader's share of the way home.
 export const progress = S => Math.max(0, Math.min(1, 1 - Math.min(R.pips(S.c[0]), R.pips(S.c[1])) / 167));
@@ -56,9 +59,10 @@ export default class Backgammon {
     this.picked = -1;             // the point the player has tapped, in the mover's numbering
     this.dests = new Map();
     this.hintSteps = null;
-    this.setup = loadSetup(ID);
-    this.look = LOOK();
-    this.lay = LAY();
+    this.setup = loadSetup(ID, { match: 1 });
+    this.look = LOOK;
+    this.lay = LAY;
+    this.waitRoll = false;        // the player may double before rolling, so the roll waits for a tap
     this.st = STYLES[this.look];
     this.ai = null;
 
@@ -69,8 +73,9 @@ export default class Backgammon {
     this.zonesEl = el('div', { class: 'bg-zones' });
     this.menEl = el('div', { class: 'bg-men' });
     this.diceEl = el('button', { class: 'bg-dice', type: 'button', 'aria-label': 'Dice' });
+    this.cubeEl = el('div', { class: 'bg-cube', hidden: true });
     this.msg = el('p', { class: 'bg-msg', role: 'status' });
-    this.boardEl.append(this.back, this.zonesEl, this.menEl, this.diceEl);
+    this.boardEl.append(this.back, this.zonesEl, this.menEl, this.cubeEl, this.diceEl);
     this.wrap.append(this.trays[1], this.boardEl, this.trays[0], this.msg);
     this.stage.append(this.wrap);
 
@@ -85,7 +90,7 @@ export default class Backgammon {
       this.tapZone(z.dataset.n === 'bar' ? 'bar' : +z.dataset.n);
     });
     this.trays.forEach((t, i) => t.addEventListener('click', () => this.tapTray(i)));
-    this.diceEl.addEventListener('click', () => this.done());
+    this.diceEl.addEventListener('click', () => this.primary());
     this.boardEl.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 
     this.ro = new ResizeObserver(() => this.fit());
@@ -100,14 +105,13 @@ export default class Backgammon {
   }
 
   get rules() {
-    const path = this.lay === 'tall'
-      ? 'Light moves up the right side, across the top and down the left side to its home at the bottom left. Dark goes the other way, to the bottom right.'
-      : 'Light moves from the top right, around the board, to its home at the bottom right. Dark goes the other way, to the top right.';
     return 'Goal: Bring all 15 of your checkers home, then take them off the board. The first side to take all 15 off wins.\n' +
-      `Moving: ${path} Each die moves one checker that many points. Doubles are played four times.\n` +
+      'Moving: You move from the top right, around the board, to your home at the bottom right. The other side goes the opposite way. Each die moves one checker that many points. Doubles are played four times.\n' +
       'Blocking and hitting: You can’t land on a point that holds two or more of the other side’s checkers. Land on a single checker and it goes to the bar. It has to come back in at the far end before that side moves anything else.\n' +
       'Taking off: Once all your checkers are in your home (the last six points), each die takes one off.\n' +
-      'Dice: You must use both dice if you can. They’re rolled fairly for both sides.\n\n' +
+      'Dice: You must use both dice if you can. They’re rolled fairly for both sides.\n' +
+      'Matches: A match is played to 3, 5 or 7 points. A game is worth 1 point, 2 if the loser took no checkers off (a gammon), 3 if the loser also still had a checker on the bar or in the winner’s home (a backgammon). Before rolling, you can double what the game is worth. The other side takes the double, or gives up the game at the old stake. Whoever took it is the only one who can double next. When a side is one point from winning, the next game is played without doubling.\n' +
+      'With a friend: The board turns to face whoever is moving.\n\n' +
       'Tap a checker, then a marked point. Tap Done, or the dice, to end your turn. Undo takes back a move. Hint shows the play the computer thinks is best and says why.';
   }
 
@@ -118,22 +122,25 @@ export default class Backgammon {
       { id: 'new', label: 'New', onTap: () => this.askNew() },
       { id: 'undo', label: 'Undo', onTap: () => this.undo() },
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
-      { id: 'done', label: 'Done', primary: true, onTap: () => this.done() },
+      { id: 'double', label: 'Double', hidden: true, onTap: () => this.double() },
+      { id: 'done', label: 'Done', primary: true, onTap: () => this.primary() },
     ]);
     this.ai = Promise.all([import('../solve/backgammon.js'), import('../solve/backgammonnet.js')])
       .then(([m, n]) => ({ ...m, net: m.unpackNet(n.NET) }));
     this.ai.catch(() => {});
     const saved = store.get('save:' + ID);
-    if (saved && R.valid(saved.S) && saved.S.phase !== 'over' && saved.setup) {
+    if (saved && R.valid(saved.S) && saved.setup && !(saved.S.phase === 'over' && R.matchOver(saved.S))) {
       this.setup = { ...this.setup, ...saved.setup };
       this.S = saved.S;
       this.seat();
       // A turn caught halfway is started again from its roll.
       if (this.S.phase === 'move' && !this.turns.isHuman) while (R.takeBack(this.S)) { /* back to the roll */ }
+      // A match left between games starts its next game.
+      if (this.S.phase === 'over') R.newGame(this.S);
       this.build();
       this.go();
     } else {
-      this.S = R.newMatch();
+      this.S = this.fresh();
       this.seat();
       this.build();
       if (isNew(ID)) this.askNew(); else this.begin();
@@ -155,7 +162,8 @@ export default class Backgammon {
   save() {
     const S = this.S;
     if (!S) return;
-    if (S.phase === 'over') store.del('save:' + ID);
+    if (S.phase === 'over' && R.matchOver(S)) store.del('save:' + ID);
+    else if (S.phase === 'over') store.set('save:' + ID, { S, setup: this.setup });
     else if (S.phase !== 'open' || S.turns) store.set('save:' + ID, { S, setup: this.setup });
   }
 
@@ -165,14 +173,22 @@ export default class Backgammon {
     this.turns = new Turns(this.seats, { first: Math.max(0, this.S.turn) });
   }
 
+  fresh() { const to = lengthOf(this.setup); return R.newMatch({ cube: to > 1, to }); }
+
+  // The side the board faces: the person against the computer; with a friend, whoever
+  // is moving, so the board turns between turns.
+  get view() { return this.setup.mode === 'friend' && this.S.turn === 1 ? 1 : 0; }
+  art(side, p) { return side === this.view ? p : 25 - p; }
+
   askNew() {
-    askSetup({ id: ID, setup: this.setup, onStart: s => this.newGame(s) });
+    askSetup({ id: ID, setup: this.setup, options: [{ key: 'match', label: 'Length', choices: LENGTHS }], onStart: s => this.newGame(s) });
   }
 
   newGame(setup = this.setup) {
     this.gen++;
     this.setup = setup;
-    this.S = R.newMatch();
+    this.waitRoll = false;
+    this.S = this.fresh();
     this.seat();
     this.busy = false;
     sound.play('deal');
@@ -223,12 +239,14 @@ export default class Backgammon {
     put(this.zones.bar, g.barZone());
     this.layout(false);
     this.paintDice();
+    this.paintCube();
   }
 
   // Puts every checker where the board says it is. Moves glide unless `glide` is false.
   layout(glide = true) {
     const g = this.g;
     if (!g || !this.stacks) return;
+    const view = this.view;
     this.menEl.classList.toggle('still', !glide || reducedMotion());
     for (let side = 0; side < 2; side++) {
       for (let p = 0; p <= 25; p++) {
@@ -236,9 +254,9 @@ export default class Backgammon {
         for (let k = 0; k < count; k++) {
           const m = stack[k];
           let pos, gone = false;
-          if (p === R.OFF) { pos = { x: g.W / 2, y: side === 0 ? g.H + 20 : -20 }; gone = true; }
-          else if (p === R.BAR) pos = g.bar(side === 0, k);
-          else pos = g.checker(side === 0 ? p : 25 - p, k, count);
+          if (p === R.OFF) { pos = { x: g.W / 2, y: side === view ? g.H + 20 : -20 }; gone = true; }
+          else if (p === R.BAR) pos = g.bar(side === view, k);
+          else pos = g.checker(this.art(side, p), k, count);
           const label = !gone && p !== R.BAR && count > 5 && k === count - 1 ? String(count) : '';
           if (m.label !== label) {
             m.label = label;
@@ -263,7 +281,7 @@ export default class Backgammon {
     const spent = list.length - S.left.length;
     const used = i => (list.length === 4 ? i < spent : !S.left.includes(list[i]));
     const face = (v, i) => `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${dieSvg(size / 2, size / 2, size - 1, v, this.st, used(i))}</svg>`;
-    const mine = S.turn !== 1;
+    const mine = S.turn < 0 || S.turn === this.view;
     const nodes = list.map((v, i) => {
       const p = g.dice(mine, i, list.length);
       const n = el('span', { class: 'bg-die', html: face(v, i) });
@@ -276,36 +294,54 @@ export default class Backgammon {
     if (tumble && !reducedMotion()) nodes.forEach(n => { n.classList.add('tumble'); });
   }
 
+  // The cube: in the middle of the bar until someone takes a double, then on their side.
+  paintCube() {
+    const S = this.S, g = this.g, c = this.cubeEl;
+    if (!g) return;
+    c.hidden = !S.cubeOn || S.crawford;
+    if (c.hidden) return;
+    const mid = g.edge + 6 * g.pitch + g.barT / 2, size = g.barT - 3;
+    const y = S.owner < 0 ? g.H / 2 : S.owner === this.view ? g.H - g.edge - size / 2 - 3 : g.edge + size / 2 + 3;
+    c.style.width = c.style.height = size + 'px';
+    c.style.transform = `translate3d(${(mid - size / 2).toFixed(1)}px,${(y - size / 2).toFixed(1)}px,0)`;
+    c.textContent = String(S.cube);
+    c.setAttribute('aria-label', `This game is worth ${S.cube}`);
+  }
+
   trayText(i) {
-    const off = this.S.c[i][R.OFF];
-    return `${this.seats[i].name} · ${off} home`;
+    const S = this.S, off = S.c[i][R.OFF];
+    return S.to > 1 ? `${this.seats[i].name} · ${S.score[i]} of ${S.to} · ${off} home` : `${this.seats[i].name} · ${off} home`;
   }
 
   refresh() {
-    const S = this.S, g = this.g;
+    const S = this.S, g = this.g, view = this.view;
     this.shell.status(this.seats.map((s, i) => [s.name, `${R.pips(S.c[i])} to go`]));
-    this.trays.forEach((t, i) => {
+    // The lower tray is the side the board faces.
+    this.trays.forEach((t, k) => {
+      const i = k === 0 ? view : 1 - view;
       const html = `<svg viewBox="0 0 22 22" aria-hidden="true">${checkerSvg(11, 11, 20, i === 0, this.st)}</svg><span>${this.trayText(i)}</span>`;
       if (t._html !== html) { t._html = html; t.innerHTML = html; }
       t.classList.toggle('on', S.phase !== 'over' && S.turn === i);
-      t.classList.toggle('lit', this.dests.has(R.OFF) && S.turn === i);
+      t.classList.toggle('lit', k === 0 && S.turn === i && (this.dests.has(R.OFF) || !!(this.hintMarks && this.hintMarks.some(h => h.to === R.OFF))));
     });
     const mine = this.myMove();
     const canDone = mine && R.turnDone(S);
-    this.shell.tool('undo', { disabled: !(mine && S.played.length) });
-    this.shell.tool('hint', { disabled: !mine || canDone });
-    this.shell.tool('done', { disabled: !canDone });
+    const wait = this.waitRoll && !this.busy;
+    this.shell.tool('undo', { disabled: !(mine && S.played.length), hidden: wait });
+    this.shell.tool('double', { hidden: !wait });
+    this.shell.tool('hint', { disabled: !(wait || (mine && !canDone)) });
+    this.shell.tool('done', { disabled: !(canDone || wait), label: wait ? 'Roll' : 'Done' });
     this.diceEl.classList.toggle('ready', canDone);
+    this.paintCube();
     // Marks: where the picked checker can go, or what Hint suggests.
-    const who = S.turn, art = p => (who === 0 ? p : 25 - p);
+    const who = S.turn;
     const lit = new Set(), hintTo = new Set();
-    for (const to of this.dests.keys()) if (to !== R.OFF) lit.add(art(to));
-    for (const h of this.hintMarks || []) if (h.to !== R.OFF) hintTo.add(art(h.to));
+    for (const to of this.dests.keys()) if (to !== R.OFF) lit.add(this.art(who, to));
+    for (const h of this.hintMarks || []) if (h.to !== R.OFF) hintTo.add(this.art(who, h.to));
     for (let n = 1; n <= 24; n++) {
       this.zones[n].classList.toggle('lit', lit.has(n));
       this.zones[n].classList.toggle('hint', hintTo.has(n));
     }
-    if (this.hintMarks && this.hintMarks.some(h => h.to === R.OFF) && who >= 0) this.trays[who].classList.add('lit');
     if (!g || !this.stacks) return;
     for (const side of this.stacks) for (const stack of side) for (const m of stack) m.node.classList.remove('picked', 'ring');
     const top = p => { const st = who >= 0 ? this.stacks[who][p] : null; return st && st.length ? st[st.length - 1] : null; };
@@ -321,7 +357,7 @@ export default class Backgammon {
 
   name(i) { return this.seats[i].name; }
   // "You" takes a different verb from a name: "You go first", "Dark goes first".
-  verb(i, you, they) { return `${this.name(i)} ${this.name(i) === 'You' ? you : they}`; }
+  verb(i, you, they) { const n = this.name(i); return `${n === 'Computer' ? 'The computer' : n} ${n === 'You' ? you : they}`; }
 
   // ----- the order of play -----
 
@@ -332,7 +368,8 @@ export default class Backgammon {
     const S = this.S;
     if (S.phase === 'open') return this.begin();
     this.turns.set(S.turn);
-    if (S.phase === 'roll') return this.rollNow();
+    if (S.phase === 'offer') { this.paintDice(); this.refresh(); return this.respond(); }
+    if (S.phase === 'roll') return this.turnStart();
     this.paintDice();
     this.say(`${turnText(this.turns.seat)}: ${say2(...S.dice)}.`);
     this.refresh();
@@ -341,7 +378,8 @@ export default class Backgammon {
 
   async begin() {
     const gen = this.gen, S = this.S;
-    this.say('Each side rolls one die. The higher roll goes first.');
+    this.say(S.crawford ? 'No doubling this game: one side is a point from winning the match.' : 'Each side rolls one die. The higher roll goes first.');
+    this.layout();
     this.paintDice();
     this.refresh();
     await sleep(700);
@@ -358,13 +396,97 @@ export default class Backgammon {
     this.afterRoll();
   }
 
-  async rollNow() {
+  // The start of a turn. A side that may double gets the chance before the dice.
+  async turnStart() {
     const gen = this.gen, S = this.S;
     this.paintDice();
+    this.layout();
     this.say(turnText(this.turns.seat));
     this.refresh();
+    if (R.canDouble(S)) {
+      if (this.turns.isHuman) {
+        this.waitRoll = true;
+        this.say(`${turnText(this.turns.seat)}. Roll, or double this game to ${S.cube * 2}.`);
+        this.refresh();
+        return;
+      }
+      const ai = await this.ai.catch(() => null);
+      if (gen !== this.gen) return;
+      if (ai && this.cubeLevel(ai.cubeAdvice(ai.net, S.c, S.turn, S.owner === S.turn)).double) {
+        await sleep(700);
+        if (gen !== this.gen) return;
+        return this.offer();
+      }
+    }
     await sleep(this.turns.isHuman ? 380 : 650);
     if (gen !== this.gen) return;
+    this.rollNow();
+  }
+
+  // Easy never doubles and takes anything; the others follow the network's advice.
+  cubeLevel(advice) {
+    const level = this.seats.find(x => x.kind === 'computer').level;
+    return level === 'easy' ? { ...advice, double: false, take: true } : advice;
+  }
+
+  primary() {
+    if (this.waitRoll && !this.busy) { this.waitRoll = false; sound.play('select'); this.rollNow(); }
+    else this.done();
+  }
+
+  double() {
+    if (!this.waitRoll || this.busy || !R.canDouble(this.S)) return;
+    this.waitRoll = false;
+    this.offer();
+  }
+
+  // The side to move doubles; the other side answers.
+  offer() {
+    const S = this.S;
+    if (!R.offerDouble(S)) return;
+    sound.play('select');
+    this.save();
+    this.refresh();
+    this.respond();
+  }
+
+  async respond() {
+    const gen = this.gen, S = this.S, who = 1 - S.turn, to = S.cube * 2;
+    this.say(`${this.verb(S.turn, 'double', 'doubles')} to ${to}.`);
+    if (this.seats[who].kind === 'computer') {
+      this.busy = true;
+      this.refresh();
+      const ai = await this.ai.catch(() => null);
+      await sleep(1000);
+      if (gen !== this.gen) return;
+      this.busy = false;
+      return this.answer(!ai || this.cubeLevel(ai.cubeAdvice(ai.net, S.c, S.turn, S.owner === S.turn)).take);
+    }
+    const asker = this.name(S.turn) === 'Computer' ? 'The computer' : this.name(S.turn);
+    this.shell.dialog({
+      title: `${asker} ${asker === 'You' ? 'double' : 'doubles'} to ${to}`,
+      text: `${this.seats[who].name === 'You' ? '' : this.seats[who].name + ': '}Take it and play on for ${to} points, or give up this game for ${S.cube}.`,
+      center: true, dismissable: false,
+      actions: [{ label: 'Give up', onTap: () => this.answer(false) }, { label: 'Take', primary: true, onTap: () => this.answer(true) }],
+    });
+  }
+
+  answer(take) {
+    const S = this.S, who = 1 - S.turn;
+    if (S.phase !== 'offer') return;
+    if (!take) S.dropped = true;
+    const r = R.answerDouble(S, take);
+    if (r === 'over') return this.gameOver();
+    sound.play('select');
+    this.say(`${this.verb(who, 'take', 'takes')} it. This game is worth ${S.cube}.`);
+    this.refresh();
+    this.save();
+    setTimeout(() => { if (!this.dead && this.S === S && S.phase === 'roll') this.rollNow(); }, 900);
+  }
+
+  rollNow() {
+    const S = this.S;
+    if (S.phase !== 'roll') return;
     const [a, b] = R.roll(S);
     sound.play('roll');
     this.paintDice(true);
@@ -445,7 +567,7 @@ export default class Backgammon {
     if (r === 'over') return this.gameOver();
     this.turns.set(S.turn);
     this.save();
-    this.rollNow();
+    this.turnStart();
   }
 
   done() {
@@ -455,32 +577,50 @@ export default class Backgammon {
   }
 
   gameOver() {
-    const S = this.S, gen = this.gen, loser = 1 - S.winner;
+    const S = this.S, gen = this.gen, loser = 1 - S.winner, match = S.to > 1, last = R.matchOver(S);
+    this.waitRoll = false;
+    this.busy = false;
     this.paintDice();
     this.refresh();
-    store.del('save:' + ID);
+    this.save();
     const end = outcome(this.seats, S.winner);
-    const rec = record(ID, this.setup, end.result);
-    this.say(end.title);
+    const rec = last ? record(ID, this.setup, end.result) : null;
+    const title = last ? (match ? end.title.replace(' won', ' won the match') : end.title) : end.title.replace(' won', ' won this game').replace('!', '');
+    this.say(title);
     sound.play(end.result === 'lost' ? 'over' : 'win', { delay: 0.3 });
     const left = R.MEN - S.c[loser][R.OFF];
     const lost = this.name(loser) === 'You' ? 'You' : this.name(loser) === 'Computer' ? 'The computer' : this.name(loser);
     const low = lost === 'You' ? 'you' : lost === 'The computer' ? 'the computer' : lost;
-    const text = S.value === 3 ? `A backgammon: ${low} took no checkers off and still had one far from home.`
-      : S.value === 2 ? `A gammon: ${low} took no checkers off.`
-        : `${lost} had ${left} ${left === 1 ? 'checker' : 'checkers'} left.`;
-    const s = rec.stats;
-    const rows = this.setup.mode === 'computer'
-      ? [['Won', s.won], ['Lost', s.lost], ['Streak', s.streak]]
-      : [[`${SIDES[0]} won`, s.won], [`${SIDES[1]} won`, s.lost]];
+    const base = S.value / S.cube;
+    let text = S.dropped ? `${lost} gave up the game instead of taking the double.`
+      : base === 3 ? `A backgammon: ${low} took no checkers off and still had one far from home.`
+        : base === 2 ? `A gammon: ${low} took no checkers off.`
+          : `${lost} had ${left} ${left === 1 ? 'checker' : 'checkers'} left.`;
+    if (match) text += ` That’s ${S.value} ${S.value === 1 ? 'point' : 'points'}.`;
+    if (match && !last && S.crawford) text += ' The next game is played without doubling.';
+    const rows = [];
+    if (match) rows.push([this.name(0), `${S.score[0]} of ${S.to}`], [this.name(1), `${S.score[1]} of ${S.to}`]);
+    if (rec && this.setup.mode === 'computer') rows.push(['Won', rec.stats.won], ['Lost', rec.stats.lost], ['Streak', rec.stats.streak]);
+    else if (rec) rows.push([`${SIDES[0]} won`, rec.stats.won], [`${SIDES[1]} won`, rec.stats.lost]);
     setTimeout(() => {
       if (this.dead || gen !== this.gen) return;
       this.shell.dialog({
-        title: end.title, text, center: true, rows,
-        fine: this.setup.mode === 'computer' ? setupLabel(this.setup) : '',
-        actions: [{ label: 'Close' }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
+        title, text, center: true, rows, dismissable: last,
+        fine: last && this.setup.mode === 'computer' ? setupLabel(this.setup) + (match ? `, to ${S.to} points` : '') : '',
+        actions: last ? [{ label: 'Close' }, { label: match ? 'New match' : 'New game', primary: true, onTap: () => this.newGame() }]
+          : [{ label: 'Next game', primary: true, onTap: () => this.nextGame() }],
       });
     }, 900);
+  }
+
+  nextGame() {
+    this.gen++;
+    R.newGame(this.S);
+    this.S.dropped = false;
+    this.turns.stop();
+    sound.play('deal');
+    this.build();
+    this.begin();
   }
 
   // ----- the player's taps -----
@@ -508,7 +648,7 @@ export default class Backgammon {
     if (this.S.phase === 'over' || this.dead) return;
     if (!this.myMove()) return;
     const S = this.S, who = S.turn;
-    const p = n === 'bar' ? R.BAR : who === 0 ? n : 25 - n;
+    const p = n === 'bar' ? R.BAR : this.art(who, n);
     if (this.picked >= 0 && this.dests.has(p) && p !== this.picked) return this.moveTo(p);
     if (this.picked === p) { this.clearPick(); this.refresh(); return; }
     // With a checker on the bar, a tap anywhere picks it up.
@@ -521,8 +661,8 @@ export default class Backgammon {
     }
   }
 
-  tapTray(i) {
-    if (!this.myMove() || i !== this.S.turn) return;
+  tapTray(k) {
+    if (!this.myMove() || k !== 0) return;
     if (this.picked >= 0 && this.dests.has(R.OFF)) this.moveTo(R.OFF);
   }
 
@@ -544,6 +684,15 @@ export default class Backgammon {
   // ----- hint -----
 
   async showHint() {
+    if (this.waitRoll && !this.busy) {
+      const S0 = this.S, ai0 = await this.ai.catch(() => null);
+      if (!ai0 || S0 !== this.S || !this.waitRoll) return;
+      const a = ai0.cubeAdvice(ai0.net, S0.c, S0.turn, S0.owner === S0.turn), pct = Math.round(a.win * 100);
+      this.shell.toast(a.double ? `Double. The computer puts your chances at about ${pct} in 100, enough to raise the stakes.`
+        : a.tooGood ? `Roll. Your chances are about ${pct} in 100 with a good chance of a gammon, so play on for 2 points instead of letting the other side give up for 1.`
+          : `Roll. The computer puts your chances at about ${pct} in 100, not enough to double yet.`);
+      return;
+    }
     if (!this.myMove()) return;
     const S = this.S, gen = this.gen;
     if (R.turnDone(S)) { this.shell.toast('No dice left. Tap Done.'); return; }
@@ -562,7 +711,7 @@ export default class Backgammon {
 
   menu() {
     return [
-      { label: 'New game', hint: setupLabel(this.setup), onTap: () => this.askNew() },
+      { label: 'New game', hint: setupLabel(this.setup) + (lengthOf(this.setup) > 1 ? `, to ${lengthOf(this.setup)}` : ''), onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => showStats(this.shell, ID, { names: SIDES, ties: false }) },
       { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Backgammon', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },
@@ -574,6 +723,7 @@ export default class Backgammon {
     if (k === 'n') this.askNew();
     else if (k === 'u' || k === 'z') this.undo();
     else if (k === 'h') this.showHint();
-    else if (k === 'enter' || k === ' ') { e.preventDefault(); this.done(); }
+    else if (k === 'd') this.double();
+    else if (k === 'enter' || k === ' ') { e.preventDefault(); this.primary(); }
   }
 }

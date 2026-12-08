@@ -195,13 +195,15 @@ export function hintWords(c, best, who, plays = 2) {
 }
 
 // Should the side on roll double, and should the other side take? Rules of thumb on
-// the network's chances: double when well ahead but not yet too good, take with at
-// least a quarter of the wins once gammons are weighed.
-export function cubeAdvice(net, c, onRoll) {
+// the network's chances, not an exact reckoning of the match score: double when well
+// ahead (a little further ahead to double again, since that hands the cube over), but
+// not when a gammon is likely enough that playing on is worth more; take when the
+// chances left, less the risk of a gammon, are about one in four or better.
+export function cubeAdvice(net, c, onRoll, again = false) {
   const [w, wg, lg] = chances(net, c, onRoll);
-  const take = (1 - w) - (wg - 0) * 0.5 + lg * 0.5 >= 0.24;
   const tooGood = w > 0.85 && wg > 0.45;
-  return { win: w, double: w >= 0.69 && !tooGood, take };
+  const take = (1 - w) + lg * 0.5 - wg * 0.5 >= 0.23;
+  return { win: w, double: w >= (again ? 0.73 : 0.69) && !tooGood, tooGood, take };
 }
 
 // Packs and unpacks the network's numbers as text, so they can live in a module.
