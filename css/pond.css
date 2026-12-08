@@ -128,3 +128,7 @@
   .ring { animation: none; }
   .pond .card.hint:not(.down) .card-in, .pond .card.aim .card-in, .pond .slot.aim { animation: none; box-shadow: 0 0 0 .5px #2a3a4c66, 0 0 0 4px #2f6f7766, 0 0 0 9px #2f6f7733; }
 }
+
+/* the win: a wide slow ring where the koi gather */
+.ring.win { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-width: 1.6px; animation-name: ring-win; animation-duration: 4.8s; }
+@keyframes ring-win { 10% { opacity: .5; } 100% { opacity: 0; transform: scale(8) scaleY(.55); } }

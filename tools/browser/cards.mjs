@@ -146,7 +146,7 @@ await page.waitForTimeout(2600);
 await page.screenshot({ path: SHOTS + '/klondike-cascade.png' });
 await page.waitForTimeout(1500);
 assert.ok(await G(() => window.arcade.game.state.won));
-assert.ok(await page.locator('.dialog h2', { hasText: 'You won' }).isVisible()); log('klondike: Finish plays out and the win dialog appears');
+await page.locator('.dialog h2', { hasText: 'You won' }).waitFor({ timeout: 10000 }); log('klondike: Finish plays out and the win dialog appears (after the pond\'s win)');
 await page.screenshot({ path: SHOTS + '/klondike-won.png' });
 const kst = await G(() => JSON.parse(localStorage.getItem('arcade:stats:klondike-3')));
 assert.equal(kst.won, 1); assert.equal(kst.streak, 1); assert.ok(kst.bestScore > 500);

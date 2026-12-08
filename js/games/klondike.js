@@ -222,6 +222,7 @@ export default class Klondike extends CardGame {
 
   // A card was picked up: the pond keeps a ring where it was.
   lifted(c) { if (this.pond) this.pond.lifted(c); }
+  celebrate(order) { return (this.pond && this.pond.celebrate(order)) || super.celebrate(order); }
 
   destroy() {
     if (this.pond) this.pond.destroy();

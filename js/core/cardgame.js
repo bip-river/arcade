@@ -202,7 +202,7 @@ export class CardGame {
     this.refresh();
     const order = this.winOrder();
     sound.play('win', { delay: 0.3 });
-    if (order.length) this.fx = cascade(this.ctx.stage, this.table, order);
+    if (order.length) this.fx = this.celebrate(order);
     const S0 = S;
     setTimeout(() => {
       if (this.dead || this.state !== S0) return;
@@ -219,10 +219,15 @@ export class CardGame {
           { label: 'Deal again', primary: true, onTap: () => this.newGame() },
         ],
       });
-    }, order.length ? 1600 : 500);
+    }, order.length ? (this.fx && this.fx.wait) || 1600 : 500);
   }
 
   scoreOrder() { return {}; }
+
+  // How a win is celebrated: the cards leaving the homes and bouncing across the table,
+  // unless a game has its own (Klondike's pond). Returns { stop(), wait? } (wait: ms before
+  // the "You won!" sheet).
+  celebrate(order) { return cascade(this.ctx.stage, this.table, order); }
 
   // Out of moves without winning. While a move can still be taken back the deal is
   // not counted as lost: that happens when it is given up (closeOut), so undoing out

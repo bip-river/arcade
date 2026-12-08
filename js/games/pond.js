@@ -11,6 +11,9 @@ import { el, reducedMotion } from '../core/util.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const SEG = 22;            // points along one side of the body
+// How far a body may bend, nose to tail: a koi turns into a soft C, never a fold
+// (Jack, 2026-12-08: "sometimes they ... fold in on themselves").
+const BEND = 1.9, STEP_BEND = BEND / SEG;
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -85,6 +88,19 @@ class Koi {
         pts.push([ax + dx / d * (s - acc), ay + dy / d * (s - acc)]);
       }
     }
+    // the body bends no more than BEND in all, and no more than its share at any one point:
+    // where the swum path turns more sharply, the tail swings wide of it instead of folding
+    let total = 0;
+    for (let n = 1; n < SEG; n++) {
+      const a0 = Math.atan2(pts[n][1] - pts[n - 1][1], pts[n][0] - pts[n - 1][0]);
+      const a1 = Math.atan2(pts[n + 1][1] - pts[n][1], pts[n + 1][0] - pts[n][0]);
+      let d = wrap(a1 - a0);
+      const room = Math.max(0, BEND - total);
+      d = Math.max(-Math.min(STEP_BEND * 1.6, room), Math.min(Math.min(STEP_BEND * 1.6, room), d));
+      total += Math.abs(d);
+      const len = L / SEG, a = a0 + d;
+      pts[n + 1] = [pts[n][0] + Math.cos(a) * len, pts[n][1] + Math.sin(a) * len];
+    }
     // tangents, then the wave along the normal
     const out = pts.map((p, n) => {
       const a = pts[Math.max(0, n - 1)], b = pts[Math.min(SEG, n + 1)];
@@ -100,7 +116,7 @@ class Koi {
   }
 
   draw() {
-    const L = this.L, sp = this.spine();
+    const L = this.L, sp = this.sp = this.spine();
     const left = [], right = [];
     sp.forEach(([x, y, a], n) => {
       const w = halfWidth(n / SEG) * L * 2;
@@ -157,6 +173,9 @@ class Koi {
     if (this.mode === 'rest') {
       this.v += (0 - this.v) * Math.min(1, dt * 1.1);
       this.h += Math.sin(time * 0.23 + this.seed) * 0.06 * dt;  // a slow, small drift of the nose
+      const [hx, hy] = this.trail[0], [bx, by] = this.trail[Math.min(6, this.trail.length - 1)];
+      const body = Math.atan2(hy - by, hx - bx), off = wrap(this.h - body);
+      if (Math.abs(off) > 0.35) this.h = body + Math.sign(off) * 0.35;                // never turned across its own body
       this.wait -= dt;
       if (this.wait <= 0) {
         this.mode = 'swim';
@@ -165,16 +184,33 @@ class Koi {
         this.target = P.spot(this, Math.random() < 0.35 ? 70 : 220);
       }
     } else {
+      if (this.mode === 'circle') {
+        // the win: swimming round together, each a third of the way round from the next
+        const C = this.ring;
+        C.a += C.w * dt;
+        this.target = [C.x + Math.cos(C.a) * C.r, C.y + Math.sin(C.a) * C.r * 0.8];
+        this.cruise = Math.min(75, Math.abs(C.w) * C.r * 1.1 + Math.hypot(this.target[0] - this.x, this.target[1] - this.y) * 0.6);
+      }
       const [gx, gy] = this.target;
       const dx = gx - this.x, dy = gy - this.y, dist = Math.hypot(dx, dy);
-      const want = Math.atan2(dy, dx);
+      // steer around the other koi: away from any body ahead, slowing as it comes close
+      const near = this.mode === 'circle' ? { turn: 0, slow: 1, close: 0 } : P.avoid(this);
+      const want = Math.atan2(dy, dx) + near.turn;
       const turn = wrap(want - this.h);
-      this.h += Math.max(-this.turn * dt, Math.min(this.turn * dt, turn));
+      // a koi turns in an arc no tighter than about half its length: slowly when slow
+      const [W, H] = P.size(), ex = this.x + Math.cos(this.h) * this.L, ey = this.y + Math.sin(this.h) * this.L;
+      const edge = ex < 0 || ex > W || ey > H;                   // heading out of the water: turn as hard as it can
+      const most = edge ? this.turn + 0.6 : Math.min(this.turn, 0.12 + this.v / (this.L * 0.45));
+      this.h += Math.max(-most * dt, Math.min(most * dt, turn));
+      if (near.close > 1.5 && this.mode !== 'circle') {                                    // blocked: go somewhere else, or (come up to a card) stop here
+        if (this.mode === 'swim') this.target = P.spot(this, 160);
+        else if (dist < this.L * 2.5) this.target = [this.x, this.y];
+      }
       // ease off when the turn is sharp, and slow down on arrival
-      let v = this.cruise * (1 + 0.22 * Math.sin(time * 0.6 + this.seed)) * (1 - 0.6 * Math.min(1, Math.abs(turn) / 2));
-      v *= Math.min(1, dist / (this.mode === 'visit' ? 70 : 50));
+      let v = this.cruise * (1 + 0.22 * Math.sin(time * 0.6 + this.seed)) * (1 - 0.6 * Math.min(1, Math.abs(turn) / 2)) * near.slow;
+      if (this.mode !== 'circle') v *= Math.min(1, dist / (this.mode === 'visit' ? 70 : 50));
       this.v += (v - this.v) * Math.min(1, dt * (this.mode === 'visit' ? 1.6 : 0.8));
-      if (dist < 5 || (this.mode === 'swim' && Math.random() < dt * 0.04)) {
+      if (this.mode !== 'circle' && (dist < 5 || (this.mode === 'swim' && Math.random() < dt * 0.04))) {
         // arrived, or simply lost interest on the way
         this.mode = 'rest';
         this.wait = this.after || rand(6, 18);
@@ -193,6 +229,12 @@ class Koi {
       // at rest the nose still turns a little; keep the head point at the nose
       this.trail[0] = [this.x, this.y];
     }
+  }
+
+  // Moved by the water, whole: nose, body and the path it is following.
+  shift(dx, dy) {
+    this.x += dx; this.y += dy;
+    for (const p of this.trail) { p[0] += dx; p[1] += dy; }
   }
 
   // Swims over when a card goes home: from wherever it is, at its own pace.
@@ -265,13 +307,67 @@ export class Pond {
     return Math.min(low + 24, H * 0.82);
   }
 
+  // Points down another koi's body, with how wide it is there (from its last drawn shape).
+  static body(o) {
+    const sp = o.sp || o.spine(), out = [];
+    for (let n = 0; n <= SEG; n += 2) out.push([sp[n][0], sp[n][1], halfWidth(n / SEG) * o.L * 2]);
+    return out;
+  }
+
+  // Which way to steer, and how much to slow, to keep clear of the other koi: points just
+  // ahead of the nose are kept a body's width from every other body.
+  avoid(k) {
+    const c = Math.cos(k.h), s = Math.sin(k.h), gap = k.L * 0.3 + 10;
+    let turn = 0, slow = 1;
+    for (const o of this.koi) {
+      if (o === k) continue;
+      for (const [qx, qy, r] of Pond.body(o)) for (const [f, w] of [[0.15, 1], [0.6, 0.8], [1.1, 0.5]]) {
+        const px = k.x + c * k.L * f, py = k.y + s * k.L * f, d = Math.hypot(qx - px, qy - py) - r, reach = gap * 2.2;
+        if (d >= reach) continue;
+        const push = w * (1 - Math.max(0, d) / reach);
+        const side = c * (qy - k.y) - s * (qx - k.x);                // which side of the nose it lies
+        turn += (side >= 0 ? -1 : 1) * push * 1.4;
+        slow = Math.min(slow, 0.35 + 0.65 * Math.max(0, d) / reach);
+      }
+    }
+    turn = Math.max(-1.4, Math.min(1.4, turn));
+    k.blocked = slow < 0.5 ? (k.blocked || 0) + 1 / 30 : 0;
+    return { turn, slow, close: k.blocked };
+  }
+
+  // Where two koi still touch (one turned its tail into another, or swam up beside one at
+  // rest), the water eases them apart: each drifts a little away from the other, whole,
+  // a few pixels a frame, until there is clear water between them.
+  settle() {
+    const bodies = this.koi.map(k => { k.sp = k.spine(); return Pond.body(k); });
+    for (let i = 0; i < this.koi.length; i++) for (let j = i + 1; j < this.koi.length; j++) {
+      let px = 0, py = 0, deep = 0;
+      for (const [ax, ay, ar] of bodies[i]) for (const [bx, by, br] of bodies[j]) {
+        const dx = ax - bx, dy = ay - by, d = Math.hypot(dx, dy) || 0.001, over = ar + br + 3 - d;
+        if (over > deep) { deep = over; px = dx / d; py = dy / d; }
+      }
+      if (deep <= 0) continue;
+      // gently (at most about 45 pixels a second), and never out of the water: one at an
+      // edge stays put and the other moves for both
+      const m = Math.min(deep * 0.2, 1.5), a = this.koi[i], b = this.koi[j];
+      const fa = this.room(a, px, py), fb = this.room(b, -px, -py), wa = fa === fb ? 1 : fa ? 2 : 0, wb = fa === fb ? 1 : fb ? 2 : 0;
+      a.shift(px * m * wa, py * m * wa); b.shift(-px * m * wb, -py * m * wb);
+    }
+  }
+
+  // Whether a koi may be moved this way without leaving the water.
+  room(k, dx, dy) {
+    const [W, H] = this.size(), m = k.L * 0.4, x = k.x + dx * 4, y = k.y + dy * 4;
+    return x > m && x < W - m && y < H - m * 0.5 && y > this.openTop() - k.L * 0.5;
+  }
+
   // Somewhere in open water, within `reach` of the koi, away from the edges.
   spot(k, reach) {
     const [W, H] = this.size(), top = this.openTop(), m = k.L * 0.6;
     for (let i = 0; i < 8; i++) {
       const a = rand(0, TAU), r = rand(reach * 0.3, reach);
       const x = k.x + Math.cos(a) * r, y = k.y + Math.sin(a) * r;
-      const near = this.koi && this.koi.some(o => o !== k && Math.hypot(o.x - x, o.y - y) < (o.L + k.L) * 0.8);
+      const near = this.koi && this.koi.some(o => o !== k && (Math.hypot(o.x - x, o.y - y) < (o.L + k.L) * 0.8 || (o.mode !== 'rest' && o.target && Math.hypot(o.target[0] - x, o.target[1] - y) < (o.L + k.L) * 0.8)));
       if (x > m && x < W - m && y > top && y < H - m * 0.6 && !near) return [x, y];
     }
     return [rand(m, W - m), rand(top, Math.max(top + 1, H - m))];
@@ -283,7 +379,9 @@ export class Pond {
     if (now - this.last < 30) return;                       // about 30 frames a second is plenty
     const dt = Math.min(0.06, (now - (this.last || now)) / 1000);
     this.last = now;
-    for (const k of this.koi) { k.step(dt, now / 1000); k.draw(); }
+    for (const k of this.koi) k.step(dt, now / 1000);
+    this.settle();
+    for (const k of this.koi) k.draw();
   }
 
   ring(layer, x, y, cls = '') {
@@ -323,6 +421,66 @@ export class Pond {
     this.ring(this.top, c.x + L.cw / 2, c.y + L.ch * 0.55, 'lift');
   }
 
+  // A won game (Jack picked "the win moment", 2026-12-08). Timed to the Pond Score's own win
+  // (scores/quiet.js), which starts 0.3 s in: while its run climbs "the way home", the
+  // three koi gather in the middle of the open water; on the home chord (about 2 s) a wide
+  // ring opens there, the four kings drift down from the homes onto the water around the
+  // koi, each with a small ring, and the rest of each home dissolves like ink into water;
+  // the koi swim round together while the theme comes back (about 3.6 s, a second ring),
+  // the kings float a while and sink, and the koi scatter. `order`: the cards, in the order they leave. Returns { stop(), wait } (wait:
+  // when the "You won!" sheet may come up, in ms).
+  celebrate(order) {
+    const L = this.table.L;
+    if (this.dead || this.still || !L) return null;
+    const [W, H] = this.size(), top = this.openTop();
+    const cx = W / 2, cy = top + (H - top) * 0.45, r = Math.min(W * 0.17, (H - top) * 0.22);
+    const dir = Math.random() < 0.5 ? 1 : -1, w = dir * 0.75, start = Math.atan2(this.koi[0].y - cy, this.koi[0].x - cx);
+    this.koi.forEach((k, i) => { k.mode = 'circle'; k.turn = 1.6; k.ring = { x: cx, y: cy, r, w, a: start + i * TAU / 3 * dir * -1 }; });
+    const anims = [];
+    this.later(() => this.ring(this.water, cx, cy, 'win'), 1900);
+    this.later(() => this.ring(this.water, cx, cy, 'win'), 3600);
+    // the four kings (the last card on each home) drift down onto the water, one to each
+    // side of the koi; the rest of each home dissolves where it lies, like ink into water
+    const kings = order.slice(0, 4), rest = order.slice(4);
+    const spots = [-2.5, -0.65, 0.65, 2.5].sort(() => Math.random() - 0.5);
+    kings.forEach((id, i) => this.later(() => {
+      const c = this.table.cards.get(id);
+      if (!c) return;
+      const a = spots[i] + rand(-0.15, 0.15) + Math.PI / 2, d = r * rand(2.1, 2.35);
+      const tx = Math.max(4, Math.min(W - L.cw * 0.8, cx + Math.cos(a) * d * 1.15 - L.cw * 0.4));
+      const ty = Math.max(top - L.ch * 0.2, Math.min(H - L.ch * 0.8, cy + Math.sin(a) * d * 0.7 - L.ch * 0.4));
+      const turn = rand(-28, 28), from = `translate3d(${c.x}px,${c.y}px,0)`;
+      const mid = `translate3d(${(c.x + tx) / 2}px,${Math.min(c.y, ty) - 22}px,0) rotate(${turn * 0.6}deg) scale(.9)`;
+      const land = `translate3d(${tx}px,${ty}px,0) rotate(${turn}deg) scale(.8)`, bob = `translate3d(${tx}px,${ty + 3}px,0) rotate(${turn + 3}deg) scale(.79)`;
+      const drift = c.el.animate([{ transform: from }, { transform: mid, offset: 0.45 }, { transform: land }], { duration: 1500, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'forwards' });
+      anims.push(drift);
+      drift.onfinish = () => {
+        if (this.dead) return;
+        this.ring(this.water, tx + L.cw * 0.4, ty + L.ch * 0.4);
+        // floats a while, rocking on the ring it made, then slowly sinks
+        anims.push(c.el.animate([{ transform: land, opacity: 1, filter: 'blur(0)' }, { transform: bob, opacity: 1, filter: 'blur(0)', offset: 0.55 },
+          { transform: land.replace('scale(.8)', 'scale(.74)'), opacity: 0, filter: 'blur(3px)' }], { duration: 6500, easing: 'ease-in-out', fill: 'forwards' }));
+      };
+    }, 1700 + i * 260));
+    rest.forEach((id, i) => this.later(() => {
+      const c = this.table.cards.get(id);
+      if (c) anims.push(c.el.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(4px)' }], { duration: 900, easing: 'ease-out', fill: 'forwards' }));
+    }, 2000 + Math.floor(i / 4) * 160));
+    this.later(() => this.scatter(), 8000);
+    return {
+      wait: 6500,
+      stop: () => {
+        for (const a of anims) a.cancel();
+        if (!this.dead) this.scatter();
+      },
+    };
+  }
+
+  // After the win: the koi go their own ways.
+  scatter() {
+    for (const k of this.koi) if (k.mode === 'circle') { k.mode = 'swim'; k.cruise = rand(14, 24); k.turn = rand(0.6, 1.1); k.target = this.spot(k, 200); }
+  }
+
   // One koi comes up: not always the same one, not always the same way, and it
   // stops somewhere a little different each time, under or near that column.
   visit(x) {
@@ -333,10 +491,14 @@ export class Pond {
     const k = Math.random() < 0.6 ? pool[0] : pick(pool);
     this.lastVisitor = k;
     const m = k.L * 0.6;
-    const tx = Math.max(m, Math.min(W - m, x + rand(-50, 50)));
-    let ty = Math.max(top, Math.min(H - m, top + rand(0.05, 0.6) * (H - top)));
-    // don't pile onto a koi already resting there
-    for (const o of this.koi) if (o !== k && Math.hypot(o.x - tx, o.y - ty) < (o.L + k.L) * 0.7) ty = Math.min(H - m, ty + (o.L + k.L) * 0.7);
+    // somewhere clear of the others, where they are and where they are going
+    const taken = (tx, ty) => this.koi.some(o => o !== k && (Math.hypot(o.x - tx, o.y - ty) < (o.L + k.L) * 0.9
+      || (o.mode !== 'rest' && o.target && Math.hypot(o.target[0] - tx, o.target[1] - ty) < (o.L + k.L) * 0.9)));
+    let tx, ty, tries = 0;
+    do {
+      tx = Math.max(m, Math.min(W - m, x + rand(-50, 50) * (1 + tries * 0.3)));
+      ty = Math.max(top, Math.min(H - m, top + rand(0.05, 0.75) * (H - top)));
+    } while (taken(tx, ty) && ++tries < 10);
     k.visit(tx, ty);
   }
 }
