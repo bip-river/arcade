@@ -306,6 +306,7 @@ export class CardTable {
   //   aim:  [pile, ...]           the pile's top card, or its empty space, is ringed
   hint(h) {
     clearTimeout(this.hintTimer);
+    this.hinted = h || null;
     for (const c of this.cards.values()) c.el.classList.remove('hint', 'aim');
     for (const s of this.slots.values()) s.classList.remove('aim');
     if (!h) return;
@@ -347,8 +348,9 @@ export class CardTable {
     } else if (slotEl) {
       pile = slotEl.dataset.pile; index = -1;
     } else {
-      // open table: a game may do something with it (Klondike's pond)
-      if (this.game.openTap) this.game.openTap(e.clientX, e.clientY);
+      // open table: a game may do something with it (Klondike's pond takes the press,
+      // and follows it until the finger lifts)
+      if (this.game.openPress) this.game.openPress(e);
       return;
     }
     e.preventDefault();
@@ -375,6 +377,7 @@ export class CardTable {
     }
     d.dx = dx; d.dy = dy;
     for (const c of d.cards) c.el.style.transform = tr(c.x + dx, c.y + dy);
+    if (this.game.dragging) this.game.dragging(d.cards[0], dx, dy);
   }
 
   onUp(e) {
@@ -387,6 +390,7 @@ export class CardTable {
       return;
     }
     for (const c of d.cards) { c.el.classList.remove('drag'); c.x += d.dx; c.y += d.dy; }
+    if (this.game.dropped) this.game.dropped();
     const live = e.type === 'pointerup' && !this.busy;
     const to = live ? this.findDrop(d) : null;
     if (to) { this.game.drop(d.pile, d.index, to); return; }

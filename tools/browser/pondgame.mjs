@@ -1,6 +1,6 @@
 // Klondike's pond as a small game (Jack, 2026-12-08): taps on the water ripple and now and
-// then drop food the koi swim up to eat; three quick taps on one koi kill it, and it stays
-// dead after a reload; a lost game kills them all; a win brings them back. Records a video
+// then drop food the koi swim up to eat; three quick taps on one koi kill it, and it comes
+// back after a reload; a lost game kills them all; a win brings them back. Records a video
 // of it all into /tmp/pondgame-<scheme>/.
 //   node tools/browser/pondgame.mjs [light|dark]
 import { launch, devices, BASE } from './lib.mjs';
@@ -30,10 +30,10 @@ for (let i = 0; i < 3; i++) { const cur = (await info()).koi.find(q => q.kind ==
 await page.waitForTimeout(2500);
 I = await info(); console.log('after three taps on', k.kind, I.koi.map(q => q.kind + ':' + q.mode).join(' '));
 assert.equal(I.koi.find(q => q.kind === k.kind).mode, 'dead');
-// 3. still dead after a reload
+// 3. back after a reload (Jack: revive on reloads too)
 await page.reload(); await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.pond); await page.waitForTimeout(800);
 I = await info(); console.log('after reload', I.koi.map(q => q.kind + ':' + q.mode).join(' '));
-assert.equal(I.koi.find(q => q.kind === k.kind).mode, 'dead');
+assert.notEqual(I.koi.find(q => q.kind === k.kind).mode, 'dead');
 // 4. a lost game: all die
 await page.evaluate(() => window.arcade.game.gameOver('No winning moves left'));
 await page.waitForTimeout(3000);
