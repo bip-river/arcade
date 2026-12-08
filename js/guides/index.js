@@ -17,6 +17,7 @@ export const GUIDES = {
   slide: { load: () => import('./slide.js'), lessons: 0 },
   bubbles: { load: () => import('./bubbles.js'), lessons: 0 },
   slalom: { load: () => import('./slalom.js'), lessons: 0 },
+  walls: { load: () => import('./walls.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;

@@ -26,6 +26,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | Sliding blocks | Wooden blocks in a 6 by 6 yard, each sliding only along its length; slide them aside until the red block can leave by the gap. A ladder of 1,279 levels from 3 moves to 50, each with its exact fewest moves; play any level at any time; undo all the way back |
 | Bubbles | Shoot colored bubbles up into the field: drag to aim, let go to shoot, bounce off the walls. Three of a color touching pop, and bubbles left hanging drop. Only a shot that pops nothing costs a miss, and when the misses run out the ceiling comes down a row. Boards in a run, each with more to clear. No clock |
 | Slalom | A skier heads down a snowy slope, steered by sliding a thumb, between the two flags of each gate and around trees and rocks. Six set courses on a clock, where a missed gate adds three seconds, and an open hill that never ends and allows three misses or falls. Any interruption holds the run until you tap |
+| Walls | Balls bounce around a window. Swipe to grow a wall both ways from your finger; when it sets, every part with no ball in it is fenced off and turns to stained glass. Fence off 75% to clear a board; each board adds a ball. A ball that hits an end still growing breaks it and costs a life |
 
 Still to come: Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
@@ -79,6 +80,7 @@ Every game has a **Hint** button (and the H key on a desktop).
 | Sliding blocks | The block to slide, ringed, with an outline where it goes, what the move is for (the way is clear; the block is in the red block's way; it makes room) and how many moves are left at best | A chart of every position the level's blocks can reach, each with its exact distance from a way out. The move shown is always on a shortest way out from where the player is. |
 | Bubbles | The shot to make, drawn as a whole path with its landing spot, and why: it pops a group, it pops one that others hang from, the waiting bubble is the one to use (swap), or nothing pops and the bubble should go beside its own color or high out of the way | A sweep of every aim from the launcher, flown by the same rules as a real shot. It takes the shot that clears the most now (a dropped bubble counts double), preferring a straight shot and room for error. It doesn’t look past this shot |
 | Slalom | A dotted line through the next four gates, and which flag of the next gate to pass near | The line a racer takes: through each gate on the side the following gate is on, so the next turn starts sooner. It doesn’t steer |
+| Walls | Stops the balls and shows a wall as a dashed line, with how much it fences off | Every other square is tried, across and up and down, on a copy of the game run forward until the wall sets or breaks. The rules are exact, so the trial is what will happen. It shows the wall that fences off the most with neither end broken, and it is right for that instant only. A game that uses it sets no best score |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
 - When every line has been tried and none wins, the hint says the deal cannot be won from here. If the deal could not be won even before a card was played, it says that instead, since Undo would not help.
@@ -131,6 +133,7 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | Sliding blocks | Drag a block along its length | Drag with the mouse; `U` or Ctrl+Z undoes, `R` resets, `L` picks a level, `H` hints |
 | Bubbles | Drag to aim and let go to shoot, or tap where the bubble should go. Let go below the launcher to call a shot off. Tap the waiting bubble to swap | Click or drag; left and right arrows aim (Shift for fine), space shoots, `S` swaps, `N` new game, `H` hints |
 | Slalom | Slide a thumb left or right anywhere on the snow; the skier follows. Any pause waits for a tap | Left and right arrows steer; `N` new run, `H` hints, space to go on |
+| Walls | Swipe across or up and down from where the wall should start. A touch on a wall moves to the open square beside it. Any pause waits for a tap | Drag with the mouse; `N` new game, `H` hints, `P` pauses, space to go on |
 
 ## Publish with GitHub Pages
 

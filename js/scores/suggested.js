@@ -25,6 +25,7 @@ export const SUGGESTED = {
   slide: 'sunday',
   bubbles: 'barndance',
   slalom: 'barndance',
+  walls: 'cathedral',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it
