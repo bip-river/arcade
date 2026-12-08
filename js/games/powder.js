@@ -53,7 +53,9 @@ export default class Powder {
       draw: () => this.draw(),
       onHold: () => this.held(),
     });
-    this.banner.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.go(); });
+    // A click, not a pointerdown: an iPhone only answers the motion question from a click.
+    this.banner.addEventListener('click', () => this.go());
+    this.banner.addEventListener('pointerdown', e => e.stopPropagation());
     // While tilting, a tap on the hill is the way to pause: nothing else touches the screen.
     this.wrap.addEventListener('pointerdown', e => {
       if (e.target !== this.canvas || this.loop.held || this.input.mode !== 'tilt') return;
