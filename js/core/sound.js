@@ -579,7 +579,7 @@ export const sound = {
   play(name, opts) {
     if (!ctx || !live || readLevel() === 'off' || (typeof document !== 'undefined' && document.hidden)) return;
     if (band) {
-      try { if (ROLE[name]) band.player.event(...way(name, opts || {})); } catch (e) { note(e); }
+      try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
       return;
     }
     const make = SOUNDS[name];
