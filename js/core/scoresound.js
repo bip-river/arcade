@@ -66,7 +66,8 @@ function hall(ac, S) {
 }
 
 // Everything a Score plays goes in at `input`: straight to the output, and through the hall.
-export function scoreRig(ac, S, volume) {
+// The ambience (core/score.js ambient()) comes in through its own volume, `ambience`.
+export function scoreRig(ac, S, volume, ambience = 1) {
   const input = ac.createGain(), out = ac.createGain();
   out.gain.value = S.gain * volume;
   const send = ac.createGain();
@@ -79,11 +80,13 @@ export function scoreRig(ac, S, volume) {
   const trim = ac.createGain();
   trim.gain.value = 1 / LIMITER_LIFT;
   input.connect(out); input.connect(send); send.connect(room); room.connect(out);
+  const amb = ac.createGain();
+  amb.gain.value = ambience; amb.connect(input);
   out.connect(limit); limit.connect(trim); trim.connect(ac.destination);
-  const r = { ac, S, input, out, send, voices: [], started: 0 };
+  const r = { ac, S, input, out, send, amb, voices: [], started: 0 };
   r.speaker = speaker(r);
-  r.player = new ScorePlayer(S, r.speaker, { endings: ENDINGS });          // the game's music
-  r.preview = new ScorePlayer(S, r.speaker, { endings: ENDINGS });         // "hear each game sound": the same instruments, without disturbing the game's music
+  r.player = new ScorePlayer(S, r.speaker, { endings: ENDINGS, timed: true });          // the game's music
+  r.preview = new ScorePlayer(S, r.speaker, { endings: ENDINGS, timed: true });         // "hear each game sound": the same instruments, without disturbing the game's music
   // Lets everything go quietly, when another Score or instrument takes over.
   r.hush = () => { try { out.gain.setTargetAtTime(0, ac.currentTime, 0.06); setTimeout(() => { try { out.disconnect(); } catch { /* gone already */ } }, 900); } catch { /* the context is closed */ } };
   return r;
@@ -96,7 +99,8 @@ function speaker(r) {
     if (ac.createStereoPanner) { last = ac.createStereoPanner(); last.pan.value = Math.max(-1, Math.min(1, n.pan || 0)); node.connect(last); }
     // A part may ask for less of the hall than the rest of the band (`hall`, 0 to 1): it is
     // heard as loud as ever, and only that share of it goes on into the hall.
-    if (n.hall != null && n.hall < 1) { const g = ac.createGain(); g.gain.value = Math.max(0, n.hall); last.connect(r.out); last.connect(g); g.connect(r.send); }
+    if (n.amb) last.connect(r.amb);
+    else if (n.hall != null && n.hall < 1) { const g = ac.createGain(); g.gain.value = Math.max(0, n.hall); last.connect(r.out); last.connect(g); g.connect(r.send); }
     else last.connect(r.input);
   };
   return {
