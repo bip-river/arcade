@@ -147,3 +147,18 @@ test('in a Score, steps are the tune, long pushes ring a bell, and each cat caug
   assert.equal(way('pen', { n: 2 })[0], 'home');
   assert.ok(way('pen', { n: 3 })[1].rank > way('pen', { n: 1 })[1].rank);
 });
+
+test('cats keep the board\'s own pace, or with a Score playing step on its eighth notes', () => {
+  assert.equal(C.waitFor(1, null), C.beatFor(1) / 1000);
+  assert.ok(C.beatFor(30) < C.beatFor(1) && C.beatFor(90) === C.beatFor(30));
+  const E = 30 / 126;                                   // Barn Dance
+  // board 1: every third eighth note; just after one, the wait is the rest of the three
+  assert.ok(Math.abs(C.waitFor(1, { eighth: E, since: 0.05, count: 0 }) - (3 * E - 0.05)) < 1e-9);
+  assert.ok(Math.abs(C.waitFor(1, { eighth: E, since: 0.05, count: 4 }) - (2 * E - 0.05)) < 1e-9);
+  // later boards: every second one
+  assert.ok(Math.abs(C.waitFor(40, { eighth: E, since: 0, count: 7 }) - E) < 1e-9);
+  // never almost at once, and never faster than two eighth notes
+  const w = C.waitFor(40, { eighth: E, since: E - 0.01, count: 7 });
+  assert.ok(w > 2 * E);
+  assert.ok(C.waitFor(40, { eighth: 0.4, since: 0, count: 0 }) >= 0.8 - 1e-9);
+});

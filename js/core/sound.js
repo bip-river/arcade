@@ -588,6 +588,13 @@ export const sound = {
   },
   // How far along the game is, from 0 to 1: the music moves through its sections by this.
   progress(p) { if (band) band.player.progress(p); },
+  // The music's beat, for a game that moves in time with it: the length of an eighth note
+  // in seconds, and how long ago the last one fell. Null with no Score playing.
+  get beat() {
+    if (!band) return null;
+    const p = band.player, E = p.E, since = p.out.now() - p.zero;
+    return { eighth: E, since: ((since % E) + E) % E, count: Math.floor(since / E) };
+  },
   get band() { return band ? { id: band.S.id, started: band.started, section: band.player.sec, pace: band.player.G } : null; },
 
   play(name, opts) {

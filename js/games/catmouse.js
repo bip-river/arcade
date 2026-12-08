@@ -405,6 +405,18 @@ const CAT_SVG = `<svg viewBox="0 0 40 40" class="awake"><path d="M8 17 7 5l9 6zM
 // How often the cats step, in thousandths of a second: unhurried on the first boards,
 // quicker by board 30, and no quicker after that.
 export const beatFor = n => Math.round(760 - 240 * Math.min(1, (n - 1) / 29));
+
+// With a Score playing, the cats step in time with it: every so many eighth notes, the
+// count that comes nearest the board's own pace (never fewer than two). `beat` is what
+// sound.beat reports. Returns how long to wait for the cats' next step, in seconds.
+export function waitFor(n, beat) {
+  const own = beatFor(n) / 1000;
+  if (!beat || !(beat.eighth > 0)) return own;
+  const k = Math.max(2, Math.round(own / beat.eighth)), into = (beat.count % k) * beat.eighth + beat.since;
+  const wait = k * beat.eighth - into;
+  // a step that would come almost at once waits for the one after
+  return wait < 0.12 ? wait + k * beat.eighth : wait;
+}
 const SAVE = 'save:catmouse';
 
 export default class CatMouse {
@@ -474,7 +486,7 @@ export default class CatMouse {
   destroy() {
     this.dead = true;
     clearInterval(this.ticker);
-    clearInterval(this.beatTimer);
+    clearTimeout(this.beatTimer);
     clearTimeout(this.hintTimer);
     this.ro.disconnect();
     this.pause();
@@ -569,7 +581,7 @@ export default class CatMouse {
       n.classList.toggle('sleep', !!c.sleep);
     });
     this.mouseEl.classList.toggle('lost', !!S.lost);
-    this.syncBeat();
+    if (!this.beatTimer) this.syncBeat();
     if (this.hinted != null) {
       this.arrowEl.hidden = false;
       const [x, y] = xy(S.mouse);
@@ -615,13 +627,12 @@ export default class CatMouse {
 
   // ---- the beat ----
 
-  // The timer runs at the board's own pace.
+  // The cats' next step: at the board's own pace, or on the music's beat when a Score
+  // is playing. Set again after every step, so it follows a change of board or Score.
   syncBeat() {
-    const ms = beatFor(this.S.board);
-    if (ms === this.beatMs && this.beatTimer) return;
-    clearInterval(this.beatTimer);
-    this.beatMs = ms;
-    this.beatTimer = setInterval(() => this.onBeat(), ms);
+    clearTimeout(this.beatTimer);
+    if (this.dead) return;
+    this.beatTimer = setTimeout(() => { this.onBeat(); this.syncBeat(); }, waitFor(this.S.board, sound.beat) * 1000);
   }
 
   onBeat() {
