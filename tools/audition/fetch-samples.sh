@@ -8,6 +8,7 @@
 # kept in this repo.   Usage: SAMPLES=/tmp/arcade-samples tools/audition/fetch-samples.sh
 set -e
 SAMPLES=${SAMPLES:-/tmp/arcade-samples}
+HERE="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$SAMPLES/src" && cd "$SAMPLES/src"
 for repo in VSCO-2-CE VCSL; do
   [ -d $repo ] || git clone -q --filter=blob:none --no-checkout --depth 1 https://github.com/sgossner/$repo.git $repo
@@ -68,3 +69,33 @@ takematch VCSL vibraphone "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets"
 takematch VSCO-2-CE mutedtrumpet "Brass/Trumpet/straightM-sus" "_v1_rr1"
 takematch VSCO-2-CE harmontrumpet "Brass/Trumpet/harmonM-sus" "_v1_rr1"
 for n in C3 E3 C4 E4 G4 C5 E5 G5 C6; do take VCSL harmonica "$n" "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_${n}.wav"; done
+# Voices (Pond first). Not CC0: these are recordings of the 20 professional singers of
+# VocalSet (Wilkins, Seetharaman, Wahl, Pardo 2018, https://doi.org/10.5281/zenodo.1442513),
+# licensed CC BY 4.0: free for any use, a paid app too, with credit (given in the app's
+# About box and audio/README.md). Zenodo is out of reach from some machines, so they come
+# from two GitHub copies:
+#   a choir: github.com/thepok/epic-choir (3 to 10 VocalSet singers summed per note; one
+#     release zip per part, ~170 MB each, of which only "oo" sung softly and "ah" at mf are kept)
+#   one soprano: singer f4's long tones on "ah", from github.com/mblackman/vocalset-vowel-voicebanks
+choirpart() {   # choirpart <S|A|T|B> <bank name for "oo"> <bank name for "ah">
+  local zip="$SAMPLES/src/epic-choir-$1.zip"
+  [ -d "$SAMPLES/$2" ] && [ -d "$SAMPLES/$3" ] && return 0
+  [ -f "$zip" ] || curl -sSLf -o "$zip" "https://github.com/thepok/epic-choir/releases/download/v1.0/epic-choir-v1.0-$1.zip"
+  for pair in "oo_p:$2" "ah_mf:$3"; do
+    mkdir -p "$SAMPLES/${pair#*:}"
+    unzip -qoj "$zip" "samples/$1/$1_${pair%:*}_*.wav" -d "$SAMPLES/${pair#*:}"
+    for f in "$SAMPLES/${pair#*:}"/$1_*.wav; do       # S_oo_p_Cs4.wav -> C#4.wav
+      n=$(basename "$f" .wav | sed -E 's/.*_([A-G]s?[0-9])$/\1/; s/s/#/'); mv "$f" "$SAMPLES/${pair#*:}/$n.wav"
+    done
+  done
+}
+choirpart S choirsop choirsopah
+choirpart A choiralto choiraltoah
+choirpart T choirtenor choirtenorah
+choirpart B choirbass choirbassah
+[ -d VVB ] || git clone -q --filter=blob:none --no-checkout --depth 1 https://github.com/mblackman/vocalset-vowel-voicebanks.git VVB
+git -C VVB config gc.auto 0
+if [ ! -d "$SAMPLES/soprano" ]; then
+  git -C VVB checkout -q HEAD -- source/vocalset/f4_long_straight_a.wav source/vocalset/LICENSE-vocalset.txt
+  node "$HERE/split-tones.mjs" VVB/source/vocalset/f4_long_straight_a.wav "$SAMPLES/soprano" C4 C5 F5
+fi

@@ -185,7 +185,9 @@ export function openSettings(ctx, page = 'home') {
           fact('Works offline', navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready' : 'Not yet'),
           fact('On your Home Screen', ctx.standalone ? 'Yes' : 'No'),
           fact('Recorded instruments', 'Versilian Studios, public domain'),
+          fact('Recorded voices', 'VocalSet, CC BY 4.0'),
           sound.trouble ? fact('Sound problem', sound.trouble) : null),
+        note('Voices: singers of VocalSet by J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo (2018), doi.org/10.5281/zenodo.1442513. Choir mixed by epic-choir. Notes were cut, shortened and blended. License: creativecommons.org/licenses/by/4.0.'),
         ...group('', row('Details for fixing problems', '', () => ctx.details())),
         note('Screen sizes and other details to send along if something looks wrong.'),
       ]];

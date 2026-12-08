@@ -94,14 +94,21 @@ export function bank(name) {
 //   level            every note is first brought to the same loudness, then scaled by this
 //   soften           takes the edge off: frequencies above this (Hz) are turned down, as a
 //                    mute or a seat further back in the hall would
-export function recorded(name, { attack = 0.002, release = 0.12, level = 1, soften = 0 } = {}) {
+//   vibrato          [times a second, cents either way, seconds before it begins], as js/core/scoresound.js
+export function recorded(name, { attack = 0.002, release = 0.12, level = 1, soften = 0, vibrato = null } = {}) {
   return (f, vel = 0.5, dur = 2) => {
     const notes = bank(name);
     const src = notes.reduce((a, b) => (Math.abs(Math.log(b.f / f)) < Math.abs(Math.log(a.f / f)) ? b : a));
-    const step = f / src.f, n = Math.min(Math.floor(dur * SR), Math.floor((src.x.length - 2) / step));
+    const step = f / src.f, wide = vibrato ? Math.pow(2, vibrato[1] / 1200) : 1, n = Math.min(Math.floor(dur * SR), Math.floor((src.x.length - 2) / (step * wide)));
     const out = new Float32Array(n), g = level * vel * 0.1 / src.rms;
-    src.used = Math.max(src.used, (n * step + 2) / SR);          // how much of this recording has ever been needed (for tools/audio/pack.mjs)
-    for (let i = 0; i < n; i++) { const p = i * step, k = p | 0, fr = p - k; out[i] = g * (src.x[k] + fr * (src.x[k + 1] - src.x[k])); }
+    let p = 0;
+    for (let i = 0; i < n; i++) {
+      const k = p | 0, fr = p - k; out[i] = g * (src.x[k] + fr * (src.x[k + 1] - src.x[k]));
+      let s = step;
+      if (vibrato) { const t = i / SR, d = Math.max(0, Math.min(1, (t - vibrato[2]) / 0.6)); s *= Math.pow(2, d * vibrato[1] * Math.sin(2 * Math.PI * vibrato[0] * t) / 1200); }
+      p += s;
+    }
+    src.used = Math.max(src.used, (p + 2) / SR);          // how much of this recording has ever been needed (for tools/audio/pack.mjs)
     if (soften) { const kf = 1 - Math.exp(-2 * Math.PI * soften / SR); let a = 0, b = 0; for (let i = 0; i < n; i++) { a += kf * (out[i] - a); b += kf * (a - b); out[i] = b; } }
     const a = Math.floor(attack * SR), r = Math.min(n, Math.floor(release * SR));
     for (let i = 0; i < a && i < n; i++) out[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / a);

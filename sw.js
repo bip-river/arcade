@@ -12,7 +12,7 @@
 
 const VERSION = '0.28.0';
 const CACHE = 'arcade-' + VERSION;
-const AUDIO = 'arcade.audio.3';
+const AUDIO = 'arcade.audio.4';
 const WAIT_MS = 2500;
 
 const FILES = [
