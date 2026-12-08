@@ -384,23 +384,28 @@ const BREATH = [m => [m - 2, m], m => [m + 3, m], m => [m - 5, m]];
 export const Pond = {
   id: 'pond', bpm: 66, touch: { part: 'drop', vel: 0.13, len: 0.9 }, amb: { level: 0.8, hold: 'bed', notes: 'bed', arp: 'drop', arpNotes: 'high', arpDown: 12, low: 'low' }, name: 'Pond', collection: 'Quiet rooms', players: 'koto, shakuhachi, bowls, kalimba', leadName: 'Koto', leads: ['kalimba'], leadIcon: 'koto', loud: 0.1228, gain: 0.85, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.35, wet: 0.38 }, most: 12,
   crown: { part: 'bells', vel: 0.12, top: 93 },
-  cast: { level: [1.06, 1.8], keys: [48, 48, 48], chord: [['bed']], rolled: 0.11, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['shaku', 12, 0.6]], top: 93 },
+  cast: { level: [1.11, 1.71], keys: [48, 48, 48], chord: [['bed']], rolled: 0.11, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['shaku', 12, 0.6]], top: 93 },
   parts: {
-    lead: { voice: 'koto', len: 3.2, pan: -0.05 }, orn: { voice: 'koto', vel: 0.55, len: 1.2, pan: -0.2 }, bass: { voice: 'koto', vel: 0.8, len: 4, pan: -0.15 },
-    bells: { voice: 'kalimba', vel: 0.8, len: 1.8, pan: 0.25, most: 24 }, drop: { voice: 'kalimba', vel: 0.85, len: 1.4, pan: 0.3, most: 16 },
-    bed: { voice: 'bowl', vel: 0.5, len: 8, most: 12, pan: -0.1 }, low: { voice: 'bowl', vel: 0.45, len: 8, most: 6, pan: 0.05 },
-    shaku: { voice: 'shakuhachi', vel: 0.45, len: 2.4, pan: 0.12 },
+    lead: { voice: 'koto', len: 3.2, pan: -0.05, most: 6 }, orn: { voice: 'koto', vel: 0.55, len: 1.2, pan: -0.2 }, bass: { voice: 'koto', vel: 0.8, len: 4, pan: -0.15 },
+    bells: { voice: 'kalimba', vel: 0.8, len: 1.8, pan: 0.25, most: 24 }, drop: { voice: 'kalimba', vel: 0.85, len: 1.4, pan: 0.3, most: 5 },
+    bed: { voice: 'bowl', vel: 0.5, len: 8, most: 8, pan: -0.1 }, koi: { voice: 'bowl', vel: 0.5, len: 5, most: 2, pan: 0.2 }, low: { voice: 'bowl', vel: 0.45, len: 8, most: 6, pan: 0.05 },
+    shaku: { voice: 'shakuhachi', vel: 0.45, len: 2.4, pan: 0.12, solo: true, fade: 0.35 },
   },
+  // The koi's theme: up a fourth, a step more, and back (D G A F). It is the first phrase of
+  // the game, sequenced down the first section, raised and turned in the second, and back
+  // an octave higher at the start of the third: the homecoming. The third ends on A major,
+  // whose C sharp leans hard toward D, and the next D minor is the release.
   sections: [
-    // still water: D minor, C, G, A minor
-    [P(50, [50, 57, 64, 65], [74, 76, 81], [62, 65, 69, 67], [69, 65, 64, 62]), P(48, [48, 55, 62, 64], [72, 74, 79], [64, 67, 72, 69], [67, 64, 62, 60]),
-      P(55, [55, 62, 67, 69], [74, 79, 83], [67, 69, 74, 71], [69, 67, 62, 64]), P(57, [57, 64, 67, 72], [76, 79, 84], [69, 72, 76, 74], [72, 69, 67, 64])],
-    // the koi stir: F, D minor, E minor, G
-    [P(53, [53, 60, 64, 69], [77, 81, 84], [69, 72, 77, 76], [72, 69, 65, 67]), P(50, [50, 57, 60, 65], [74, 77, 81], [74, 72, 69, 72], [77, 74, 72, 69]),
-      P(52, [52, 59, 62, 67], [76, 79, 83], [71, 74, 76, 79], [76, 74, 71, 67]), P(55, [55, 60, 62, 67], [74, 79, 84], [74, 72, 67, 69], [72, 74, 79, 76])],
-    // evening: D minor, then the in scale's colour (G minor, E flat), and A to lead home
-    [P(50, [50, 57, 64, 65], [76, 81, 86], [74, 76, 81, 79], [81, 79, 76, 74]), P(55, [55, 62, 65, 70], [74, 79, 82], [74, 75, 79, 74], [70, 67, 63, 62]),
-      P(51, [51, 58, 62, 67], [74, 79, 82], [70, 74, 75, 79], [74, 70, 67, 63]), P(57, [57, 62, 64, 69], [76, 81, 86], [69, 74, 76, 74], [72, 69, 67, 64])],
+    // still water: D minor, C, G, A minor. The theme, sparse, in the middle of the koto.
+    [P(50, [50, 57, 64, 65], [74, 76, 81], [62, 67, 69, 65], [69, 67, 64, 62]), P(48, [48, 55, 62, 64], [72, 74, 79], [60, 65, 67, 64], [67, 64, 62, 60]),
+      P(55, [55, 62, 67, 69], [74, 79, 83], [62, 67, 69, 71], [74, 71, 69, 67]), P(57, [57, 64, 67, 72], [76, 79, 84], [64, 69, 72, 71], [69, 67, 64, 69])],
+    // the koi stir: F, D minor, E minor, G. The theme raised, climbing to the B of G.
+    [P(53, [53, 60, 64, 69], [77, 81, 84], [69, 74, 76, 72], [77, 76, 72, 69]), P(50, [50, 57, 60, 65], [74, 77, 81], [69, 74, 77, 76], [74, 72, 69, 65]),
+      P(52, [52, 59, 62, 67], [76, 79, 83], [71, 76, 79, 74], [76, 74, 71, 67]), P(55, [55, 60, 62, 67], [74, 79, 84], [74, 79, 81, 79], [83, 81, 79, 74])],
+    // evening: the theme an octave up over D minor, the in scale's colour (G minor, E flat),
+    // and A major leaning home
+    [P(50, [50, 57, 64, 65], [76, 81, 86], [74, 79, 81, 77], [81, 79, 76, 74]), P(55, [55, 62, 65, 70], [74, 79, 82], [74, 75, 79, 74], [70, 67, 63, 62]),
+      P(51, [51, 58, 62, 67], [74, 79, 82], [70, 75, 79, 74], [75, 74, 70, 67]), P(57, [57, 64, 69, 73], [76, 81, 85], [69, 74, 76, 73], [76, 74, 73, 69])],
   ],
   state: () => ({ under: still(), deep: still(), n: 0, koi: 0 }),
   pads(x) {
@@ -418,7 +423,7 @@ export const Pond = {
   },
   lead(x, note, held) {
     const n = this.n++, dark = night();
-    x.add('lead', x.t, note, 0.42, held);
+    x.add('lead', x.t, note, [0.46, 0.37, 0.42, 0.39][n % 4], held);
     if (!dark && (x.sec >= 1 ? n % 2 === 1 : n % 3 === 2)) x.add('drop', x.t + 0.03, note + 12 > 93 ? note : note + 12, 0.1);
     if (x.sec >= 1 && n % 2 === 0) x.add('orn', x.t + 0.02, note - 12, 0.2, 2);
     if ((x.sec === 2 || (dark && x.sec === 1)) && n % 4 === 0) x.add('shaku', x.t, note - 12 < 60 ? note : note - 12, 0.22, Math.max(held || 0, 2.2));
@@ -443,7 +448,7 @@ export const Pond = {
   // A card home: a koi comes up. A bowl, and two notes on the shakuhachi.
   home(x, tone) {
     const [a, b] = BREATH[this.koi++ % BREATH.length](tone - 12);
-    x.add('bed', x.t, x.C.bed[0] + 12, 0.18, 5);
+    x.add('koi', x.t, x.C.bed[0] + 12, 0.18);
     x.add('shaku', x.t + 0.04, a, 0.2, 0.42); x.add('shaku', x.t + 0.4, b, 0.24, 1.8);
     if (!night()) x.add('bells', x.t + 0.9, tone, 0.14);
   },
@@ -457,6 +462,7 @@ export const Pond = {
     roll(x, 'bed', home, [50, 57, 64, 69, 74], 0.13, 0.3, 9);                                          // D, open fifths: no third, still water
     x.add('bass', home, 50, 0.32, 6); x.add('low', home, dark ? 38 : 62, dark ? 0.16 : 0.2, 7);
     roll(x, 'lead', home + 0.1, [62, 69, 74, 76, 81], 0.22, 0.32, 5);
+    roll(x, 'lead', home + 1.6, [74, 79, 81, 77], 0.45, j => 0.3 - j * 0.02, 3);                   // the koi's theme, once more, an octave up
     x.add('shaku', home + 0.6, 69, 0.24, 2.4); x.add('shaku', home + 3, 74, 0.22, 4);
     if (dark) x.add('drop', home + 1.6, 74, 0.16); else { x.add('bells', home + 1.6, 86, 0.2, 4); x.add('drop', home + 2.2, 93, 0.12); }
   },

@@ -36,6 +36,15 @@ const TWENTY = (() => {
 // Pyramid: a pair every second or so, a row cleared now and then.
 const PYRAMID = steps([[0, 'deal'], ...Array.from({ length: 30 }, (_, i) => [0.8 + (i % 3) * 0.25, i % 7 === 6 ? 'pair' : i % 5 === 4 ? 'draw' : 'pair', i % 7 === 6 ? { row: 1 + Math.floor(i / 7) } : {}]), [1, 'win']]);
 
+// Klondike played fast: cards placed three to five a second, flips under them, the stock
+// turned quickly, cards sent home in a row and flying home at the end (FAST=1 with `scores`).
+const FASTK = steps([
+  [0, 'deal'], [1.5, 'card'], [0.25, 'card'], [0.1, 'flip'], [0.2, 'card'], [0.3, 'card'], [0.22, 'home', { rank: 1 }], [0.3, 'card'], [0.1, 'flip'],
+  [0.25, 'draw'], [0.2, 'draw'], [0.2, 'draw'], [0.25, 'card'], [0.3, 'home', { rank: 2 }], [0.35, 'home', { rank: 3 }], [0.3, 'card'], [0.2, 'card'], [0.1, 'flip'],
+  [0.6, 'home', { rank: 2 }], [0.7, 'home', { rank: 3 }], [0.6, 'home', { rank: 4 }], [0.25, 'card'], [0.25, 'card'], [0.25, 'card'], [0.25, 'card'], [0.1, 'flip'],
+  [1.2, 'card'], [0.9, 'card'], [0.4, 'invalid'], [0.3, 'card'], [0.2, 'undo'], [0.3, 'card'], [0.25, 'card'],
+  [0.5, 'home', { rank: 5 }], [0.2, 'home', { rank: 6 }], [0.2, 'home', { rank: 7 }], [0.2, 'home', { rank: 8 }], [0.2, 'home', { rank: 9 }], [0.2, 'home', { rank: 10 }], [1.0, 'win'],
+]);
 const TAKES = [
   { file: '1 Menu - Parlour', score: 'parlour', game: '', play: [], seconds: 26 },
   { file: '1 Menu - Neon', score: 'neon', game: '', play: [], seconds: 22 },
@@ -46,7 +55,7 @@ const TAKES = [
 ];
 
 // `scores a,b,c`: those Scores, each through the Klondike game above (the deal to a win, with the long think in the middle).
-if (process.argv[3] === 'scores') { const { SCORES } = await import('../../js/scores/index.js'); TAKES.splice(0, TAKES.length, ...process.argv[4].split(',').map(id => ({ file: SCORES[id].name, score: id, game: 'klondike', play: KLONDIKE, to: 1 }))); }
+if (process.argv[3] === 'scores') { const { SCORES } = await import('../../js/scores/index.js'); TAKES.splice(0, TAKES.length, ...process.argv[4].split(',').map(id => ({ file: SCORES[id].name, score: id, game: 'klondike', play: process.env.FAST ? FASTK : KLONDIKE, to: 1 }))); }
 // `menus`: every Score on the launcher, for setting the ambience's loudness.
 if (process.argv[3] === 'menus') { const { SCORES } = await import('../../js/scores/index.js'); TAKES.splice(0, TAKES.length, ...Object.keys(SCORES).filter(id => !process.argv[4] || process.argv[4].split(',').includes(id)).map(id => ({ file: 'menu-' + id, score: id, game: '', play: [], seconds: 20 }))); }
 const browser = await launch();
