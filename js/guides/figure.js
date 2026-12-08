@@ -211,6 +211,7 @@ function sceneView(board, spec) {
   svg.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`);
   svg.setAttribute('aria-hidden', 'true');
   svg.style.maxWidth = (spec.maxW || 320) + 'px';
+  if (spec.cls) board.classList.add(spec.cls);              // a game's own colors, set in CSS
   if (spec.bg) board.style.background = spec.bg;            // the game's own table, in place of the felt
   svg.innerHTML = `<g>${spec.ground || ''}</g>`;
   const marks = document.createElementNS(NS, 'g');

@@ -299,3 +299,16 @@ test('Chess figures: every move is legal, and the mate and the fork are what the
   const { chFig } = await import('../js/guides/chessfig.js');
   assert.throws(() => chFig({ fen: '4k3/8/8/8/8/8/8/4K2R w - - 0 1', script: [{ go: 'e1 g1' }] }), /Not a legal move/);  // no right to castle
 });
+
+test('Liar’s Dice pictures: the counts shown are the game’s, with 1s wild or not', async () => {
+  const m = await import('../js/guides/liarsdice.js');
+  for (const wild of [true, false]) {
+    const end = head => m.howto({ wild }).panels.find(p => p.head === head).fig.end;
+    const liar = end('Call “Liar!”'), good = end('Good bid');
+    assert.ok(liar.total < liar.bid[0] && liar.theirs === 4, 'the bid called was too high, and the bidder lost a die');
+    assert.ok(good.total >= good.bid[0] && good.mine === 4, 'the good bid stood, and the caller lost a die');
+  }
+  const tip = head => m.guide.tips.find(t => t.head === head).fig.end;
+  assert.equal(tip('Count a third of the dice you can’t see.').total, 2);
+  assert.equal(tip('Bid 1s with care.').total, 2);
+});

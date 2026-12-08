@@ -67,3 +67,5 @@
 .fig-replay svg { display: block; width: 100%; height: 100%; }
 .fig-replay:active { background: #1c1917d9; }
 .dialog .fig + .tip-text { display: block; margin-top: 4px; color: var(--ink-soft); }
+/* Liar's Dice pictures take the game's dice colors (the felt look; see .ld in liarsdice.css). */
+.fig-ld { --die: var(--ivory); --die-edge: #b8944d; --pip: var(--ink); --one: var(--red); }
