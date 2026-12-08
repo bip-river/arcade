@@ -3,17 +3,20 @@
 // which knows nothing of the fair; the names and drawings are in blueribbonart.js.
 //
 // Jack's choices (2026-12-07): a map you walk, asking only about the place you stand in;
-// the county fair, in ink on ivory with one blue; notes that record what you saw and leave
-// the working out to you; computer turns played out one at a time (a tap skips ahead);
-// every turn makes a sound, the other players' more softly.
+// the county fair, in ink on ivory with one blue; a notepad that records what you saw and
+// leaves the working out to you; computer turns played out one at a time (a tap skips ahead);
+// every turn makes a sound, the other players' more softly. Later the same day he found the
+// first build "a bit abstract": so the map is a drawn fairground with lanes and walking
+// pawns, the fairgoers and the players have names and faces, a question is spoken, and a
+// game opens and closes on a scene.
 
 import { guideHint } from '../guides/index.js';
 import { el, fmtNum, randomSeed, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { loadSetup, askSetup, isNew, makeSeats, turnText, handOff, record, statsGroups, LEVEL_NAMES } from '../core/opponents.js';
-import { deal, onMap, ask, solve, nextTurn, answerers, Sheet, chooseAsk, chooseShow, chooseWalk, placeCard, reach, DIST, MAP, MAP_SIZES, STEPS, WHERE, YES, NO, FACTS } from '../solve/mystery.js';
-import { CARDS, KINDS, cardName, the, cardSvg, TOKENS } from './blueribbonart.js';
+import { deal, onMap, ask, solve, nextTurn, answerers, Sheet, chooseAsk, chooseShow, chooseWalk, placeCard, reach, neighbors, DIST, MAP, MAP_SIZES, STEPS, WHERE, YES, NO, FACTS } from '../solve/mystery.js';
+import { KINDS, cardName, the, cardSvg, seatSvg, rawArt, RIVALS, CARDS } from './blueribbonart.js';
 
 const ID = 'blueribbon';
 const OWN = { players: '3', friends: '2' };
@@ -32,10 +35,16 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // Who plays: against the computer, you and two or three computer players. With friends,
 // two to four people, and one computer player to make a third when there are only two.
 export function seatsFor(setup) {
-  if (setup.mode === 'computer') return makeSeats(setup, { count: setup.players === '4' ? 4 : 3, human: 0 });
-  const n = Math.max(2, Math.min(4, Number(setup.friends) || 2));
-  const seats = makeSeats(setup, { count: n });
-  if (n < 3) seats.push({ index: n, kind: 'computer', name: 'Computer', level: 'medium' });
+  let seats;
+  if (setup.mode === 'computer') seats = makeSeats(setup, { count: setup.players === '4' ? 4 : 3, human: 0 });
+  else {
+    const n = Math.max(2, Math.min(4, Number(setup.friends) || 2));
+    seats = makeSeats(setup, { count: n });
+    if (n < 3) seats.push({ index: n, kind: 'computer', name: '', level: 'medium' });
+  }
+  // The computer players have names: Ada, Bram and Cleo.
+  let k = 0;
+  for (const s of seats) if (s.kind === 'computer') s.name = RIVALS[k++];
   return seats;
 }
 
@@ -66,7 +75,7 @@ export function nextStep(full, has, names) {
     if (has(f.card, f.owner, f.v)) continue;
     const kind = KINDS[full.catOf[f.card]].toLowerCase(), c = the(f.card);
     let text;
-    if (r === 'nowhere-else') text = f.owner === A ? `Every player is crossed off for ${c}. Nobody holds it, so it’s part of the answer.` : `${cap(c)} isn’t part of the answer and nobody else can hold it, so ${who(f.owner)} must.`;
+    if (r === 'nowhere-else') text = f.owner === A ? `Every player is crossed off for ${c}. Nobody holds that card, so it’s part of the answer.` : `${cap(c)} isn’t part of the answer and nobody else can hold it, so ${who(f.owner)} must.`;
     else if (r === 'full') text = f.owner === A ? `${cap(the(full.known(full.catOf[f.card])))} is the answer for “${kind},” so ${c} isn’t.` : `All ${full.size[f.owner]} of ${names[f.owner]}’s cards are known, and ${c} isn’t one of them.`;
     else if (r === 'last-left') text = f.owner === A ? `Every other “${kind}” card is crossed off, so ${c} is part of the answer.` : `${names[f.owner]} holds ${full.size[f.owner]} cards, and only just enough are left to fill the hand. ${cap(c)} is one of them.`;
     else if (r === 'one-of') {
@@ -89,6 +98,7 @@ export default class BlueRibbon {
     this.playersEl = el('div', { class: 'br-players' });
     this.mapEl = el('div', { class: 'br-map' });
     this.sayEl = el('p', { class: 'br-say', role: 'status', 'aria-live': 'polite' });
+    this.whoEl = el('span', { class: 'br-who', hidden: true });
     this.skipEl = el('small', { class: 'br-skip', text: 'Tap to skip ahead', hidden: true });
     this.askEl = el('button', { class: 'br-act primary', type: 'button' });
     this.solveEl = el('button', { class: 'br-act', type: 'button', text: 'Solve' });
@@ -98,11 +108,20 @@ export default class BlueRibbon {
     this.askEl.addEventListener('click', () => { if (this.phase === 'turn') this.pickCards('ask'); });
     this.solveEl.addEventListener('click', () => { if (this.phase === 'turn' || this.phase === 'after') this.pickCards('solve'); });
     this.endEl.addEventListener('click', () => { if (this.phase === 'after') this.endTurn(); });
-    const talk = el('div', { class: 'br-talk' }, this.sayEl, this.skipEl);
+    const talk = el('div', { class: 'br-talk' }, this.whoEl, el('div', {}, this.sayEl, this.skipEl));
     this.wrap = el('div', { class: 'br' }, this.playersEl, this.mapEl, talk,
       el('div', { class: 'br-acts' }, this.askEl, this.solveEl, this.endEl), this.handEl, this.overEl);
     this.wrap.addEventListener('click', e => { if (this.phase === 'busy' && !e.target.closest('.br-over')) { this.fast = true; if (this.skip) this.skip(); } });
     this.stage.append(this.wrap);
+    // Drawings on the map are sized to the room there is.
+    this.sizer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.size()) : null;
+    if (this.sizer) this.sizer.observe(this.mapEl);
+    this.size();
+  }
+
+  size() {
+    const h = this.mapEl.clientHeight || 260, w = this.mapEl.clientWidth || 366;
+    this.mapEl.style.setProperty('--s', Math.max(34, Math.min(64, h / 5.4, w / 6.4)).toFixed(1) + 'px');
   }
 
   get rules() {
@@ -110,9 +129,9 @@ export default class BlueRibbon {
       'Cards: One “who,” one “where” and one “carried in” card are set aside as the answer. The rest are dealt out. A card in anyone’s hand can’t be the answer.\n' +
       `Your turn: Walk up to ${STEPS} paths on the map, or stay. Then ask about the place you’re standing in, with any person and any carrier.\n` +
       'The reply: Going around from you, the first player who holds one of your three cards shows you one. Everyone sees who had none and who showed a card. Only you see the card.\n' +
-      'Notes: Your notes fill in what you see: a check for a card someone holds, a cross for one they don’t, a ? for “one of these.” Tap a square or a name to add marks of your own.\n' +
+      'Notepad: It fills in what you see: a check for a card someone holds, a cross for one they don’t, a ? for “one of these.” Tap a square or a name to add marks of your own.\n' +
       'Solve: Name all three when you’re sure. Right wins. Wrong, and you’re out.\n\n' +
-      'Hint explains one thing you can work out from what you’ve seen, and marks it in your notes.';
+      'Hint explains one thing you can work out from what you’ve seen, and marks it in your notepad.';
   }
 
   // ---------- starting and stopping ----------
@@ -120,7 +139,7 @@ export default class BlueRibbon {
   start() {
     this.shell.tools([
       { id: 'new', label: 'New', onTap: () => this.askNew() },
-      { id: 'notes', label: 'Notes', onTap: () => this.showNotes() },
+      { id: 'notes', label: 'Notepad', onTap: () => this.showNotes() },
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
       { id: 'past', label: 'Past turns', onTap: () => this.showPast() },
     ]);
@@ -139,6 +158,7 @@ export default class BlueRibbon {
     this.dead = true; this.gen++;
     for (const t of this.timers) clearTimeout(t);
     this.closeSheet();
+    if (this.sizer) this.sizer.disconnect();
     this.save();
     this.wrap.remove();
   }
@@ -161,7 +181,7 @@ export default class BlueRibbon {
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear(); this.skip = null; this.fast = false;
     this.closeSheet();
-    this.overEl.hidden = true;
+    this.overEl.hidden = true; this.overEl.classList.remove('scene');
     this.G = G; this.setup = setup;
     this.seats = seatsFor(setup);
     this.names = this.seats.map(s => s.name);
@@ -202,7 +222,10 @@ export default class BlueRibbon {
     store.del('save:' + ID);
     sound.play('deal');
     sound.progress(0);
-    this.begin();
+    this.phase = 'wait';
+    this.say('');
+    this.render();
+    this.opening().then(ok => { if (ok) this.begin(); });
   }
 
   // ---------- turns ----------
@@ -216,7 +239,7 @@ export default class BlueRibbon {
       this.phase = 'wait'; this.view = -1;
       this.say(turnText(seat));
       this.render();
-      await handOff({ to: seat.name, text: 'Your cards and notes show when you tap Ready. Keep them to yourself.' });
+      await handOff({ to: seat.name, text: 'Your cards and notepad show when you tap Ready. Keep them to yourself.' });
       if (this.stale(gen)) return;
       this.view = p;
     }
@@ -272,12 +295,12 @@ export default class BlueRibbon {
     this.render();
     if (!await this.wait(PACE.walk)) return;
     const trio = chooseAsk(mind, Math.random, placeCard(G, to));
-    this.say(`${name} asked about ${list(trio)}.`);
+    this.say(`“I think it was ${the(trio[0])}, at ${the(trio[1])}, with ${the(trio[2])}.”`, p);
     if (!await this.wait(PACE.ask)) return;
     const ev = await this.resolve(p, trio);
     if (!ev || this.stale(gen)) return;
     sound.play('flip');
-    this.say(turnWords(ev, this.names, this.passing ? -1 : 0).replace(/^.*? asked about .*?\. /, ''));
+    this.say(turnWords(ev, this.names, this.passing ? -1 : 0).replace(/^.*? asked about .*?\. /, ''), ev.shower >= 0 ? ev.shower : -1);
     this.render();
     if (!await this.wait(PACE.answer)) return;
     this.endTurn();
@@ -353,8 +376,9 @@ export default class BlueRibbon {
 
   // ---------- the overlay on the table: a card shown to you, or one for you to show ----------
 
-  cardEl(c, cls = '') {
-    return el('div', { class: 'br-card ' + cls + (cardName(c).length > 10 && !cardName(c).includes(' ') ? ' long' : '') }, el('small', { text: KINDS[this.G.catOf[c]] }), el('span', { html: cardSvg(c) }), el('b', { text: cardName(c) }));
+  cardEl(c, cls = '', role = false) {
+    return el('div', { class: 'br-card ' + cls + (cardName(c).length > 10 && !cardName(c).includes(' ') ? ' long' : '') }, el('small', { text: KINDS[this.G.catOf[c]] }), el('span', { html: cardSvg(c) }), el('b', { text: cardName(c) }),
+      role && CARDS[c].role ? el('em', { text: CARDS[c].role }) : null);
   }
 
   showResult(ev) {
@@ -363,8 +387,8 @@ export default class BlueRibbon {
       const btn = (text, how, primary) => { const b = el('button', { class: 'br-act' + (primary ? ' primary' : ''), type: 'button', text }); b.addEventListener('click', () => done(how)); return b; };
       const parts = [];
       if (ev.shower >= 0) {
-        parts.push(el('p', { class: 'br-lead', text: `${this.names[ev.shower]} showed you` }), this.cardEl(ev.card, 'big turn'),
-          el('p', { text: `${cap(the(ev.card))} is not part of the answer. It’s in your notes.` }));
+        parts.push(el('p', { class: 'br-lead', text: `${this.names[ev.shower]} showed you` }), this.cardEl(ev.card, 'big turn', true),
+          el('p', { text: `${cap(the(ev.card))} is not part of the answer. It’s on your notepad.` }));
       } else parts.push(el('p', { class: 'br-lead', text: 'Nobody showed a card' }), el('p', { text: `No other player holds ${list(ev.trio).replace(/ and /, ' or ')}.` }));
       parts.push(el('div', { class: 'br-acts' }, btn('Solve now', 'solve'), btn('Done', 'done', true)));
       this.overEl.replaceChildren(...parts);
@@ -376,7 +400,7 @@ export default class BlueRibbon {
     return new Promise(res => {
       sound.play('draw');
       const cards = can.map(c => {
-        const b = el('button', { class: 'br-pick', type: 'button', 'aria-label': `Show ${the(c)}` }, this.cardEl(c, 'big'));
+        const b = el('button', { class: 'br-pick', type: 'button', 'aria-label': `Show ${the(c)}` }, this.cardEl(c, 'big', true));
         b.addEventListener('click', () => { this.overEl.hidden = true; sound.play('card'); res(c); });
         return b;
       });
@@ -439,7 +463,7 @@ export default class BlueRibbon {
       groups.push(grid);
       body.append(el('p', { class: 'opp-label', text: KINDS[k] }), grid);
     }
-    body.append(el('p', { class: 'br-fine', text: mode === 'ask' ? 'Names crossed out are ones your notes rule out. You can still ask about them.' : 'Wrong, and you’re out of the game.' }), go);
+    body.append(el('p', { class: 'br-fine', text: mode === 'ask' ? 'Names crossed out are ones your notepad rules out. You can still ask about them.' : 'Wrong, and you’re out of the game.' }), go);
     go.addEventListener('click', () => {
       if (chosen.includes(-1)) return;
       this.closeSheet();
@@ -454,17 +478,17 @@ export default class BlueRibbon {
     if (p < 0) return;
     const n = this.notes[p], m = G.marks[p];
     const cols = this.seats.map(s => s.index);
-    const short = i => (i === p ? (this.passing ? 'Me' : 'You') : this.names[i].replace('Computer', 'C').replace('Player', 'P').replace(' ', ''));
+    const short = i => (i === p ? (this.passing ? 'Me' : 'You') : this.names[i].replace('Player ', 'P'));
     const table = el('div', { class: 'br-notes', style: `--cols:${cols.length}` });
     const fill = () => {
-      table.replaceChildren(el('span'), ...cols.map(i => el('span', { class: 'br-col' }, el('i', { style: `background:${TOKENS[i]}` }), short(i))));
+      table.replaceChildren(el('span'), ...cols.map(i => el('span', { class: 'br-col' }, el('span', { html: seatSvg(i, 22) }), short(i))));
       for (let k = 0; k < 3; k++) {
         table.append(el('p', { class: 'br-kind', text: KINDS[k] }));
         for (const c of G.cats[k]) {
           const spare = n.get(c, n.TABLE) === YES;
           const row = m.rows[c] || 0;
           const out = this.has(p, c, n.ANSWER, NO);
-          const name = el('button', { class: 'br-row' + (row === YES ? ' star' : out ? ' no' : ''), type: 'button', text: cardName(c) + (spare ? ' (face up)' : ''), 'aria-label': `${cardName(c)}: ${row === YES ? 'marked as the answer' : out ? 'crossed off' : 'open'}` });
+          const name = el('button', { class: 'br-row' + (row === YES ? ' star' : out ? ' no' : ''), type: 'button', 'aria-label': `${cardName(c)}: ${row === YES ? 'marked as the answer' : out ? 'crossed off' : 'open'}` }, el('span', { html: cardSvg(c, 22) }), el('b', { text: cardName(c) + (spare ? ' (face up)' : '') }));
           name.addEventListener('click', () => { const next = row === 0 ? NO : row === NO ? YES : 0; if (next) m.rows[c] = next; else delete m.rows[c]; sound.play('select'); this.save(); fill(); });
           table.append(name);
           for (const o of cols) {
@@ -481,7 +505,7 @@ export default class BlueRibbon {
     fill();
     const close = el('button', { class: 'btn primary br-go', type: 'button', text: 'Close' });
     close.addEventListener('click', () => this.closeSheet());
-    this.openSheet(this.passing ? `${this.names[p]}’s notes` : 'Your notes', el('div', {}, table,
+    this.openSheet(this.passing ? `${this.names[p]}’s notepad` : 'Your notepad', el('div', {}, table,
       el('p', { class: 'br-fine', text: '✓ holds it. × doesn’t. ? showed one of these. Tap a square or a name to add your own marks in blue.' }), close), 'notes');
   }
 
@@ -503,34 +527,74 @@ export default class BlueRibbon {
     if (step) {
       if (step.owner === full.ANSWER) m.rows[step.card] = step.v; else m.cells[step.card + ':' + step.owner] = step.v;
       this.save();
-      text = step.text + '\n\nIt’s marked in your notes.';
-    } else if (full.solved()) text = `Your notes hold the whole answer: ${list(full.solution())}. Tap Solve.`;
+      text = step.text + '\n\nIt’s marked on your notepad.';
+    } else if (full.solved()) text = `Your notepad holds the whole answer: ${list(full.solution())}. Tap Solve.`;
     else {
       const to = chooseWalk(full, { ...G, at: G.at.map((a, i) => (i === p ? G.origin : a)) });
       const trio = chooseAsk(full, Math.random, placeCard(G, to));
       text = `Nothing more follows from what you’ve seen. ${this.phase === 'turn' ? `Try ${the(placeCard(G, to))}, and ask about ${the(trio[0])} and ${the(trio[2])}.` : 'End your turn and watch what the others ask.'}`;
     }
-    this.shell.dialog({ title: 'Hint', text, actions: [{ label: 'Notes', onTap: () => this.showNotes() }, { label: 'Close', primary: true }] });
+    this.shell.dialog({ title: 'Hint', text, actions: [{ label: 'Notepad', onTap: () => this.showNotes() }, { label: 'Close', primary: true }] });
   }
 
   // ---------- drawing ----------
 
-  say(text) { this.sayEl.textContent = text; }
+  // What is happening, in words. With `who`, it is that player speaking: their face beside it.
+  say(text, who = -1) {
+    this.sayEl.textContent = text;
+    this.whoEl.hidden = who < 0;
+    if (who >= 0) this.whoEl.replaceChildren(el('span', { html: seatSvg(who, 38) }).firstChild, el('b', { text: this.names[who] }));
+    this.sayEl.classList.toggle('spoken', who >= 0 && /^“/.test(text));
+  }
 
+  // The fairground: grass, lanes between the places, each place drawn where it stands with
+  // its name on a plaque, and a pawn with a face for every player.
   buildMap() {
     const G = this.G;
-    // Three columns; the middle one sits a little lower, so the paths read as paths.
-    const X = [1, 34.5, 68], Y = [0, 34.5, 69], W = 31, H = 25;
-    this.spot = Array.from({ length: MAP.places }, (_, i) => { const col = i % 3, row = Math.floor(i / 3); return { x: X[col], y: Y[row] + (col === 1 ? 6 : 0), w: W, h: H }; });
-    const lines = MAP.links.map(([a, b]) => { const A = this.spot[a], B = this.spot[b]; return `M${A.x + W / 2} ${A.y + H / 2}L${B.x + W / 2} ${B.y + H / 2}`; }).join('');
+    // Where each place stands, in hundredths of the map. The middle column sits a little lower.
+    const X = [18.5, 50, 81.5], Y = [15, 46.5, 78];
+    this.spot = Array.from({ length: MAP.places }, (_, i) => { const col = i % 3, row = Math.floor(i / 3); return { x: X[col], y: Y[row] + (col === 1 ? 5 : 0) }; });
+    const lanes = MAP.links.map(([a, b]) => `M${this.spot[a].x} ${this.spot[a].y + 3}L${this.spot[b].x} ${this.spot[b].y + 3}`).join('');
+    const trees = [[34, 33], [66, 33], [34, 65], [66, 65], [5, 31], [95, 31], [5, 62], [95, 62], [30, 95], [70, 95]].map(([x, y]) => el('i', { class: 'br-tree', style: `left:${x}%;top:${y}%` }));
     this.tiles = this.spot.map((s, i) => {
       const c = placeCard(G, i);
-      const b = el('button', { class: 'br-place', type: 'button', style: `left:${s.x}%;top:${s.y}%;width:${s.w}%;height:${s.h}%` }, el('span', { html: cardSvg(c, 30) }), el('b', { text: cardName(c) }));
+      const b = el('button', { class: 'br-place', type: 'button', style: `left:${s.x}%;top:${s.y}%`, 'aria-label': cardName(c) }, el('span', { html: cardSvg(c, 40) }), el('b', { text: cardName(c) }));
       b.addEventListener('click', () => this.walkTo(i));
       return b;
     });
-    this.tokens = this.seats.map(s => el('i', { class: 'br-token', style: `background:${TOKENS[s.index]}`, text: isYou(s.name) ? 'You' : s.name.replace(/[a-z ]/g, '') }));
-    this.mapEl.replaceChildren(el('span', { html: `<svg class="br-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${lines}"/></svg>` }).firstChild, ...this.tiles, ...this.tokens);
+    this.tokens = this.seats.map(s => el('i', { class: 'br-pawn', html: seatSvg(s.index, 30), title: s.name }));
+    this.stood = G.at.slice();          // where each pawn is drawn now
+    this.mapEl.replaceChildren(
+      el('span', { html: `<svg class="br-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="edge" d="${lanes}"/><path class="lane" d="${lanes}"/><path class="dots" d="${lanes}"/></svg>` }).firstChild,
+      el('i', { class: 'br-gap' }), ...trees, ...this.tiles, ...this.tokens);
+    this.placePawns(false);
+  }
+
+  // Stand every pawn beside its place. A pawn that has two lanes to walk goes by way of
+  // the place between, one lane at a time.
+  placePawns(walk = true) {
+    const G = this.G, gen = this.gen;
+    const SLOT = [[0.72, -0.3], [-0.72, -0.3], [0.72, -0.88], [-0.72, -0.88]];
+    const put = (i, place, k) => {
+      const t = this.tokens[i], s = this.spot[place];
+      t.style.left = `calc(${s.x}% + ${SLOT[k][0]} * var(--s))`;
+      t.style.top = `calc(${s.y}% + ${SLOT[k][1]} * var(--s))`;
+    };
+    const taken = new Map();
+    G.at.forEach((place, i) => {
+      const k = taken.get(place) || 0;
+      taken.set(place, k + 1);
+      const from = this.stood[i];
+      this.stood[i] = place;
+      if (walk && from !== place && DIST[from][place] === 2 && !reducedMotion()) {
+        const mid = neighbors(from).find(n => neighbors(place).includes(n));
+        put(i, mid, 2);
+        const t = setTimeout(() => { this.timers.delete(t); if (!this.stale(gen) && this.G.at[i] === place) put(i, place, k); }, 340);
+        this.timers.add(t);
+      } else put(i, place, k);
+      this.tokens[i].classList.toggle('turn', i === G.turn && !G.done);
+      this.tokens[i].classList.toggle('out', !!G.out[i]);
+    });
   }
 
   render() {
@@ -545,7 +609,7 @@ export default class BlueRibbon {
 
     this.playersEl.classList.toggle('four', this.seats.length > 3);
     this.playersEl.replaceChildren(...this.seats.map(s => el('div', { class: 'br-player' + (s.index === turn && !G.done ? ' turn' : '') + (G.out[s.index] ? ' out' : '') },
-      el('i', { style: `background:${TOKENS[s.index]}` }), el('b', { text: s.name }), el('small', { text: G.out[s.index] ? 'Out' : `${G.hands[s.index].length} cards` }))));
+      el('span', { html: seatSvg(s.index, 30) }), el('b', { text: s.name }), el('small', { text: G.out[s.index] ? 'Out' : `${G.hands[s.index].length} cards` }))));
 
     // The map: where everyone stands, and where you can walk.
     const can = mine ? reach(G.origin) : [];
@@ -555,16 +619,7 @@ export default class BlueRibbon {
       b.classList.toggle('no', this.ruledOut(placeCard(G, i)));
       b.disabled = !mine;
     });
-    const at = new Map();
-    this.tokens.forEach((t, i) => {
-      const pl = G.at[i], n = G.at.filter(a => a === pl).length, k = at.get(pl) || 0;
-      at.set(pl, k + 1);
-      const s = this.spot[pl];
-      t.style.left = `${s.x + s.w / 2 + (k - (n - 1) / 2) * 7.4}%`;
-      t.style.top = `${s.y + s.h - 4.6}%`;
-      t.classList.toggle('turn', i === turn && !G.done);
-      t.classList.toggle('out', !!G.out[i]);
-    });
+    this.placePawns();
 
     this.skipEl.hidden = this.phase !== 'busy' || this.fast;
     const here = placeCard(G, G.at[turn]);
@@ -579,6 +634,54 @@ export default class BlueRibbon {
     this.handEl.replaceChildren(label, el('div', { class: 'br-cards' }, hand ? hand.map(c => this.cardEl(c)) : G.hands[seat.kind === 'human' ? turn : this.humans[0]].map(() => el('div', { class: 'br-card back' }))));
   }
 
+  // ---------- the scenes that open and close a game ----------
+
+  // A full-table scene. Resolves with the label of the button tapped, or false if the game moved on.
+  scene(parts, buttons) {
+    const gen = this.gen;
+    return new Promise(res => {
+      const acts = el('div', { class: 'br-acts' }, buttons.map(([text, primary]) => {
+        const b = el('button', { class: 'br-act' + (primary ? ' primary' : ''), type: 'button', text });
+        b.addEventListener('click', () => { if (this.stale(gen)) { res(false); return; } this.overEl.hidden = true; this.overEl.classList.remove('scene'); res(text); });
+        return b;
+      }));
+      this.overEl.replaceChildren(...parts, acts);
+      this.overEl.classList.add('scene');
+      this.overEl.hidden = false;
+    });
+  }
+
+  opening() {
+    const picture = `<svg class="br-picture" viewBox="0 0 340 200" aria-hidden="true">
+      <rect width="340" height="200" rx="14" fill="#dde6c3"/><path d="M0 120H340V186a14 14 0 0 1-14 14H14a14 14 0 0 1-14-14z" fill="#cdb98c"/>
+      <path d="M20 20Q95 44 170 22T320 20" fill="none" stroke="#1c1917" stroke-width="1"/>
+      ${[40, 75, 110, 145, 195, 230, 265, 300].map((x, k) => `<path d="M${x - 7} ${27 + Math.sin(x / 48) * 6}l7 12 7-12z" fill="${['#2f5f9e', '#a52a21', '#dcbb6c'][k % 3]}" stroke="#1c1917" stroke-width=".8"/>`).join('')}
+      <path d="M40 120h260v14H40z" fill="#fffdf6" stroke="#1c1917" stroke-width="1.4"/><path d="M40 134l12 46M300 134l-12 46" stroke="#1c1917" stroke-width="1.4"/>
+      <path d="M52 134q10 10 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0" fill="none" stroke="#2f5f9e" stroke-width="1.4"/>
+      <ellipse cx="170" cy="112" rx="52" ry="9" fill="#d9dde0" stroke="#1c1917" stroke-width="1.4"/><ellipse cx="170" cy="110" rx="38" ry="5.500" fill="#fffdf6" stroke="#1c1917" stroke-width="1"/>
+      ${[[150, 109, 2], [163, 112, 1.5], [178, 108, 2.2], [190, 111, 1.4], [171, 110, 1.2], [214, 121, 1.6], [232, 124, 1.2], [128, 122, 1.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#c8964f"/>`).join('')}
+      <g transform="translate(248 58)"><circle cx="20" cy="20" r="17" fill="#2f5f9e" stroke="#1c1917" stroke-width="1.300"/><circle cx="20" cy="20" r="11" fill="#fffdf6"/><text x="20" y="24.500" text-anchor="middle" font-size="12" font-style="italic" font-family="Georgia, serif">1st</text><path d="M11 34l-4 16 8-5 3 6 3-15M29 34l4 16-8-5-3 6-3-15" fill="#2f5f9e" stroke="#1c1917" stroke-width="1"/></g>
+      <text x="92" y="80" font-size="34" font-style="italic" font-family="Georgia, serif" fill="#1c1917">?</text></svg>`;
+    return this.scene([
+      el('h2', { text: 'The blue-ribbon pie is gone!' }),
+      el('span', { html: picture }).firstChild,
+      el('p', { text: 'It vanished from the judging table just before the prize. Someone at the fair took it. Find out who, where from, and what they carried it off in.' }),
+    ], [['Start', true]]);
+  }
+
+  // The answer, drawn: the culprit at the place, with the carrier, the pie and its crumbs.
+  revealPicture(won) {
+    const G = this.G, [who, where, what] = G.answer;
+    const draw = (c, x, y, size) => { const [body, side] = rawArt(c); return `<g transform="translate(${x} ${y}) scale(${size / side})">${body}</g>`; };
+    return `<svg class="br-picture" viewBox="0 0 340 220" aria-hidden="true">
+      <defs><clipPath id="br-frame"><rect width="340" height="220" rx="14"/></clipPath></defs>
+      <g clip-path="url(#br-frame)"><rect width="340" height="220" fill="#dde6c3"/><path d="M0 150q85-16 170 0t170-4V220H0z" fill="#ead9b0" stroke="#1c1917" stroke-width="1"/>
+      ${draw(where, 196, 18, 132)}${draw(who, 14, 36, 190)}${draw(what, 176, 128, 84)}
+      <g transform="translate(118 178)"><path d="M0 14q22-20 44 0z" fill="#d79a4e" stroke="#1c1917" stroke-width="1.300"/><path d="M-4 14h52" stroke="#1c1917" stroke-width="1.300"/><path d="M8 8l4 3M18 3l2 4M28 4l-1 4M36 9l-3 3" stroke="#1c1917" stroke-width="1"/></g>
+      ${[[96, 196, 2], [108, 204, 1.5], [172, 200, 2], [184, 208, 1.4], [150, 210, 1.7], [86, 208, 1.3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#c8964f"/>`).join('')}
+      ${won ? `<g transform="translate(288 8)"><circle cx="20" cy="20" r="17" fill="#2f5f9e" stroke="#1c1917" stroke-width="1.300"/><circle cx="20" cy="20" r="11" fill="#fffdf6"/><text x="20" y="24.500" text-anchor="middle" font-size="12" font-style="italic" font-family="Georgia, serif">1st</text><path d="M11 34l-4 16 8-5 3 6 3-15M29 34l4 16-8-5-3 6-3-15" fill="#2f5f9e" stroke="#1c1917" stroke-width="1"/></g>` : ''}</g></svg>`;
+  }
+
   // ---------- the end ----------
 
   finish(winner, ev) {
@@ -587,7 +690,7 @@ export default class BlueRibbon {
     G.done = true; G.winner = winner;
     this.phase = 'over';
     store.del('save:' + ID);
-    const answer = `${cap(the(G.answer[0]))} took the pie from ${the(G.answer[1])} in ${the(G.answer[2])}.`;
+    const answer = `${cap(the(G.answer[0]))}, ${CARDS[G.answer[0]].role}, took the pie from ${the(G.answer[1])}, hidden in ${the(G.answer[2])}.`;
     let end;
     if (this.passing) {
       const st = store.get(ID + ':friends', { played: 0, wins: [0, 0, 0, 0], none: 0 });
@@ -615,15 +718,21 @@ export default class BlueRibbon {
   endDialog() {
     const G = this.G, e = this.end;
     if (!e) return;
-    const rows = [['Turns', fmtNum(G.log.filter(x => x.type === 'ask').length)]];
+    const turns = fmtNum(G.log.filter(x => x.type === 'ask').length);
+    let line = `${turns} turns`;
     if (e.record) {
-      const s = e.record.stats, lvl = LEVEL_NAMES[this.setup.level];
-      rows.push([`Won on ${lvl}`, `${fmtNum(s.won)} of ${fmtNum(s.played)}`]);
-      if (e.result === 'won') rows.push(['Wins in a row', fmtNum(s.streak)]);
+      const s = e.record.stats;
+      line += `. Won ${fmtNum(s.won)} of ${fmtNum(s.played)} on ${LEVEL_NAMES[this.setup.level]}`;
+      if (e.result === 'won' && s.streak > 1) line += `, ${fmtNum(s.streak)} in a row`;
+      if (e.record.newBestStreak) line += '. New best streak!';
     }
-    this.shell.dialog({
-      title: e.title, text: e.text + (e.record && e.record.newBestStreak ? '\nNew best streak!' : ''), center: true, rows,
-      actions: [{ label: 'Change players', onTap: () => this.ask() }, { label: 'New game', primary: true, onTap: () => this.newGame(this.setup) }],
+    this.scene([
+      el('h2', { text: e.title }),
+      el('span', { html: this.revealPicture(e.result === 'won') }).firstChild,
+      el('p', { text: e.text }),
+      el('p', { class: 'br-tally', text: line }),
+    ], [['Change players', false], ['New game', true]]).then(tap => {
+      if (tap === 'New game') this.newGame(this.setup); else if (tap) this.ask();
     });
   }
 

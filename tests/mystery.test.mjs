@@ -203,30 +203,35 @@ test('a person\'s own notes record what was seen and work nothing out', () => {
 // ---------- Blue Ribbon: the fair's cards and the words ----------
 
 test('Blue Ribbon has a drawing and a name for every card, and its own cast', async () => {
-  const { CARDS, KINDS, cardSvg, the, EMBLEM, TOKENS } = await import('../js/games/blueribbonart.js');
+  const { CARDS, KINDS, cardSvg, the, EMBLEM, seatSvg, rawArt, RIVALS } = await import('../js/games/blueribbonart.js');
   assert.equal(CARDS.length, MAP_SIZES.reduce((a, b) => a + b));
   assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length);
-  for (let c = 0; c < CARDS.length; c++) assert.match(cardSvg(c), /<svg[^>]*viewBox="0 0 40 40"/);
+  for (let c = 0; c < CARDS.length; c++) { assert.match(cardSvg(c), c < 6 ? /<svg[^>]*viewBox="0 0 60 60"/ : /<svg[^>]*viewBox="0 0 40 40"/); assert.ok(rawArt(c)[0].length > 80 && !/undefined|NaN/.test(rawArt(c)[0])); }
+  // The six fairgoers have a name and a trade; the players at the table have faces and names too.
+  for (let c = 0; c < 6; c++) assert.ok(/ /.test(CARDS[c].name) && /^the /.test(CARDS[c].role));
+  for (let i = 0; i < 4; i++) assert.match(seatSvg(i), /<svg/);
+  assert.deepEqual(RIVALS, ['Ada', 'Bram', 'Cleo']);
   assert.equal(KINDS.length, 3);
-  assert.equal(the(0), 'the Baker');
-  assert.ok(EMBLEM.includes('<path') && TOKENS.length === 4);
+  assert.equal(the(0), 'Mabel Crust');
+  assert.equal(the(6), 'the Pie tent');
+  assert.ok(EMBLEM.includes('<path'));
   // An original game: none of the board game's names for its people, rooms or weapons.
   const theirs = /scarlet|mustard|plum|peacock|orchid|green|white|candlestick|dagger|knife|lead pipe|revolver|rope|wrench|spanner|study|library|billiard|conservatory|ballroom|kitchen|dining|lounge|hall\b|cellar|mansion/i;
-  for (const c of CARDS) assert.ok(!theirs.test(c.name), c.name);
+  for (const c of CARDS) assert.ok(!theirs.test(c.name) && !theirs.test(c.role || ''), c.name);
 });
 
 test('Blue Ribbon says a past turn in words without giving away a card to those who did not see it', async () => {
   const { turnWords, list, seatsFor, nextStep } = await import('../js/games/blueribbon.js');
-  const names = ['You', 'Computer 1', 'Computer 2'];
+  const names = ['You', 'Ada', 'Bram'];
   const ev = { type: 'ask', asker: 1, trio: [0, 6, 15], passed: [2], shower: 0, card: 6 };
-  assert.equal(list([0, 6, 15]), 'the Baker, the Pie tent and the Wheelbarrow');
-  assert.equal(turnWords(ev, names, -1), 'Computer 1 asked about the Baker, the Pie tent and the Wheelbarrow. Computer 2 had none. You showed Computer 1 a card.');
-  assert.match(turnWords(ev, names, 0), /You showed Computer 1 the Pie tent\.$/);
-  assert.match(turnWords({ ...ev, asker: 0, passed: [1, 2], shower: -1, card: null }, names, 0), /Computer 1 and Computer 2 had none\. Nobody showed a card\.$/);
-  assert.match(turnWords({ ...ev, asker: 0, shower: 2, passed: [1] }, names, 0), /Computer 2 showed you the Pie tent\.$/);
+  assert.equal(list([0, 6, 15]), 'Mabel Crust, the Pie tent and the Wheelbarrow');
+  assert.equal(turnWords(ev, names, -1), 'Ada asked about Mabel Crust, the Pie tent and the Wheelbarrow. Bram had none. You showed Ada a card.');
+  assert.match(turnWords(ev, names, 0), /You showed Ada the Pie tent\.$/);
+  assert.match(turnWords({ ...ev, asker: 0, passed: [1, 2], shower: -1, card: null }, names, 0), /Ada and Bram had none\. Nobody showed a card\.$/);
+  assert.match(turnWords({ ...ev, asker: 0, shower: 2, passed: [1] }, names, 0), /Bram showed you the Pie tent\.$/);
   assert.match(turnWords({ type: 'solve', player: 1, trio: [0, 6, 15], right: true }, names), /Right!$/);
-  assert.deepEqual(seatsFor({ mode: 'computer', level: 'hard', players: '4' }).map(s => s.name), ['You', 'Computer 1', 'Computer 2', 'Computer 3']);
-  assert.deepEqual(seatsFor({ mode: 'friend', level: 'easy', friends: '2' }).map(s => `${s.name}:${s.kind}`), ['Player 1:human', 'Player 2:human', 'Computer:computer']);
+  assert.deepEqual(seatsFor({ mode: 'computer', level: 'hard', players: '4' }).map(s => s.name), ['You', 'Ada', 'Bram', 'Cleo']);
+  assert.deepEqual(seatsFor({ mode: 'friend', level: 'easy', friends: '2' }).map(s => `${s.name}:${s.kind}`), ['Player 1:human', 'Player 2:human', 'Ada:computer']);
   assert.equal(seatsFor({ mode: 'friend', friends: '4' }).length, 4);
 
   // Hint: the first step the notes do not hold, in the order it can be worked out.

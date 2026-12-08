@@ -13,5 +13,5 @@ export const guide = {
     { head: 'Notice what the others keep asking.', text: 'A player who asks about the same person turn after turn hasn’t been shown that card. Either it’s in the answer or it’s in their own hand.' },
     { head: 'Solve as soon as you’re sure, and not before.', text: 'A wrong answer puts you out. The first right answer wins, so once all three are certain, don’t spend another turn asking.' },
   ],
-  fine: 'Your notes record only what you saw. Hint works out one more step from the same turns and tells you why. It never uses cards you haven’t seen. The Easy computer player misses much of what happens on other turns; Medium notes who had none; Hard also tracks “one of these three” and counts hands.',
+  fine: 'Your notepad records only what you saw. Hint works out one more step from the same turns and tells you why. It never uses cards you haven’t seen. An Easy computer player misses much of what happens on other turns; Medium notes who had none; Hard also tracks “one of these three” and counts hands.',
 };
