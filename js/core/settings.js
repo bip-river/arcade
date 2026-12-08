@@ -162,7 +162,7 @@ export function openSettings(ctx, page = 'home') {
       };
       const shelves = new Map();
       for (const Sc of Object.values(SCORES)) {
-        if (Sc.id === tip) continue;
+        if (Sc.id === tip || (Sc.game && Sc.game !== sound.game)) continue;      // a game's own Score is offered only in its game
         const k = Sc.collection || 'Scores';
         if (!shelves.has(k)) shelves.set(k, []);
         shelves.get(k).push(score(Sc));

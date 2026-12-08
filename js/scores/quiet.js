@@ -382,7 +382,7 @@ const P = (root, bed, high, a, b) => ({ root, bed, high, phrases: [a, b] });
 // The koi's breath: two notes, the second held, in three shapes taken in turn.
 const BREATH = [m => [m - 2, m], m => [m + 3, m], m => [m - 5, m]];
 export const Pond = {
-  id: 'pond', bpm: 66, touch: { part: 'drop', vel: 0.13, len: 0.9 }, amb: { level: 0.8, hold: 'bed', notes: 'bed', arp: 'drop', arpNotes: 'high', arpDown: 12, low: 'low' }, name: 'Pond', collection: 'Quiet rooms', players: 'koto, shakuhachi, bowls, kalimba', leadName: 'Koto', leads: ['kalimba'], leadIcon: 'koto', loud: 0.1228, gain: 0.85, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.35, wet: 0.38 }, most: 12,
+  id: 'pond', game: 'klondike', bpm: 66, touch: { part: 'drop', vel: 0.13, len: 0.9 }, amb: { level: 0.8, hold: 'bed', notes: 'bed', arp: 'drop', arpNotes: 'high', arpDown: 12, low: 'low' }, name: 'Pond', collection: 'Quiet rooms', players: 'koto, shakuhachi, bowls, kalimba', leadName: 'Koto', leads: ['kalimba'], leadIcon: 'koto', loud: 0.1228, gain: 0.85, sectionAt: THIRDS, hall: { room: 0.9, damp: 0.35, wet: 0.38 }, most: 12,
   crown: { part: 'bells', vel: 0.12, top: 93 },
   cast: { level: [1.11, 1.71], keys: [48, 48, 48], chord: [['bed']], rolled: 0.11, bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['shaku', 12, 0.6]], top: 93 },
   parts: {
