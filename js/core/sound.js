@@ -25,7 +25,8 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', home: 'home', clear: 'home', merge: 'home',
-  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
+  draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over',
+  roll: 'place', knock: 'flip', drop: 'invalid' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -40,6 +41,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
 //             through a crossing the second way rings a bell; the pipe that makes the
 //             board's length is a landmark; a board cleared is a peal
+//   Labyrinth each new square of the way is the tune, so the music moves only as the marble
+//             gets farther; a wall is a soft ornament; the cup is a peal
 const WAYS = {
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
@@ -131,6 +134,12 @@ export const SOUNDS = {
   lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
   flow: (o, m) => (o.long ? [[0, 7, 0.4, 2.6, -0.1], [0.08, 9, 0.4, 2.8, 0.1]] : o.cross ? [[0, 6, 0.36, 2.4, 0]] : [[0, m.turn('flow', [0, 1]), 0.14, 1.2, 0]]),
 
+  // Labyrinth: each new square of the way is a step of the tune; a wall is a low soft
+  // note, louder for a harder knock; a hole is two notes falling.
+  roll: (o, m) => [[0, m.walk('roll', 2, 8), 0.3, 1.8, m.side(0.15)]],
+  knock: o => [[0, 1, 0.12 + 0.2 * Math.min(1, o.hard || 0.5), 1, 0]],
+  drop: () => [[0, 3, 0.32, 2.4, 0], [0.14, 1, 0.3, 2.6, 0]],
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -161,6 +170,9 @@ export const CATALOG = [
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
   ['Pipes: water fills a pipe', 'flow'],
+  ['Labyrinth: farther along the way', 'roll'],
+  ['Labyrinth: marble meets a wall', 'knock'],
+  ['Labyrinth: marble drops into a hole', 'drop'],
   ['Menu button', 'tap'],
 ];
 

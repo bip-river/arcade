@@ -1,0 +1,65 @@
+/* Labyrinth: a walled board with holes, and a marble rolled by tilting the phone. */
+
+.lb-wrap {
+  position: absolute; inset: 0; overflow: hidden; touch-action: none;
+  display: flex; align-items: center; justify-content: center;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.lb-board { position: relative; flex: none; border-radius: 12px; box-shadow: 0 0 0 3px var(--lb-frame), 0 0 0 5px #0005, 0 10px 26px #0008; }
+.lb-layer { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
+.lb-layer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.lb-l-shade { opacity: var(--lb-shade-a); }
+.lb-shade { fill: none; stroke: #000; stroke-width: 5; stroke-linecap: round; }
+.lb-wall, .lb-wall-edge { fill: none; stroke-linecap: round; }
+.lb-wall-edge { stroke: var(--lb-wall-lo); stroke-width: 5; }
+.lb-wall { stroke: var(--lb-wall); stroke-width: 3; }
+.lb-floor { fill: var(--lb-floor); }
+.lb-rim { fill: var(--lb-rim); }
+.lb-hole { fill: var(--lb-hole); }
+.lb-start { fill: none; stroke: var(--lb-mark); stroke-width: 1.2; stroke-dasharray: 2.5 3; }
+.lb-cup-ring { fill: var(--lb-cup-ring); }
+.lb-cup { fill: var(--lb-hole); }
+.lb-flag-pole { fill: none; stroke: var(--lb-pole); stroke-width: 1.6; stroke-linecap: round; }
+.lb-flag { fill: var(--red); }
+.lb-l-route { opacity: 0; transition: opacity .35s; }
+.lb-l-route.on { opacity: 1; }
+.lb-route { fill: none; stroke: var(--lb-route); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 0.1 8; }
+
+.lb-ball, .lb-ball-shadow {
+  position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; will-change: transform;
+}
+.lb-ball::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: var(--lb-ball);
+  box-shadow: inset 0 0 0 1px #0004;
+  transition: transform .32s ease-in, opacity .32s ease-in;
+}
+.lb-ball-shadow::after {
+  content: ""; position: absolute; inset: 1px; border-radius: 50%; background: #000; opacity: var(--lb-shade-a); filter: blur(2px);
+  transition: opacity .2s;
+}
+.lb-ball.gone::after { transform: scale(.35); opacity: 0; }
+.lb-ball-shadow.gone::after { opacity: 0; }
+.lb-banner { border: 0; font: inherit; }
+
+/* Maple and walnut */
+.lb-wood {
+  --lb-frame: #5a3a22; --lb-floor: #e3c590; --lb-wall: #6b4528; --lb-wall-lo: #3f2715; --lb-hole: #1d130c; --lb-rim: #b8935a;
+  --lb-mark: #8a6a3e; --lb-cup-ring: #c9a55b; --lb-pole: #3f2715; --lb-route: #8a2a21; --lb-shade-a: .28;
+  --lb-ball: radial-gradient(circle at 34% 30%, #fff 0 7%, #dfe3e7 16%, #9aa2aa 55%, #5b636b 100%);
+}
+/* Ink on paper */
+.lb-ink {
+  --lb-frame: #1c1917; --lb-floor: #f8f3e4; --lb-wall: #1c1917; --lb-wall-lo: #1c1917; --lb-hole: #1c1917; --lb-rim: #f8f3e4;
+  --lb-mark: #675d4f; --lb-cup-ring: #a52a21; --lb-pole: #1c1917; --lb-route: #a52a21; --lb-shade-a: .13;
+  --lb-ball: radial-gradient(circle at 34% 30%, #f3b9b2 0 8%, #c23a30 30%, #8f2019 100%);
+}
+.lb-ink .lb-cup { fill: #f8f3e4; }
+/* Brass on felt */
+.lb-felt {
+  --lb-frame: #c9a55b; --lb-floor: #1e5a43; --lb-wall: #d8b871; --lb-wall-lo: #7d6330; --lb-hole: #0b241a; --lb-rim: #174534;
+  --lb-mark: #9fc4b1; --lb-cup-ring: #c9a55b; --lb-pole: #f8f3e4; --lb-route: #f8f3e4; --lb-shade-a: .34;
+  --lb-ball: radial-gradient(circle at 34% 30%, #fff 0 8%, #f8f3e4 22%, #d9cfb3 70%, #a99d7c 100%);
+}
