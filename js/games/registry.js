@@ -300,8 +300,6 @@ export const GAMES = [
 // Every game still to come, named here so the launcher can say so. In the order planned;
 // the names of the tilt games and the mystery game are not chosen yet.
 export const COMING = [
-  ['Solo', []],
   ['Against the computer or a friend', ['a mystery game']],
-  ['Steered by tilting the phone', []],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];

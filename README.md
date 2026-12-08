@@ -32,7 +32,7 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | Escape (working name) | Thirty stone rooms by lantern light, each a puzzle of keys, doors, gates and switches. Steered by leaning the phone: the walker walks where you lean and stops when the phone is level. A finger or the arrow keys do the same. A key opens one door of its color; a switch flips every gate. Undo all the way back; any interruption waits for a tap |
 | Liar’s Dice | Against one to three computer players (Easy, Medium, Hard) or with friends on one phone, where a cover hides the dice while the phone changes hands. Bid on all the dice at the table, raise or call “Liar!”; a wrong call costs a die and the last player with dice wins. 1s are wild. “Spot on” says the bid is exactly right: right, and every other player loses a die. Dice rattle in the cup at each roll. No stakes of any kind. Hint gives a move and the odds behind it |
 
-Still to come: Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
+Still to come: a mystery game against the computer; then, if they earn their place, Pinball and Marbles.
 
 ## Deals
 
