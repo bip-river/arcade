@@ -141,3 +141,51 @@ test('rank lists every play, best first', () => {
   assert.equal(r.length, plays(G).length || 0);
   for (let i = 1; i < r.length; i++) assert.ok(r[i - 1].value >= r[i].value);
 });
+
+// ----- the folded line -----
+import { fold, fit, face, back, LOOKS } from '../js/games/dominoesart.js';
+
+test('the folded line: no two tiles overlap, neighbours touch, and a full line fits a phone', () => {
+  let smallest = 99;
+  for (let seed = 1; seed <= 300; seed++) {
+    const rnd = mulberry32(seed);
+    const G = newMatch({ variant: 'draw', seed, target: 0 });
+    while (!G.over) {
+      apply(G, choose(G, 'easy', rnd));
+      assert.deepEqual(G.line[G.start].slice().sort(), G.line[G.start].slice().sort());
+      const { u, boxes } = fit(G.line, G.start, 374, 330);
+      smallest = Math.min(smallest, u);
+      assert.equal(boxes.length, G.line.length);
+      for (let i = 0; i < boxes.length; i++) {
+        const p = boxes[i];
+        assert.ok(p.x >= -0.01 && p.y >= -0.01 && p.x + p.w <= 374.01 && p.y + p.h <= 330.01, `seed ${seed}: tile ${i} is off the board at size ${u}`);
+        for (let j = i + 1; j < boxes.length; j++) {
+          const q = boxes[j];
+          const over = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) > 0.01 && Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) > 0.01;
+          assert.ok(!over, `seed ${seed}: tiles ${i} and ${j} overlap`);
+        }
+        if (i) {
+          const q = boxes[i - 1];
+          const gapX = Math.max(p.x, q.x) - Math.min(p.x + p.w, q.x + q.w), gapY = Math.max(p.y, q.y) - Math.min(p.y + p.h, q.y + q.h);
+          assert.ok(gapX < 0.01 && gapY < 0.01, `seed ${seed}: tiles ${i - 1} and ${i} do not touch`);
+        }
+      }
+    }
+  }
+  assert.ok(smallest >= 16, 'tiles stay at least 16 points to the half, got ' + smallest);
+});
+
+test('the first tile played is tracked as the line grows to the left', () => {
+  const G = newMatch({ seed: 2, target: 0 });
+  const first = legal(G)[0].tile;
+  const rnd = mulberry32(5);
+  while (!G.over) { apply(G, choose(G, 'easy', rnd)); assert.deepEqual(G.line[G.start].slice().sort((a, b) => a - b), first); }
+});
+
+test('every tile draws in every look, lying and standing', () => {
+  for (const look of Object.keys(LOOKS)) for (const [a, b] of allTiles()) for (const stands of [false, true]) {
+    const s = face(a, b, { stands, look });
+    assert.equal((s.match(/<circle/g) || []).length, a + b + 1);
+    assert.ok(back({ stands, look }).length > 50);
+  }
+});

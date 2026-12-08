@@ -24,7 +24,7 @@ export { SCORES };
 
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
-const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', home: 'home', clear: 'home', merge: 'home',
+const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', domino: 'place', home: 'home', clear: 'home', merge: 'home',
   draw: 'stock', gather: 'stock', flip: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid', undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over' };
 
 
@@ -37,6 +37,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Pyramid   the move that clears a row of the pyramid rings the bells (seven in a game)
 //   Mahjong   every pair is the tune; a pair of flowers or seasons adds a bell; the pair that
 //             clears a whole layer away is a landmark (two or three in a game)
+//   Dominoes  every tile played is the tune; a double adds a bell; a play that scores (in the
+//             fives game) rings higher for a larger score; the last tile of a hand is a landmark
 //   Pipes     every piece laid is the tune; water entering a pipe is a soft ornament; water
 //             through a crossing the second way rings a bell; the pipe that makes the
 //             board's length is a landmark; a board cleared is a peal
@@ -48,6 +50,7 @@ const WAYS = {
   pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
+  domino: o => (o.out ? ['home', { ...o, rank: 6 }] : o.scored ? ['home', { ...o, rank: Math.min(8, o.scored / 5) }] : ['place', o.double ? { ...o, ring: 2 } : o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
@@ -126,6 +129,9 @@ export const SOUNDS = {
   // Mahjong: a pair taken, two notes a little apart; the pair that clears a layer reaches higher.
   match: (o, m) => { const a = m.walk('match', 2, 6), up = o.layer ? 5 : 3; return [[0, a, 0.36, 2.2, -0.15], [0.09, step(a + up), 0.38, 2.4, 0.15]]; },
 
+  // Dominoes: a tile played; a double is two notes; the last tile of a hand reaches up.
+  domino: (o, m) => { const a = m.walk('domino', 2, 6); return o.out ? [[0, a, 0.38, 2.4, -0.1], [0.09, step(a + 3), 0.4, 2.8, 0.1]] : o.double ? [[0, a, 0.34, 2.2, -0.12], [0.08, a, 0.3, 2.2, 0.12]] : [[0, a, 0.36, 2.2, m.side(0.15)]]; },
+
   // Pipes: a piece laid; water entering a pipe, quietly; through a crossing the second
   // way, or the pipe that makes the board's length, a brighter note.
   lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
@@ -160,6 +166,7 @@ export const CATALOG = [
   ['2048: tiles join', 'merge', 'joins'],
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
+  ['Dominoes: tile played', 'domino'],
   ['Pipes: water fills a pipe', 'flow'],
   ['Menu button', 'tap'],
 ];

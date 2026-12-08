@@ -40,6 +40,7 @@ export function deal(G) {
   G.hands = [set.slice(0, 7), set.slice(7, 14)];
   G.yard = set.slice(14);
   G.line = [];
+  G.start = 0;          // where in the line the first tile played now sits
   G.passes = 0;
   G.over = null;
   G.lacks = [[], []];
@@ -125,10 +126,11 @@ export function apply(G, move) {
   const ok = plays(G, p).find(m => same(m.tile, move.tile) && m.side === move.side) ||
     plays(G, p).find(m => same(m.tile, move.tile) && G.line.length && ends(G)[0] === ends(G)[1]);
   if (!ok) throw new Error('that tile does not fit there');
+  if (ok.side !== move.side) ok.side = move.side === 'L' ? 'L' : 'R';
   const [a, b] = ok.tile, i = G.hands[p].findIndex(t => same(t, ok.tile));
   G.hands[p].splice(i, 1);
   if (!G.line.length) G.line.push([a, b]);
-  else if (ok.side === 'L') { const L = ends(G)[0]; G.line.unshift(b === L ? [a, b] : [b, a]); }
+  else if (ok.side === 'L') { const L = ends(G)[0]; G.line.unshift(b === L ? [a, b] : [b, a]); G.start += 1; }
   else { const R = ends(G)[1]; G.line.push(a === R ? [a, b] : [b, a]); }
   G.must = null;
   G.passes = 0;
@@ -276,5 +278,5 @@ function why(G, m, count) {
   const heaviest = G.hands[p].every(t => t[0] + t[1] <= m.tile[0] + m.tile[1]);
   if (fit === rest.length) return 'Every tile you keep still fits an end.';
   if (heaviest) return 'It is your heaviest tile. Spots left in your hand go to the winner.';
-  return fit ? `It leaves you ${fit} ${fit === 1 ? 'tile' : 'tiles'} that fit the new ends.` : 'It is the best of the tiles that fit.';
+  return fit ? (fit === 1 ? 'It leaves you 1 tile that fits the new ends.' : `It leaves you ${fit} tiles that fit the new ends.`) : 'It is the best of the tiles that fit.';
 }
