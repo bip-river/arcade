@@ -1,0 +1,63 @@
+/* Bubbles: the field on the felt, the launcher under a dashed line. */
+
+.bb-wrap {
+  --r: 20px;
+  position: absolute; inset: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  touch-action: none; -webkit-tap-highlight-color: transparent; cursor: crosshair;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.bb-field { position: relative; flex: none; }
+/* A bubble sits with its center at its left and top. */
+.bb-b {
+  position: absolute; left: 0; top: 0; width: calc(var(--r) * 2); height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+  background: center / 100% 100% no-repeat; pointer-events: none;
+}
+.bb-b[hidden] { display: none; }
+.bb-b.c1 { background-image: var(--b1); } .bb-b.c2 { background-image: var(--b2); } .bb-b.c3 { background-image: var(--b3); }
+.bb-b.c4 { background-image: var(--b4); } .bb-b.c5 { background-image: var(--b5); } .bb-b.c6 { background-image: var(--b6); }
+.lowering .bb-b, .lowering .bb-ceil { transition: top .28s ease-in-out, height .28s ease-in-out; }
+.lowering .bb-cur, .lowering .bb-next { transition: none; }
+
+.bb-ceil {
+  position: absolute; left: -4px; right: -4px; top: -6px; height: 0; box-sizing: content-box; padding-top: 6px;
+  background: #2a1c15; border-radius: 0 0 5px 5px; box-shadow: 0 2px 5px #0005;
+}
+.bb-limit { position: absolute; left: 0; right: 0; border-top: 2px dashed #f8f3e455; }
+.bb-limit.near { border-top-color: #e58a7c; }
+
+.bb-aim { position: absolute; inset: 0; pointer-events: none; }
+.bb-aim[hidden] { display: none; }
+.bb-aim svg { display: block; }
+.bb-aim polyline { stroke: var(--ivory); stroke-width: 3; stroke-dasharray: 1 9; stroke-linecap: round; opacity: .9; }
+.bb-aim circle { stroke: var(--ivory); stroke-width: 2; stroke-dasharray: 4 5; opacity: .8; }
+.bb-aim.hint polyline, .bb-aim.hint circle { stroke: var(--brass); stroke-width: 3.5; animation: bb-hint 1.05s ease-in-out infinite; }
+@keyframes bb-hint { 50% { opacity: .45; } }
+
+.bb-next { width: calc(var(--r) * 1.4); height: calc(var(--r) * 1.4); margin: calc(var(--r) * -.7) 0 0 calc(var(--r) * -.7); pointer-events: auto; cursor: pointer; border-radius: 50%; }
+/* A larger place to tap than the small bubble itself. */
+.bb-next::before { content: ""; position: absolute; inset: -12px; border-radius: 50%; }
+.bb-next.hint { box-shadow: 0 0 0 3px var(--brass); animation: bb-hint 1.05s ease-in-out infinite; }
+.bb-lbl { position: absolute; color: var(--ivory); font-size: 12px; font-style: italic; line-height: 1.5; pointer-events: none; white-space: nowrap; }
+.bb-lbl[hidden] { display: none; }
+.bb-miss b { display: block; font-style: normal; font-weight: 400; color: var(--brass); letter-spacing: 2px; font-size: 13px; }
+.bb-miss.last b { color: #e58a7c; }
+
+.bb-fly { will-change: transform; z-index: 2; }
+.bb-b.stuck { animation: bb-stuck .18s ease-out; }
+@keyframes bb-stuck { 40% { transform: scale(.9); } }
+.bb-gone { z-index: 3; }
+.bb-gone.pop { animation: bb-pop .24s ease-out both; }
+@keyframes bb-pop { 30% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+.bb-gone.fall { animation: bb-fall .5s cubic-bezier(.5, 0, .9, .5) both; }
+@keyframes bb-fall { 70% { opacity: 1; } 100% { transform: translateY(calc(var(--r) * 12)); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-aim.hint polyline, .bb-aim.hint circle, .bb-next.hint, .bb-b.stuck { animation: none; }
+  .bb-gone.pop, .bb-gone.fall { animation: bb-fade .2s linear both; }
+  .lowering .bb-b, .lowering .bb-ceil { transition: none; }
+}
+@keyframes bb-fade { to { opacity: 0; } }

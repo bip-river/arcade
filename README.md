@@ -23,8 +23,8 @@ Classic card and puzzle games in one web app that installs to an iPhone home scr
 | Blocks | Shapes of two, three and four squares fall into a well nine wide; a full row clears. Three shapes to come are shown, Keep sets one aside, and the game speeds up every eight rows. The first real-time game: any interruption pauses it until you tap |
 | Labyrinth | Tilt the phone to roll a steel marble through a maple board with walnut walls, past the holes, into the cup. Boards in a numbered ladder, each made from its number, so board 12 is the same for everyone. A fall starts the board again with the clock running. Without tilt, drag on the board or use the arrow keys |
 | Cat & Mouse | Push rows of blocks to shut in the cats. Cats step on a steady beat, quicker on later boards; a cat shut into three squares or fewer is caught. Three lives a board. A series of 60 boards, then fresh ones; swipe, tap or arrow keys |
-
 | Sliding blocks | Wooden blocks in a 6 by 6 yard, each sliding only along its length; slide them aside until the red block can leave by the gap. A ladder of 1,279 levels from 3 moves to 50, each with its exact fewest moves; play any level at any time; undo all the way back |
+| Bubbles | Shoot colored bubbles up into the field: drag to aim, let go to shoot, bounce off the walls. Three of a color touching pop, and bubbles left hanging drop. Only a shot that pops nothing costs a miss, and when the misses run out the ceiling comes down a row. Boards in a run, each with more to clear. No clock |
 
 Still to come: Cat & Mouse, Walls, Sliding blocks, Slalom, Bubbles; games against a computer or passed between players; games steered by tilting the phone (marbles, skiing, mazes); then Pinball.
 
@@ -76,6 +76,7 @@ Every game has a **Hint** button (and the H key on a desktop).
 | Labyrinth | Route: the way through, dotted, for five seconds | The shortest way across the board's squares, bent around any hole that sits on it. A test follows it with a simple steady hand on boards 1 to 40 and reaches the cup without a fall |
 | Cat & Mouse | An arrow from the mouse: the first move of a way to shut a cat in, and about how many moves it takes; or a move that keeps out of reach | A search that tries first the positions where the cats have least room. The cats don't wait, so it is a guide |
 | Sliding blocks | The block to slide, ringed, with an outline where it goes, what the move is for (the way is clear; the block is in the red block's way; it makes room) and how many moves are left at best | A chart of every position the level's blocks can reach, each with its exact distance from a way out. The move shown is always on a shortest way out from where the player is. |
+| Bubbles | The shot to make, drawn as a whole path with its landing spot, and why: it pops a group, it pops one that others hang from, the waiting bubble is the one to use (swap), or nothing pops and the bubble should go beside its own color or high out of the way | A sweep of every aim from the launcher, flown by the same rules as a real shot. It takes the shot that clears the most now (a dropped bubble counts double), preferring a straight shot and room for error. It doesn’t look past this shot |
 
 - When no winning line is found in the time allowed, the hint says so and shows a move that can be made.
 - When every line has been tried and none wins, the hint says the deal cannot be won from here. If the deal could not be won even before a card was played, it says that instead, since Undo would not help.
@@ -126,6 +127,7 @@ For anyone changing the sounds: `SOUNDS` in `js/core/sound.js` lists the notes e
 | Labyrinth | Tilt; or drag on the board to lean it. Any pause waits for a tap | Arrow keys or `W` `A` `S` `D` to lean; space to start, `R` restart, `H` route |
 | Cat & Mouse | Swipe, or tap a square, to step that way | Arrow keys or WASD; `U` or Ctrl+Z undoes, `R` starts the board again, `H` hints |
 | Sliding blocks | Drag a block along its length | Drag with the mouse; `U` or Ctrl+Z undoes, `R` resets, `L` picks a level, `H` hints |
+| Bubbles | Drag to aim and let go to shoot, or tap where the bubble should go. Let go below the launcher to call a shot off. Tap the waiting bubble to swap | Click or drag; left and right arrows aim (Shift for fine), space shoots, `S` swaps, `N` new game, `H` hints |
 
 ## Publish with GitHub Pages
 

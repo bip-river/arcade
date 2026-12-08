@@ -26,7 +26,8 @@ export { SCORES };
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
-  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock' };
+  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
+  stick: 'flip' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -52,6 +53,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             each cat caught is a landmark, climbing with each one
 //   Sliding blocks  every slide is the tune; the red block moving adds a bell; the red block
 //             getting nearer the gap than ever before on the level is a landmark
+//   Bubbles   every shot is the tune; a pop is a bell, higher for a bigger group; bubbles
+//             dropping with it are a peal; the ceiling coming down moves the harmony
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
@@ -63,6 +66,7 @@ const WAYS = {
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
   shift: o => (o.reach ? ['home', { ...o, rank: o.reach * 3 }] : ['place', o.red ? { ...o, ring: 1 } : o]),
+  pop: o => ['home', o.drop ? { ...o, peal: Math.min(8, 1 + o.drop) } : { ...o, rank: Math.max(1, (o.n || 3) - 2) }],
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
   scurry: o => ['place', o],
   push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
@@ -171,6 +175,16 @@ export const SOUNDS = {
   push: (o, m) => { const a = m.walk('scurry', 3, 7); return [[0, a, 0.34, 2.0, -0.1], [0.06, step(a - Math.min(3, o.n || 1)), 0.3, 2.2, 0.1]]; },
   pen: o => { const r = step(5 + (o.n || 1) * 2); return [[0, r - 2 < 0 ? 0 : step(r - 2), 0.36, 2.6, -0.15], [0.1, r, 0.42, 3.0, 0.15]]; },
 
+  // Bubbles: a shot; a bubble that stays where it lands; a group popping, a note for each
+  // bubble up to five, and one higher if others drop with it; the ceiling coming down.
+  shoot: (o, m) => [[0, m.walk('shoot', 2, 6), 0.3, 1.8, m.side(0.15)]],
+  stick: () => [[0, 1, 0.18, 1.2, 0]],
+  pop: o => [
+    ...Array.from({ length: Math.max(3, Math.min(5, o.n || 3)) }, (x, k) => [k * 0.05, step(4 + k), 0.32, 2.0, -0.2 + k * 0.1]),
+    ...(o.drop ? [[0.32, step(9 + Math.min(3, o.drop)), 0.34, 2.6, 0]] : []),
+  ],
+  lower: () => [[0, 2, 0.3, 2.2, 0], [0.14, 0, 0.3, 2.6, 0]],
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -214,6 +228,10 @@ export const CATALOG = [
   ['Cat & Mouse: blocks pushed', 'push'],
   ['Cat & Mouse: a cat caught', 'pen'],
   ['Sliding blocks: block slid', 'shift'],
+  ['Bubbles: shot', 'shoot'],
+  ['Bubbles: bubble stays', 'stick'],
+  ['Bubbles: group pops', 'pop'],
+  ['Bubbles: ceiling comes down', 'lower'],
   ['Menu button', 'tap'],
 ];
 
