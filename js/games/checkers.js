@@ -9,13 +9,13 @@ import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
 import { loadSetup, askSetup, isNew, makeSeats, Turns, turnText, outcome, record, showStats, LEVEL_NAMES } from '../core/opponents.js';
 import { newGame, moves, play, choose, hint, keyOf, count, lastOf, DARK, LIGHT } from '../solve/checkers.js';
-import { boardSvg, pieceSvg, LOOKS, LOOK } from './checkersart.js';
+import { boardSvg, pieceSvg, LOOKS, LOOK, KING } from './checkersart.js';
 
 // Jack's choices (2026-12-07): a jump must be taken, and with two players the board
 // turns to face whoever is to move. The other way of each is kept in the code and
 // tested; to offer one as a choice on the New game sheet, set it to true here.
 export const OFFER = { jumps: false, turn: false };
-export const KING = 'crown';
+export { KING };
 const OWN = { side: 'first', jumps: 'must', turn: 'turns' };
 const SIDES = LOOKS[LOOK].sides;
 const LEG = 300;           // one step or one jump, in ms ("Glide")
@@ -485,7 +485,7 @@ export default class Checkers {
     return [
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => showStats(this.shell, 'checkers', { names: SIDES }) },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Checkers', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('checkers', 'Checkers', this.rules) },
       { label: 'Strategy', hint: guideHint('checkers'), onTap: () => this.shell.guide('checkers') },
     ];
   }

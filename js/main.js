@@ -9,10 +9,10 @@ import { makeBackup, backupName, readBackup, describe, restoreBackup } from './c
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES } from './core/sound.js';
 import { openSettings, soundSummary } from './core/settings.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
-import { hasGuide, loadGuide, guideHint } from './guides/index.js';
+import { hasGuide, loadGuide, loadHowto, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.18.1';
+export const VERSION = '0.19.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -168,8 +168,10 @@ function dialog(opts) {
     for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: String(v) }));
     box.append(dl);
   };
-  // Numbered advice: a bold lead-in, then the rest of the sentence.
-  if (opts.tips) box.append(el('ol', { class: 'tips' }, opts.tips.map(t => el('li', {}, el('b', { text: t.head }), ' ' + t.text, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null, t.fig ? makeFigure(t.fig).node : null))));
+  // Pictures, each under a short heading: How to play, a rule at a time.
+  if (opts.panels) box.append(el('div', { class: 'howto' }, opts.panels.flatMap(p => [el('h3', { text: p.head }), makeFigure(p.fig).node])));
+  // Numbered advice: a bold lead-in, its picture if it has one, then the rest of the sentence.
+  if (opts.tips) box.append(el('ol', { class: 'tips' }, opts.tips.map(t => el('li', {}, el('b', { text: t.head }), t.fig ? makeFigure(t.fig).node : null, t.text ? el('span', { class: 'tip-text', text: ' ' + t.text }) : null, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null))));
   if (opts.rows && opts.rows.length) addRows(opts.rows);
   for (const g of opts.groups || []) { box.append(el('h3', { text: g.name })); addRows(g.rows); }
   if (opts.fine) box.append(el('p', { class: 'fine', text: opts.fine }));
@@ -328,6 +330,14 @@ async function openGuide(id) {
   });
 }
 
+// How to play: in pictures where the game has them, otherwise the game's own words.
+async function openHowto(id, title, text, opts) {
+  let h = null;
+  try { h = await loadHowto(id, opts); } catch (err) { console.error(err); }
+  if (!h) { dialog({ title, text, actions: [{ label: 'Close', primary: true }] }); return; }
+  dialog({ title: h.title || title, panels: h.panels, fine: h.fine, actions: [{ label: 'Close', primary: true }] });
+}
+
 function startLesson(id, guide, n) {
   if (current && current.def.id === id && current.game.startLesson) { current.game.startLesson(guide, n); return; }
   pendingLesson = { id, guide, n };
@@ -351,6 +361,7 @@ const shell = {
   sheet, dialog, toast,
   lesson: lessonBar,
   guide: openGuide,
+  howto: openHowto,
   home: () => go(''),
 };
 

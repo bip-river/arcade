@@ -196,3 +196,21 @@ test('guide: its pictures are square boards, and marks fall on the board', () =>
     }
   }
 });
+
+test('How to play pictures: the capture, the refused point and the count are the rules’ own', async () => {
+  const { howto } = await import('../js/guides/go.js');
+  const fig = head => howto.panels.find(p => p.head === head).fig;
+  // the capture: White's stone at the marked point takes the black one
+  const cap = fig('Capture'), G = from(cap.board, WHITE), [c, r] = cap.steps[1].tap;
+  assert.deepEqual(step(G, at(5, r, c)).captured, [at(5, 2, 2)]);
+  // the point with no empty neighbor is refused to Black
+  const no = fig('Not allowed'), H = from(no.board, BLACK), [c2, r2] = no.steps[0].cross[0];
+  assert.ok(refusal(H, at(5, r2, c2)));
+  // every point marked as one side's is what the count gives that side, and no other point is
+  const { guide } = await import('../js/guides/go.js');
+  for (const win of [fig('Win'), ...guide.tips.filter(t => t.fig && t.fig.steps[0].own).map(t => t.fig)]) {
+    const W = from(win.board), n = win.board.length, { owner } = score(W, new Set(), 'area');
+    const marked = new Map(win.steps[0].own.map(([x, y, who]) => [at(n, y, x), who]));
+    for (let i = 0; i < n * n; i++) if (!win.board[Math.floor(i / n)][i % n].match(/[XO]/)) assert.equal(owner[i] || 0, marked.get(i) || 0, 'point ' + i);
+  }
+});

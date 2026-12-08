@@ -714,7 +714,7 @@ export default class Backgammon {
     return [
       { label: 'New game', hint: setupLabel(this.setup) + (lengthOf(this.setup) > 1 ? `, to ${lengthOf(this.setup)}` : ''), onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => showStats(this.shell, ID, { names: SIDES, ties: false }) },
-      { label: 'How to play', onTap: () => this.shell.dialog({ title: 'Backgammon', text: this.rules, actions: [{ label: 'Close', primary: true }] }) },
+      { label: 'How to play', onTap: () => this.shell.howto('backgammon', 'Backgammon', this.rules) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },
     ];
   }

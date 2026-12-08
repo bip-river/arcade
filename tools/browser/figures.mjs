@@ -45,7 +45,7 @@ for (const reduce of [false, true]) {
         const back = f.locator('.fig-btn', { hasText: 'Back' });
         await back.tap(); await page.waitForTimeout(300);
         assert.ok(!(await next.isDisabled()));
-      } else if (await f.locator('.fig-btn').count()) {
+      } else if (await f.locator('.fig-replay').count()) {
         assert.ok(!reduce, 'an animation under Reduce Motion has no Replay');
         await page.waitForTimeout(9000);
         await page.screenshot({ path: `${SHOTS}/fig-${id}-play.png` });
