@@ -7,6 +7,7 @@ import { el } from './util.js';
 import * as S from './sound.js';
 import { ICONS, EMBLEMS, svg } from './soundart.js';
 import { PLAY_SUGGESTED } from '../scores/suggested.js';
+import { haptics } from './haptics.js';
 
 const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
 // The single instruments the menu offers: a chosen few where sound.js names them.
@@ -126,6 +127,12 @@ export function openSettings(ctx, page = 'home') {
           sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced))) : null,
           row('Hear every game sound', '', () => ctx.listen())),
         state,
+        // A tick under the finger, offered only where the device can give one.
+        ...(haptics.available ? group('Feel', (() => {
+          const b = toggle('Vibrate on taps', 'A light tick when a piece lands', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); });
+          haptics.cover(b);
+          return b;
+        })()) : []),
         ...group('Your saves',
           row('Save a backup', '', () => ctx.saveBackup(), { chev: false }),
           row('Restore a backup', '', () => ctx.pickBackup(), { chev: false })),

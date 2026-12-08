@@ -337,7 +337,7 @@ input { font: inherit; }
 .set-note[hidden] { display: none; }
 .set-group { margin: 12px 0 0; border-radius: 12px; background: #fffdf5; border: 1px solid #1c191717; overflow: hidden; }
 .set-label + .set-group { margin-top: 0; }
-.set-row {
+.set-row { position: relative;
   display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 48px; padding: 8px 14px; text-align: left; font-size: 16px; color: var(--ink);
   border-top: 1px solid #1c191714; border-radius: 0;
@@ -404,3 +404,9 @@ button.set-row:active { background: #1c191710; }
 .rt-banner b { font-size: 21px; font-weight: 700; }
 .rt-banner span { font-size: 15px; }
 .rt-banner i { font-size: 14px; color: var(--brass); }
+
+/* Vibrate on taps (js/core/haptics.js): the label around the game area takes no room, and
+   its switch and the covers laid over button pieces are never seen. */
+.hx-root { display: contents; }
+.hx-switch { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.hx-cover { position: absolute; inset: 0; display: block; background: none; cursor: inherit; z-index: 1; }

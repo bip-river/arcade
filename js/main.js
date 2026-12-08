@@ -4,6 +4,7 @@
 import { GAMES, COMING, SECTIONS } from './games/registry.js';
 import { el } from './core/util.js';
 import { store } from './core/store.js';
+import { haptics } from './core/haptics.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES } from './core/sound.js';
 import { openSettings, soundSummary } from './core/settings.js';
@@ -11,7 +12,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { hasGuide, loadGuide, guideHint } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.18.1';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -656,6 +657,7 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
 
+haptics.start($('stage'));
 setupHome();
 // Relaunched from the home screen while a game was open: go straight back to it.
 const reopen = standalone && !location.hash.replace(/^#\/?/, '') ? store.get('open') : null;
