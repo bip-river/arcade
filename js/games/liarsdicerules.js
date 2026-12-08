@@ -283,6 +283,9 @@ export function oddsWords(p) {
   return `about ${best[0]} time${best[0] === 1 ? '' : 's'} in ${best[1]}`;
 }
 
+const held = n => (n ? numWord(n) : 'none');
+const rest = n => (n === 1 ? 'the other die needs' : `the other ${n} dice need`);
+
 // The Hint: the choice Hard would make for this seat, and why, in a sentence.
 export function hint(G, me = G.turn) {
   if (G.over || G.reveal) return null;
@@ -291,11 +294,11 @@ export function hint(G, me = G.turn) {
   const b = G.bid;
   if (c.kind === 'liar') {
     const o = odds(G, me, b.q, b.f);
-    return { ...c, text: `Call “Liar!” You hold ${numWord(o.own)} toward ${bidWords(b.q, b.f)}, so the other ${o.unseen} dice need ${numWord(b.q - o.own)} more. That happens ${oddsWords(1 - c.p)}.` };
+    return { ...c, text: `Call “Liar!” You hold ${held(o.own)} toward ${bidWords(b.q, b.f)}, so ${rest(o.unseen)} ${numWord(b.q - o.own)} more. That happens ${oddsWords(1 - c.p)}.` };
   }
   if (c.kind === 'spot') return { ...c, text: `Call “Spot on.” Exactly ${bidWords(b.q, b.f)} is right ${oddsWords(c.p)}.` };
   const need = c.q - c.own;
   const why = need <= 0 ? 'Your own dice already make it true.'
-    : `You hold ${numWord(c.own)}, so the other ${totalDice(G) - G.players[me].n} dice need ${numWord(need)} more. That happens ${oddsWords(c.p)}.`;
+    : `You hold ${held(c.own)}, so ${rest(totalDice(G) - G.players[me].n)} ${numWord(need)} more. That happens ${oddsWords(c.p)}.`;
   return { ...c, text: `Bid ${bidWords(c.q, c.f)}. ${why}` };
 }

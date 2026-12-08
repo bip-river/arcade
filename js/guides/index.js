@@ -10,6 +10,7 @@ export const GUIDES = {
   2048: { load: () => import('./g2048.js'), lessons: 0 },
   mahjong: { load: () => import('./mahjong.js'), lessons: 0 },
   pipes: { load: () => import('./pipes.js'), lessons: 0 },
+  liarsdice: { load: () => import('./liarsdice.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;
