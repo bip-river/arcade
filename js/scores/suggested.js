@@ -27,6 +27,7 @@ export const SUGGESTED = {
   slalom: 'barndance',
   walls: 'cathedral',
   powder: 'harbour',
+  marblerun: 'barndance',
 };
 
 // What a game does with its suggestion when the player has picked nothing for it

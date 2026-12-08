@@ -214,6 +214,18 @@ export const GAMES = [
       `<path d="M4 50H56" /><g stroke="#a9bccd" stroke-width="1.4"><path d="M27 32Q20 38 29 42T26 50"/><path d="M30 32Q23 38 32 42T29 50"/></g>` +
       `<path d="M46 50V39M46 34 50.500 44H41.500Z" stroke="#17493a" fill="#1e5a43" stroke-width="1.2"/>`),
   },
+  {
+    id: 'marblerun', name: 'Marble run', blurb: 'Tilt, roll, don’t fall',
+    load: () => import('./marblerun.js'),
+    note: () => {
+      const s = stats.get('marblerun-race');
+      return s.bestScore != null ? 'Race finished' : s.cleared ? `Best ${s.cleared} of 8 courses` : null;
+    },
+    emblem: svg(
+      `<path d="M14 6C14 22 44 16 44 30S18 36 18 50" stroke="#8a6a3c" stroke-width="15" stroke-linecap="round"/>` +
+      `<path d="M14 6C14 22 44 16 44 30S18 36 18 50" stroke="#e0c48f" stroke-width="11" stroke-linecap="round"/>` +
+      `<circle cx="40" cy="27" r="6.5" fill="#b9c0c6" stroke="#1c1917" stroke-width="1.6"/><circle cx="38" cy="25" r="2" fill="#ffffff" stroke="none"/>`),
+  },
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
@@ -221,6 +233,6 @@ export const GAMES = [
 export const COMING = [
   ['Solo', []],
   ['Against the computer or a friend', ['Checkers', 'Dominoes', 'Liar\'s Dice', 'Backgammon', 'Chess', 'a mystery game', 'Go']],
-  ['Steered by tilting the phone', ['a marble run', 'a maze escape']],
+  ['Steered by tilting the phone', ['a maze escape']],
   ['Last, if they earn their place', ['Pinball', 'Marbles']],
 ];

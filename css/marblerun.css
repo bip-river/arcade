@@ -1,0 +1,6 @@
+/* Marble run: one canvas filling the stage. The course scrolls under the marble. */
+.mr-wrap {
+  position: absolute; inset: 0; overflow: hidden; background: #1a110c;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.mr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

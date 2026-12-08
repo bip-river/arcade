@@ -27,7 +27,7 @@ export { SCORES };
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
-  stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home' };
+  stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -62,6 +62,9 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
+//   Marble run  every stud rolled over is the tune; a wall or peg struck is a soft ornament;
+//             a ring reached rings a bell, higher down the course; the last ring is a landmark
+  ring: o => ['home', { ...o, rank: o.last ? 6 : Math.min(5, 1 + (o.i || 1)) }],
   chain: o => ['place', o.n >= 2 ? { ...o, ring: o.n - 2 } : o],
   merge: o => { const s = Math.log2(Math.max(4, ...(o.values || []))) - 2; return o.best ? ['home', { ...o, rank: s + 1 }] : ['place', { ...o, ring: s }]; },
   clear: o => ['home', o.n ? { ...o, peal: Math.max(2, Math.min(8, Math.round(o.n / 5))) } : o],
@@ -203,6 +206,12 @@ export const SOUNDS = {
   close: o => [[0, 9, 0.3, 2.2, (o.dir || 0) * 0.4]],
   milepost: () => [[0, 7, 0.38, 2.6, -0.1], [0.09, 10, 0.38, 2.8, 0.1]],
 
+  // Marble run: a stud rolled over; a ring reached, two notes rising; a knock on a rail
+  // or a peg, low and short.
+  stud: (o, m) => [[0, m.walk('stud', 2, 7), 0.3, 1.8, m.side(0.15)]],
+  ring: o => [[0, step(4 + (o.i || 1)), 0.36, 2.4, -0.1], [0.09, step(6 + (o.i || 1)), 0.38, 2.6, 0.1]],
+  bump: o => [[0, o.hard ? 1 : 0, o.hard ? 0.2 : 0.13, 1.0, 0]],
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -255,6 +264,9 @@ export const CATALOG = [
   ['Powder: a new turn', 'carve'],
   ['Powder: close pass', 'close'],
   ['Powder: landmark', 'milepost'],
+  ['Marble run: stud', 'stud'],
+  ['Marble run: ring reached', 'ring'],
+  ['Marble run: bump on a rail', 'bump'],
   ['Menu button', 'tap'],
 ];
 
