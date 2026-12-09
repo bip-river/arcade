@@ -472,6 +472,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     if (b.on === 'table') sense(S, b, out);
     trace(S, b);
   }
+  skyEvents(S, out);
   drains(S, out);
   return out;
 }
@@ -683,20 +684,7 @@ function light(S, b, out) {
   let bx = b.x, by = b.y;
   const ang = chartAngle(C, S.t);
   if (ang) { const dx = b.x - SUN.x, dy = b.y - SUN.y, c = Math.cos(-ang), sn = Math.sin(-ang); bx = SUN.x + dx * c - dy * sn; by = SUN.y + dx * sn + dy * c; }
-  const one = i => {
-    const q = C.panes[i];
-    S.lit[i] = gold ? 0 : b.charge > 0.4 ? b.col : q.sec >= 0 ? C.sections[q.sec].col : C.col;
-    S.score += POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1);
-    out.push({ type: 'star', i, col: b.col });
-    mission(S, 'star', -1, out);
-    const all = q.sec >= 0 && C.sections[q.sec];
-    if (all && !S.done.includes(q.sec) && all.panes.every(j => S.lit[j] != null)) {
-      S.done.push(q.sec);
-      S.score += POINTS.figure;
-      out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length });
-      mission(S, 'figure', -1, out);
-    }
-  };
+  const one = i => lightOne(S, C, i, b.charge > 0.4 ? b.col : null, out);
   for (const i of C.near(bx, by, reach(S, b) * (gold ? 1.5 : 1))) {
     if (S.lit[i] != null) continue;
     const q = C.panes[i];
@@ -714,12 +702,99 @@ function light(S, b, out) {
       out.push({ type: 'nova', i });
     }
   }
+  charted(S, C, out);
+}
+
+// One star lit: by the ball, a comet or a falling star. `col` is the glowing ball's color, if any.
+function lightOne(S, C, i, col, out) {
+  const q = C.panes[i], gold = S.align === 'on';
+  S.lit[i] = gold ? 0 : col != null ? col : q.sec >= 0 ? C.sections[q.sec].col : C.col;
+  S.score += POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1) * (S.shower && S.t < S.shower.until ? 2 : 1);
+  out.push({ type: 'star', i, col: col != null ? col : 3 });
+  mission(S, 'star', -1, out);
+  const all = q.sec >= 0 && C.sections[q.sec];
+  if (all && !S.done.includes(q.sec) && all.panes.every(j => S.lit[j] != null)) {
+    S.done.push(q.sec);
+    S.score += POINTS.figure;
+    S.figs = (S.figs || 0) + 1;
+    out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length });
+    mission(S, 'figure', -1, out);
+    // every fourth figure drawn in a game brings a meteor shower
+    if (S.figs % SHOWER.figs === 0 && !(S.shower && S.t < S.shower.until)) startShower(S, out);
+  }
+}
+
+function charted(S, C, out) {
   if (!S.charted && C.goalStars.every(i => S.lit[i] != null)) {
     S.charted = true;
     S.score += POINTS.picture * S.win;
     S.windows++;
     if ((S.extra || 0) < EXTRA_MAX) { S.extra = (S.extra || 0) + 1; out.push({ type: 'extra', balls: ballsOf(S) - S.ball + 1 }); }
     out.push({ type: 'chart', n: S.win });
+  }
+}
+
+// ---------- sky events ----------
+// A comet crosses the upper table now and then: touch its head with the ball to catch it,
+// for points and the stars along its tail. Every fourth constellation drawn in a game brings
+// a meteor shower: stars fall onto the chart and light where they land, and stars are worth
+// double while it lasts.
+export const COMET = { every: [40, 70], secs: 9, catchR: 0.075, tail: 0.12, points: 3000 };
+export const SHOWER = { secs: 10, every: 2, fall: 0.5, figs: 4 };
+
+// where a point on the table lies among the stars of a turning sky
+function toChart(S, C, x, y) {
+  const ang = chartAngle(C, S.t);
+  if (!ang) return [x, y];
+  const dx = x - SUN.x, dy = y - SUN.y, c = Math.cos(-ang), sn = Math.sin(-ang);
+  return [SUN.x + dx * c - dy * sn, SUN.y + dx * sn + dy * c];
+}
+export function cometAt(cm, t) {
+  const f = (t - cm.t0) / COMET.secs;
+  return { f, x: cm.x0 + (cm.x1 - cm.x0) * f, y: cm.y0 + (cm.y1 - cm.y0) * f };
+}
+function newComet(S) {
+  const left = rand(S) < 0.5, y0 = 0.12 + rand(S) * 0.35, y1 = 0.35 + rand(S) * 0.6;
+  return { t0: S.t, x0: left ? -0.05 : 0.86, x1: left ? 0.86 : -0.05, y0, y1 };
+}
+function startShower(S, out) {
+  S.shower = { until: S.t + SHOWER.secs, next: S.t + 0.6, aim: null };
+  out.push({ type: 'shower' });
+}
+function skyEvents(S, out) {
+  if (S.wait || S.tilt || S.over) return;
+  const C = chartOf(S.win);
+  if (S.nextComet == null) S.nextComet = S.t + COMET.every[0] * 0.5 + rand(S) * 10;
+  if (!S.comet && S.t > S.nextComet && S.align !== 'on') { S.comet = newComet(S); out.push({ type: 'cometin' }); }
+  if (S.comet) {
+    const h = cometAt(S.comet, S.t);
+    if (h.f >= 1) { S.comet = null; S.nextComet = S.t + COMET.every[0] + rand(S) * (COMET.every[1] - COMET.every[0]); out.push({ type: 'cometout' }); }
+    else if (S.balls.some(b => b.on === 'table' && Math.hypot(b.x - h.x, b.y - h.y) < COMET.catchR)) {
+      // caught: the stars along the stretch of sky it has crossed light up
+      const st = cometAt(S.comet, S.comet.t0), n0 = Object.keys(S.lit).length;
+      for (let k = 0; k <= 10; k++) {
+        const [cx, cy] = toChart(S, C, st.x + (h.x - st.x) * k / 10, st.y + (h.y - st.y) * k / 10);
+        for (const i of C.near(cx, cy, COMET.tail)) if (S.lit[i] == null) lightOne(S, C, i, 3, out);
+      }
+      S.score += COMET.points;
+      out.push({ type: 'comet', x: h.x, y: h.y, n: Object.keys(S.lit).length - n0 });
+      S.comet = null; S.nextComet = S.t + COMET.every[0] + rand(S) * (COMET.every[1] - COMET.every[0]);
+      charted(S, C, out);
+    }
+  }
+  const sh = S.shower;
+  if (sh) {
+    if (sh.aim && S.t >= sh.aim.at) {
+      if (S.lit[sh.aim.i] == null) { lightOne(S, C, sh.aim.i, 3, out); out.push({ type: 'meteor', i: sh.aim.i }); charted(S, C, out); }
+      sh.aim = null;
+    }
+    if (!sh.aim && S.t >= sh.next && S.t < sh.until) {
+      // a falling star picks a dark star, goal stars first
+      const dark = C.goalStars.filter(i => S.lit[i] == null), pool = dark.length ? dark : C.panes.map((_, i) => i).filter(i => S.lit[i] == null);
+      if (pool.length) sh.aim = { i: pool[Math.floor(rand(S) * pool.length)], t0: S.t, at: S.t + SHOWER.fall };
+      sh.next = S.t + SHOWER.every;
+    }
+    if (S.t >= sh.until && !sh.aim) { S.shower = null; out.push({ type: 'showerend' }); }
   }
 }
 
@@ -760,6 +835,7 @@ export function nextWindow(S) {
   S.win++;
   S.charted = false;
   S.half = {};
+  if (S.shower) S.shower.aim = null;     // a star falling on the old chart falls no more
   // a new leg brings new planets: their missions start afresh
   if ((S.win - 1) % LEG === 0) S.ms = { offer: 0, on: null, done: [false, false, false], round: S.ms.round };
   S.lit = {};

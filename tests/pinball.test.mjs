@@ -346,3 +346,23 @@ test('every figure knows how it comes alive, and its stars remember their place 
     }
   }
 });
+
+test('a comet caught lights the stars along its tail; a shower lights stars as they fall', () => {
+  const S = P.newGame(7, 1); P.launch(S, 0.6);
+  for (let i = 0; i < 30; i++) P.tick(S, 1 / 60);
+  const C = P.chartOf(S.win), before = Object.keys(S.lit).length, score = S.score;
+  S.comet = { t0: S.t - 4, x0: -0.05, x1: 0.86, y0: 0.2, y1: 0.7 };
+  const h = P.cometAt(S.comet, S.t + 1 / 60);
+  const b = S.balls[0]; b.on = 'table'; b.x = h.x; b.y = h.y; b.vx = 0; b.vy = 0;
+  const out = P.tick(S, 1 / 60);
+  const ev = out.find(e => e.type === 'comet');
+  assert.ok(ev, 'caught');
+  assert.ok(!S.comet && S.score >= score + P.COMET.points, 'scored');
+  assert.equal(Object.keys(S.lit).length - before, ev.n);
+  // a shower: a dark star lit within a couple of seconds
+  S.shower = { until: S.t + 5, next: S.t, aim: null };
+  const lit0 = Object.keys(S.lit).length; let met = 0;
+  for (let i = 0; i < 150 && !S.over; i++) { if (S.wait) P.launch(S, 0.6); met += P.tick(S, 1 / 60).filter(e => e.type === 'meteor').length; }
+  assert.ok(met >= 1 && Object.keys(S.lit).length > lit0, 'a falling star lit');
+  assert.ok(C.panes.length > 0);
+});
