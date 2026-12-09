@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.41.0';
+const VERSION = '0.42.0';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.5';
 const WAIT_MS = 2500;
@@ -61,6 +61,7 @@ const FILES = [
   'js/core/score.js',
   'js/core/scoresound.js',
   'js/core/voices.js',
+  'js/core/water.js',
   'js/core/recordings.js',
   'js/scores/index.js',
   'js/scores/endings.js',
@@ -221,6 +222,7 @@ const FILES = [
   'assets/icons/apple-touch-icon.png',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
+  'assets/sounds/frog.mp3',
 ];
 
 self.addEventListener('install', event => {

@@ -71,14 +71,15 @@ const done = async (g, name) => { if (g.errors.length) fail.push(`${name} consol
   ok(await g.ticks() - before <= 1, 'mines: a flag ticks at most once');
   await done(g, 'mines');
 }
-// Klondike: turning the stock ticks; a tap on bare felt does not. The card table used to
-// stop every touch, which also stopped the click the tick rides on.
+// Klondike: turning the stock ticks. The card table used to stop every touch, which also
+// stopped the click the tick rides on. The felt is the koi pond: a tap on its water ticks
+// too (Jack, 2026-12-09, 7a: "a light tick on each tap of the water").
 {
   const g = await open('klondike');
   const stock = await g.G(() => { const r = document.querySelector('.slot[data-pile="stock"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   ok(await g.tap(stock) === 1, 'klondike: turning the stock ticks');
   const box = await g.page.locator('#stage').boundingBox();
-  ok(await g.tap([box.x + box.width / 2, box.y + box.height - 12]) === 0, 'klondike: a tap on bare felt does not tick');
+  ok(await g.tap([box.x + box.width / 2, box.y + box.height - 12]) === 1, 'klondike: a tap on the pond\'s water ticks');
   await done(g, 'klondike');
 }
 // Go: your stone ticks, the computer's does not.

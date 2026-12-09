@@ -29,7 +29,7 @@ const KEY = 'opt:haptics';
 // something down", so picking a piece up, a move that is not allowed, hints and undo stay
 // still, and the absence of a tick tells the player something too.
 export const FELT = {
-  klondike: ['card', 'home', 'flip', 'draw', 'gather'],
+  klondike: ['card', 'home', 'flip', 'draw', 'gather', 'water'],      // water: a tap on the pond (Jack, 2026-12-09, 7a)
   freecell: ['card', 'home'],
   golf: ['chain', 'draw'],
   pyramid: ['pair', 'single', 'draw', 'gather'],

@@ -23,6 +23,7 @@ import { rec, wind, VIOLIN, FIDDLE } from '../scores/shared.js';
 import { SCORES } from '../scores/index.js';
 import { scoreFor, keyFor, SUGGESTED } from '../scores/suggested.js';
 import { hiddenIn } from '../scores/fits.js';
+import * as W from './water.js';
 import { banksOf, load, ready, keep, stockUp, index as recordingsList } from './recordings.js';
 export { SCORES };
 
@@ -746,6 +747,185 @@ function build() {
   } catch (e) { note(e); ctx = null; live = null; band = null; }
 }
 
+// ---- the pond (Klondike): notes for touching the water (Jack's picks, 2026-12-09) ----
+// After the first version sounded "way too gamey and aggressive", Jack chose by ear on the
+// "Gentler pond sounds" page: no water noises at all; a note on every tap and a run of
+// notes along a swipe; the whirlpool silent; a real frog; the music never steps back.
+//   - The notes come from whatever is playing. With a Score: its chord now, landing on its
+//     next eighth note, at most two to an eighth. With a single instrument (no chords, no
+//     beat): the five-note scale, at once. With the sound Off: nothing.
+//   - Left and right of the pond (his pick on the card): the left plays a soft bell (pure
+//     tones that swell in and ring away), the right plays the music's own tap instrument
+//     (Golden Koi's piano, Cathedral's bells, or the single instrument chosen; the flute,
+//     which would smear a run, gives way to the kalimba). Across the middle the two blend.
+//   - Top to bottom spans three octaves, highest at the top, centred on the middle of the
+//     music (D5). A single instrument has its scale's own range (A3 to D6).
+//   - How hard: a phone's web page can't feel finger pressure, so a quick tap plays louder
+//     and a slow, lingering one softer, and a fast swipe louder than a slow one. Where real
+//     pressure is known (a pen, an App Store build) it is used instead.
+//   - At most six notes a second; past that they turn into a faint shimmer an octave up.
+// Its own Pond slider (Settings; stored as opt:water). Positions are 0 to 1 across (x) and down (y) the pond.
+export const WATER_DEFAULT = 70;
+const WATER_CAP = 6, POND_VOICE = 'kalimba';
+const MID = 74, OCTAVES = 3;              // D5, and the span top to bottom
+const SPAN = [Math.round(MID - 6 * OCTAVES), Math.round(MID + 6 * OCTAVES)];
+let water = null, wbus = null, pondRig = null, wNotes = [], wSlots = new Map(), wSwipe = { i: -1, at: 0 };
+function readWater() { if (water == null) { const v = Number(store.get('opt:water', WATER_DEFAULT)); water = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : WATER_DEFAULT; } return water; }
+const waterGain = () => readWater() / WATER_DEFAULT;
+const wet = () => !!ctx && readLevel() !== 'off' && !gone() && readWater() > 0;
+function wBus() {
+  if (!wbus || wbus.ac !== ctx) wbus = W.waterBus(ctx, ctx.fader || ctx.destination);
+  wbus.gain.gain.value = waterGain() * LEVELS[readLevel()] * 0.9;
+  return wbus;
+}
+// When a note of the pond sounds: the Score's next eighth note (two at most to each, the
+// second a sixteenth later), or at once with no Score.
+function wWhen() {
+  const now = ctx.currentTime + 0.004;
+  if (!band) return now;
+  const p = band.player;
+  let t = p.snap(now);
+  for (let i = 0; i < 4; i++) {
+    const k = Math.round((t - p.zero) / p.E), n = wSlots.get(k) || 0;
+    if (n < 2) { wSlots.set(k, n + 1); if (wSlots.size > 64) wSlots.delete(wSlots.keys().next().value); return n ? t + p.E / 2 : t; }
+    t = p.snap(t + p.E * 0.6);
+  }
+  return null;
+}
+// The notes the pond may play now, low to high: with a Score, its chord's across the span
+// (MIDI numbers); with a single instrument, the whole scale (indices into SCALE).
+// The pitch classes of the Score's chord now.
+function wPcs() {
+  if (!band) return [];
+  const C = band.player.chord, pcs = new Set();
+  for (const v of Object.values(C)) if (Array.isArray(v)) for (const m of v) if (typeof m === 'number') pcs.add(((m % 12) + 12) % 12);
+  if (typeof C.root === 'number') pcs.add(((C.root % 12) + 12) % 12);
+  return [...pcs];
+}
+function wTones() {
+  if (!band) return SCALE.map((_, i) => i);
+  const C = band.player.chord, pcs = new Set();
+  for (const v of Object.values(C)) if (Array.isArray(v)) for (const m of v) if (typeof m === 'number') pcs.add(((m % 12) + 12) % 12);
+  if (typeof C.root === 'number') pcs.add(((C.root % 12) + 12) % 12);
+  const out = [];
+  for (let m = SPAN[0]; m <= SPAN[1]; m++) if (pcs.has(m % 12)) out.push(m);
+  return out.length ? out : [62, 66, 69, 74, 78, 81, 86];
+}
+// How much of each voice at `x`: the bell fades out and the music's instrument in, across
+// the middle of the pond (a smooth step from 30% to 70% of the way across).
+function sides(x) {
+  const u = Math.max(0, Math.min(1, (x - 0.3) / 0.4)), s = u * u * (3 - 2 * u);
+  return [1 - s, s];
+}
+// One note of the pond. `at` 0 (low) to 1 (high) picks it from wTones(); `lower` moves it
+// down an octave (a koi's note). Returns the seconds until it sounds, or null.
+function wNote(at, vel, x = 0.5, lower = 0) {
+  const t = wWhen();
+  if (t == null) return null;
+  wNotes = wNotes.filter(a => a > t - 1);
+  const over = wNotes.length >= WATER_CAP;
+  wNotes.push(t);
+  const T = wTones(), i = Math.max(0, Math.min(T.length - 1, Math.round(at * (T.length - 1))));
+  const v = vel * waterGain() * (over ? 0.22 : 1), [bv, mv] = sides(x);
+  if (v <= 0) return null;
+  pondWater.last = { note: band ? T[i] - 12 * lower : SCALE[T[i]], bell: v * bv, music: v * mv };     // for checks
+  try {
+    if (band) {
+      const m = T[i] + (over ? 12 : 0) - 12 * lower;
+      if (bv > 0.04) W.bell(ctx, wBus(), t, 440 * Math.pow(2, (m - 69) / 12), v * bv);
+      if (mv > 0.04) {
+        const p = band.player, S = p.S, TT = S.touch || {}, part = TT.part || ['orn', 'bells'].find(q => S.parts[q]) || 'touch';
+        p.touching = true; p.panNext = 0;
+        try { p.add(ctx.currentTime + 0.004, t, part, t, m, (TT.vel ?? (part === 'touch' ? 0.5 : 0.16)) * 1.3 * v * mv, lower ? 2.4 : TT.len ?? (part === 'touch' ? undefined : 0.6)); }
+        finally { p.touching = false; p.panNext = undefined; }
+      }
+    } else {
+      const idx = Math.max(0, Math.min(SCALE.length - 1, (over ? SCALE.length - 1 : T[i]) - 5 * lower));
+      if (bv > 0.04) W.bell(ctx, wBus(), t, SCALE[idx], v * bv);
+      if (mv > 0.04) {
+        let r = live;
+        if (readInstrument() === 'flute') { if (!pondRig || pondRig.ac !== ctx) pondRig = rig(ctx, POND_VOICE, LEVELS[readLevel()]); r = pondRig; }
+        playNotes(r, [[0, idx, 0.5 * v * mv, lower ? 2.4 : 1.2, 0]], t);
+      }
+    }
+  } catch (e) { note(e); return null; }
+  return Math.max(0, t - ctx.currentTime);
+}
+// How hard a tap was, 0.35 to 1.1: real pressure where the device knows it; otherwise
+// quick taps are firm and slow, lingering ones gentle.
+function wHow(ms, force) {
+  if (typeof force === 'number') return 0.3 + 0.8 * force;
+  if (typeof ms !== 'number') return 0.8;
+  return Math.max(0.35, Math.min(1.1, 1.25 - ms / 400));
+}
+const wTouch = () => { played = nowS(); if (band) try { band.player.stir(ctx.currentTime); } catch (e) { note(e); } };
+const pondWater = {
+  // A tap on open water: a note, higher the higher up the pond it lands. Felt as a tick
+  // where taps tick. `ms` is how long the finger was down; `force` real pressure, if known.
+  tap(x, y, ms, force) {
+    haptics.heard('water');
+    if (!wet()) return null;
+    wTouch();
+    return wNote(1 - y, wHow(ms, force), x);
+  },
+  // A finger drawn through the water: a run of notes along the chord that follows its
+  // height (a new note when it reaches another, or every quarter second while it keeps
+  // moving), louder the faster it goes. No sound of the water itself.
+  swipe(x, y, speed) {
+    if (!wet()) return;
+    wTouch();
+    const T = wTones(), i = Math.round((1 - y) * (T.length - 1)), now = nowS();
+    if (speed > 120 && (i !== wSwipe.i || now - wSwipe.at > 0.25)) { wSwipe = { i, at: now }; wNote(1 - y, Math.min(0.9, 0.2 + speed / 1600), x); }
+  },
+  swipeEnd() { wSwipe = { i: -1, at: 0 }; },
+  // The whirlpool is silent (Jack's pick): the music carries it.
+  whirl() { if (wet()) wTouch(); },
+  whirlEnd() {},
+  // A koi touched: a note an octave down, by its nature. Bold: the lowest; curious: a
+  // middle one; greedy: two quick ones; shy: a high, soft one.
+  koi(nature, x = 0.5) {
+    haptics.heard('water');
+    if (!wet()) return null;
+    wTouch();
+    if (nature === 'shy') return wNote(0.8, 0.35, x);
+    if (nature === 'greedy') { const a = wNote(0.1, 0.6, x, 1); setTimeout(() => { if (wet()) wNote(0.25, 0.45, x, 1); }, 160); return a; }
+    return wNote(nature === 'curious' ? 0.5 : 0.1, 0.7, x, 1);
+  },
+  // A lily pad: a note in the middle.
+  pad(x = 0.5) {
+    haptics.heard('water');
+    if (!wet()) return null;
+    wTouch();
+    return wNote(0.5, 0.7, x);
+  },
+  // The dragonfly settling: one high, soft note. The frog: a real frog.
+  fly(x = 0.5) {
+    if (!wet()) return;
+    setTimeout(() => { if (wet()) wNote(1, 0.4, x); }, 600);
+  },
+  // The frog's call, the only creature with a voice of its own (Jack 2026-12-09): the real
+  // frog, tuned to a note of the chord now and landing on the beat, softened and given
+  // the bell's space; then a second, higher call an eighth later, and the bell answers.
+  // Each frog's voice sits a little higher or lower (`pitch`).
+  frog(x = 0.5, pitch = 1) {
+    haptics.heard('water');
+    if (!wet()) return null;
+    wTouch();
+    const t = wWhen() ?? ctx.currentTime + 0.01, E = band ? band.player.E : 0.2, f0 = 1080 * pitch;
+    const hzs = band ? wPcs().length ? (() => { const P = wPcs(), out = []; for (let m = 72; m <= 100; m++) if (P.includes(m % 12)) out.push(440 * Math.pow(2, (m - 69) / 12)); return out; })() : [880, 1175] : SCALE.flatMap(f => [f, f * 2, f * 4]);
+    const near = hzs.reduce((b, f) => Math.abs(Math.log(f / f0)) < Math.abs(Math.log(b / f0)) ? f : b, hzs[0]);
+    const up = hzs.filter(f => f > near * 1.05).sort((a, b) => a - b)[0] || near * 1.5;
+    const pan = (x - 0.5) * 0.6;
+    try {
+      const bus = wBus();
+      W.frog(ctx, bus, t, 0.7, pan, near / 1080);
+      W.frog(ctx, bus, t + E, 0.5, pan, up / 1080);
+      W.bell(ctx, bus, t + 2 * E, up / 2, 0.45);
+    } catch (e) { note(e); }
+    return Math.max(0, t - ctx.currentTime);
+  },
+};
+
 export const sound = {
   get level() { return readLevel(); },
   get instrument() { return readInstrument(); },
@@ -754,7 +934,8 @@ export const sound = {
     level = v in LEVELS ? v : 'on';
     store.set('opt:sound', level);
     if (live) live.out.gain.value = INSTRUMENTS[live.id].gain * LEVELS[level];
-    if (band) band.out.gain.value = band.S.gain * LEVELS[level];
+    if (band) { try { band.out.gain.cancelScheduledValues(0); } catch { /* none */ } band.out.gain.value = band.S.gain * LEVELS[level]; }
+    if (wbus && ctx) wBus();
   },
 
   // Notes already ringing finish on the old instrument; new ones use the new.
@@ -811,6 +992,15 @@ export const sound = {
     ambience = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
     store.set('opt:ambience', ambience);
     if (band) try { band.amb.gain.setTargetAtTime(ambGain(), band.ac.currentTime, 0.05); } catch { band.amb.gain.value = ambGain(); }
+  },
+
+  // The pond's sounds (Klondike) and their own volume, 0 to 100 (70 as written).
+  water: pondWater,
+  get waterLevel() { return readWater(); },
+  setWater(v) {
+    water = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    store.set('opt:water', water);
+    if (wbus && ctx) wBus();
   },
 
   // "Play when silenced": offered only where the browser can do it (iPhone and iPad Safari).

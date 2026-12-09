@@ -111,6 +111,12 @@ export function openSettings(ctx, page = 'home') {
       range.addEventListener('input', () => { sound.unlock(); sound.setAmbience(range.value); });
       const amb = el('label', { class: 'set-row' }, el('span', {}, 'Ambience', el('small', { text: 'Soft music under the tune' })), range);
       marks.push(() => { amb.hidden = !sound.score; });
+      // Water: how loud the pond answers a touch (Klondike's koi pond; Jack, 2026-12-09, 6a).
+      // Shown in Klondike, the one game with a pond.
+      const wrange = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Pond' });
+      wrange.value = String(sound.waterLevel);
+      wrange.addEventListener('input', () => { sound.unlock(); sound.setWater(wrange.value); });
+      const pond = sound.game === 'klondike' ? el('label', { class: 'set-row' }, el('span', {}, 'Pond', el('small', { text: 'Notes when you touch the pond' })), wrange) : null;
       const state = el('p', { class: 'set-note', 'aria-live': 'polite' });
       marks.push(() => {
         const w = sound.waiting;
@@ -122,7 +128,7 @@ export function openSettings(ctx, page = 'home') {
         ...group('Sound',
           el('div', { class: 'set-row' }, el('span', { text: 'Volume' }), vol),
           row(ctx.game ? `Music for ${ctx.game.name}` : 'Music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music')),
-          lead, amb,
+          lead, amb, pond,
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
           // whatever else is playing; offered only where Safari can do it.
           sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced))) : null,
@@ -204,6 +210,7 @@ export function openSettings(ctx, page = 'home') {
           fact('Recorded instruments', 'Versilian Studios, public domain'),
           fact('Recorded voices', 'VocalSet, CC BY 4.0'),
           fact('Sung voice', 'Vocal: CHiAKi (DiffSinger)'),
+          fact('Pond frog', 'OpenGameArt, public domain'),
           sound.trouble ? fact('Sound problem', sound.trouble) : null),
         note('Voices: singers of VocalSet by J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo (2018), doi.org/10.5281/zenodo.1442513. Choir mixed by epic-choir. Notes were cut, shortened and blended. License: creativecommons.org/licenses/by/4.0.'),
         note('Sung voice: CHiAKi (DiffSinger) by chiaki.ch. Terms: chiaki.ch/character/chiaki.'),

@@ -463,3 +463,19 @@ test('a Score may swing, or count three beats to the bar', () => {
   assert.ok(amb.length > 4, 'the ambience plays');
   for (const n of amb) { const k = (n.t - w.player.zero) / E; assert.ok(Math.abs(k - Math.round(k)) < 1e-6, 'an ambience note off the eighth notes'); }
 });
+
+test('Golden Koi: touches of the pond keep the song going, as moves do (Jack 2026-12-09, "a")', () => {
+  const run = stirring => {
+    const { book, player } = play(SCORES.anthem, { game: [[0.4, 'deal'], [2, 'place']] });
+    let turns = 0, was = player.chord;
+    for (let s = 0; s < 120; s += 0.25) {
+      book.clock += 0.25; player.ambient(book.clock + 0.9);
+      if (stirring && s % 2 < 0.25) player.stir(book.clock);
+      if (s > 80 && player.chord !== was) turns++;
+      was = player.chord;
+    }
+    return turns;
+  };
+  assert.equal(run(false), 0, 'with nobody playing, the song rests after a minute');
+  assert.ok(run(true) >= 3, 'with the pond being played, the chords keep moving');
+});
