@@ -294,3 +294,43 @@ test('on a turning sky, a star is found where it has turned to', () => {
   P.tick(S, 0.0001);
   assert.notEqual(S.lit[i], undefined, 'lit where it turned to');
 });
+
+test('the voyage comes in legs of four, each with its own planets; a later lap asks more', () => {
+  assert.equal(P.chartOf(4).leg.name, 'The Harbor');
+  assert.equal(P.chartOf(5).leg.name, 'Open Sea');
+  assert.notDeepEqual(P.missionsOf({ win: 1 }).map(m => m.name), P.missionsOf({ win: 5 }).map(m => m.name));
+  const lap2 = P.chartOf(17).leg;
+  assert.match(lap2.name, /Harbor II/);
+  assert.ok(P.missionsOf({ win: 17 })[0].need > P.missionsOf({ win: 1 })[0].need);
+  const S = P.newGame(41, 4); S.ms.done = [true, false, false]; S.ms.offer = 1;
+  P.nextWindow(S);
+  assert.deepEqual(S.ms.done, [false, false, false], 'a new leg starts its missions afresh');
+});
+
+test('the third chart of a leg asks for something else, and meeting it finishes the chart', () => {
+  const figs = P.chartOf(3), gold = P.chartOf(7);
+  assert.equal(figs.goal.type, 'figures'); assert.equal(figs.goal.secs.length, 3);
+  assert.equal(gold.goal.type, 'gold'); assert.equal(gold.goalStars.length, 10);
+  const S = P.newGame(42, 7), C = P.chartOf(7);
+  C.goalStars.slice(1).forEach(i => { S.lit[i] = 3; });
+  const i = C.goalStars[0], q = C.panes[i];
+  S.wait = false; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0, on: 'table', charge: 0 });
+  let ev = [];
+  for (let k = 0; k < 4 && !ev.some(e => e.type === 'chart'); k++) { S.t += 1; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0 }); ev = P.tick(S, 0.0001); }
+  assert.ok(ev.some(e => e.type === 'chart'), 'gold stars lit: chart done');
+  assert.ok(Object.keys(S.lit).length < C.panes.length);
+});
+
+test('missions of the later legs count their own hits', () => {
+  const S = P.newGame(43, 5); S.wait = false;       // Open Sea: Jupiter, Venus (moon targets), Mercury (stars)
+  const out = [];
+  P._inner.mission(S, 'bumper', 0, out);
+  const need0 = S.ms.on.need; for (let k = 0; k < need0; k++) P._inner.mission(S, "bumper", 0, out);
+  assert.equal(S.ms.offer, 1);
+  P._inner.mission(S, 'bumper', 1, out);
+  P._inner.mission(S, 'bank', -1, out);
+  assert.ok(S.ms.done[1], 'Venus: the moon targets');
+  P._inner.mission(S, 'bumper', 2, out);
+  for (let k = 0; k < 8; k++) P._inner.mission(S, 'star', -1, out);
+  assert.equal(S.align, 'lit', 'Mercury: stars; all three lights the alignment');
+});

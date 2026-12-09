@@ -11,7 +11,7 @@
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
-import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS } from './pinballsky.js';
+import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo } from './pinballsky.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
@@ -89,11 +89,9 @@ export const planetAt = (S, i) => { const a = ARMS[i].a + (S ? S.turn || 0 : 0);
 
 // Missions: one planet at a time glows; strike it to take on its task. Finish all three
 // and the ramp lights for the Grand Alignment. Each round after asks half as much again.
-export const MISSIONS = [
-  { name: 'Saturn', task: 'Strike Saturn', kind: 'bumper', need: 6 },
-  { name: 'Neptune', task: 'Loop the orbit', kind: 'loop', need: 1 },
-  { name: 'Mars', task: 'Ride the ramp', kind: 'climb', need: 2 },
-];
+// The planets change with each leg of the voyage (see LEGS); a later lap asks more.
+export const MISSIONS = LEGS[0].planets;
+export const missionsOf = S => { const L = legInfo(S ? S.win : 1); return LEGS[L.index % LEGS.length].planets.map(m => ({ ...m, need: Math.ceil(m.need * (1 + 0.25 * L.lap)) })); };
 export const MISSION_SECS = 50, ALIGN_SECS = 45;
 export const SLINGS = [[[0.155, 1.4], [0.155, 1.555], [0.255, 1.625]], [[0.76, 1.4], [0.76, 1.555], [0.66, 1.625]]];
 export const TARGETS = [0, 1, 2].map(i => ({ x: 0.79, y1: 0.985 + i * 0.077, y2: 1.052 + i * 0.077 }));
@@ -339,8 +337,23 @@ export function makeChart(n) {
     stars.forEach((q, i) => { if (q.sec >= 0 || q.aim) return; const m = stars.filter(o => Math.hypot(o.x - q.x, o.y - q.y) < NOVA_R).length; if (m > bn) { bn = m; best = i; } });
     if (best >= 0) Object.assign(stars[best], { nova: true, big: true });
   }
+  // The third chart of each leg asks for something other than every star.
+  let goal = { type: 'all' }, goalStars = stars.map((_, i) => i);
+  if (k % LEG === 3 && sections.length >= 3) {
+    if (legOf(k) % 2 === 0) {
+      const pick = sections.map((_, i) => i).sort((a, b) => sections[b].panes.length - sections[a].panes.length).slice(0, 3).sort((a, b) => a - b);
+      goal = { type: 'figures', secs: pick, names: pick.map(i => sections[i].name.replace(/^The /, 'the ')) };
+      goalStars = pick.flatMap(i => sections[i].panes);
+    } else {
+      const cand = stars.map((q, i) => i).filter(i => !stars[i].aim && !stars[i].nova);
+      for (let j = cand.length - 1; j > 0; j--) { const r = Math.floor(rt() * (j + 1)); [cand[j], cand[r]] = [cand[r], cand[j]]; }
+      goalStars = cand.slice(0, 10).sort((a, b) => a - b);
+      goalStars.forEach(i => { stars[i].gold = true; });
+      goal = { type: 'gold', n: goalStars.length };
+    }
+  }
   return {
-    n: k, v: 2, kind, title: K.title, grand, shape, twist, backdrop: BACKDROP[kind], palette: pal, col: pal.col,
+    n: k, v: 2, kind, title: K.title, grand, shape, twist, goal, goalStars, leg: legInfo(k), backdrop: BACKDROP[kind], palette: pal, col: pal.col,
     panes: stars, sections,
     near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { const rr = q.big ? r * 1.5 : r; if (Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr && Math.hypot(q.x - x, q.y - y) < rr) out.push(i); }); return out; },
   };
@@ -488,12 +501,12 @@ function mission(S, kind, i, out) {
   if (S.tilt || S.align === 'on') return;
   if (!M.on) {
     if (kind === 'bumper' && i === M.offer && !M.done[i]) {
-      M.on = { i, have: 0, need: Math.ceil(MISSIONS[i].need * (1 + 0.5 * M.round)), until: S.t + MISSION_SECS };
+      M.on = { i, have: 0, need: Math.ceil(missionsOf(S)[i].need * (1 + 0.5 * M.round)), until: S.t + MISSION_SECS };
       out.push({ type: 'mstart', i, need: M.on.need });
     }
     return;
   }
-  const m = MISSIONS[M.on.i];
+  const m = missionsOf(S)[M.on.i];
   if (m.kind !== kind || (kind === 'bumper' && i !== M.on.i)) return;
   M.on.have++;
   out.push({ type: 'mstep', i: M.on.i, have: M.on.have, need: M.on.need });
@@ -567,7 +580,7 @@ function collide(S, b, e, g, f, out) {
       const k = 1.1 * kickScale;
       b.vx += c.nx * k; b.vy += c.ny * k;
       charge(b, COLORS.sling);
-      S.score += POINTS.sling; S.hits.sling++;
+      S.score += POINTS.sling; S.hits.sling++; mission(S, 'sling', -1, out);
       out.push({ type: 'sling', i: s.sling });
     }
   }
@@ -582,7 +595,7 @@ function collide(S, b, e, g, f, out) {
       charge(b, COLORS.target);
       S.score += POINTS.target;
       out.push({ type: 'target', i });
-      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; S.bankAt = S.t + 3; out.push({ type: 'bank' }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
+      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank' }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
   BUMPERS.forEach((B0, i) => {
@@ -659,7 +672,8 @@ function sense(S, b, out) {
 export const starReach = (f, charged) => NEAR * (charged ? 1.6 : 1) * (1 + 1.8 * f ** 8);   // f: share of the chart lit
 export function reach(S, b) {
   const C = chartOf(S.win);
-  return starReach(Object.keys(S.lit).length / C.panes.length, b.charge > 0.4);
+  const g = goalOf(S);
+  return starReach(g.all ? g.lit / g.all : 0, b.charge > 0.4);
 }
 function light(S, b, out) {
   if (S.tilt) return;
@@ -674,11 +688,13 @@ function light(S, b, out) {
     S.lit[i] = gold ? 0 : b.charge > 0.4 ? b.col : q.sec >= 0 ? C.sections[q.sec].col : C.col;
     S.score += POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1);
     out.push({ type: 'star', i, col: b.col });
+    mission(S, 'star', -1, out);
     const all = q.sec >= 0 && C.sections[q.sec];
     if (all && !S.done.includes(q.sec) && all.panes.every(j => S.lit[j] != null)) {
       S.done.push(q.sec);
       S.score += POINTS.figure;
       out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length });
+      mission(S, 'figure', -1, out);
     }
   };
   for (const i of C.near(bx, by, reach(S, b) * (gold ? 1.5 : 1))) {
@@ -698,7 +714,7 @@ function light(S, b, out) {
       out.push({ type: 'nova', i });
     }
   }
-  if (!S.charted && Object.keys(S.lit).length >= C.panes.length) {
+  if (!S.charted && C.goalStars.every(i => S.lit[i] != null)) {
     S.charted = true;
     S.score += POINTS.picture * S.win;
     S.windows++;
@@ -744,6 +760,8 @@ export function nextWindow(S) {
   S.win++;
   S.charted = false;
   S.half = {};
+  // a new leg brings new planets: their missions start afresh
+  if ((S.win - 1) % LEG === 0) S.ms = { offer: 0, on: null, done: [false, false, false], round: S.ms.round };
   S.lit = {};
   S.done = [];
   S.path.push(null);
@@ -751,8 +769,13 @@ export function nextWindow(S) {
 
 // How much of the window is lit, 0 to 1, for the music and the status line.
 export function progress(S) {
-  const Wn = windowOf(S.win);
-  return Wn.panes.length ? Object.keys(S.lit).length / Wn.panes.length : 0;
+  const g = goalOf(S);
+  return g.all ? g.lit / g.all : 0;
+}
+// The stars a chart's goal asks for, and how many are lit.
+export function goalOf(S, n = S.win, lit = S.lit) {
+  const C = chartOf(n), G = C.goalStars || C.panes.map((_, i) => i);
+  return { lit: G.filter(i => lit[i] != null).length, all: G.length, goal: C.goal || { type: 'all' } };
 }
 
 // A simple player for the tests and the browser check: flips a flipper when a ball is
