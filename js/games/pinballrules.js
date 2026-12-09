@@ -989,7 +989,13 @@ export function nextWindow(S) {
   if ((S.win - 1) % LEG === 0) S.ms = { offer: 0, on: null, done: [false, false, false], round: S.ms.round };
   S.lit = {};
   S.done = [];
-  S.path.push(null);
+  // The old chart's balls leave with it: play starts again from the plunger with one ball
+  // (balls held in the cradle stay held). What was running ends with the chart.
+  if (S.multi === 'on') S.multi = 'done';
+  if (S.align === 'on') endAlign(S, []);
+  S.jack = null; S.hurry = null;
+  if (S.comet) { S.comet = null; S.nextComet = S.t + COMET.every[0]; }
+  newBall(S);
 }
 
 // How much of the window is lit, 0 to 1, for the music and the status line.

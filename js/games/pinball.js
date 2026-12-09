@@ -17,11 +17,12 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, starsOver, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
 import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, isDaily, tonightN, chartName } from './pinballsky.js';
-import { Juice, PUNCH } from './pinballfx.js';
+import { Juice, PUNCH, SHOTS } from './pinballfx.js';
 
 // What a chart asks, in a sentence.
+const upper1 = t => t.charAt(0).toUpperCase() + t.slice(1);
 const lower1 = t => t[0].toLowerCase() + t.slice(1);
 const goalLine = C => !C.goal || C.goal.type === 'all' ? GOAL_TEXT.all : C.goal.type === 'figures' ? GOAL_TEXT.figures(C.goal.names) : GOAL_TEXT.gold(C.goal.n);
 const chartLine = C => `${C.leg.daily ? `Tonight’s sky, ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}` : `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}`}. ${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`;
@@ -114,11 +115,14 @@ export default class Pinball {
     this.canvas = el('canvas', { class: 'pb-field' });
     this.board.append(this.canvas);
     this.banner = el('button', { class: 'rt-banner pb-banner', type: 'button', hidden: true });
-    // In full screen, the bars above and below slide away while a ball is in play; this tab
-    // at the top pauses and brings them back.
-    this.peek = el('button', { class: 'pb-peek', type: 'button', 'aria-label': 'Pause and show the buttons' });
-    this.peek.addEventListener('click', () => this.pauseNow());
-    this.wrap.append(this.board, this.banner, this.peek);
+    // In full screen, the bars above and below slide away while a ball is in play; this
+    // pause button in the binding's corner stays, and brings them back (with Back and the menu).
+    this.peek = el('button', { class: 'pb-peek', type: 'button', 'aria-label': 'Pause', title: 'Pause' });
+    this.peek.addEventListener('click', e => { e.stopPropagation(); this.pauseNow(); });
+    this.peek.addEventListener('pointerdown', e => e.stopPropagation());
+    this.peek.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    this.board.append(this.peek);
+    this.wrap.append(this.board, this.banner);
     this.playEl = document.getElementById('play');
     this.stage.append(this.wrap);
     this.base = document.createElement('canvas');
@@ -245,7 +249,8 @@ export default class Pinball {
   litCount() { return Object.keys(this.S.lit).length; }
 
   say(title, line, tap, extra) {
-    const kids = [el('b', { text: title }), el('span', { text: line }), el('i', { text: tap })];
+    // with a choice beside it (extra), the way on is a clear main button and the choice a quiet one below
+    const kids = [el('b', { text: title }), el('span', { text: line }), extra ? el('span', { class: 'pb-go', text: tap }) : el('i', { text: tap })];
     if (extra) kids.push(extra);
     this.banner.replaceChildren(...kids);
     this.banner.hidden = false;
@@ -257,7 +262,7 @@ export default class Pinball {
     const S = this.S;
     if (S.over) { this.newGame(); return; }
     if (this.finished && isDaily(S.win)) this.finished = false;
-    if (this.finished) { this.finished = false; P.nextWindow(S); saveSky(S); this.paintBase(); this.paintChart(); this.refresh(); const C = P.chartOf(S.win); this.shell.toast(C.n === C.leg.first ? `${C.leg.name}: new planets, ${P.missionsOf(S).map(m => m.name).join(', ')}.` : `${C.title}. ${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`); }
+    if (this.finished) { this.finished = false; P.nextWindow(S); saveSky(S); this.paintBase(); this.paintChart(); this.refresh(); const C = P.chartOf(S.win); if (C.n === C.leg.first) this.note(`${C.leg.name}: new planets`, P.missionsOf(S).map(m => m.name).join(', '), 3200); else this.note(C.title, `${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`, 3200); }
     this.going = true;
     try {
       if (!this.asked) {
@@ -372,8 +377,12 @@ export default class Pinball {
     if (this.reveal <= 0) this.juice.drawTable(g, u, S, S.t, still, attract);
     drawParts(g, u, S, this.fx, { lean: this.lean, t: S.t, pull, still: reducedMotion() });
     if (this.reveal <= 0) this.juice.drawOver(g, u, S, S.t, still);
+    // stars a part lies over are drawn again on top, so none is hidden
+    g.save(); tablePath(g, u); g.clip(); if (dx || dy) g.translate(dx, dy);
+    starsOver(g, u, S, C, ang, S.t, SHOTS.flatMap(h => [[h.x, h.y, 0.04], [h.x, h.y + 0.06, 0.055]]));
+    g.restore();
     const gl = P.goalOf(S);
-    drawHud(g, u, S, gl.lit, gl.all, S.t, reducedMotion());
+    drawHud(g, u, S, gl.lit, gl.all, S.t, reducedMotion(), this.noteNow());
     this.juice.drawScore(g, u, S);
     // a light shake on big moments (moves the whole table in its frame)
     const [sx, sy] = this.juice.shakeOffset(), tf = sx || sy ? `translate(${(sx * this.k).toFixed(1)}px,${(sy * this.k).toFixed(1)}px)` : '';
@@ -387,6 +396,25 @@ export default class Pinball {
     if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt || fin < 1 || op < 1)) {
       if (!this.still) this.still = requestAnimationFrame(() => { this.still = 0; this.redrawHeld(); });
     }
+  }
+  // Notices: written one at a time in the cartouche on the apron, below the flippers, never
+  // over the planets; a few wait their turn, and the mission shows again when they're done.
+  note(line, sub = '', ms = 2200) {
+    const q = this.notes || (this.notes = []);
+    if (q.some(n => n.line === line && n.sub === sub)) return;
+    q.push({ line, sub, ms, t0: 0 });
+    if (q.length > 3) q.splice(1, q.length - 3);     // keep the one showing and the newest two
+  }
+  noteNow() {
+    const q = this.notes || [], now = performance.now();
+    while (q.length) {
+      const n = q[0];
+      if (!n.t0) n.t0 = now;
+      const ms = q.length > 1 ? Math.min(n.ms, 1600) : n.ms;
+      if (now - n.t0 < ms) return { ...n, f: (now - n.t0) / ms };
+      q.shift();
+    }
+    return null;
   }
   redrawHeld() { if (this.reveal > 0 && this.reveal < 1) this.reveal = Math.min(1, this.reveal + 1 / 150); this.draw(); }
 
@@ -498,45 +526,44 @@ export default class Pinball {
         case 'bumper': this.fx.flash[e.i] = 1; if (this.ready('bumper')) sound.play('bumper', { i: e.i }); break;
         case 'sling': if (this.ready('sling', 0.15)) sound.play('sling'); break;
         case 'target': if (this.ready('target')) sound.play('target', { i: e.i }); break;
-        case 'bank': sound.play('bank'); this.shell.toast('Three moons down!'); break;
+        case 'bank': sound.play('bank'); break;
         case 'climb': sound.play('climb', { n: e.n }); break;
-        case 'lit': this.shell.toast('Two balls held! Take the ramp again for multiball.'); break;
-        case 'multi': sound.play('climb', { n: 6 }); this.shell.toast('Multiball!'); break;
+        case 'lit': this.note('Two balls held', 'Take the ramp again for multiball'); break;
+        case 'multi': sound.play('climb', { n: 6 }); break;
         case 'loop': sound.play('loop'); break;
-        case 'skill': sound.play('loop'); this.shell.toast('Skill shot!'); break;
+        case 'skill': sound.play('loop'); break;
         case 'star': { chart = true; const n = S.chain ? S.chain.n : this.juice.chainStep(S.t); if (this.ready('twinkle', 0.06)) { if (n >= 3) sound.play('chain', { n: Math.min(8, n - 1) }); else sound.play('twinkle', { c: e.col }); } break; }
-        case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
+        case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); saveSky(S); sound.progress(P.progress(S)); break;
         case 'chart': chart = true; this.chartDone(e.n); break;
         case 'spin': if (this.ready('spin', 0.07)) sound.play('target', { i: 1 }); break;
-        case 'lock': sound.play('bank'); if (e.n < 2) this.shell.toast('Ball held! Hold one more for multiball.'); break;
+        case 'lock': sound.play('bank'); if (e.n < 2) this.note('Ball held', 'Hold one more for multiball'); break;
         case 'combo': sound.play('constellation', { n: Math.min(6, e.n + 1) }); break;   // shown as points that pop
-        case 'cometin': sound.play('loop'); this.shell.toast('A comet! Catch it with the ball.'); break;
-        case 'comet': chart = true; sound.play('constellation', { n: 5 }); this.shell.toast(e.n ? `Comet caught! ${e.n} star${e.n === 1 ? '' : 's'} lit.` : 'Comet caught!'); break;
-        case 'shower': sound.play('bank'); this.shell.toast('Meteor shower! Stars count double.'); break;
+        case 'cometin': sound.play('loop'); this.note('A comet!', 'Catch its head with the ball'); break;
+        case 'comet': chart = true; sound.play('constellation', { n: 5 }); break;
+        case 'shower': sound.play('bank'); this.note('Meteor shower', 'Stars count double'); break;
         case 'meteor': chart = true; this.lands.push({ i: e.i, t0: performance.now() }); break;
         case 'half': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col || 3 }); break;
-        case 'nova': chart = true; this.nova = { i: e.i, t0: performance.now() }; sound.play('constellation', { n: 4 }); this.shell.toast('Nova!'); break;
+        case 'nova': chart = true; this.nova = { i: e.i, t0: performance.now() }; sound.play('constellation', { n: 4 }); break;
         case 'extra': this.gotBall = true; break;   // told on the chart's banner
-        case 'saved': sound.play('saved'); this.shell.toast('Ball saved'); break;
+        case 'saved': sound.play('saved'); this.note('Ball saved'); break;
         case 'kickback': sound.play('saved'); break;
-        case 'kicklit': this.shell.toast('Kickback lit'); break;
+        case 'kicklit': this.note('Kickback lit', 'The moon in the left outlane'); break;
         case 'tilt': sound.play('tilt'); break;
-        case 'nudge': if (e.warn) this.shell.toast('Careful: one more bump tilts it.'); break;
-        case 'drain': sound.play('drain'); if (!S.over) this.shell.toast(`Score ${fmtNum(S.score)}. Ball ${S.ball} of ${P.ballsOf(S)}`); break;
-        case 'mstart': { const m = P.missionsOf(S)[e.i]; sound.play('loop'); this.shell.toast(`${m.name}: ${m.kind === 'star' ? `light ${e.need} stars` : m.kind === 'figure' || m.kind === 'bank' ? lower1(m.task) + (e.need > 1 ? ` ${e.need} times` : '') : lower1(m.task) + ' ' + (e.need === 1 ? 'once' : e.need === 2 ? 'twice' : e.need + ' times')}!`); break; }
+        case 'nudge': if (e.warn) this.note('Careful', 'One more bump tilts it'); break;
+        case 'drain': sound.play('drain'); if (!S.over) this.note(`Ball ${S.ball} of ${P.ballsOf(S)}`, `Score ${fmtNum(S.score)}`); break;
+        case 'mstart': { const m = P.missionsOf(S)[e.i]; sound.play('loop'); this.note(`Mission: ${m.name}`, upper1(`${m.kind === 'star' ? `light ${e.need} stars` : m.kind === 'figure' || m.kind === 'bank' ? lower1(m.task) + (e.need > 1 ? ` ${e.need} times` : '') : lower1(m.task) + ' ' + (e.need === 1 ? 'once' : e.need === 2 ? 'twice' : e.need + ' times')}`), 2600); break; }
         case 'mstep': if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: 0 }); break;
-        case 'mdone': sound.play('constellation', { n: 3 }); this.shell.toast(`${P.missionsOf(S)[e.i].name} done!`); break;
-        case 'mfail': this.shell.toast('Out of time. Strike it again to retry.'); break;
-        case 'alignlit': sound.play('bank'); this.shell.toast('All three done! Shoot the ramp for the Grand Alignment.'); break;
-        case 'align': sound.play('chart'); this.shell.toast('Grand Alignment! Every star is gold.'); break;
-        case 'alignend': sound.play('constellation', { n: 5 }); this.shell.toast('The planets part. New missions are open.'); break;
+        case 'mdone': sound.play('constellation', { n: 3 }); break;
+        case 'mfail': this.note('Out of time', 'Strike the planet again to retry'); break;
+        case 'alignlit': sound.play('bank'); this.note('All three missions done', 'Shoot the ramp for the Grand Alignment'); break;
+        case 'align': sound.play('chart'); break;
+        case 'alignend': sound.play('constellation', { n: 5 }); this.note('The planets part', 'New missions are open'); break;
         case 'mult': sound.play('loop'); break;
-        case 'multend': this.shell.toast('Multiplier back to ×1'); break;
-        case 'jacklit': this.shell.toast('Jackpot lit on the ramp!'); break;
+        case 'jacklit': this.note('Jackpot lit', 'Shoot the ramp'); break;
         case 'jackpot': sound.play('chart'); break;   // shown as points that pop
-        case 'superlit': sound.play('bank'); this.shell.toast(`Super jackpot lit on the orbit for ${P.JACKPOT.superSecs} seconds!`); break;
+        case 'superlit': sound.play('bank'); this.note('Super jackpot lit', `Shoot the orbit within ${P.JACKPOT.superSecs} seconds`); break;
         case 'superjack': sound.play('chart'); break;
-        case 'hurry': sound.play('bank'); this.shell.toast(`Hurry-up on the ${e.at}! Shoot it before it runs down.`); break;
+        case 'hurry': sound.play('bank'); this.note('Hurry-up!', `Shoot the ${e.at} before it runs down`); break;
         case 'hurrygot': sound.play('constellation', { n: 6 }); break;
         case 'chain': sound.play('constellation', { n: Math.min(6, 2 + e.n / 5) }); break;
         case 'over': this.over(); break;

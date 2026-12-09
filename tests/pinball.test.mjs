@@ -525,3 +525,14 @@ test('a robot game still finishes, and the new things to chase come up', () => {
   }
   for (const k of ['mult', 'hurry', 'chain']) assert.ok(seen[k] > 0, `${k} happens in play`);
 });
+
+test('a new chart starts with one ball back in the lane, not the old chart\'s balls', () => {
+  const S = P.newGame(31); P.launch(S, 0.6);
+  run(S, 120, P.autoKeys);
+  P._inner.startMulti(S, []);
+  assert.ok(S.balls.length > 1 && !S.wait);
+  P.nextWindow(S);
+  assert.equal(S.balls.length, 1); assert.ok(S.wait, 'the ball waits for the plunger');
+  assert.ok(S.balls[0].x > P.LANE && S.balls[0].y > 1.8);
+  assert.equal(S.jack, null); assert.notEqual(S.multi, 'on');
+});
