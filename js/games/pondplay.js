@@ -628,10 +628,15 @@ export function extend(Pond, Koi, H) {
     // middle, open water's by height), or the frog. When the note sounds (on the music's beat, a moment later), a
     // glint of light runs over the ring it made (Jack's 9a), so sight and sound land together.
     hearTap(x, y, force, ms) {
-      const [W, H] = this.size(), hit = this.koiAt(x, y);
+      const [W, H] = this.size(), hit = this.koiAt(x, y), h = this.heard;
       let at = null;
+      // already heard as the finger came down (the dragonfly, a firefly)
+      if (h && performance.now() - h.t < 900 && Math.hypot(h.x - x, h.y - y) < 40) return;
       if (this.frogAt(x, y)) { sound.water.frog(x / W); return; }
-      if (hit && hit.alive) at = sound.water.koi(this.nature(hit), x / W);
+      if (this.shell && Math.hypot(x - this.shell.x, y - this.shell.y) <= 30) at = sound.water.creature('turtle', x / W);
+      else if (this.striderAt(x, y)) at = sound.water.creature('strider', x / W);
+      else if (hit && hit.alive && hit.fry) at = sound.water.creature('fry', x / W);
+      else if (hit && hit.alive) at = sound.water.koi(this.nature(hit), x / W);
       else if (!hit && this.padAt(x, y)) at = sound.water.pad(x / W);
       else at = sound.water.tap(x / W, y / H, ms, force);
       if (at != null) this.glint(x, y, at);
@@ -1058,6 +1063,16 @@ export function extend(Pond, Koi, H) {
       }
     },
 
+    // A water strider under a finger: it and the others skate away.
+    striderAt(x, y) {
+      return this.striders.some(s => !s.flee && Math.hypot(s.x - x, s.y - y) < 22);
+    },
+    striderTouch(x, y) {
+      if (!this.striderAt(x, y)) return false;
+      for (const s of this.striders) if (!s.flee) { s.flee = 1.2; const a = Math.atan2(s.y - y, s.x - x) || rand(0, TAU); s.vx = Math.cos(a) * 140; s.vy = Math.sin(a) * 140 * SQ; s.a = a * 180 / Math.PI + 90; }
+      return true;
+    },
+
     striderStep(dt, time) {
       const [W, H] = this.size(), top = this.openTop();
       let scatter = false;
@@ -1100,7 +1115,7 @@ export function extend(Pond, Koi, H) {
         t += dt;
         let x, y, s;
         if (t < 0.45) { const u = t / 0.45; x = sx + (ex - sx) * u ** 1.6; y = sy + (ey - sy) * u ** 1.6; s = 1.6 - 0.75 * u; }
-        else if (t < 0.6) { x = ex; y = ey; s = 0.85; if (!hit) { hit = true; this.splashAt(ex, ey, 'land', 0.9); if (k.alive) { k.startle(ex, ey); k.zHold = { z: 0.95, until: now() + 35 }; k.wary = now() + 45; } } }
+        else if (t < 0.6) { x = ex; y = ey; s = 0.85; if (!hit) { hit = true; this.splashAt(ex, ey, 'land', 0.9); sound.water.creature('kingfisher', ex / W); if (k.alive) { k.startle(ex, ey); k.zHold = { z: 0.95, until: now() + 35 }; k.wary = now() + 45; } } }
         else { const u = (t - 0.6) / 0.6; x = ex + (sx - ex) * 0.6 * u; y = ey - 220 * u; s = 0.85 + 0.8 * u; }
         g.setAttribute('transform', `translate(${f1(x)} ${f1(y)}) rotate(${(t < 0.6 ? a : a + 180).toFixed(0)}) scale(${s.toFixed(3)})`);
         g.style.opacity = t > 1.0 ? Math.max(0, 1 - (t - 1) / 0.2).toFixed(2) : '1';

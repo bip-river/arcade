@@ -679,13 +679,15 @@ export class Pond {
       this.wake();
       const F = this.fly;
       if (!e) return;
-      if (this.fireflies.length) { const w = this.water.getBoundingClientRect(); this.fireflyAt(e.clientX - w.left, e.clientY - w.top); }
+      const w = this.water.getBoundingClientRect(), wx = e.clientX - w.left, wy = e.clientY - w.top;
+      if (this.fireflies.length && this.fireflyAt(wx, wy)) { this.heard = { t: performance.now(), x: wx, y: wy }; sound.water.creature('firefly', wx / w.width); }
       const card = e.target && e.target.closest && e.target.closest('.card');
       const r = F ? F.el.getBoundingClientRect() : { left: 1e9, right: -1e9, top: 1e9, bottom: -1e9 };
       const onFly = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
       const king = card && +card.dataset.id === KING_OF_HEARTS;
       if (king) this.king = null;                                    // touched: its wait starts again
       if (!F || !e) return;
+      if (onFly) { this.heard = { t: performance.now(), x: wx, y: wy }; sound.water.creature('fly', wx / w.width); }
       if (onFly || king) this.flyOff(true);
     };
     board.addEventListener('pointerdown', this.woke, true);
@@ -1303,6 +1305,7 @@ export class Pond {
     if (this.atMoon(x, y)) { this.moonCalm = 0.5; return; }
     if (this.tapTurtle(x, y)) return;
     if (this.frogAt(x, y)) { this.frogLeap(); return; }
+    if (this.striderTouch(x, y)) return;
     const ice = this.iceAt(x, y);
     if (ice) { this.crackIce(ice, x, y); return; }
     // after many deals, the oldest koi comes up to greet the first tap of a new one

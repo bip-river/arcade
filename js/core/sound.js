@@ -890,6 +890,26 @@ const pondWater = {
     wTouch();
     return wNote(0.5, 0.7, x);
   },
+  // The pond's other creatures, touched (or, for the kingfisher, diving): each in its own
+  // register of the same notes, so they all belong to the music. The turtle tucks in: one
+  // low note. The dragonfly darts off: three quick notes rising. A firefly dims: the
+  // highest note, faint. Water striders skate away: two quick high ones. A fry: a tiny
+  // high note. The kingfisher's dive: one bright high note.
+  creature(kind, x = 0.5) {
+    if (kind !== 'kingfisher') haptics.heard('water');
+    if (!wet()) return null;
+    if (kind !== 'kingfisher') wTouch();
+    const later = (ms, at, v) => setTimeout(() => { if (wet()) wNote(at, v, x); }, ms);
+    switch (kind) {
+      case 'turtle': return wNote(0.2, 0.6, x, 1);
+      case 'fly': later(120, 0.88, 0.32); later(240, 1, 0.26); return wNote(0.75, 0.4, x);
+      case 'firefly': return wNote(1, 0.25, x);
+      case 'strider': later(90, 0.95, 0.24); return wNote(0.85, 0.3, x);
+      case 'fry': return wNote(0.95, 0.3, x);
+      case 'kingfisher': return wNote(1, 0.45, x);
+    }
+    return null;
+  },
   // The dragonfly settling: one high, soft note. The frog: a real frog.
   fly(x = 0.5) {
     if (!wet()) return;
