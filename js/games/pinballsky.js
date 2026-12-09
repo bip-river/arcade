@@ -80,7 +80,7 @@ export const LEGS = [
     { name: 'Mercury', look: 'mercury', task: 'Light stars', kind: 'star', need: 8 }] },
   { name: 'The Far North', planets: [
     { name: 'Uranus', look: 'uranus', task: 'Ride the ramp', kind: 'climb', need: 2 },
-    { name: 'Earth', look: 'earth', task: 'Draw in a figure', kind: 'figure', need: 1 },
+    { name: 'Vesta', look: 'vesta', task: 'Draw in a figure', kind: 'figure', need: 1 },
     { name: 'Pluto', look: 'pluto', task: 'Strike Pluto', kind: 'bumper', need: 5 }] },
   { name: 'The Coral Reach', planets: [
     { name: 'Ceres', look: 'ceres', task: 'Hit the slingshots', kind: 'sling', need: 8 },

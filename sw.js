@@ -209,6 +209,7 @@ const FILES = [
   'assets/fonts/im-fell-english-latin-400-italic.woff2',
   'assets/img/card-back.svg',
   'assets/img/felt.png',
+  'assets/img/orrery/paper.webp',
   'assets/img/pond/back.webp',
   'assets/img/pond/face-c.webp',
   'assets/img/pond/face-d.webp',

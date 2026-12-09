@@ -35,9 +35,11 @@ const sep = a => `rgba(70,45,20,${a})`;
 export const FELL = `'IM Fell English', 'Libre Caslon Text', Georgia, serif`;
 export const font = (style, px) => `${style} ${Math.max(6, Math.round(px))}px ${FELL}`;
 
-// How the atlas is drawn: the polish dials (Jack's options page, build 12). The defaults
-// are build 11 as shipped; setStyle() changes them and forgets every cached drawing.
-export const STYLE = { wash: 0, grain: 0, edge: 0, swell: 0, hatch: 'rows', ramp: 0, lower: 0, spread: 0, names: 0, ornament: 0, paper: 0, ball: 'steel' };
+// How the atlas is drawn: the polish dials. These are Jack's picks from "Orrery: polishing
+// the atlas" (2026-12-09). BUILD11 is the look before them. setStyle() changes the dials
+// and forgets every cached drawing.
+export const BUILD11 = { wash: 0, grain: 0, edge: 0, swell: 0, hatch: 'rows', ramp: 0, lower: 0, spread: 0, names: 0, ornament: 0, paper: 0, ball: 'steel' };
+export const STYLE = { wash: 1, grain: 0.45, edge: 0.5, swell: 0.7, hatch: 'contour', ramp: 0.8, lower: 0.55, spread: 0.7, names: 0.5, ornament: 0.7, paper: 0.7, ball: 'earth' };
 export function setStyle(o) { Object.assign(STYLE, o); PAGES.clear(); SPRITES.clear(); BALL_SPRITES.clear(); }
 
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -257,14 +259,18 @@ function page(k, sky, C) {
   for (let i = 0; i < 400 * (k / 1000) ** 2; i++) g.fillRect(R() * k, R() * 0.45 * k, 1 + R() * 2, 1);
   g.save(); tablePath(g, k); g.clip();
   // parchment, a little darker toward its edges, with fibers and foxing
-  const pg = g.createRadialGradient(0.5 * k, 0.9 * k, 0.1 * k, 0.5 * k, k, 1.25 * k);
-  pg.addColorStop(0, '#f3e8cc'); pg.addColorStop(0.7, '#e7d5ac'); pg.addColorStop(1, '#c9ad78');
-  g.fillStyle = pg; g.fillRect(0, 0, k, 2.1 * k);
-  const fl = Math.max(1, k / 1000) * 6;
-  for (let i = 0, n = Math.min(5000, 2600 * (k / 1000) ** 2); i < n; i++) { g.strokeStyle = `rgba(120,90,50,${0.03 + R() * 0.05})`; g.lineWidth = hair * 0.7; const x = R() * k, y = R() * 2.1 * k, a = R() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * fl, y + Math.sin(a) * fl); g.stroke(); }
-  for (let i = 0; i < 14; i++) { const x = R() * k, y = R() * 2.1 * k, r = (6 + R() * 26) * Math.max(0.3, k / 1000); const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, 'rgba(150,100,40,.12)'); f.addColorStop(1, 'rgba(150,100,40,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-  if (STYLE.paper > 0) paperDetail(g, k, R, STYLE.paper);
-  washes(g, k, C, sky, R);
+  // painted ahead (tools/orrery/paper.mjs) once loaded; drawn live until then
+  if (SHEET.ok) { g.drawImage(SHEET.img, 0, 0, k, 2.1 * k); if (STYLE.paper > 0) tonedMargin(g, k, STYLE.paper); }
+  else {
+    const pg = g.createRadialGradient(0.5 * k, 0.9 * k, 0.1 * k, 0.5 * k, k, 1.25 * k);
+    pg.addColorStop(0, '#f3e8cc'); pg.addColorStop(0.7, '#e7d5ac'); pg.addColorStop(1, '#c9ad78');
+    g.fillStyle = pg; g.fillRect(0, 0, k, 2.1 * k);
+    const fl = Math.max(1, k / 1000) * 6;
+    for (let i = 0, n = Math.min(5000, 2600 * (k / 1000) ** 2); i < n; i++) { g.strokeStyle = `rgba(120,90,50,${0.03 + R() * 0.05})`; g.lineWidth = hair * 0.7; const x = R() * k, y = R() * 2.1 * k, a = R() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * fl, y + Math.sin(a) * fl); g.stroke(); }
+    for (let i = 0; i < 14; i++) { const x = R() * k, y = R() * 2.1 * k, r = (6 + R() * 26) * Math.max(0.3, k / 1000); const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, 'rgba(150,100,40,.12)'); f.addColorStop(1, 'rgba(150,100,40,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    if (STYLE.paper > 0) paperDetail(g, k, R, STYLE.paper);
+  }
+  washes(g, k, C, sky, mulberry(C ? C.n * 31 + 1006 : 1006));
   // the graticule: orbits round the sun, hour lines, a degree scale under the arch
   const sx = SUN.x * k, sy = SUN.y * k, sw = STYLE.swell;
   g.strokeStyle = sep(0.3); g.lineWidth = hair * (1 - 0.35 * sw);
@@ -313,9 +319,21 @@ function paperDetail(g, k, R, p) {
   g.strokeStyle = `rgba(120,90,50,${0.07 * p})`; g.lineWidth = hair * 2;
   g.beginPath(); for (let x = 0.07; x < 1; x += 0.105) { g.moveTo(x * k, 0); g.lineTo(x * k + (R() - 0.5) * 3, 2.1 * k); } g.stroke();
   for (let i = 0; i < 30 * p; i++) { const x = R() * k, y = R() * 2.1 * k, r = (3 + R() * 14) * Math.max(0.3, k / 1000); const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(140,90,35,${0.18 * p})`); f.addColorStop(0.6, `rgba(140,90,35,${0.06 * p})`); f.addColorStop(1, 'rgba(140,90,35,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-  // a darker margin where hands and years have toned the sheet
+  tonedMargin(g, k, p);
+}
+// a darker margin where hands and years have toned the sheet
+function tonedMargin(g, k, p) {
   g.save(); tablePath(g, k); g.strokeStyle = `rgba(150,105,50,${0.14 * p})`; for (const w of [0.06, 0.035, 0.015]) { g.lineWidth = w * k; g.stroke(); } g.restore();
 }
+// The parchment painted ahead. The URL is the page's own folder, so it holds in the app and
+// in a bundled preview alike. whenPaper(fn) runs fn once it has loaded (to repaint).
+const SHEET = { ok: false, img: null, wait: [] };
+if (typeof Image !== 'undefined') {
+  SHEET.img = new Image();
+  SHEET.img.onload = () => { SHEET.ok = true; PAGES.clear(); SHEET.wait.splice(0).forEach(f => f()); };
+  SHEET.img.src = 'assets/img/orrery/paper.webp';
+}
+export function whenPaper(fn) { if (SHEET.ok) fn(); else SHEET.wait.push(fn); }
 // The lower table: a compass rose engraved between the slingshots, the way a sea chart fills
 // open water, and medallions on the slingshots, a crescent and a sun.
 function lowerOrnament(g, k, a) {
@@ -596,7 +614,7 @@ export function drawPath(g, k, path, upTo = 1, alpha = 0.75) {
 // The planets, by look, hatched and hand-tinted. Saturn, Neptune and Mars sail the first leg.
 const LOOKS = {
   saturn: '#d9a050', neptune: '#6f98cc', mars: '#cc7a72', jupiter: '#cf9a66', venus: '#e6c27a', mercury: '#a8a296',
-  uranus: '#7cc4bc', earth: '#5f92c8', pluto: '#c4a490', ceres: '#a09484', io: '#dcb448', titan: '#d4924a',
+  uranus: '#7cc4bc', earth: '#5f92c8', pluto: '#c4a490', ceres: '#a09484', io: '#dcb448', titan: '#d4924a', vesta: '#b4aa9a',
 };
 const BANDS = { saturn: [-0.4, -0.1, 0.25], neptune: [-0.5, 0, 0.45], jupiter: [-0.55, -0.25, 0.1, 0.45], uranus: [-0.3, 0.3] };
 // Each planet is engraved once at its size and kept, so a frame only stamps it.
@@ -613,6 +631,12 @@ function planetSprite(look, r) {
       if (look === 'jupiter') { m.fillStyle = 'rgba(176,74,50,.5)'; m.beginPath(); m.ellipse(x + r * 0.3, y + r * 0.3, r * 0.22, r * 0.13, 0, 0, 7); m.fill(); m.strokeStyle = INK; m.lineWidth = lw * 0.6; m.stroke(); }
       if (look === 'earth') { m.fillStyle = 'rgba(100,150,90,.55)'; for (const [dx, dy, rr] of [[-0.3, -0.2, 0.35], [0.35, 0.3, 0.28], [0.1, -0.55, 0.2]]) { m.beginPath(); m.arc(x + dx * r, y + dy * r, rr * r, 0, 7); m.fill(); m.strokeStyle = sep(0.6); m.lineWidth = lw * 0.5; m.stroke(); } }
       if (look === 'mercury' || look === 'ceres' || look === 'pluto') { m.strokeStyle = INK; m.lineWidth = lw * 0.6; for (const [dx, dy, rr] of [[-0.35, 0.1, 0.18], [0.3, -0.3, 0.14], [0.2, 0.45, 0.12], [-0.1, -0.5, 0.1]]) { m.beginPath(); m.arc(x + dx * r, y + dy * r, rr * r, 0, 7); m.stroke(); } }
+      if (look === 'vesta') {
+        // Vesta: a grey world with one great crater near its south pole, ringed by a scarp
+        m.fillStyle = sep(0.25); m.beginPath(); m.ellipse(x + r * 0.1, y + r * 0.45, r * 0.5, r * 0.3, 0.2, 0, 7); m.fill();
+        m.strokeStyle = INK; m.lineWidth = lw * 0.8; m.stroke(); m.beginPath(); m.arc(x + r * 0.1, y + r * 0.45, r * 0.1, 0, 7); m.stroke();
+        for (const [dx, dy, rr] of [[-0.4, -0.2, 0.12], [0.35, -0.35, 0.1], [-0.1, -0.55, 0.08]]) { m.beginPath(); m.arc(x + dx * r, y + dy * r, rr * r, 0, 7); m.stroke(); }
+      }
       if (look === 'pluto') { m.fillStyle = 'rgba(250,244,230,.7)'; m.beginPath(); m.ellipse(x + r * 0.15, y + r * 0.25, r * 0.4, r * 0.32, 0.3, 0, 7); m.fill(); }
       if (look === 'io') { m.fillStyle = 'rgba(170,70,20,.55)'; for (const [dx, dy] of [[-0.3, -0.1], [0.25, 0.3], [0.35, -0.4], [-0.1, 0.5]]) { m.beginPath(); m.arc(x + dx * r, y + dy * r, r * 0.1, 0, 7); m.fill(); } }
       if (look === 'venus' || look === 'titan') { m.strokeStyle = sep(0.5); m.lineWidth = lw * 0.7; for (const d of [-0.4, 0.1, 0.5]) { m.beginPath(); m.moveTo(x - r, y + d * r); m.bezierCurveTo(x - r * 0.3, y + (d - 0.3) * r, x + r * 0.3, y + (d + 0.3) * r, x + r, y + d * r); m.stroke(); } }

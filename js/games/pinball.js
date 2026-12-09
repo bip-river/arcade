@@ -17,7 +17,7 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow, INKS, VERM, font } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
 import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, isDaily, tonightN, chartName } from './pinballsky.js';
 import { Juice, PUNCH } from './pinballfx.js';
 
@@ -102,6 +102,7 @@ export default class Pinball {
       Promise.all([document.fonts.load(`16px 'IM Fell English'`), document.fonts.load(`italic 16px 'IM Fell English'`)])
         .then(() => { if (!this.dead) { this.paintChart(); this.draw(); } }).catch(() => {});
     }
+    whenPaper(() => { if (!this.dead) { this.paintChart(); this.draw(); } });
     this.slowAt = 0;
     this.flipWas = [false, false];
     this.sky = skyNow();
