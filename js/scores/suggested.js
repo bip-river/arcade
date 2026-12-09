@@ -10,7 +10,7 @@
 // PLACEHOLDER PAIRINGS. Which Score suits which game is Jack's call (options first); these
 // are guesses so the mechanism has something to show. Change them here, nowhere else.
 export const SUGGESTED = {
-  klondike: 'pond',
+  klondike: 'anthem',
   freecell: 'nocturne',
   pyramid: 'cathedral',
   golf: 'harbour',

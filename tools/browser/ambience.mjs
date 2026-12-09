@@ -55,7 +55,13 @@ const TAKES = [
 ];
 
 // `scores a,b,c`: those Scores, each through the Klondike game above (the deal to a win, with the long think in the middle).
-if (process.argv[3] === 'scores') { const { SCORES } = await import('../../js/scores/index.js'); TAKES.splice(0, TAKES.length, ...process.argv[4].split(',').map(id => ({ file: SCORES[id].name, score: id, game: 'klondike', play: process.env.FAST ? FASTK : KLONDIKE, to: 1 }))); }
+// LONG=1: a steadier game of about two and a half minutes (a card or so a second, no long think).
+const LONGK = (() => { let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, list = [[0, 'deal']]; let home = 0;
+  for (let i = 0, N = process.env.LONG === '2' ? 230 : 150; i < N; i++) { const r = rnd(); if (r < 0.5) { list.push([0.7 + rnd() * 0.6, 'card']); if (rnd() < 0.25) list.push([0.15, 'flip']); } else if (r < 0.72) list.push([0.8 + rnd() * 0.4, 'home', { rank: 1 + (home++ % 13) }]); else if (r < 0.93) list.push([0.6 + rnd() * 0.4, 'draw']); else list.push([1.5 + rnd() * 2, 'card']); }
+  for (let k = 0; k < 8; k++) list.push([0.25, 'home', { rank: 6 + k }]); list.push([1, 'win']); return steps(list); })();
+// THINK=1: the same game with a long think (75 s) late in it, in the last third.
+const THINKK = (() => { const out = LONGK.map(e => [e[0], e[1], e[2]]), i = Math.floor(out.length * 0.82), add = 75; for (let j = i; j < out.length; j++) out[j][0] = +(out[j][0] + add).toFixed(3); return out; })();
+if (process.argv[3] === 'scores') { const { SCORES } = await import('../../js/scores/index.js'); TAKES.splice(0, TAKES.length, ...process.argv[4].split(',').map(id => ({ file: SCORES[id].name, score: id, game: 'klondike', play: process.env.THINK ? THINKK : process.env.LONG ? LONGK : process.env.FAST ? FASTK : KLONDIKE, to: 1 }))); }
 // `menus`: every Score on the launcher, for setting the ambience's loudness.
 if (process.argv[3] === 'menus') { const { SCORES } = await import('../../js/scores/index.js'); TAKES.splice(0, TAKES.length, ...Object.keys(SCORES).filter(id => !process.argv[4] || process.argv[4].split(',').includes(id)).map(id => ({ file: 'menu-' + id, score: id, game: '', play: [], seconds: 20 }))); }
 const browser = await launch();
@@ -72,7 +78,7 @@ for (const take of TAKES) {
     const last = take.play.length ? take.play[take.play.length - 1][0] : 1, q = 128 / rate, at = t => Math.ceil(t / q - 1e-6) * q;
     // the app's own rules (core/sound.js): ambience a little ahead, every quarter second;
     // in a game it rests after 12 s untouched
-    const IDLE = 12;
+    const IDLE = S.rest ?? 12;
     let touched = 0, i = 0;
     const frames = new Set();                                   // (one suspension to a render quantum: a second one there is refused)
     for (let t = 0.25; t < seconds - 0.1; t += 0.25) frames.add(Math.round(at(t) / q));

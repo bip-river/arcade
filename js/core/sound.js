@@ -645,10 +645,11 @@ function tick() {
   if (!ctx || !band || ctx.state !== 'running' || readLevel() === 'off' || gone()) return;
   // A move counts as much as a touch: a game steered by one long slide of a thumb, or by
   // tilting, goes a whole run without a new touch.
-  const quiet = nowS() - Math.max(touched, played);
-  if (quiet > (game ? IDLE : MENU_IDLE) + 8) { try { ctx.suspend(); } catch { /* leave it running */ } return; }       // faded: rest until the next touch
+  // (a Score with a beat that plays on between moves says how long, `rest`, in seconds)
+  const quiet = nowS() - Math.max(touched, played), idle = game ? (band.player.S.rest ?? IDLE) : MENU_IDLE;
+  if (quiet > idle + 8) { try { ctx.suspend(); } catch { /* leave it running */ } return; }       // faded: rest until the next touch
   if (!readAmbience()) return;
-  try { band.player.ambient(ctx.currentTime + AHEAD, { rest: quiet > (game ? IDLE : MENU_IDLE) }); } catch (e) { note(e); }
+  try { band.player.ambient(ctx.currentTime + AHEAD, { rest: quiet > idle }); } catch (e) { note(e); }
 }
 
 // How the sound sits with the iPhone's silent switch. "ambient" (the default) mixes
