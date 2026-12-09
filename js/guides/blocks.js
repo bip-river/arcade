@@ -3,6 +3,7 @@
 
 import { blockSvg } from '../games/blocksart.js';
 import { scene } from './sketch.js';
+import { withPuzzles } from './puzzlerun.js';
 
 // How to play, in pictures. The well is six squares wide here; squares are 8 across.
 const Q = 8, WX = 26, WY = 4, WROWS = 8;
@@ -48,18 +49,25 @@ export const howto = {
   fine: 'Two or more rows at once score extra. Every 8 rows is a new level, and the shapes fall faster.\nKeep sets the falling shape aside and brings back the one you kept, once for each shape.\nThe dashed outline shows where the shape will land. Hint outlines a good place for it. Leaving the game or opening a menu pauses it until you tap.',
 };
 
+// Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
 export const guide = {
   game: 'blocks',
   title: 'Playing Blocks well',
-  tips: [
-    { head: 'Keep the top flat.', text: 'A flat surface takes any shape. Every bump or pit is a place only some shapes fit, and the more of those you have, the more often a shape has nowhere good to go.' },
-    { head: 'Don’t cover a gap.', text: 'An empty square with a block over it can’t be filled until everything above it clears. One covered gap can hold up three or four rows.' },
-    { head: 'Look at the shapes to come.', text: 'Three are shown. Before you set this one down, check that the next one still has a flat place afterward.' },
-    { head: 'Use the small shapes for repairs.', text: 'The two and the corner fill pits that nothing else fits. When one comes, look for the worst spot on the surface before you look for a row.' },
-    { head: 'Keep the long bar.', text: 'Leave one column open at a side, build the rest up evenly, and hold the bar of four in Keep. Dropped into the open column it clears four rows at once, which scores seven times as much as one row.' },
-    { head: 'Or keep the shape that doesn’t fit.', text: 'Keep is also a way out. When the falling shape would leave a gap wherever it goes, set it aside and take the next one.' },
-    { head: 'Stay low when it gets fast.', text: 'Points rise with the level, but so does the speed. From about level 5, clear rows as they come and give up on big clears. Height is time to think.' },
-    { head: 'Slide under an overhang.', text: 'A shape that has landed can still slide for a moment. Lower it beside an overhang, then slide it under to fill a gap a straight drop can’t reach.' },
-  ],
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Keep the top flat.', text: 'A flat top takes any shape, and every bump or pit fits only some.' },
+    { head: 'Don’t cover a gap.', text: 'A covered gap can’t be filled until everything above it clears.' },
+    { head: 'Look at the shapes to come.', text: 'Before you set this one down, check that the next one still has a flat place.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Use the small shapes for repairs.', text: 'The two and the corner fill pits that nothing else fits.' },
+    { head: 'Or keep the shape that doesn’t fit.', text: 'When the falling shape would leave a gap anywhere, set it aside and take the next.' },
+    { head: 'Slide under an overhang.', text: 'A shape that has landed can still slide for a moment, so tuck it under to fill a gap.' },
+    ] },
+    { name: 'Advanced', tips: [
+    { head: 'Keep the long bar.', text: 'Leave one side column open and hold the bar of four in Keep. Four rows at once score seven times as much as one.' },
+    { head: 'Stay low when it gets fast.', text: 'From about level 5, clear rows as they come and give up on big clears. Height is time to think.' },
+    ] },
+  ]),
   fine: 'Hint weighs each place a straight drop can reach by the stack it would leave: rows cleared, gaps covered, height and bumps. It also checks that the next shape would still have a good place. It doesn’t look at Keep, at slides under an overhang, or more than one shape ahead.',
 };

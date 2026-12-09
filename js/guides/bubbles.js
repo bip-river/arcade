@@ -3,6 +3,7 @@
 
 import { bubbleSvg } from '../games/bubblesart.js';
 import { scene } from './sketch.js';
+import { withPuzzles } from './puzzlerun.js';
 
 // How to play, in pictures. Bubbles are 10 across; colors: 1 red, 2 blue, 3 gold, 4 violet.
 const bub = n => `<g transform="translate(-5 -5) scale(.1)">${bubbleSvg(n)}</g>`;
@@ -50,17 +51,24 @@ export const howto = {
   fine: 'A shot that pops nothing is a miss. When the misses run out, the ceiling comes down a row.\nClear the field and the next board starts, with more to clear.\n10 points for each bubble popped, 20 for each one dropped, 100 for a board.\nSwap trades the bubble in the launcher for the one waiting. Hint shows a good shot and says why.',
 };
 
+// Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
 export const guide = {
   game: 'bubbles',
   title: 'Playing Bubbles well',
-  tips: [
-    { head: 'Pop what the others hang from.', text: 'Bubbles left holding on to nothing drop, whatever their color. A pop high in the field can bring down everything under it, and each dropped bubble scores double.' },
-    { head: 'Look at both bubbles before every shot.', text: 'Swap is free. If the bubble in the launcher pops nothing, the one waiting often does.' },
-    { head: 'Use the walls.', text: 'A bubble bounces off a side wall at the angle it came in. A bounce reaches behind bubbles that a straight shot can’t get past.' },
-    { head: 'Make a miss useful.', text: 'When nothing pops, put the bubble beside one of its own color. The next of that color pops all three.' },
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Look at both bubbles before every shot.', text: 'Swap is free, and the waiting bubble often pops when the other doesn’t.' },
+    { head: 'Pop what the others hang from.', text: 'Bubbles holding on to nothing drop, whatever their color, and each one scores double.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Use the walls.', text: 'A bounce off a side wall reaches behind bubbles a straight shot can’t get past.' },
+    { head: 'Make a miss useful.', text: 'When nothing pops, put the bubble beside its own color, so the next one pops all three.' },
+    { head: 'Finish off a color.', text: 'The launcher gives only colors still in the field, so clearing one makes every shot easier.' },
+    ] },
+    { name: 'Advanced', tips: [
     { head: 'Watch the misses left.', text: 'Only a shot that pops nothing costs a miss. With one miss left, take a small sure pop over a risky big one.' },
     { head: 'Keep the middle low rows clear.', text: 'A stray bubble low in the middle blocks your shots and is the first to reach the line. Put strays high and to the side.' },
-    { head: 'Finish off a color.', text: 'The launcher only gives colors still in the field. Pop the last of a color and every later shot is easier to match.' },
-  ],
+    ] },
+  ]),
   fine: 'Hint looks at this shot only. It finds the shot that clears the most now, and prefers a straight shot with room for error, but it doesn’t plan the shots after it.',
 };
