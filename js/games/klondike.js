@@ -8,6 +8,7 @@ import { sound } from '../core/sound.js';
 import { dealSeed } from '../core/deals.js';
 import { solveKlondike } from '../solve/klondike.js';
 import { Pond } from './pond.js';
+import { Depth } from './klondikedepth.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 export const F = [0, 1, 2, 3].map(i => 'f' + i);
@@ -233,16 +234,20 @@ export default class Klondike extends CardGame {
 
   start() {
     this.pond = new Pond(this.table, this);
+    this.depth = new Depth(this);
     super.start();
   }
+
+  // After the table is drawn: stacks show their height, and the game's story moves on.
+  rendered() { if (this.depth) this.depth.rendered(); }
 
   // A card was picked up: the pond keeps a ring where it was.
   lifted(c) { if (this.pond) this.pond.lifted(c); }
   // The pond's small game: a press on open water, a card carried over it, a new deal, a
   // lost game, and Hint (a koi swims under the card to move) are the pond's to play with.
   openPress(e) { if (this.pond) this.pond.press(e); }
-  dragging(c, dx, dy) { if (this.pond) this.pond.carried(c, dx, dy); }
-  dropped() { if (this.pond) this.pond.carried(null); }
+  dragging(c, dx, dy) { if (this.pond) this.pond.carried(c, dx, dy); if (this.depth) this.depth.carried(dx, dy); }
+  dropped() { if (this.pond) this.pond.carried(null); if (this.depth) this.depth.dropped(); }
   gameOver(...a) { super.gameOver(...a); if (this.pond) this.pond.lose(); }
   newGame(o) { const before = this.state; super.newGame(o); if (this.pond && this.state !== before) this.pond.dealt(); }
   showHint() { super.showHint(); if (this.pond && this.table.hinted) this.pond.hint(this.table.hinted); }
@@ -250,12 +255,13 @@ export default class Klondike extends CardGame {
   celebrate(order) { return (this.pond && this.pond.celebrate(order)) || super.celebrate(order); }
 
   destroy() {
+    if (this.depth) this.depth.destroy();
     if (this.pond) this.pond.destroy();
     super.destroy();
   }
 
   get rules() {
-    return 'Goal: Move every card to the four foundations, ace to king, one suit each.\nTable: Build down in alternating colors. Only a king can go in an empty column.\nPlay: Tap the stock to turn cards. Tap a card to send it to its best spot, or drag it.\nScoring: 10 points for each card moved to a foundation. 5 for each card moved from the waste to the table or turned face up. Bonus points for finishing fast.\n\nDeals are random, so some can’t be won. Choose Winnable deals in the menu to play only deals that can be won. Hint can see every card, even face-down ones.';
+    return 'Goal: Move every card to the four foundations, ace to king, one suit each.\nTable: Build down in alternating colors. Only a king can go in an empty column.\nPlay: Tap the stock to turn cards. Tap a card to send it to its best spot, or drag it.\nScoring: 10 points for each card moved to a foundation. 5 for each card moved from the waste to the table or turned face up. Bonus points for finishing fast.\n\nDeals are random, so some can’t be won. Choose Winnable in the menu to play only deals that can be won. Hint can see every card, even face-down ones.';
   }
 
   // Winnable deals keep their own statistics: their win rate means something else.
@@ -480,8 +486,11 @@ export default class Klondike extends CardGame {
     return [
       { label: 'Draw one', hint: 'Easier', checked: this.draw === 1, onTap: () => this.setDraw(1) },
       { label: 'Draw three', hint: 'Classic', checked: this.draw === 3, onTap: () => this.setDraw(3) },
-      { label: 'Any deal', hint: 'Some can’t be won', checked: !this.winnable, onTap: () => this.setWinnable(false) },
-      { label: 'Winnable deals', hint: 'Every deal can be won', checked: this.winnable, onTap: () => this.setWinnable(true) },
+      { label: 'Deals', seg: [
+        { label: 'Any deal', checked: () => !this.winnable, onTap: () => this.setWinnable(false) },
+        { label: 'Winnable', checked: () => this.winnable, onTap: () => this.setWinnable(true) },
+      ] },
+      { label: 'Pond moves with the phone', hint: 'Tilt to look into the water', checked: () => !!(this.depth && this.depth.tiltOn), onTap: () => this.depth && this.depth.setTilt(!this.depth.tiltOn) },
     ];
   }
 
