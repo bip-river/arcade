@@ -85,6 +85,7 @@ export default class Pinball {
     this.fx = { flash: [0, 0, 0] };
     this.lean = { x: 0, y: 0 };
     this.oneThumb = store.get('opt:pinball:thumb', false);
+    this.gentle = store.get('opt:pinball:gentle', false);
     this.sky = skyNow();
     this.lastNote = {};          // when each kind of note last played (see ready)
     this.asked = false;
@@ -131,7 +132,9 @@ export default class Pinball {
       'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
       'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
-      'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Three trips up the ramp light multiball, once a game.\n\n' +
+      'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Each of your first two trips up the ramp holds the ball in a cradle at its foot, and a new ball comes to the lane. The third trip lets both go: multiball, once a game.\n' +
+      'Spinner and combos: A ball up the left lane turns the spinner, and every half turn scores. Make big shots one after another (the ramp, the orbit, all three moons, a hard spin, a comet), each within five seconds of the last, for a combo.\n' +
+      'Gentle table: In the menu, for a slower ball and a longer ball save.\n\n' +
       'When a game ends, the ball’s whole path is drawn over the chart. Keep the ones you like.';
   }
 
@@ -178,6 +181,7 @@ export default class Pinball {
     const sky = skyStore();
     this.S = P.newGame((Math.random() * 2147483646) | 0, sky.n);
     this.S.lit = { ...sky.lit };
+    this.S.gentle = this.gentle;
     this.S.done = [...sky.done];
     this.reveal = 0;
     this.picture = null;
@@ -342,7 +346,7 @@ export default class Pinball {
     if (S.over) return;
     if (this.input.mode === 'tilt') { const l = this.input.read(dt); this.lean = { x: l.x, y: l.y }; }
     this.keys = this.oneThumb ? [this.anyHeld(), this.anyHeld()] : [this.sideHeld(0), this.sideHeld(1)];
-    const events = P.tick(S, dt * SPEED, this.keys);
+    const events = P.tick(S, dt * SPEED * (S.gentle ? P.GENTLE.speed : 1), this.keys);
     for (let i = 0; i < 3; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
     if (events.length) this.happened(events);
     this.stardust(dt);
@@ -384,13 +388,16 @@ export default class Pinball {
         case 'target': if (this.ready('target')) sound.play('target', { i: e.i }); break;
         case 'bank': sound.play('bank'); this.shell.toast('Three moons down!'); break;
         case 'climb': sound.play('climb', { n: e.n }); break;
-        case 'lit': this.shell.toast('Multiball is lit. Take the ramp again!'); break;
+        case 'lit': this.shell.toast('Two balls held! Take the ramp again for multiball.'); break;
         case 'multi': sound.play('climb', { n: 6 }); this.shell.toast('Multiball!'); break;
         case 'loop': sound.play('loop'); break;
         case 'skill': sound.play('loop'); this.shell.toast('Skill shot!'); break;
         case 'star': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col }); break;
         case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
         case 'chart': chart = true; this.chartDone(e.n); break;
+        case 'spin': if (this.ready('spin', 0.07)) sound.play('target', { i: 1 }); break;
+        case 'lock': sound.play('bank'); if (e.n < 2) this.shell.toast('Ball held! Hold one more for multiball.'); break;
+        case 'combo': sound.play('constellation', { n: Math.min(6, e.n + 1) }); this.shell.toast(`Combo ×${e.n}!`); break;
         case 'cometin': sound.play('loop'); this.shell.toast('A comet! Catch it with the ball.'); break;
         case 'comet': chart = true; sound.play('constellation', { n: 5 }); this.shell.toast(e.n ? `Comet caught! ${e.n} star${e.n === 1 ? '' : 's'} lit.` : 'Comet caught!'); break;
         case 'shower': sound.play('bank'); this.shell.toast('Meteor shower! Stars count double.'); break;
@@ -553,12 +560,14 @@ export default class Pinball {
     this.shell.tool('pause', { disabled: S.over || this.loop.held });
   }
 
+  setGentle(on) { this.gentle = on; store.set('opt:pinball:gentle', on); if (this.S) this.S.gentle = on; }
   setThumb(on) { this.oneThumb = on; store.set('opt:pinball:thumb', on); }
 
   menu() {
     this.loop.hold('menu');
     return [
       { label: 'Both flippers with any tap', hint: 'One-thumb play', checked: this.oneThumb, onTap: () => this.setThumb(!this.oneThumb) },
+      { label: 'Gentle table', hint: 'A slower ball and a longer ball save', checked: this.gentle, onTap: () => this.setGentle(!this.gentle) },
       { label: 'Voyage', hint: P.chartOf(this.S.win).leg.name, onTap: () => this.voyage() },
       { label: 'Kept pictures', hint: kept().length ? `${kept().length} kept` : 'None yet', onTap: () => this.gallery() },
       { label: 'Statistics', onTap: () => this.showStats() },

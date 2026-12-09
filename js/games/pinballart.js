@@ -8,7 +8,7 @@
 // times k, the pixels a unit takes.
 
 import {
-  cometAt, COMET, R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, goalOf,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, goalOf,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo } from './pinballsky.js';
 
@@ -535,6 +535,32 @@ function ball(g, k, b, lean, lift, outline) {
   if (outline) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(1.2, k / 260); g.stroke(); }
 }
 
+// The spinner across the left orbit lane: a brass plate on a wire, turning as a ball goes by.
+function spinner(g, k, a, lean) {
+  const x = SPINNER.x * k, y = SPINNER.y * k, w = SPINNER.w * k, c = Math.cos(a * 2 * Math.PI), d = 0.028 * k * c;
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - w / 2 + (0.004 + lean.x * 0.003) * k, y - Math.abs(d) / 2 + (0.006 + lean.y * 0.003) * k, w, Math.max(1, Math.abs(d)));
+  const gr = g.createLinearGradient(0, y - Math.abs(d) / 2, 0, y + Math.abs(d) / 2);
+  if (c > 0) { gr.addColorStop(0, '#ffe7a8'); gr.addColorStop(1, '#a8782c'); } else { gr.addColorStop(0, '#6b4c1c'); gr.addColorStop(1, '#3a2a10'); }
+  g.fillStyle = gr; g.fillRect(x - w / 2, y - Math.abs(d) / 2, w, Math.max(1, Math.abs(d)));
+  if (c > 0.3) {   // a star engraved on the plate's face
+    g.fillStyle = 'rgba(80,50,10,.7)'; g.beginPath();
+    for (let i = 0; i < 10; i++) { const r = (i % 2 ? 0.004 : 0.01) * k, t = i * Math.PI / 5 - Math.PI / 2; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * r * 1.4, y + Math.sin(t) * r * c); }
+    g.fill();
+  }
+  g.strokeStyle = brass(g, x - w, y, x + w, y); g.lineWidth = Math.max(1, k / 300);
+  g.beginPath(); g.moveTo(x - w / 2 - 0.006 * k, y); g.lineTo(x + w / 2 + 0.006 * k, y); g.stroke();
+}
+
+// The cradle at the foot of the ramp, holding the locked balls.
+function cradle(g, k, n, lean) {
+  for (let i = 0; i < 2; i++) {
+    const p = onRamp(RAMP.total - 0.07 - i * 0.055), x = p.x * k, y = p.y * k, r = R * k;
+    g.strokeStyle = 'rgba(214,178,106,.55)'; g.lineWidth = Math.max(1, k / 400);
+    g.beginPath(); g.arc(x, y, r * 1.35, 0, 7); g.stroke();
+    if (i < n) ball(g, k, { x: p.x, y: p.y, charge: 0.3, col: 0 }, lean, 1, true);
+  }
+}
+
 // Everything that moves, over the table and chart layers.
 export function drawParts(g, k, S, fx, opts = {}) {
   const lean = opts.lean || { x: 0, y: 0 }, t = opts.t || 0;
@@ -545,6 +571,8 @@ export function drawParts(g, k, S, fx, opts = {}) {
   // balls under the ramp first, then the ramp, then balls riding it
   for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
   ramp(g, k, 0.012 * k);
+  cradle(g, k, S.locked || 0, lean);
+  spinner(g, k, S.spin ? S.spin.a : 0, lean);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t);
