@@ -22,6 +22,7 @@ import { LOUD, LEAD_LOUD } from './voices.js';
 import { rec, wind, VIOLIN, FIDDLE } from '../scores/shared.js';
 import { SCORES } from '../scores/index.js';
 import { scoreFor, keyFor, SUGGESTED } from '../scores/suggested.js';
+import { hiddenIn } from '../scores/fits.js';
 import { banksOf, load, ready, keep, stockUp, index as recordingsList } from './recordings.js';
 export { SCORES };
 
@@ -547,7 +548,9 @@ function warm() {
 // Since per-game Scores, the choice depends on which game is open (scores/suggested.js).
 let game = '';         // the game open now, '' on the launcher
 // A game's own Score (one with `game`, Jack 2026-12-08 "3b") plays only in that game.
-export const playsIn = (id, where) => !!SCORES[id] && (!SCORES[id].game || SCORES[id].game === where);
+// A Score hidden for a game (scores/fits.js, Jack 2026-12-09) is not played there either: a
+// player's earlier choice of it gives way to the game's suggested Score.
+export const playsIn = (id, where) => !!SCORES[id] && (!SCORES[id].game || SCORES[id].game === where) && !hiddenIn(id, where);
 function readScore() { return scoreFor(game, (k, f) => store.get(k, f), id => playsIn(id, game)); }
 // A Score's lead can be swapped for one or two other instruments, the ones each Score
 // names in `leads` (Jack, 2026-12-07: the top two or three for each Score, drawn from the
