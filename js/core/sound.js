@@ -794,6 +794,14 @@ function wWhen() {
 }
 // The notes the pond may play now, low to high: with a Score, its chord's across the span
 // (MIDI numbers); with a single instrument, the whole scale (indices into SCALE).
+// The pitch classes of the Score's chord now.
+function wPcs() {
+  if (!band) return [];
+  const C = band.player.chord, pcs = new Set();
+  for (const v of Object.values(C)) if (Array.isArray(v)) for (const m of v) if (typeof m === 'number') pcs.add(((m % 12) + 12) % 12);
+  if (typeof C.root === 'number') pcs.add(((C.root % 12) + 12) % 12);
+  return [...pcs];
+}
 function wTones() {
   if (!band) return SCALE.map((_, i) => i);
   const C = band.player.chord, pcs = new Set();
@@ -890,36 +898,31 @@ const pondWater = {
     wTouch();
     return wNote(0.5, 0.7, x);
   },
-  // The pond's other creatures, touched (or, for the kingfisher, diving): each in its own
-  // register of the same notes, so they all belong to the music. The turtle tucks in: one
-  // low note. The dragonfly darts off: three quick notes rising. A firefly dims: the
-  // highest note, faint. Water striders skate away: two quick high ones. A fry: a tiny
-  // high note. The kingfisher's dive: one bright high note.
-  creature(kind, x = 0.5) {
-    if (kind !== 'kingfisher') haptics.heard('water');
-    if (!wet()) return null;
-    if (kind !== 'kingfisher') wTouch();
-    const later = (ms, at, v) => setTimeout(() => { if (wet()) wNote(at, v, x); }, ms);
-    switch (kind) {
-      case 'turtle': return wNote(0.2, 0.6, x, 1);
-      case 'fly': later(120, 0.88, 0.32); later(240, 1, 0.26); return wNote(0.75, 0.4, x);
-      case 'firefly': return wNote(1, 0.25, x);
-      case 'strider': later(90, 0.95, 0.24); return wNote(0.85, 0.3, x);
-      case 'fry': return wNote(0.95, 0.3, x);
-      case 'kingfisher': return wNote(1, 0.45, x);
-    }
-    return null;
-  },
   // The dragonfly settling: one high, soft note. The frog: a real frog.
   fly(x = 0.5) {
     if (!wet()) return;
     setTimeout(() => { if (wet()) wNote(1, 0.4, x); }, 600);
   },
-  frog(x = 0.5) {
+  // The frog's call, the only creature with a voice of its own (Jack 2026-12-09): the real
+  // frog, tuned to a note of the chord now and landing on the beat, softened and given
+  // the bell's space; then a second, higher call an eighth later, and the bell answers.
+  // Each frog's voice sits a little higher or lower (`pitch`).
+  frog(x = 0.5, pitch = 1) {
     haptics.heard('water');
-    if (!wet()) return;
+    if (!wet()) return null;
     wTouch();
-    try { W.frog(ctx, wBus(), ctx.currentTime + 0.01, 0.8, (x - 0.5) * 0.6); } catch (e) { note(e); }
+    const t = wWhen() ?? ctx.currentTime + 0.01, E = band ? band.player.E : 0.2, f0 = 1080 * pitch;
+    const hzs = band ? wPcs().length ? (() => { const P = wPcs(), out = []; for (let m = 72; m <= 100; m++) if (P.includes(m % 12)) out.push(440 * Math.pow(2, (m - 69) / 12)); return out; })() : [880, 1175] : SCALE.flatMap(f => [f, f * 2, f * 4]);
+    const near = hzs.reduce((b, f) => Math.abs(Math.log(f / f0)) < Math.abs(Math.log(b / f0)) ? f : b, hzs[0]);
+    const up = hzs.filter(f => f > near * 1.05).sort((a, b) => a - b)[0] || near * 1.5;
+    const pan = (x - 0.5) * 0.6;
+    try {
+      const bus = wBus();
+      W.frog(ctx, bus, t, 0.7, pan, near / 1080);
+      W.frog(ctx, bus, t + E, 0.5, pan, up / 1080);
+      W.bell(ctx, bus, t + 2 * E, up / 2, 0.45);
+    } catch (e) { note(e); }
+    return Math.max(0, t - ctx.currentTime);
   },
 };
 

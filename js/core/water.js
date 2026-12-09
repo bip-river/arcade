@@ -48,24 +48,26 @@ export function bell(ac, bus, t, hz, vel = 1, pan = 0) {
 
 // The frog: a real one. Fetched and decoded the first time it is wanted; until then, silent.
 const frogs = new WeakMap();
-export function frog(ac, bus, t, vel = 1, pan = 0) {
+export function frog(ac, bus, t, vel = 1, pan = 0, rate = 1) {
   let f = frogs.get(ac);
   if (!f) {
     f = { buf: null };
     frogs.set(ac, f);
     const url = new URL('assets/sounds/frog.mp3', typeof document !== 'undefined' ? document.baseURI : location.href);
     fetch(url).then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => ac.decodeAudioData(a, ok, no)))
-      .then(b => { f.buf = b; if (f.wait) { const w = f.wait; f.wait = null; play(ac, bus, f.buf, Math.max(ac.currentTime + 0.01, w.t), w.vel, w.pan); } })
+      .then(b => { f.buf = b; if (f.wait) { const w = f.wait; f.wait = null; play(ac, bus, f.buf, Math.max(ac.currentTime + 0.01, w.t), w.vel, w.pan, w.rate); } })
       .catch(() => {});
   }
-  if (f.buf) play(ac, bus, f.buf, t, vel, pan);
-  else f.wait = { t, vel, pan };
+  if (f.buf) play(ac, bus, f.buf, t, vel, pan, rate);
+  else if (!f.wait) f.wait = { t, vel, pan, rate };
 }
-function play(ac, bus, buf, t, vel, pan) {
-  const s = ac.createBufferSource(), g = ac.createGain();
-  s.buffer = buf; g.gain.value = vel * 0.9;
-  s.playbackRate.value = 0.94 + Math.random() * 0.12;          // never quite the same frog twice
+// Tuned (`rate`), its hiss and thump trimmed so it sits with the bell.
+function play(ac, bus, buf, t, vel, pan, rate = 1) {
+  const s = ac.createBufferSource(), g = ac.createGain(), hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter();
+  s.buffer = buf; g.gain.value = vel * 0.7;
+  s.playbackRate.value = rate;
+  hp.type = 'highpass'; hp.frequency.value = 300; lp.type = 'lowpass'; lp.frequency.value = 3200;
   let out = g;
   if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
-  s.connect(g); out.connect(bus.in); s.start(t);
+  s.connect(hp); hp.connect(lp); lp.connect(g); out.connect(bus.in); s.start(t);
 }

@@ -43,7 +43,7 @@ function turtle() {
     const x0 = s * 4.6, x1 = s * (x + 3.2);
     return `M${n(x0)} ${n(y - 3.4)}L${n(x1)} ${n(y - 3.8 + i * 0.3)}L${n(x1 + s * 0.6)} ${n(y + 3.6)}L${n(x0)} ${n(y + 3.4)}`;
   }).join('');
-  const flipper = (x, y, a, front) => `<g transform="translate(${x} ${y}) rotate(${a})"><path class="t-skin" d="${front ? 'M-3 0C-4.5 6-3 13 0 16 3 13 4.5 6 3 0Z' : 'M-3 0C-4 4-3 9 0 11 3 9 4 4 3 0Z'}"/><path class="t-line" d="M-1.6 ${front ? 9 : 6}h3.2M-1.8 ${front ? 5 : 3.5}h3.6"/><path class="t-claw" d="M-1.5 ${front ? 15.5 : 10.5}l-.6 1.6M0 ${front ? 16 : 11}v1.8M1.5 ${front ? 15.5 : 10.5}l.6 1.6"/></g>`;
+  const flipper = (x, y, a, front) => `<g class="t-fl" data-x="${x}" data-y="${y}" data-a="${a}"${front ? ' data-front="1"' : ''} transform="translate(${x} ${y}) rotate(${a})"><path class="t-skin" d="${front ? 'M-3 0C-4.5 6-3 13 0 16 3 13 4.5 6 3 0Z' : 'M-3 0C-4 4-3 9 0 11 3 9 4 4 3 0Z'}"/><path class="t-line" d="M-1.6 ${front ? 9 : 6}h3.2M-1.8 ${front ? 5 : 3.5}h3.6"/><path class="t-claw" d="M-1.5 ${front ? 15.5 : 10.5}l-.6 1.6M0 ${front ? 16 : 11}v1.8M1.5 ${front ? 15.5 : 10.5}l.6 1.6"/></g>`;
   return `<path class="t-skin" d="M-1.6 19C-1.2 24 0 27 .6 28 1 25 1.6 22 1.6 19Z"/>
 ${flipper(-13, -11, 130, true)}${flipper(13, -11, -130, true)}${flipper(-11, 13, 45, false)}${flipper(11, 13, -45, false)}
 <g class="t-head"><path class="t-skin" d="M-4.2-18C-5-23-4-27.5 0-29.5 4-27.5 5-23 4.2-18Z"/><path class="t-stripe" d="M-2.4-19C-2.8-23-2-26.5-.6-28.4M2.4-19C2.8-23 2-26.5.6-28.4"/><circle class="t-eye" cx="-2.9" cy="-25.6" r="1"/><circle class="t-eye" cx="2.9" cy="-25.6" r="1"/><circle class="t-glint" cx="-2.6" cy="-26" r=".35"/><circle class="t-glint" cx="3.2" cy="-26" r=".35"/></g>
@@ -166,13 +166,16 @@ export function PAD(r, seed, flower, bud) {
 
 // A frog seen from above, head toward -y, legs folded, about 20 units long.
 export const FROG = `<g class="fr">
-<path class="fr-leg" d="M-5 4C-11 2-13 8-10 11-8 13-5 11-6 9M5 4C11 2 13 8 10 11 8 13 5 11 6 9"/>
+<g class="fr-hind"><path class="fr-leg" d="M-5 4C-11 2-13 8-10 11-8 13-5 11-6 9M5 4C11 2 13 8 10 11 8 13 5 11 6 9"/>
+<path class="fr-foot" d="M-10 11l-3 1.6M-10 11l-1.6 2.8M10 11l3 1.6M10 11l1.6 2.8"/></g>
 <path class="fr-leg" d="M-4-3C-8-4-9-1-8 1M4-3C8-4 9-1 8 1"/>
-<path class="fr-foot" d="M-10 11l-3 1.6M-10 11l-1.6 2.8M10 11l3 1.6M10 11l1.6 2.8M-8 1l-2.2 .8M8 1l2.2 .8"/>
-<path class="fr-body" d="M0-10C4.5-10 6.5-6 6.5-1 6.5 5 4 9 0 9-4 9-6.5 5-6.5-1-6.5-6-4.5-10 0-10Z"/>
-<path class="fr-back" d="M-2.6-3C-1.6-1-1.8 3-2.4 6M2.6-3C1.6-1 1.8 3 2.4 6"/>
+<path class="fr-foot" d="M-8 1l-2.2 .8M8 1l2.2 .8"/>
+<path class="fr-tongue" d="M0-10V-17" style="opacity:0"/>
+<g class="fr-torso"><path class="fr-body" d="M0-10C4.5-10 6.5-6 6.5-1 6.5 5 4 9 0 9-4 9-6.5 5-6.5-1-6.5-6-4.5-10 0-10Z"/>
+<path class="fr-back" d="M-2.6-3C-1.6-1-1.8 3-2.4 6M2.6-3C1.6-1 1.8 3 2.4 6"/></g>
 <circle class="fr-eye" cx="-3.4" cy="-7.4" r="1.8"/><circle class="fr-eye" cx="3.4" cy="-7.4" r="1.8"/>
 <circle class="fr-pupil" cx="-3.6" cy="-7.8" r=".8"/><circle class="fr-pupil" cx="3.2" cy="-7.8" r=".8"/>
+<circle class="fr-lid" cx="-3.4" cy="-7.4" r="1.9" style="opacity:0"/><circle class="fr-lid" cx="3.4" cy="-7.4" r="1.9" style="opacity:0"/>
 </g>`;
 
 // A kingfisher diving, seen from above: wings half folded, beak toward -y, about 40 units.

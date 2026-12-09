@@ -167,9 +167,9 @@ await page.waitForTimeout(800); await shot('6-ice');
 await P(() => window.arcade.game.pond.frogCome());
 const fr = await P(() => { const p = window.arcade.game.pond, F = p.frog, q = F.pad; return [q.x + F.u * q.r, q.y + F.v * q.r * 0.58, q]; });
 await page.waitForTimeout(300); await shot('6-frog');
-const padBefore = await P(() => window.arcade.game.pond.lilies.indexOf(window.arcade.game.pond.frog.pad));
+const padBefore = await P(() => { const p = window.arcade.game.pond; p.frog.bold = 0.5; return p.lilies.indexOf(p.frog.pad); });   // (an ordinary frog: a bold one stays, a shy one swims)
 await tapAt(fr[0], fr[1]);
-await page.waitForTimeout(900);
+await page.waitForTimeout(1300);
 ok(await P(i => window.arcade.game.pond.frog && window.arcade.game.pond.lilies.indexOf(window.arcade.game.pond.frog.pad) !== i, padBefore), 'the frog leaps to another pad');
 // striders, then scattered
 await park();
@@ -177,9 +177,11 @@ await P(() => { const p = window.arcade.game.pond; p.striderStart(); });
 await page.waitForTimeout(1800); await shot('6-striders');
 ok(await P(() => window.arcade.game.pond.striders.length >= 3), 'water striders skate on calm water');
 const sxy = await P(() => { const s = window.arcade.game.pond.striders[0]; return [s.x + 25, s.y]; });
+const d0 = await P(([x, y]) => Math.hypot(window.arcade.game.pond.striders[0].x - x, window.arcade.game.pond.striders[0].y - y), sxy);
 await tapAt(...sxy);
-await page.waitForTimeout(2200);
-ok(await P(() => window.arcade.game.pond.striders.length === 0), 'a ripple scatters them');
+await page.waitForTimeout(1200);
+const d1 = await P(([x, y]) => Math.hypot(window.arcade.game.pond.striders[0].x - x, window.arcade.game.pond.striders[0].y - y), sxy);
+ok(d1 > d0 + 20, 'a ripple close by sends them off (' + Math.round(d0) + ' to ' + Math.round(d1) + ' px), and they settle again');
 // kingfisher
 await P(() => { const p = window.arcade.game.pond; p.kingfisher(p.koi[1]); });
 await page.waitForTimeout(500); await shot('6-kingfisher');

@@ -680,14 +680,13 @@ export class Pond {
       const F = this.fly;
       if (!e) return;
       const w = this.water.getBoundingClientRect(), wx = e.clientX - w.left, wy = e.clientY - w.top;
-      if (this.fireflies.length && this.fireflyAt(wx, wy)) { this.heard = { t: performance.now(), x: wx, y: wy }; sound.water.creature('firefly', wx / w.width); }
+      if (this.fireflies.length) this.fireflyAt(wx, wy);
       const card = e.target && e.target.closest && e.target.closest('.card');
       const r = F ? F.el.getBoundingClientRect() : { left: 1e9, right: -1e9, top: 1e9, bottom: -1e9 };
       const onFly = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
       const king = card && +card.dataset.id === KING_OF_HEARTS;
       if (king) this.king = null;                                    // touched: its wait starts again
       if (!F || !e) return;
-      if (onFly) { this.heard = { t: performance.now(), x: wx, y: wy }; sound.water.creature('fly', wx / w.width); }
       if (onFly || king) this.flyOff(true);
     };
     board.addEventListener('pointerdown', this.woke, true);
@@ -1304,7 +1303,7 @@ export class Pond {
     this.learn(x, y);
     if (this.atMoon(x, y)) { this.moonCalm = 0.5; return; }
     if (this.tapTurtle(x, y)) return;
-    if (this.frogAt(x, y)) { this.frogLeap(); return; }
+    if (this.frogAt(x, y)) { this.frogTouch(x, y); return; }
     if (this.striderTouch(x, y)) return;
     const ice = this.iceAt(x, y);
     if (ice) { this.crackIce(ice, x, y); return; }
@@ -1508,7 +1507,7 @@ export class Pond {
     for (const k of this.koi) if (k.visitor && !k.fry) this.dismiss(k);
     this.playDeal();
     this.shy = null; this.king = null; if (this.fly) this.flyOff(); this.shy = null;
-    if (this.shell && this.shell.t < this.shell.life - 2.5) this.shell.t = this.shell.life - 2.5;
+    if (this.shell) this.shell.dive();
     for (const k of this.koi) if (!k.visitor) {
       if (k.alive) this.ages[k.kind] = (this.ages[k.kind] || 0) + 1;
       else this.bringBack(k);
@@ -1626,38 +1625,93 @@ export class Pond {
     if (this.lastVisitor === k) this.lastVisitor = null;
   }
 
-  // The turtle: about one deal in fifty it comes up somewhere in open water, looks about,
-  // and goes back down. A tap sends it down early.
+  // The turtle: about one deal in fifty it comes up from the deep at a slant, rowing with
+  // its legs in diagonal pairs as real turtles do, and spends a while at the surface: it
+  // drifts, hangs still, or noses up to a lily pad, putting its head up for a breath every
+  // few seconds (a small ring at its nose). Then it dives at a slant and is gone. Each one
+  // has its own size, pace and nerve. Touched, it pulls in its head and legs and sinks a
+  // little; a bold one peeks out again after a moment, a shy one dives straight away; a
+  // second touch sends any of them down, rowing hard.
   turtle() {
     if (this.dead || this.still || this.shell) return;
     const [W, H] = this.size(), top = this.openTop();
-    const T = this.shell = { x: rand(W * 0.2, W * 0.8), y: rand(top + 40, Math.max(top + 41, H - 50)), h: rand(-40, 40) + (Math.random() < 0.5 ? 0 : 180), t: 0, life: rand(9, 13) };
+    const T = this.shell = {
+      x: rand(W * 0.2, W * 0.8), y: rand(top + 40, Math.max(top + 41, H - 50)), h: rand(0, 360), t: 0,
+      size: rand(0.82, 1.18), pace: rand(0.75, 1.25), bold: Math.random(), z: 1, stroke: 0, rate: 0.5, vh: 0,
+      turnTo: 0, mode: 'rise', modeT: 0, stay: rand(10, 18), breath: rand(1.5, 3), tuck: 0, tk: 0, touches: 0, up: 0, s: 1,
+    };
+    T.life = Infinity; T.turnTo = T.h;
     const g = svg('g', { class: 'turtle' });
     g.innerHTML = TURTLE;
-    const head = g.querySelector('.t-head');
+    const head = g.querySelector('.t-head'), fl = [...g.querySelectorAll('.t-fl')].map(e => ({ e, x: +e.dataset.x, y: +e.dataset.y, a: +e.dataset.a, front: !!e.dataset.front }));
     this.under.append(g);
     T.g = g;
+    const choose = () => {
+      const pads = (this.lilies || []).filter(p => Math.hypot(p.x - T.x, p.y - T.y) < 220);
+      const r = Math.random();
+      T.mode = r < 0.3 + 0.3 * (1 - T.bold) ? 'hang' : pads.length && r < 0.75 ? 'browse' : 'drift';
+      T.modeT = rand(3, 7);
+      T.goal = T.mode === 'browse' ? pick(pads) : null;
+      T.turnTo = T.h + rand(-70, 70);
+    };
+    T.dive = (fast = false) => { if (T.mode === 'dive') { if (fast) T.fast = true; return; } T.mode = 'dive'; T.fast = fast; T.modeT = 0; T.turnTo = T.h + rand(-30, 30); this.ring(this.water, T.x, T.y, 'faint'); };
+    T.touch = () => {
+      T.touches++;
+      if (T.touches > 1 || T.mode === 'dive' || T.bold < 0.35) { T.tuck = 0.4; T.dive(true); return; }
+      T.tuck = 1; T.z = Math.min(1, T.z + 0.15); T.peek = 1.2 + 3.5 * (1 - T.bold);
+    };
     this.ring(this.water, T.x, T.y, 'faint');
     this.acts.push((dt, time) => {
-      T.t += dt;
-      const up = Math.min(1, T.t / 2), down = Math.max(0, Math.min(1, (T.t - (T.life - 2.5)) / 2.5)), s = (0.7 + 0.3 * up - 0.15 * down) * 1.25;
-      T.up = up * (1 - down); T.s = s;                  // at the surface, it bumps what floats
-      // tapped once, its head goes in; twice, it paddles off as it dives
-      const sp = T.flee ? 26 : 3;
-      T.tk = (T.tk || 0) + ((T.tuck || 0) - (T.tk || 0)) * Math.min(1, dt * 8);
-      T.x += Math.cos((T.h - 90) * Math.PI / 180) * sp * dt; T.y += Math.sin((T.h - 90) * Math.PI / 180) * sp * dt;
+      T.t += dt; T.modeT -= dt;
+      const [W, H] = this.size(), top = this.openTop();
+      let want = 0.5, rate = 0.45;                                // depth (0 the surface, 1 the deep) and strokes a second
+      if (T.mode === 'rise') { want = 0.12; rate = 0.7; if (T.z < 0.2) choose(); }
+      else if (T.mode === 'dive') { want = 1.05; rate = T.fast ? 2.2 : 1; if (T.z > 1) { g.remove(); if (this.shell === T) this.shell = null; return false; } }
+      else {
+        want = T.mode === 'hang' ? 0.08 : 0.15; rate = T.mode === 'hang' ? 0.12 : T.mode === 'browse' ? 0.35 : 0.5;
+        if (T.goal) { const d = Math.hypot(T.goal.x - T.x, T.goal.y - T.y); T.turnTo = Math.atan2(T.goal.y - T.y, T.goal.x - T.x) * 180 / Math.PI + 90; if (d < T.goal.r + 14) { rate = 0.05; T.nibble = (T.nibble || 0) + dt; } }
+        T.stay -= dt;
+        if (T.stay <= 0 && !T.tuck) T.dive();
+        else if (T.modeT <= 0) choose();
+        // a breath: the head reaches up and a small ring spreads from the nose
+        T.breath -= dt;
+        if (T.breath <= 0 && T.z < 0.3 && !T.tuck) { T.breath = rand(3, 6) / T.pace; T.gasp = 0.8; const a = (T.h - 90) * Math.PI / 180; this.ring(this.water, T.x + Math.cos(a) * 30 * T.s, T.y + Math.sin(a) * 30 * T.s, 'faint'); }
+      }
+      if (T.tuck) { rate = T.mode === 'dive' ? rate : 0; if (T.peek != null) { T.peek -= dt; if (T.peek <= 0) { T.peek = null; T.tuck = 0; } } }
+      T.gasp = Math.max(0, (T.gasp || 0) - dt);
+      T.rate += (rate * T.pace - T.rate) * Math.min(1, dt * 2);
+      T.z += (want - T.z) * Math.min(1, dt * (T.mode === 'dive' ? (T.fast ? 1.4 : 0.6) : 0.5));
+      if (T.mode === 'dive' && T.z > 0.95) T.z += dt * 0.3;
+      // steering: slowly toward where it means to go, away from the banks
+      if (T.x < 40) T.turnTo = 90; if (T.x > W - 40) T.turnTo = -90; if (T.y < top + 30) T.turnTo = 180; if (T.y > H - 30) T.turnTo = 0;
+      const dh = ((T.turnTo - T.h + 540) % 360) - 180;
+      T.h += Math.max(-1, Math.min(1, dh / 40)) * 25 * dt;
+      // a stroke pushes, then it glides: speed swells and fades with each stroke
+      T.stroke += T.rate * dt;
+      const push = Math.max(0, Math.sin(T.stroke * TAU)) * T.rate, sp = (push * 34 + T.rate * 6) * T.size;
+      const a = (T.h - 90) * Math.PI / 180;
+      T.x += Math.cos(a) * sp * dt; T.y += Math.sin(a) * sp * dt;
+      T.tk += (T.tuck - T.tk) * Math.min(1, dt * 7);
+      const up = Math.max(0, Math.min(1, (0.85 - T.z) / 0.7)); T.up = up;
+      const s = T.size * 1.25 * (1 - 0.18 * T.z); T.s = s;
       g.setAttribute('transform', `translate(${T.x.toFixed(1)} ${T.y.toFixed(1)}) rotate(${T.h.toFixed(0)}) scale(${s.toFixed(3)})`);
-      g.style.opacity = (0.9 * up * (1 - down)).toFixed(2);
-      head.setAttribute('transform', `rotate(${(Math.sin(time * 1.3) * 28 * up * (1 - down) * (1 - T.tk)).toFixed(1)} 0 -18) translate(0 ${(-1.5 * up * (1 - down) + 9 * T.tk).toFixed(2)}) scale(${(1 - 0.35 * T.tk).toFixed(3)})`);
-      if (T.t > T.life - 2.5 && !T.sank) { T.sank = true; this.ring(this.water, T.x, T.y, 'faint'); }
-      if (T.t >= T.life) { g.remove(); this.shell = null; return false; }
+      g.style.opacity = (0.92 * Math.max(0, Math.min(1, (1.02 - T.z) / 0.75))).toFixed(2);
+      // legs: front-left with back-right, then the other pair; pulled in when tucked
+      const ph = T.stroke * TAU;
+      for (const f of fl) {
+        const side = f.x < 0 ? -1 : 1, diag = (side < 0) === f.front ? 0 : Math.PI;
+        const sw = Math.sin(ph + diag) * (f.front ? 32 : 18) * Math.min(1, T.rate * 1.6) * side, k = 1 - 0.65 * T.tk;
+        f.e.setAttribute('transform', `translate(${(f.x * (1 - 0.3 * T.tk)).toFixed(1)} ${(f.y * (1 - 0.3 * T.tk)).toFixed(1)}) rotate(${(f.a + sw).toFixed(1)}) scale(${k.toFixed(3)})`);
+      }
+      const look = T.mode === 'hang' || T.nibble ? Math.sin(time * 0.9 * T.pace + T.size * 7) * 22 : Math.sin(ph) * 6;
+      head.setAttribute('transform', `rotate(${(look * (1 - T.tk)).toFixed(1)} 0 -18) translate(0 ${(-1.5 * up - 3 * Math.sin(Math.PI * Math.min(1, (T.gasp || 0) / 0.8)) + 10 * T.tk).toFixed(2)}) scale(${(1 - 0.45 * T.tk).toFixed(3)})`);
     });
   }
 
   turtleAt(x, y, quiet = false) {
     const T = this.shell;
     if (!T || Math.hypot(x - T.x, y - T.y) > 30) return false;
-    if (!quiet && T.t < T.life - 2.5) T.t = T.life - 2.5;          // ducks back down
+    if (!quiet) T.dive();                                          // ducks back down
     return true;
   }
 

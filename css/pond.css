@@ -337,6 +337,9 @@
 .fr-leg { fill: none; stroke: #5f8a32; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .fr-foot { fill: none; stroke: #5f8a32; stroke-width: .9; stroke-linecap: round; }
 .fr-eye { fill: #d8c050; stroke: #2f4a1a; stroke-width: .4; } .fr-pupil { fill: #111; }
+.fr-lid { fill: #5f8a32; }
+.fr-tongue { stroke: #d9727a; stroke-width: 1.2; stroke-linecap: round; }
+.frog-bronze .fr-body { fill: #8a8240; stroke: #3d3a18; } .frog-bronze .fr-leg, .frog-bronze .fr-foot { stroke: #7a7236; } .frog-bronze .fr-lid { fill: #7a7236; } .frog-bronze .fr-back { stroke: #d8c890; }
 /* water striders, and the dimples their feet make */
 .st-leg { fill: none; stroke: #2a2a26; stroke-width: .5; stroke-linecap: round; }
 .st-body { fill: #2a2a26; }

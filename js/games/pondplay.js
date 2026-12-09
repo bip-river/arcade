@@ -628,15 +628,11 @@ export function extend(Pond, Koi, H) {
     // middle, open water's by height), or the frog. When the note sounds (on the music's beat, a moment later), a
     // glint of light runs over the ring it made (Jack's 9a), so sight and sound land together.
     hearTap(x, y, force, ms) {
-      const [W, H] = this.size(), hit = this.koiAt(x, y), h = this.heard;
+      const [W, H] = this.size(), hit = this.koiAt(x, y);
       let at = null;
-      // already heard as the finger came down (the dragonfly, a firefly)
-      if (h && performance.now() - h.t < 900 && Math.hypot(h.x - x, h.y - y) < 40) return;
-      if (this.frogAt(x, y)) { sound.water.frog(x / W); return; }
-      if (this.shell && Math.hypot(x - this.shell.x, y - this.shell.y) <= 30) at = sound.water.creature('turtle', x / W);
-      else if (this.striderAt(x, y)) at = sound.water.creature('strider', x / W);
-      else if (hit && hit.alive && hit.fry) at = sound.water.creature('fry', x / W);
-      else if (hit && hit.alive) at = sound.water.koi(this.nature(hit), x / W);
+      // only the frog has a voice of its own; the rest sound as the water does
+      if (this.frogAt(x, y)) { sound.water.frog(x / W, this.frog.pitch); return; }
+      if (hit && hit.alive && !hit.fry) at = sound.water.koi(this.nature(hit), x / W);
       else if (!hit && this.padAt(x, y)) at = sound.water.pad(x / W);
       else at = sound.water.tap(x / W, y / H, ms, force);
       if (at != null) this.glint(x, y, at);
@@ -667,7 +663,7 @@ export function extend(Pond, Koi, H) {
     // under it bolts, and the pad lurches. A frog on it may leap off.
     tapPad(p, x, y) {
       const t = now(), dx = x - p.x, dy = (y - p.y) / SQ, q = Math.hypot(dx, dy) / p.r;
-      if (this.frog && this.frog.pad === p && Math.random() < 0.7) this.later(() => this.frogLeap(), 120);
+      if (this.frog && this.frog.pad === p && Math.random() < 0.7 * (1 - this.frog.bold * 0.6)) this.later(() => this.frogLeap(false, this.frog && this.frog.bold < 0.3), 120);
       // the flower
       if (p.flower && Math.hypot(x - (p.x + p.r * 0.08), (y - (p.y - p.r * 0.03 * SQ)) / SQ) < p.r * 0.42) {
         if (this.isNight) { p.nodv += rand(3, 5) * (Math.random() < 0.5 ? -1 : 1); return; }
@@ -807,10 +803,8 @@ export function extend(Pond, Koi, H) {
     // The turtle: first tap, its head goes in; the second, it paddles off and dives.
     tapTurtle(x, y) {
       const T = this.shell;
-      if (!T || Math.hypot(x - T.x, y - T.y) > 30) return false;
-      T.taps = (T.taps || 0) + 1;
-      if (T.taps === 1) T.tuck = 1;
-      else if (T.t < T.life - 2.5) { T.flee = true; T.t = Math.max(T.t, T.life - 3.2); }
+      if (!T || T.z > 0.7 || Math.hypot(x - T.x, y - T.y) > 30 * T.s) return false;
+      T.touch();
       return true;
     },
 
@@ -946,159 +940,316 @@ export function extend(Pond, Koi, H) {
 
     // ---- easter eggs ----
 
-    // 1. Fireflies (night): after a quiet half minute, a few drift over the water, their
-    // light lying on it. A tap on one: it blinks out and shows again somewhere else.
+    // 1. Fireflies (night): after a quiet half minute, a few come out over the water. Like
+    // real ones, the males fly and flash in their own pattern: some a single slow flash on
+    // a rising J (a dip, then a climb while lit), some a quick double flash, each with its
+    // own rhythm, all dark and nearly invisible between. One or two females sit low by a
+    // lily pad and answer a nearby male's flash about two seconds later; he turns toward
+    // her. Some nights the males fall into step and flash together. A touch: that one goes
+    // dark and darts up and away, and comes back later somewhere else.
     fireflyStart() {
       if (this.fireflies.length || this.still || this.lite) return;
-      const [W, H] = this.size(), n = 4 + Math.floor(Math.random() * 3);
+      const [W, H] = this.size(), n = 4 + Math.floor(Math.random() * 3), sync = Math.random() < 0.25;
+      const pads = (this.lilies || []).filter(p => p.r > 16);
       for (let i = 0; i < n; i++) {
         const g = svg('g', { class: 'firefly' }), halo = svg('circle', { r: 10, fill: 'url(#pa-glow)', class: 'ff-halo' }), core = svg('circle', { r: 1.6, class: 'ff-core' });
         g.append(halo, core);
         this.air.append(g);
         const glow = svg('ellipse', { class: 'ff-glow', rx: 14, ry: 14 * SQ, fill: 'url(#pa-glow)' });
         this.lights.append(glow);
-        this.fireflies.push({ g, glow, x: rand(0.1, 0.9) * W, y: rand(0.2, 0.9) * H, h: rand(14, 30), ph: rand(0, TAU), sp: rand(0.2, 0.45), t: 0, life: rand(40, 70), off: 0, blink: rand(1, 4) });
+        const female = i < 2 && pads.length && Math.random() < 0.7, p = female && pick(pads);
+        this.fireflies.push({
+          g, glow, halo, female, sync,
+          x: female ? p.x + rand(-0.6, 0.6) * p.r : rand(0.1, 0.9) * W, y: female ? p.y + rand(-0.4, 0.4) * p.r * SQ : rand(0.2, 0.9) * H,
+          h: female ? rand(2, 5) : rand(16, 34), dh: 0, head: rand(0, TAU), turn: 0, sp: rand(14, 30),
+          kind: Math.random() < 0.55 ? 'j' : 'double', period: rand(4.5, 7.5), ph: rand(0, 7), bright: rand(0.75, 1.1), size: rand(0.8, 1.2),
+          t: 0, life: rand(50, 90), off: 0, lit: 0, answer: -1,
+        });
       }
     },
 
     fireflyStep(dt, time) {
-      const [W, H] = this.size();
+      const [W, H] = this.size(), males = this.fireflies.filter(F => !F.female && F.off <= 0);
       for (const F of this.fireflies) {
         F.t += dt;
-        F.x += (Math.sin(time * F.sp + F.ph) * 14 + Math.sin(time * F.sp * 2.3 + F.ph * 2) * 6) * dt;
-        F.y += (Math.cos(time * F.sp * 0.8 + F.ph) * 10) * dt;
-        F.x = Math.max(10, Math.min(W - 10, F.x)); F.y = Math.max(20, Math.min(H - 10, F.y));
-        // a slow pulse of light, every few seconds
-        F.blink -= dt;
-        if (F.blink < -1.2) F.blink = rand(1.5, 4.5);
-        const pulse = F.blink < 0 ? Math.sin(Math.PI * -F.blink / 1.2) : 0.12;
-        const life = Math.min(1, F.t / 3, (F.life - F.t) / 4), on = F.off > 0 ? 0 : 1;
-        if (F.off > 0) { F.off -= dt; if (F.off <= 0) { F.x = rand(0.1, 0.9) * W; F.y = rand(0.2, 0.9) * H; } }
-        const o = Math.max(0, life) * on * pulse;
-        F.g.setAttribute('transform', `translate(${f1(F.x)} ${f1(F.y - F.h)})`);
+        if (F.off > 0) {                                           // touched: dark, darting up and away
+          F.off -= dt; F.h += 60 * dt; F.x += Math.cos(F.head) * 70 * dt; F.y += Math.sin(F.head) * 40 * dt;
+          if (F.off <= 0) { F.x = rand(0.1, 0.9) * W; F.y = rand(0.2, 0.9) * H; F.h = F.female ? 3 : rand(16, 34); F.ph = rand(0, F.period); }
+        } else if (!F.female) {
+          // wandering flight: the heading drifts, with pauses to hover
+          F.turn += rand(-1, 1) * dt * 2; F.turn *= 1 - dt * 0.8; F.head += F.turn * dt;
+          if (F.goal) { const a = Math.atan2(F.goal.y - F.y, F.goal.x - F.x); F.head += Math.atan2(Math.sin(a - F.head), Math.cos(a - F.head)) * dt * 1.5; if (time > F.goalUntil) F.goal = null; }
+          if (F.x < 20 || F.x > W - 20 || F.y < 30 || F.y > H - 20) F.head += Math.PI * dt;
+          const hover = 0.55 + 0.45 * Math.sin(time * 0.7 + F.ph * 3);
+          F.x += Math.cos(F.head) * F.sp * hover * dt; F.y += Math.sin(F.head) * F.sp * hover * SQ * dt;
+          F.x = Math.max(10, Math.min(W - 10, F.x)); F.y = Math.max(20, Math.min(H - 10, F.y));
+        }
+        // the flash
+        let lit = 0;
+        if (F.off <= 0) {
+          if (F.female) {
+            if (F.answer >= 0) { F.answer -= dt; if (F.answer < 0) F.flash = 0.0001; }
+            if (F.flash) { F.flash += dt; lit = Math.sin(Math.PI * Math.min(1, F.flash / 0.5)); if (F.flash > 0.5) F.flash = 0; }
+          } else {
+            F.ph += dt;
+            if (F.ph >= F.period) {
+              F.ph -= F.period;
+              // in step with the others, some nights: each nudges its rhythm toward theirs
+              if (F.sync) for (const M of males) if (M !== F) M.ph += (M.period - M.ph) * 0.18;
+              for (const Q of this.fireflies) if (Q.female && Q.off <= 0 && Q.answer < 0 && Math.hypot(Q.x - F.x, Q.y - F.y) < 170 && Math.random() < 0.6) { Q.answer = rand(1.7, 2.3); F.goal = Q; F.goalUntil = time + 6; }
+            }
+            const u = F.ph;
+            if (F.kind === 'j') { lit = u < 0.6 ? Math.sin(Math.PI * u / 0.6) : 0; F.dh = u < 0.25 ? -8 * Math.sin(Math.PI * u / 0.5) : u < 0.8 ? 10 * Math.sin(Math.PI * (u - 0.25) / 1.1) : 0; }
+            else { lit = u < 0.18 ? Math.sin(Math.PI * u / 0.18) : u > 0.5 && u < 0.68 ? Math.sin(Math.PI * (u - 0.5) / 0.18) : 0; F.dh = 0; }
+          }
+        }
+        F.lit += (lit - F.lit) * Math.min(1, dt * 20);
+        const life = Math.max(0, Math.min(1, F.t / 3, (F.life - F.t) / 4)), o = life * (0.08 + 0.92 * F.lit) * F.bright * (F.off > 0 ? 0.15 : 1);
+        F.g.setAttribute('transform', `translate(${f1(F.x)} ${f1(F.y - F.h - F.dh)}) scale(${(F.size * (0.85 + 0.3 * F.lit)).toFixed(2)})`);
         F.g.style.opacity = o.toFixed(2);
+        F.halo.style.opacity = (0.25 + 0.75 * F.lit).toFixed(2);
         F.glow.setAttribute('cx', f1(F.x)); F.glow.setAttribute('cy', f1(F.y));
-        F.glow.style.opacity = (o * 0.5).toFixed(2);
+        F.glow.style.opacity = (life * F.lit * 0.5 * F.bright * (F.off > 0 ? 0 : 1)).toFixed(2);
       }
       const gone = this.fireflies.filter(F => F.t >= F.life || !this.isNight);
       for (const F of gone) { F.g.remove(); F.glow.remove(); }
       if (gone.length) this.fireflies = this.fireflies.filter(F => !gone.includes(F));
     },
 
-    // A press anywhere (board coordinates): a firefly there blinks out.
+    // A press anywhere (board coordinates): a firefly there goes dark and darts away.
     fireflyAt(x, y) {
       const F = this.fireflies.find(F => F.off <= 0 && Math.hypot(F.x - x, F.y - F.h - y) < 24);
       if (!F) return false;
-      F.off = rand(1.2, 2.2);
+      F.off = rand(6, 12); F.lit = 0; F.flash = 0; F.answer = -1;
+      F.head = Math.atan2(F.y - y, F.x - x) || rand(0, TAU);
       return true;
     },
 
-    // 2. A frog (rare): sits on a lily pad; a tap and it leaps to another, plop; a koi
-    // comes up to see where it landed.
+    // 2. A frog (rare): sits on a lily pad, breathing (its sides rise and fall), blinking,
+    // now and then turning on the spot or snapping at a gnat. Each frog has its own size,
+    // colour, breath and nerve. Touched, it croaks (its call, in tune with the music); a
+    // bold one puffs up and turns to face the finger, staying put; most leap to another
+    // pad, legs stretched in the air, and the pad dips as it lands; a shy one dives in with
+    // a plop, swims under with kicks of its legs, and climbs out onto another pad.
     frogCome() {
       if (this.frog || this.still || this.ending) return;
       const p = pick(this.lilies.filter(p => p.r > 20));
       if (!p) return;
       const g = svg('g', { class: 'frog' });
       g.innerHTML = FROG;
-      const F = this.frog = { g, pad: p, a: rand(0, 360), u: rand(-0.3, 0.3), v: rand(-0.3, 0.2), until: now() + rand(120, 240) };
+      const bronze = Math.random() < 0.35;
+      if (bronze) g.classList.add('frog-bronze');
+      const F = this.frog = {
+        g, pad: p, a: rand(0, 360), u: rand(-0.3, 0.3), v: rand(-0.3, 0.2), until: now() + rand(120, 240),
+        size: rand(0.8, 1.2), bold: Math.random(), breath: rand(1.4, 2.4), pitch: rand(0.9, 1.1),
+        torso: g.querySelector('.fr-torso'), hind: g.querySelector('.fr-hind'), lids: [...g.querySelectorAll('.fr-lid')], tongue: g.querySelector('.fr-tongue'),
+        blink: rand(2, 6), fidget: rand(4, 9), snap: rand(8, 20), puff: 0, turn: 0, mode: 'sit', kick: 0, stretch: 0,
+      };
       this.frogSeat(F);
       this.ring(this.water, p.x, p.y, 'faint');
+      this.acts.push((dt, time) => this.frogStep(F, dt, time));
     },
 
     frogSeat(F) {
-      const p = F.pad, s = 0.9 / (p.k || 1);
+      const p = F.pad, s = 0.9 * F.size / (p.k || 1);
       F.g.setAttribute('transform', `translate(${f1(F.u * p.ir)} ${f1(F.v * p.ir * SQ)}) rotate(${F.a.toFixed(0)}) scale(${s.toFixed(3)})`);
       p.g.append(F.g);
     },
 
-    frogAt(x, y) {
-      const F = this.frog;
-      if (!F || F.jumping) return false;
-      const p = F.pad;
-      return Math.hypot(x - (p.x + F.u * p.r), y - (p.y + F.v * p.r * SQ)) < 18;
+    frogStep(F, dt, time) {
+      if (this.frog !== F) return false;
+      // breathing: the sides swell and ease; faster after a leap or a fright
+      F.puff = Math.max(0, F.puff - dt * 0.8); F.stretch += ((F.mode === 'air' ? 1 : 0) - F.stretch) * Math.min(1, dt * 14);
+      const rate = F.breath * (1 + F.puff * 1.5), b = 0.5 + 0.5 * Math.sin(time * TAU / rate * 1.6 + F.size * 9);
+      if (F.torso) F.torso.setAttribute('transform', `scale(${(1 + 0.05 * b + 0.18 * F.puff).toFixed(3)} ${(1 + 0.02 * b + 0.08 * F.puff).toFixed(3)})`);
+      if (F.hind) {
+        const k = F.mode === 'swim' ? 0.5 + 0.5 * Math.sin(F.kick) : F.stretch;
+        F.hind.setAttribute('transform', `translate(0 ${(4 * k).toFixed(2)}) scale(${(1 - 0.35 * k).toFixed(3)} ${(1 + 0.9 * k).toFixed(3)})`);
+      }
+      if (F.mode !== 'sit') return;
+      F.blink -= dt; const lid = F.blink < 0 ? 1 : 0; if (F.blink < -0.15) F.blink = rand(2.5, 7);
+      for (const l of F.lids) l.style.opacity = lid;
+      // now and then: a turn on the spot (a little shuffle), or a snap at a gnat
+      F.fidget -= dt;
+      if (F.fidget <= 0) { F.fidget = rand(4, 10) * (0.6 + F.bold); F.turn = rand(-70, 70); }
+      if (F.turn) { const d = Math.sign(F.turn) * Math.min(Math.abs(F.turn), 180 * dt); F.a += d; F.turn -= d; this.frogSeat(F); }
+      F.snap -= dt;
+      if (F.tongue) {
+        const s = F.snap < 0 ? Math.sin(Math.PI * Math.min(1, -F.snap / 0.16)) : 0;
+        F.tongue.setAttribute('transform', `scale(1 ${(s * 1.0).toFixed(3)})`); F.tongue.style.opacity = s > 0.02 ? 1 : 0;
+        if (F.snap < -0.16) F.snap = rand(10, 25);
+      }
     },
 
-    frogLeap(away = false) {
+    frogAt(x, y) {
       const F = this.frog;
-      if (!F || F.jumping) return;
+      if (!F || F.mode !== 'sit') return false;
+      const p = F.pad;
+      return Math.hypot(x - (p.x + F.u * p.r), y - (p.y + F.v * p.r * SQ)) < 18 * F.size;
+    },
+
+    // A touch on the frog: its call, and what its nerve says to do.
+    frogTouch(x, y) {
+      const F = this.frog;
+      if (!F || F.mode !== 'sit') return;
+      if (F.bold > 0.7 && !F.touched) {
+        F.touched = true; F.puff = 1;
+        const p = F.pad, fx = p.x + F.u * p.r, fy = p.y + F.v * p.r * SQ;
+        F.turn = ((Math.atan2(y - fy, x - fx) * 180 / Math.PI + 90 - F.a + 540) % 360) - 180;
+        return;
+      }
+      this.frogLeap(false, F.bold < 0.3);
+    },
+
+    frogLeap(away = false, dive = false) {
+      const F = this.frog;
+      if (!F || F.mode !== 'sit') return;
       const from = F.pad, sx = from.x + F.u * from.r, sy = from.y + F.v * from.r * SQ;
-      const to = away ? null : pick(this.lilies.filter(p => p !== from && p.r > 18));
+      const pads = this.lilies.filter(p => p !== from && p.r > 18);
+      const to = away ? null : pads.sort((p, q) => Math.hypot(p.x - sx, p.y - sy) - Math.hypot(q.x - sx, q.y - sy))[Math.floor(Math.random() * Math.min(3, pads.length))];
       const [W, H] = this.size(), top = this.openTop();
-      const ex = to ? to.x : rand(W * 0.2, W * 0.8), ey = to ? to.y : rand(top + 20, H - 30);
-      F.jumping = true;
+      // where it comes down: the next pad, or (diving, or leaving) the water short of it
+      let ex = to ? to.x + rand(-0.25, 0.25) * to.r : rand(W * 0.2, W * 0.8), ey = to ? to.y + rand(-0.2, 0.2) * to.r * SQ : rand(top + 20, H - 30);
+      if (dive && to) { const f = rand(0.3, 0.5); ex = sx + (ex - sx) * f; ey = sy + (ey - sy) * f; }
+      const wet = !to || dive;
+      F.mode = 'air'; F.puff = 0.6;
       this.air.append(F.g);
-      from.dv -= 1.2;
+      from.dv -= 1.2 * F.size;
+      const d = Math.hypot(ex - sx, ey - sy), dur = 0.35 + Math.min(0.45, d / 400), hgt = 16 + Math.min(40, d * 0.25);
+      const a = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI + 90;
       let t = 0;
-      const dur = 0.6, a = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI + 90;
       this.acts.push(dt => {
+        if (this.frog !== F) return false;
         t += dt;
-        const u = Math.min(1, t / dur), x = sx + (ex - sx) * u, y = sy + (ey - sy) * u - Math.sin(Math.PI * u) * 34;
-        F.g.setAttribute('transform', `translate(${f1(x)} ${f1(y)}) rotate(${a.toFixed(0)}) scale(${(0.9 + 0.35 * Math.sin(Math.PI * u)).toFixed(3)})`);
+        const u = Math.min(1, t / dur), x = sx + (ex - sx) * u, y = sy + (ey - sy) * u - Math.sin(Math.PI * u) * hgt;
+        F.g.setAttribute('transform', `translate(${f1(x)} ${f1(y)}) rotate(${a.toFixed(0)}) scale(${(F.size * (0.9 + 0.35 * Math.sin(Math.PI * u))).toFixed(3)})`);
         if (u < 1) return;
-        F.jumping = false;
-        this.ring(this.water, ex, ey, '');
-        this.splashAt(ex, ey, 'gulp', 0.8);
-        if (to) {
-          to.dv -= 1.8;
-          F.pad = to; F.u = rand(-0.3, 0.3); F.v = rand(-0.3, 0.2); F.a = a;
+        this.ring(this.water, ex, ey, wet ? '' : 'faint');
+        if (!wet) {
+          to.dv -= 1.8 * F.size;
+          F.pad = to; F.u = (ex - to.x) / to.r; F.v = (ey - to.y) / (to.r * SQ); F.a = a; F.mode = 'sit'; F.touched = false;
           this.frogSeat(F);
           const k = this.koi.filter(k => k.alive && !this.busy(k)).sort((p, q) => Math.hypot(p.x - ex, p.y - ey) - Math.hypot(q.x - ex, q.y - ey))[0];
-          if (k && Math.random() < 0.7) { k.look(ex, ey); k.zHold = { z: 0.1, until: now() + 6 }; }
-        } else { F.g.remove(); this.frog = null; }
+          if (k && Math.random() < 0.5) { k.look(ex, ey); k.zHold = { z: 0.1, until: now() + 6 }; }
+        } else {
+          this.splashAt(ex, ey, 'gulp', 0.8);
+          if (!to) { F.g.remove(); this.frog = null; return false; }
+          this.frogSwim(F, ex, ey, to);
+        }
         return false;
       });
     },
 
-    // 3. Water striders: on calm water, a few skate in jerky glides, dimpling the surface;
-    // a ripple or a wake scatters them.
+    // Under the water: kicks of the hind legs, a glide after each, to the pad's edge, then up.
+    frogSwim(F, x, y, to) {
+      F.mode = 'swim';
+      this.under.append(F.g);
+      F.g.style.opacity = '0.55';
+      let kickT = 0;
+      // (added after this frame's list of things to run is done: it is being walked now)
+      Promise.resolve().then(() => this.acts.push(dt => {
+        if (this.frog !== F) return false;
+        const tx = to.x + rand(-1, 1) * 0.01, ty = to.y, d = Math.hypot(tx - x, ty - y);
+        kickT += dt; F.kick = kickT * TAU * 1.6;
+        const push = Math.max(0, Math.sin(F.kick)) * 70 + 12, a = Math.atan2(ty - y, tx - x);
+        x += Math.cos(a) * push * dt; y += Math.sin(a) * push * dt;
+        F.g.setAttribute('transform', `translate(${f1(x)} ${f1(y)}) rotate(${(a * 180 / Math.PI + 90).toFixed(0)}) scale(${(F.size * 0.85).toFixed(3)})`);
+        if (d > to.r * 0.7) return;
+        F.g.style.opacity = '';
+        to.dv -= 1.2;
+        this.ring(this.water, x, y, 'faint');
+        F.pad = to; F.u = (x - to.x) / to.r * 0.8; F.v = (y - to.y) / (to.r * SQ) * 0.8; F.a = a * 180 / Math.PI + 90; F.mode = 'sit'; F.touched = false; F.puff = 1;
+        this.frogSeat(F);
+        return false;
+      }));
+    },
+
+    // 3. Water striders: on calm water, a few skate about. Each one rows with its long
+    // middle legs in quick strokes, glides, and rests, turning on the spot; each has its own
+    // size, strength and patience, and they keep a little apart. A small ripple draws them
+    // toward it (real striders hunt by the ripples of insects caught in the water); a big
+    // one, close by, sends them off in a burst of strokes, and they settle again further on.
+    // Touched, one leaps and skates away fast, and the near ones scatter. After a while
+    // they leave.
     striderStart() {
       if (this.striders.length || this.still || this.lite || this.ending) return;
       const [W, H] = this.size(), top = this.openTop(), n = 3 + Math.floor(Math.random() * 3);
+      const cx = rand(W * 0.25, W * 0.75), cy = rand(top + 40, Math.max(top + 41, H - 60));
       for (let i = 0; i < n; i++) {
         const g = svg('g', { class: 'strider' });
-        g.innerHTML = '<path class="st-leg" d="M-1-1L-7-6M1-1L7-6M-1 1L-8 6M1 1L8 6M0-1L-2.5-4M0-1L2.5-4"/><ellipse class="st-dimple" cx="-7" cy="-6" rx="1.6" ry="1"/><ellipse class="st-dimple" cx="7" cy="-6" rx="1.6" ry="1"/><ellipse class="st-dimple" cx="-8" cy="6" rx="1.6" ry="1"/><ellipse class="st-dimple" cx="8" cy="6" rx="1.6" ry="1"/><ellipse class="st-body" rx="1" ry="3.2"/>';
+        g.innerHTML = '<path class="st-leg" d="M-.6-2.6L-2.6-6M.6-2.6L2.6-6M-.5 1.5L-3 7.5-4.5 12M.5 1.5L3 7.5 4.5 12"/><g class="st-ml"><path class="st-leg" d="M-.8-.6L-7-2.5-12 1"/><ellipse class="st-dimple" cx="-12" cy="1" rx="1.7" ry="1.1"/></g><g class="st-mr"><path class="st-leg" d="M.8-.6L7-2.5 12 1"/><ellipse class="st-dimple" cx="12" cy="1" rx="1.7" ry="1.1"/></g><ellipse class="st-dimple" cx="-4.5" cy="12" rx="1.3" ry=".9"/><ellipse class="st-dimple" cx="4.5" cy="12" rx="1.3" ry=".9"/><ellipse class="st-body" rx="1.1" ry="3.6"/>';
         this.over.append(g);
-        this.striders.push({ g, x: rand(W * 0.1, W * 0.9), y: rand(top + 15, Math.max(top + 16, H - 20)), vx: 0, vy: 0, a: rand(0, 360), next: rand(0.2, 1.5), t: 0, flee: 0 });
+        this.striders.push({
+          g, ml: g.querySelector('.st-ml'), mr: g.querySelector('.st-mr'),
+          x: cx + rand(-90, 90), y: cy + rand(-60, 60) * SQ, vx: 0, vy: 0, a: rand(0, 360), turn: 0,
+          size: rand(0.8, 1.25), power: rand(45, 80), rest: rand(0.5, 1.6), nerve: rand(0.12, 0.3),
+          next: rand(0.2, 1.5), row: 0, t: 0, flee: 0, life: rand(40, 75), hop: 0,
+        });
       }
     },
 
-    // A water strider under a finger: it and the others skate away.
+    // A water strider under a finger.
     striderAt(x, y) {
-      return this.striders.some(s => !s.flee && Math.hypot(s.x - x, s.y - y) < 22);
+      return this.striders.some(s => s.t > 0.5 && s.leave == null && Math.hypot(s.x - x, s.y - y) < 22);
     },
     striderTouch(x, y) {
       if (!this.striderAt(x, y)) return false;
-      for (const s of this.striders) if (!s.flee) { s.flee = 1.2; const a = Math.atan2(s.y - y, s.x - x) || rand(0, TAU); s.vx = Math.cos(a) * 140; s.vy = Math.sin(a) * 140 * SQ; s.a = a * 180 / Math.PI + 90; }
+      for (const s of this.striders) {
+        const d = Math.hypot(s.x - x, s.y - y);
+        if (d < 22) { s.hop = 1; this.striderFlee(s, x, y, 1.4); }
+        else if (d < 90) this.striderFlee(s, x, y, 0.9);
+      }
       return true;
+    },
+    striderFlee(s, x, y, k) {
+      const a = Math.atan2(s.y - y, s.x - x) || rand(0, TAU);
+      s.flee = rand(0.8, 1.3) * k; s.fleeA = a; s.next = 0; s.a = a * 180 / Math.PI + 90;
     },
 
     striderStep(dt, time) {
       const [W, H] = this.size(), top = this.openTop();
-      let scatter = false;
       for (const s of this.striders) {
         s.t += dt;
         const w = this.sample(s.x, s.y);
-        if (!s.flee && w.a > 0.22 && s.t > 1) scatter = true;
-        s.next -= dt;
-        if (s.next <= 0 && !s.flee) {
-          s.next = rand(0.6, 1.8);
-          const a = rand(0, TAU), v = rand(40, 75);
-          s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v * SQ; s.a = a * 180 / Math.PI + 90;
+        // a ripple: small ones are prey, worth a look; big ones near are danger
+        if (!s.flee && s.t > 1 && s.leave == null) {
+          if (w.a > s.nerve) this.striderFlee(s, s.x - w.px * 10, s.y - w.py * 10, 1);
+          else if (w.a > 0.05 && Math.random() < dt * 2) { s.turn = ((Math.atan2(-w.py, -w.px) * 180 / Math.PI + 90 - s.a + 540) % 360) - 180; s.next = Math.min(s.next, 0.2); }
         }
-        s.vx -= s.vx * 3.5 * dt; s.vy -= s.vy * 3.5 * dt;
+        if (s.leave == null && s.t > s.life) s.leave = 1.2;
+        s.next -= dt;
+        if (s.next <= 0) {
+          // a stroke: both middle legs sweep back at once
+          let a, v;
+          if (s.flee > 0) { a = s.fleeA + rand(-0.3, 0.3); v = s.power * 2.2; s.next = rand(0.12, 0.2); }
+          else {
+            // keep a little apart from the others, and off the banks
+            let px = 0, py = 0;
+            for (const o of this.striders) if (o !== s) { const d = Math.hypot(o.x - s.x, o.y - s.y); if (d < 40 && d > 0) { px += (s.x - o.x) / d; py += (s.y - o.y) / d; } }
+            if (s.x < 30) px += 1; if (s.x > W - 30) px -= 1; if (s.y < top + 20) py += 1; if (s.y > H - 20) py -= 1;
+            const ha = (s.a - 90) * Math.PI / 180;
+            a = px || py ? Math.atan2(py, px) : ha + rand(-0.6, 0.6);
+            v = s.power * rand(0.6, 1.1); s.next = s.rest * rand(0.6, 1.5);
+          }
+          s.vx += Math.cos(a) * v; s.vy += Math.sin(a) * v * SQ; s.a = a * 180 / Math.PI + 90; s.row = 1;
+        }
+        if (s.flee > 0) s.flee -= dt;
+        if (s.turn) { const d = Math.sign(s.turn) * Math.min(Math.abs(s.turn), 240 * dt); s.a += d; s.turn -= d; }
+        s.vx -= s.vx * 3.2 * dt; s.vy -= s.vy * 3.2 * dt;
         s.x += (s.vx + w.px * 30) * dt; s.y += (s.vy + w.py * 30) * dt;
-        if (!s.flee) { s.x = Math.max(12, Math.min(W - 12, s.x)); s.y = Math.max(top, Math.min(H - 12, s.y)); }
-        if (s.flee) s.flee -= dt;
-        const o = s.flee ? Math.max(0, s.flee / 1.2) : Math.min(1, s.t / 1.5);
-        s.g.setAttribute('transform', `translate(${f1(s.x)} ${f1(s.y + w.h)}) rotate(${s.a.toFixed(0)})`);
+        if (s.leave == null) { s.x = Math.max(8, Math.min(W - 8, s.x)); s.y = Math.max(top, Math.min(H - 8, s.y)); }
+        s.row = Math.max(0, s.row - dt * 7); s.hop = Math.max(0, s.hop - dt * 4);
+        const sw = Math.sin(Math.PI * s.row) * 28;
+        s.ml.setAttribute('transform', `rotate(${(-sw).toFixed(1)})`); s.mr.setAttribute('transform', `rotate(${sw.toFixed(1)})`);
+        if (s.leave != null) s.leave -= dt;
+        const o = s.leave != null ? Math.max(0, s.leave / 1.2) : Math.min(1, s.t / 1.5);
+        const sc = s.size * (1 + 0.5 * Math.sin(Math.PI * s.hop));
+        s.g.setAttribute('transform', `translate(${f1(s.x)} ${f1(s.y + w.h - 6 * Math.sin(Math.PI * s.hop))}) rotate(${s.a.toFixed(0)}) scale(${sc.toFixed(3)})`);
         s.g.style.opacity = o.toFixed(2);
       }
-      if (scatter) for (const s of this.striders) if (!s.flee) {
-        s.flee = 1.2;
-        const a = rand(0, TAU); s.vx = Math.cos(a) * 140; s.vy = Math.sin(a) * 140 * SQ; s.a = a * 180 / Math.PI + 90;
-      }
-      if (this.striders.every(s => s.flee && s.flee <= 0)) { for (const s of this.striders) s.g.remove(); this.striders = []; this.striderRest = time + 25; }
+      const gone = this.striders.filter(s => s.leave != null && s.leave <= 0);
+      for (const s of gone) s.g.remove();
+      if (gone.length) { this.striders = this.striders.filter(s => !gone.includes(s)); if (!this.striders.length) this.striderRest = time + 25; }
     },
 
     // 4. Kingfisher (very rare): a koi that lingers just under the surface a long while may
@@ -1115,7 +1266,7 @@ export function extend(Pond, Koi, H) {
         t += dt;
         let x, y, s;
         if (t < 0.45) { const u = t / 0.45; x = sx + (ex - sx) * u ** 1.6; y = sy + (ey - sy) * u ** 1.6; s = 1.6 - 0.75 * u; }
-        else if (t < 0.6) { x = ex; y = ey; s = 0.85; if (!hit) { hit = true; this.splashAt(ex, ey, 'land', 0.9); sound.water.creature('kingfisher', ex / W); if (k.alive) { k.startle(ex, ey); k.zHold = { z: 0.95, until: now() + 35 }; k.wary = now() + 45; } } }
+        else if (t < 0.6) { x = ex; y = ey; s = 0.85; if (!hit) { hit = true; this.splashAt(ex, ey, 'land', 0.9); if (k.alive) { k.startle(ex, ey); k.zHold = { z: 0.95, until: now() + 35 }; k.wary = now() + 45; } } }
         else { const u = (t - 0.6) / 0.6; x = ex + (sx - ex) * 0.6 * u; y = ey - 220 * u; s = 0.85 + 0.8 * u; }
         g.setAttribute('transform', `translate(${f1(x)} ${f1(y)}) rotate(${(t < 0.6 ? a : a + 180).toFixed(0)}) scale(${s.toFixed(3)})`);
         g.style.opacity = t > 1.0 ? Math.max(0, 1 - (t - 1) / 0.2).toFixed(2) : '1';
@@ -1353,7 +1504,7 @@ export function extend(Pond, Koi, H) {
         if (!k.upSince) k.upSince = time;
         if (time - k.upSince > 25 && !this.kfDone) { this.kfDone = true; if (Math.random() < 0.33) this.kingfisher(k); }
       }
-      if (this.frog && time > this.frog.until) this.frogLeap(true);
+      if (this.frog && this.frog.mode === 'sit' && time > this.frog.until) this.frogLeap(true);
       if (this.season === 'spring' && Math.random() < 1 / 45) this.petal();
       if (this.season === 'autumn' && Math.random() < 1 / 35) this.leaf();
       // startled koi calm down again, slowly
