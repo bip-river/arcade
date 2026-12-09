@@ -61,6 +61,7 @@ const FILES = [
   'js/core/score.js',
   'js/core/scoresound.js',
   'js/core/voices.js',
+  'js/core/water.js',
   'js/core/recordings.js',
   'js/scores/index.js',
   'js/scores/endings.js',

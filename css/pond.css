@@ -379,3 +379,7 @@
   .koi-shusui { --koi-body: #7e94a6; } .koi-chagoi { --koi-body: #8a6040; }
   .st-dimple { fill: #ffffff22; }
 }
+
+/* A glint of light over a ring as the note of a touch sounds (sound.water, Jack's 9a). */
+.glint { fill: #ffffff; }
+@media (prefers-color-scheme: dark) { .glint { fill: #fff1cf; } }

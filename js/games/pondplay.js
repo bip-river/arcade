@@ -9,6 +9,7 @@
 // and what just happened. Installed onto Pond and Koi by extend() at the end of pond.js.
 
 import { store } from '../core/store.js';
+import { sound } from '../core/sound.js';
 import { el } from '../core/util.js';
 import { FROG, KINGFISHER, MAPLE, PETAL, DRAGONFLY } from './pondart.js';
 
@@ -29,6 +30,9 @@ export function extend(Pond, Koi, H) {
   // what it has lived through shifts it (pondlife.js)
   const temper = k => (k.pond && k.pond.lifeTemper ? k.pond.lifeTemper(k, base(k)) : base(k));
   Pond.prototype.temperOf = base;
+  // Its strongest trait, for the bell a touch of it rings (sound.water.koi); a koi scared
+  // a lot lately answers as a shy one.
+  Pond.prototype.nature = k => { const T = { ...temper(k), shy: shyness(k) }; return Object.keys(T).reduce((a, b) => (T[b] > T[a] ? b : a)); };
   // the mood on top: startled a lot lately, any koi turns shy
   const shyness = k => Math.min(1, temper(k).shy + 0.15 * (k.scared || 0));
   const choose = weights => {
@@ -241,6 +245,9 @@ export function extend(Pond, Koi, H) {
       S.lastA = a;
       while (S.turns.length && t - S.turns[0].t > 1500) S.turns.shift();
       if (S.pad || S.hold || S.frog) return;
+      // heard: a swish and a run of notes that follow the finger (sound.water)
+      const [PW, PH] = this.size();
+      if (!S.whirled) sound.water.swipe(x / PW, y / PH, v);
       let sweep = 0, sp = 0, cx = 0, cy = 0;
       for (const u of S.turns) { sweep += u.da; sp += u.v; cx += u.x; cy += u.y; }
       const n = S.turns.length;
@@ -254,8 +261,10 @@ export function extend(Pond, Koi, H) {
         const q = Math.max(2, Math.floor(n / 4)), avg = a => a.reduce((x, y) => x + y, 0) / a.length;
         if (cv > 0.3 || Math.abs(avg(rs.slice(-q)) - avg(rs.slice(0, q))) / (rm || 1) > 0.35) return;
         const r = Math.max(28, Math.min(110, rm * 1.25));
-        S.whirled = true;
+        if (!S.whirled) sound.water.swipeEnd();
+        S.whirled = true; S.whirlX = cx / PW;
         this.whirlUp(cx, cy, r, Math.sign(sweep), loops, sp);
+        sound.water.whirl(loops);
       }
     },
 
@@ -613,6 +622,46 @@ export function extend(Pond, Koi, H) {
       }
     },
 
+    // ---- what a touch sounds like, and the light that goes with its note ----
+
+    // How deep the water is under a point, 0 (the shallows: by the bank, beside a pad) to
+    // 1 (the open middle): a drop sounds lighter in the shallows, rounder in the deep.
+    depthAt(x, y) {
+      const [W, H] = this.size(), top = this.openTop ? this.openTop() : 0;
+      let d = Math.min(1, Math.min(x, W - x, H - y, Math.max(0, y - top)) / (0.22 * W));
+      for (const p of this.lilies || []) if (Math.hypot(x - p.x, (y - p.y) / SQ) < p.r * 2.2) d *= 0.4;
+      return d;
+    },
+    // A touch of the water, heard (sound.water): the koi's bell, the pad's knock, the frog,
+    // or a drop and a note. When the note sounds (on the music's beat, a moment later), a
+    // glint of light runs over the ring it made (Jack's 9a), so sight and sound land together.
+    hearTap(x, y) {
+      const [W, H] = this.size(), hit = this.koiAt(x, y);
+      let at = null;
+      if (this.frogAt(x, y)) { sound.water.frog(x / W); return; }
+      if (hit && hit.alive) at = sound.water.koi(this.nature(hit), x / W);
+      else if (!hit && this.padAt(x, y)) at = sound.water.pad(x / W);
+      else at = sound.water.tap(x / W, y / H, this.depthAt(x, y));
+      if (at != null) this.glint(x, y, at);
+    },
+    glint(x, y, delay) {
+      if (this.still) return;
+      const g = svg('ellipse', { class: 'glint', rx: 0, ry: 0, cx: f1(x), cy: f1(y) });
+      g.style.opacity = '0';
+      this.rip.append(g);
+      let t = -delay;
+      this.acts.push(dt => {
+        t += dt;
+        if (t > 0.6 || !g.isConnected) { g.remove(); return false; }
+        if (t < 0) return true;
+        const r = 14 + t * 60;
+        g.setAttribute('cx', f1(x + r * 0.5)); g.setAttribute('cy', f1(y - r * 0.12));
+        g.setAttribute('rx', f1(6 + t * 12)); g.setAttribute('ry', '2.2');
+        g.style.opacity = (0.8 * (1 - t / 0.6)).toFixed(2);
+        return true;
+      });
+    },
+
     // ---- taps ----
 
     // A tap on a lily pad: at its middle, it dips (a film of water runs over it and beads
@@ -848,7 +897,7 @@ export function extend(Pond, Koi, H) {
           if (S.touch) { F.el.classList.remove('flying'); F.touchT = 0.45; }
           if (S.gone) { F.el.remove(); if (this.leaving === F) this.leaving = null; return; }
           if (S.dip) this.flyDip(F, S.dip);
-          if (S.settle) { F.mode = 'rest'; F.el.classList.remove('flying'); F.hover = 0; F.z = 0; }
+          if (S.settle) { F.mode = 'rest'; F.el.classList.remove('flying'); F.hover = 0; F.z = 0; sound.water.fly(F.x / this.size()[0]); }
         }
       } else if (F.touchT > 0) {
         F.touchT -= dt;

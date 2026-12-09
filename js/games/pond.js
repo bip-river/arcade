@@ -37,6 +37,7 @@
 
 import { el, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
+import { sound } from '../core/sound.js';
 import { DEFS, TURTLE, PETAL, LOTUS, LANTERN, MOON, PAD } from './pondart.js';
 import { extend } from './pondplay.js';
 import { extend as lifeExtend } from './pondlife.js';
@@ -1252,6 +1253,8 @@ export class Pond {
     };
     P.end = () => {
       clearTimeout(P.timer); this.timers.delete(P.timer);
+      sound.water.swipeEnd();
+      if (P.whirled) sound.water.whirlEnd(P.whirlX);
       board.removeEventListener('pointermove', move);
       board.removeEventListener('pointerup', up);
       board.removeEventListener('pointercancel', up);
@@ -1295,6 +1298,7 @@ export class Pond {
     const now = performance.now() / 1000;
     this.wake();
     this.ring(this.water, x, y);
+    this.hearTap(x, y);
     this.learn(x, y);
     if (this.atMoon(x, y)) { this.moonCalm = 0.5; return; }
     if (this.tapTurtle(x, y)) return;
