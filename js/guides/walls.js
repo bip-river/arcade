@@ -2,6 +2,7 @@
 // position a lesson could settle for certain.
 
 import { scene } from './sketch.js';
+import { withPuzzles } from './puzzlerun.js';
 
 // How to play, in pictures: the dark window, its glowing balls, and walls of brass.
 const PANE = `<rect x="10" y="4" width="80" height="60" rx="1.5" fill="#141c33" stroke="#c9a55b" stroke-width="1"/>`;
@@ -39,18 +40,25 @@ export const howto = {
   fine: 'Each board has one more ball than the last, and starts with one more life than it has balls.\nOne point for each square fenced. Clearing a board adds extra for squares past 75%, lives left and a quick finish.\nHint stops the balls and shows a wall that is safe to build right now. A game that uses Hint doesn’t count for best score.',
 };
 
+// Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
 export const guide = {
   game: 'walls',
   title: 'Playing Walls well',
-  tips: [
-    { head: 'Start a wall behind the balls.', text: 'Swipe just after a ball has passed and is heading away. It has to cross the window and come back before it can reach your wall.' },
-    { head: 'Short walls are safe walls.', text: 'A wall grows at a steady pace, so a short one sets quickly. Work in from the sides, where both ends have little way to go.' },
-    { head: 'Start near the side a ball is closer to.', text: 'The ends grow at the same speed. Start close to the threatened side and that end sets first. The far end has longer to go, but the ball is busy elsewhere.' },
-    { head: 'Half a wall is still worth having.', text: 'When a ball breaks one end, the other end still sets. It costs a life, but the stub shortens every wall you build to it afterward.' },
-    { head: 'Split the balls up.', text: 'A wall with balls on both sides fences nothing off, but each ball now has its own room. After that, one wall in a room fences off everything the ball isn’t in.' },
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Start a wall behind the balls.', text: 'Swipe just after a ball passes, so it has to cross and come back to reach your wall.' },
+    { head: 'Short walls are safe walls.', text: 'A short wall sets quickly, so work in from the sides.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Start near the side a ball is closer to.', text: 'Both ends grow at the same speed, so the end near the ball sets first.' },
+    { head: 'Half a wall is still worth having.', text: 'When a ball breaks one end, the other end still sets and shortens every wall you build to it.' },
+    { head: 'Split the balls up.', text: 'Once each ball has its own room, one wall fences off everything that ball isn’t in.' },
+    ] },
+    { name: 'Advanced', tips: [
     { head: 'Squeeze each ball into a small room.', text: 'A ball in a narrow room bounces back fast, so build the squeezing wall away from it, then leave that room alone.' },
     { head: 'Don’t stop at 75% by accident.', text: 'Squares past 75% count five times. When you’re close, look for one large last wall instead of a small one that only just gets there.' },
     { head: 'Lives are worth points.', text: 'Each life left when a board clears adds 20, and a quick board adds more. On early boards, careful beats fast.' },
-  ],
+    ] },
+  ]),
   fine: 'Hint stops the balls and tries walls out from every other square. It shows the one that fences off the most with neither end broken. It’s right for that instant only, so swipe along it without waiting. A game that uses Hint doesn’t count for best score.',
 };
