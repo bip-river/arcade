@@ -35,6 +35,11 @@ const sep = a => `rgba(70,45,20,${a})`;
 export const FELL = `'IM Fell English', 'Libre Caslon Text', Georgia, serif`;
 export const font = (style, px) => `${style} ${Math.max(6, Math.round(px))}px ${FELL}`;
 
+// How the atlas is drawn: the polish dials (Jack's options page, build 12). The defaults
+// are build 11 as shipped; setStyle() changes them and forgets every cached drawing.
+export const STYLE = { wash: 0, grain: 0, edge: 0, swell: 0, hatch: 'rows', ramp: 0, lower: 0, spread: 0, names: 0, ornament: 0, paper: 0, ball: 'steel' };
+export function setStyle(o) { Object.assign(STYLE, o); PAGES.clear(); SPRITES.clear(); BALL_SPRITES.clear(); }
+
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 export const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
@@ -61,7 +66,8 @@ function hatchSphere(g, x, y, r, tint, opts = {}) {
   g.globalAlpha = opts.alpha == null ? 0.6 : opts.alpha; g.fillStyle = tint; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1;
   const step = Math.max(1.6, r / 16), ang = opts.ang || -0.35, ca = Math.cos(ang), sa = Math.sin(ang);
   g.strokeStyle = INK; g.lineCap = 'round';
-  for (let s = -r; s <= r; s += step) {
+  if ((opts.hatch || STYLE.hatch) === 'contour') contourHatch(g, x, y, r, step, ca, sa, L, nl);
+  else for (let s = -r; s <= r; s += step) {
     for (let t = -r; t <= r; t += step * 0.6) {
       const px = ca * t - sa * s, py = sa * t + ca * s, d2 = (px * px + py * py) / (r * r);
       if (d2 > 1) continue;
@@ -76,6 +82,27 @@ function hatchSphere(g, x, y, r, tint, opts = {}) {
   g.restore();
   g.strokeStyle = INK; g.lineWidth = Math.max(1.2, r / 26); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
 }
+// Engraver's hatching that follows the sphere: lines of latitude, evenly spaced on the
+// page, swelling where the surface turns from the light; meridians cross them in deep shade.
+function contourHatch(g, x, y, r, step, ct, st, L, nl) {
+  const n = Math.max(6, Math.round(r / step / 1.15)), dk = (nx, ny, nz) => Math.max(0, 0.6 - (nx * L[0] + ny * L[1] + nz * 0.5) / (nl + 0.2)) * 1.6;
+  const line = (pt, steps, cut, wmul) => {
+    let prev = null;
+    for (let i = 0; i <= steps; i++) {
+      const [nx, ny, nz] = pt(i / steps), px = (nx * ct - ny * st) * r, py = (nx * st + ny * ct) * r, d = dk(px / r, py / r, nz) - cut;
+      if (prev && (d + prev[2]) / 2 > 0.03) { g.lineWidth = Math.min(step * 0.8, (d + prev[2]) / 2 * step * wmul); g.beginPath(); g.moveTo(x + prev[0], y + prev[1]); g.lineTo(x + px, y + py); g.stroke(); }
+      prev = [px, py, d];
+    }
+  };
+  for (let j = 1; j < 2 * n; j++) {
+    const sy = -1 + j / n, c = Math.sqrt(1 - sy * sy);
+    line(f => { const th = -Math.PI / 2 + f * Math.PI; return [c * Math.sin(th), sy, c * Math.cos(th)]; }, Math.max(8, Math.round(c * r / 2)), 0, 0.9);
+  }
+  for (let j = 1; j < 2 * n; j++) {
+    const sx = -1 + j / n, c = Math.sqrt(1 - sx * sx);
+    line(f => { const ph = -Math.PI / 2 + f * Math.PI; return [sx, c * Math.sin(ph), c * Math.cos(ph)]; }, Math.max(8, Math.round(c * r / 2)), 0.45, 0.8);
+  }
+}
 export function engravedStar(g, x, y, r, pts = 6) {
   g.beginPath();
   for (let i = 0; i < pts * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / pts, rr = i % 2 ? r * 0.42 : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
@@ -89,6 +116,11 @@ export function goldStar(g, x, y, r, pts = 6, lw = 1) {
 function rail(g, draw, w, shade) {
   g.lineCap = 'round'; g.lineJoin = 'round';
   if (shade) { g.save(); g.translate(shade[0], shade[1]); draw(); g.strokeStyle = sep(0.2); g.lineWidth = w * 1.1; g.stroke(); g.restore(); }
+  if (STYLE.swell > 0) {
+    // an engraved double rule: a fine outer line, a sliver of paper, then the heavy rail
+    draw(); g.strokeStyle = INK; g.lineWidth = w * (1 + 0.9 * STYLE.swell); g.stroke();
+    draw(); g.strokeStyle = '#ece0bf'; g.lineWidth = w * (1 + 0.55 * STYLE.swell); g.stroke();
+  }
   draw(); g.strokeStyle = INK; g.lineWidth = w; g.stroke();
   draw(); g.strokeStyle = '#e7d3a1'; g.lineWidth = w * 0.52; g.stroke();
   draw(); g.strokeStyle = 'rgba(200,150,42,.6)'; g.lineWidth = w * 0.2; g.stroke();
@@ -117,7 +149,8 @@ function blot(g, x, y, r, col, a, R, n = 3, rim = 0.35) {
     g.beginPath();
     for (let i = 0; i <= 28; i++) { const t = i / 28 * Math.PI * 2, w = rr * (0.86 + 0.14 * Math.sin(t * 3 + ph) + R() * 0.12); g[i ? 'lineTo' : 'moveTo'](x + ox + Math.cos(t) * w, y + oy + Math.sin(t) * w); }
     g.closePath(); g.fillStyle = `rgba(${col},${a})`; g.fill();
-    if (rim) { g.strokeStyle = `rgba(${col},${a * rim})`; g.lineWidth = Math.max(1, r * 0.05); g.stroke(); }
+    const rr2 = rim + STYLE.edge * 1.6;
+    if (rr2) { g.strokeStyle = `rgba(${col},${Math.min(1, a * rr2)})`; g.lineWidth = Math.max(1, r * 0.05 * (1 + STYLE.edge * 1.5)); g.stroke(); }
   }
 }
 // Paint washes small, then lay them on the page scaled up (in two steps, so the soft edges
@@ -130,17 +163,33 @@ function lay(g, k, scale, paint, mode = 'multiply', alpha = 1) {
   g.save(); g.globalCompositeOperation = mode; g.globalAlpha = alpha; g.imageSmoothingQuality = 'high';
   g.drawImage(src, 0, 0, small.width * scale, small.height * scale);
   g.restore();
+  // granulation: pigment settling into the paper's tooth, as speckle inside the wash
+  if (STYLE.grain > 0 && mode === 'multiply') {
+    const W = Math.ceil(k), H = Math.ceil(2.1 * k), gc = canvas(W, H), gg = gc.getContext('2d');
+    gg.drawImage(src, 0, 0, small.width * scale, small.height * scale);
+    gg.globalCompositeOperation = 'destination-in'; gg.drawImage(noise(W, H), 0, 0);
+    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = Math.min(1, STYLE.grain * 0.9); g.drawImage(gc, 0, 0); g.restore();
+  }
+}
+let NOISE = null;
+function noise(W, H) {
+  if (NOISE && NOISE.width === W && NOISE.height === H) return NOISE;
+  const w = W, h = H, c = canvas(w, h), d = c.getContext('2d').createImageData(w, h), R = mulberry(77);
+  for (let i = 0; i < w * h; i++) { const v = R(); d.data[i * 4 + 3] = v < 0.16 ? 255 * (0.3 + v * 3) : 0; }
+  c.getContext('2d').putImageData(d, 0, 0);
+  NOISE = canvas(W, H); NOISE.getContext('2d').drawImage(c, 0, 0, W, H);
+  return NOISE;
 }
 
 // Each kind of chart is washed in its own way: a river of color for the band, two arms for
 // the whirlpool, soft clouds round the clusters, a great engraved moon over the giants, and
 // curtains of an aurora over the open sky. All pale enough that the ink reads over them.
 function washes(g, k, C, sky, R) {
-  const col = washOf(C), sh = (C && C.shape) || { kind: 'scatter' }, day = sky.time === 'day' ? 0.65 : 1;
+  const col = washOf(C), sh = (C && C.shape) || { kind: 'scatter' }, day = (sky.time === 'day' ? 0.65 : 1) * (1 - 0.5 * STYLE.wash), lum = 1 + 0.7 * STYLE.wash;
   const gauss = () => { let a = 0; for (let i = 0; i < 4; i++) a += R(); return (a - 2) / 0.577; };
   lay(g, k, 10, s => {
     // the night, deepest under the arch and fading down the table
-    for (let i = 0; i < 46; i++) { const y = Math.pow(R(), 1.6) * 1.5 * k; blot(s, R() * k, y, (0.12 + R() * 0.2) * k, i % 3 ? col : '150,130,190', 0.075 * day * (1.25 - y / (1.5 * k)), R, 2, 0); }
+    for (let i = 0; i < 46; i++) { const y = Math.pow(R(), 1.6) * 1.5 * k; blot(s, R() * k, y, (0.12 + R() * 0.2) * k, i % 3 ? col : '150,130,190', 0.075 * day * (1.25 - y / (1.5 * k)), R, 2, 0.6 * STYLE.edge); }
     // the sun's warmth
     blot(s, SUN.x * k, SUN.y * k, 0.17 * k, '240,190,110', 0.2, R, 4, 0);
     // the lower table: the grey-green of a sea chart's margin
@@ -151,21 +200,36 @@ function washes(g, k, C, sky, R) {
   lay(g, k, 4, s => {
     if (sh.kind === 'band') {
       const [ax, ay] = sh.a, [bx, by] = sh.b;
-      for (let i = 0; i < 26; i++) { const f = i / 25 * 1.3 - 0.15, o = gauss() * 0.03; blot(s, (ax + (bx - ax) * f + o) * k, (ay + (by - ay) * f - o) * k, (0.07 + R() * 0.05) * k, col, 0.09, R, 2); }
+      for (let i = 0; i < 26; i++) { const f = i / 25 * 1.3 - 0.15, o = gauss() * 0.03; blot(s, (ax + (bx - ax) * f + o) * k, (ay + (by - ay) * f - o) * k, (0.07 + R() * 0.05) * k, col, 0.09 * lum, R, 2); }
     } else if (sh.kind === 'spiral') {
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 26; i++) { const f = i / 26, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * f * 4.2; blot(s, (SUN.x + Math.cos(a) * r * 0.85) * k, (SUN.y + Math.sin(a) * r * 1.35) * k, (0.04 + f * 0.04) * k, col, 0.1 * (1 - f * 0.5), R, 2); }
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 26; i++) { const f = i / 26, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * f * 4.2; blot(s, (SUN.x + Math.cos(a) * r * 0.85) * k, (SUN.y + Math.sin(a) * r * 1.35) * k, (0.04 + f * 0.04) * k, col, 0.1 * lum * (1 - f * 0.5), R, 2); }
     } else if (sh.kind === 'clusters') {
-      sh.at.forEach(([x, y], i) => { for (let p = 0; p < 4; p++) blot(s, (x + gauss() * 0.04) * k, (y + gauss() * 0.05) * k, (0.07 + R() * 0.06) * k, p % 2 ? col : rgbOf(INKS[(i + 2) % 6]), 0.1, R, 2); });
+      sh.at.forEach(([x, y], i) => { for (let p = 0; p < 4; p++) blot(s, (x + gauss() * 0.04) * k, (y + gauss() * 0.05) * k, (0.07 + R() * 0.06) * k, p % 2 ? col : rgbOf(INKS[(i + 2) % 6]), 0.1 * lum, R, 2); });
     } else if (sh.kind === 'giants') {
-      const [mx, my] = sh.moon; blot(s, mx * k, my * k, 0.3 * k, col, 0.09, R, 3, 0);
+      const [mx, my] = sh.moon; blot(s, mx * k, my * k, 0.3 * k, col, 0.09 * lum, R, 3, 0);
     } else {
       // aurora curtains: soft upright strokes of green and violet
-      for (let c = 0; c < 3; c++) for (let i = 0; i <= 28; i++) {
+      if (STYLE.wash > 0.3) for (let c = 0; c < 3; c++) {
+        // luminous: tall soft folds fading up into the night above a brighter hem
+        const hue = c === 1 ? '150,118,190' : '96,170,130', yb = x => 0.27 + c * 0.13 + Math.sin(x * 7 + c * 2 + (C ? C.n : 0)) * 0.04 + Math.sin(x * 3 + c) * 0.03;
+        for (let i = 0; i <= 40; i++) {
+          const x = 0.06 + i / 40 * 0.82, h = 0.1 + 0.06 * Math.sin(i * 0.37 + c * 1.7), y = yb(x);
+          s.fillStyle = `rgba(${hue},${0.05 * lum})`; s.beginPath(); s.ellipse(x * k, (y - h * 0.45) * k, 0.02 * k, h * 0.55 * k, 0, 0, 7); s.fill();
+        }
+        s.strokeStyle = `rgba(${hue},${0.14 * lum})`; s.lineWidth = 0.014 * k; s.beginPath();
+        for (let i = 0; i <= 40; i++) { const x = 0.06 + i / 40 * 0.82; s[i ? 'lineTo' : 'moveTo'](x * k, yb(x) * k); } s.stroke();
+      }
+      else for (let c = 0; c < 3; c++) for (let i = 0; i <= 28; i++) {
         const x = 0.06 + i / 28 * 0.82, y = 0.22 + c * 0.13 + Math.sin(i * 0.45 + c * 2 + (C ? C.n : 0)) * 0.05, h = 0.1 + 0.07 * Math.sin(i * 0.7 + c);
         s.fillStyle = `rgba(${c === 1 ? '150,118,190' : '110,170,140'},0.065)`; s.beginPath(); s.ellipse(x * k, (y - h / 2) * k, 0.032 * k, h * k, 0, 0, 7); s.fill();
       }
     }
   });
+  // lifts: where the colorist blotted the wet wash, bare paper shows through
+  if (STYLE.wash > 0) for (let i = 0; i < 26 * STYLE.wash; i++) {
+    const x = R() * k, y = R() * 1.7 * k, r = (0.03 + R() * 0.07) * k, f = g.createRadialGradient(x, y, 0, x, y, r);
+    f.addColorStop(0, `rgba(246,238,214,${0.45 * STYLE.wash})`); f.addColorStop(1, 'rgba(246,238,214,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
   // engraved stipple along the chart's shape, as an engraver dots in a nebula
   g.fillStyle = sep(0.4);
   const dot = (x, y) => { g.beginPath(); g.arc(x * k, y * k, Math.max(0.5, k / 1100) * (0.6 + R()), 0, 7); g.fill(); };
@@ -184,7 +248,7 @@ function washes(g, k, C, sky, R) {
 // never moves or leans. Up to three pages are kept (the game, and a picture or two).
 const PAGES = new Map();
 function page(k, sky, C) {
-  const key = `${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}`;
+  const key = `${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}|${JSON.stringify(STYLE)}`;
   if (PAGES.has(key)) return PAGES.get(key);
   const cv = canvas(k, 2 * k), g = cv.getContext('2d'), R = mulberry(C ? C.n * 31 + 5 : 5), hair = Math.max(0.8, k / 1100);
   // the binding round the page: dark leather, faintly grained
@@ -199,16 +263,17 @@ function page(k, sky, C) {
   const fl = Math.max(1, k / 1000) * 6;
   for (let i = 0, n = Math.min(5000, 2600 * (k / 1000) ** 2); i < n; i++) { g.strokeStyle = `rgba(120,90,50,${0.03 + R() * 0.05})`; g.lineWidth = hair * 0.7; const x = R() * k, y = R() * 2.1 * k, a = R() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * fl, y + Math.sin(a) * fl); g.stroke(); }
   for (let i = 0; i < 14; i++) { const x = R() * k, y = R() * 2.1 * k, r = (6 + R() * 26) * Math.max(0.3, k / 1000); const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, 'rgba(150,100,40,.12)'); f.addColorStop(1, 'rgba(150,100,40,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  if (STYLE.paper > 0) paperDetail(g, k, R, STYLE.paper);
   washes(g, k, C, sky, R);
   // the graticule: orbits round the sun, hour lines, a degree scale under the arch
-  const sx = SUN.x * k, sy = SUN.y * k;
-  g.strokeStyle = sep(0.3); g.lineWidth = hair;
+  const sx = SUN.x * k, sy = SUN.y * k, sw = STYLE.swell;
+  g.strokeStyle = sep(0.3); g.lineWidth = hair * (1 - 0.35 * sw);
   for (const rr of [0.16, 0.24, 0.34, 0.46, 0.6, 0.76, 0.94, 1.14]) { g.beginPath(); g.arc(sx, sy, rr * k, 0, 7); g.stroke(); }
   g.strokeStyle = sep(0.14);
   for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; g.beginPath(); g.moveTo(sx + Math.cos(a) * 0.16 * k, sy + Math.sin(a) * 0.16 * k); g.lineTo(sx + Math.cos(a) * 1.5 * k, sy + Math.sin(a) * 1.5 * k); g.stroke(); }
   const A = ARCH;
   g.strokeStyle = INK;
-  for (const [dr, w] of [[-0.012, 1.6], [-0.024, 0.7]]) { g.lineWidth = w * hair; g.beginPath(); g.ellipse(A.cx * k, A.cy * k, (A.rx + dr) * k, (A.ry + dr) * k, 0, Math.PI, 2 * Math.PI); g.stroke(); }
+  for (const [dr, w] of [[-0.012, 1.6 * (1 + 1.2 * sw)], [-0.024, 0.7]]) { g.lineWidth = w * hair; g.beginPath(); g.ellipse(A.cx * k, A.cy * k, (A.rx + dr) * k, (A.ry + dr) * k, 0, Math.PI, 2 * Math.PI); g.stroke(); }
   for (let i = 0; i <= 90; i++) {
     const t = Math.PI + Math.PI * i / 90, l = i % 10 ? 0.006 : 0.012, ax = A.rx - 0.012, ay = A.ry - 0.012;
     g.lineWidth = (i % 10 ? 0.6 : 1) * hair; g.beginPath();
@@ -228,13 +293,89 @@ function page(k, sky, C) {
   g.strokeStyle = INK; g.lineWidth = hair;
   g.beginPath(); g.moveTo(x0, 1.62 * k); g.lineTo(x0, 1.93 * k); g.moveTo(x1, 1.62 * k); g.lineTo(x1, 1.93 * k); g.stroke();
   for (let i = 0; i <= 10; i++) { const y = (1.92 - i * 0.03) * k; g.lineWidth = (i % 5 ? 0.6 : 1.2) * hair; g.beginPath(); g.moveTo(x0, y); g.lineTo(i % 5 ? x0 + (x1 - x0) * 0.5 : x1, y); g.stroke(); }
+  if (STYLE.lower > 0) lowerOrnament(g, k, STYLE.lower);
+  if (STYLE.ornament > 0) arcOrnament(g, k, C, STYLE.ornament);
   // the apron's cartouche, where the mission is written
   cartouche(g, k, 0.458, 1.93);
   g.restore();
+  if (STYLE.ornament > 0) bindingOrnament(g, k, STYLE.ornament);
   // a gilt rule round the page
   tablePath(g, k); g.strokeStyle = '#b8862a'; g.lineWidth = k * 0.008; g.stroke(); g.strokeStyle = INK; g.lineWidth = 1.5 * hair; g.stroke();
   if (k >= 200) { if (PAGES.size >= 3) PAGES.delete(PAGES.keys().next().value); PAGES.set(key, cv); }
   return cv;
+}
+// Laid paper: the fine lines and wider chain lines of a paper mould, more fibers, foxing
+// and a darker margin, as an old sheet has.
+function paperDetail(g, k, R, p) {
+  const hair = Math.max(0.6, k / 1400);
+  g.strokeStyle = `rgba(120,90,50,${0.05 * p})`; g.lineWidth = hair;
+  g.beginPath(); for (let y = 0; y < 2.1 * k; y += 0.0045 * k) { g.moveTo(0, y); g.lineTo(k, y + (R() - 0.5) * 2); } g.stroke();
+  g.strokeStyle = `rgba(120,90,50,${0.07 * p})`; g.lineWidth = hair * 2;
+  g.beginPath(); for (let x = 0.07; x < 1; x += 0.105) { g.moveTo(x * k, 0); g.lineTo(x * k + (R() - 0.5) * 3, 2.1 * k); } g.stroke();
+  for (let i = 0; i < 30 * p; i++) { const x = R() * k, y = R() * 2.1 * k, r = (3 + R() * 14) * Math.max(0.3, k / 1000); const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(140,90,35,${0.18 * p})`); f.addColorStop(0.6, `rgba(140,90,35,${0.06 * p})`); f.addColorStop(1, 'rgba(140,90,35,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  // a darker margin where hands and years have toned the sheet
+  g.save(); tablePath(g, k); g.strokeStyle = `rgba(150,105,50,${0.14 * p})`; for (const w of [0.06, 0.035, 0.015]) { g.lineWidth = w * k; g.stroke(); } g.restore();
+}
+// The lower table: a compass rose engraved between the slingshots, the way a sea chart fills
+// open water, and medallions on the slingshots, a crescent and a sun.
+function lowerOrnament(g, k, a) {
+  const cx = 0.458 * k, cy = 1.48 * k, r = 0.12 * k, hair = Math.max(0.8, k / 1100);
+  g.save(); g.globalAlpha = 0.35 + 0.45 * a;
+  g.strokeStyle = INK; g.lineWidth = hair;
+  for (const rr of [1, 0.93, 0.42]) { g.beginPath(); g.arc(cx, cy, r * rr, 0, 7); g.stroke(); }
+  for (let i = 0; i < 64; i++) { const t = i * Math.PI / 32, l = i % 4 ? 0.035 : 0.07; g.beginPath(); g.moveTo(cx + Math.cos(t) * r * 0.93, cy + Math.sin(t) * r * 0.93); g.lineTo(cx + Math.cos(t) * r * (0.93 - l), cy + Math.sin(t) * r * (0.93 - l)); g.stroke(); }
+  for (let i = 0; i < 16; i++) {
+    const t = -Math.PI / 2 + i * Math.PI / 8, L = r * (i % 4 === 0 ? 0.86 : i % 2 ? 0.42 : 0.62), w = r * (i % 4 === 0 ? 0.1 : 0.07);
+    for (const side of [-1, 1]) {
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t + side * Math.PI / 2) * w, cy + Math.sin(t + side * Math.PI / 2) * w); g.lineTo(cx + Math.cos(t) * L, cy + Math.sin(t) * L); g.closePath();
+      if (side < 0 && i % 2 === 0) { g.fillStyle = gold(g, cx - r, cy - r, cx + r, cy + r); g.fill(); } else if (side < 0) { g.fillStyle = sep(0.5); g.fill(); }
+      g.stroke();
+    }
+  }
+  g.font = font('', k * 0.026); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', cx, cy - r * 1.12);
+  g.restore();
+  // the slingshots' medallions
+  SLINGS.forEach((t, i) => {
+    const mx = (t[0][0] + t[1][0] + t[2][0]) / 3 * k + (i ? 0.004 : -0.004) * k, my = (t[0][1] + t[1][1] + t[2][1]) / 3 * k, mr = 0.016 * k;
+    g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = hair * 1.2; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill(); g.stroke();
+    if (i === 0) { g.beginPath(); g.arc(mx, my, mr * 0.6, 0, 7); g.moveTo(mx + mr * 0.85, my - mr * 0.1); g.arc(mx + mr * 0.25, my - mr * 0.1, mr * 0.55, 0, 7, true); g.fillStyle = gold(g, mx - mr, my - mr, mx + mr, my + mr); g.fill('evenodd'); g.stroke(); }
+    else { for (let j = 0; j < 12; j++) { const an = j * Math.PI / 6; g.beginPath(); g.moveTo(mx + Math.cos(an) * mr * 0.4, my + Math.sin(an) * mr * 0.4); g.lineTo(mx + Math.cos(an) * mr * 0.8, my + Math.sin(an) * mr * 0.8); g.stroke(); } g.beginPath(); g.arc(mx, my, mr * 0.36, 0, 7); g.fillStyle = gold(g, mx - mr, my - mr, mx + mr, my + mr); g.fill(); g.stroke(); }
+  });
+}
+// Under the arch: degree numerals on the scale and the chart's title set along the curve.
+function arcOrnament(g, k, C, a) {
+  const A = ARCH, hair = Math.max(0.8, k / 1100);
+  g.save(); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = font('', k * 0.016);
+  for (let d = 0; d <= 180; d += 30) { const t = Math.PI + d / 180 * Math.PI, rx = A.rx - 0.044, ry = A.ry - 0.044; g.save(); g.translate((A.cx + Math.cos(t) * rx) * k, (A.cy + Math.sin(t) * ry) * k); g.rotate(t + Math.PI / 2); g.fillText(String(d), 0, 0); g.restore(); }
+  const title = ((C && C.title) || 'Orrery').toUpperCase().split('').join(' ');
+  g.font = font('', k * 0.022 * (0.8 + 0.2 * a)); g.globalAlpha = Math.min(1, 0.4 + a);
+  const rx = A.rx - 0.075, ry = A.ry - 0.075, span = Math.min(0.75, title.length * 0.022 / rx);
+  [...title].forEach((ch, i) => { const t = Math.PI * 1.5 + (i / Math.max(1, title.length - 1) - 0.5) * span * 2 * 0.5; g.save(); g.translate((A.cx + Math.cos(t) * rx) * k, (A.cy + Math.sin(t) * ry) * k); g.rotate(t + Math.PI / 2); g.fillText(ch, 0, 0); g.restore(); });
+  g.restore();
+  // a gilt hairline doubling the gilt rule round the page
+  g.save(); g.strokeStyle = `rgba(160,114,28,${0.6 * a})`; g.lineWidth = hair; g.beginPath(); g.ellipse(A.cx * k, A.cy * k, (A.rx - 0.03) * k, (A.ry - 0.03) * k, 0, Math.PI, 2 * Math.PI); g.stroke(); g.restore();
+}
+// On the binding: gold tooling, a fillet following the arch, fleurons in the corners and a
+// scale of declination down each side.
+function bindingOrnament(g, k, a) {
+  const A = ARCH, hair = Math.max(0.8, k / 1100), gl = `rgba(200,150,60,${0.55 + 0.35 * a})`;
+  g.save(); g.strokeStyle = gl; g.fillStyle = gl; g.lineWidth = hair * 1.2;
+  g.beginPath(); g.ellipse(A.cx * k, A.cy * k, (A.rx + 0.018) * k, (A.ry + 0.018) * k, 0, Math.PI * 1.06, Math.PI * 1.94); g.stroke();
+  for (const sx of [1, -1]) {
+    const x = (0.5 + sx * 0.43) * k, y = 0.2 * k, r = 0.018 * k;
+    goldStar(g, x, y, r * 0.7, 8, hair * 0.6);
+    g.strokeStyle = gl; g.beginPath(); g.moveTo(x, y + r); g.bezierCurveTo(x - sx * r * 1.5, y + r * 2.5, x + sx * r * 0.5, y + r * 3.5, x - sx * r * 0.3, y + r * 4.5); g.stroke();
+    g.beginPath(); g.moveTo(x - sx * r, y); g.bezierCurveTo(x - sx * r * 2.5, y - r * 0.6, x - sx * r * 2.2, y + r * 1.4, x - sx * r * 3.2, y + r * 0.9); g.stroke();
+  }
+  // a declination scale down each side
+  g.font = font('', k * 0.013); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const xs of [0.02, 0.98]) for (let i = 0; i <= 80; i++) {
+    const y = (A.cy + 0.02 + i * 0.02) * k; if (y > 2.04 * k) break;
+    const l = i % 5 ? 0.006 : 0.012; g.beginPath(); g.moveTo((xs + (xs < 0.5 ? 0.012 : -0.012)) * k, y); g.lineTo((xs + (xs < 0.5 ? 0.012 - l : -0.012 + l)) * k, y); g.stroke();
+    if (i % 10 === 5 && xs < 0.5) g.fillText(String(i * 2), 0.012 * k, y);
+  }
+  g.restore();
 }
 function cartouche(g, k, cx, cy) {
   const x = cx * k, y = cy * k, w = 0.44 * k, h = 0.14 * k, hair = Math.max(0.8, k / 1100);
@@ -265,7 +406,7 @@ export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
     g.strokeStyle = sep(0.55); g.lineWidth = Math.max(0.8, k / 1100);
     for (let d = -1; d < 3; d += 0.008) { g.beginPath(); g.moveTo(0, d * k); g.lineTo(k, (d - 1) * k); g.stroke(); }
     g.restore();
-    poly(g, t, k); g.strokeStyle = INK; g.lineWidth = Math.max(1.5, k / 500); g.lineJoin = 'round'; g.stroke();
+    poly(g, t, k); g.strokeStyle = INK; g.lineWidth = Math.max(1.5, k / 500) * (1 + STYLE.swell * 0.8); g.lineJoin = 'round'; g.stroke();
     g.lineWidth = k * 0.008; g.strokeStyle = '#7d2a1a'; g.lineCap = 'round'; g.beginPath(); g.moveTo(t[0][0] * k, t[0][1] * k); g.lineTo(t[2][0] * k, t[2][1] * k); g.stroke();
   });
   g.restore();
@@ -294,7 +435,12 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
     g.strokeStyle = fin ? INK : asked ? hexA(VERM, 0.75) : sep(0.45);
     g.lineWidth = (fin ? 1.8 : asked ? 1.3 : 1) * hair * thick;
     if (!fin) g.setLineDash([hair, (asked ? 4 : 5) * hair * thick]);
-    path(S); g.stroke(); g.setLineDash([]);
+    if (fin && STYLE.swell > 0) {
+      // a burin line: fine at each star, swelling between
+      g.fillStyle = INK;
+      for (const [a, b] of S.lines) taper(g, C.panes[a].x * k, C.panes[a].y * k, C.panes[b].x * k, C.panes[b].y * k, hair * 0.6, hair * thick * (1.6 + 2.6 * STYLE.swell));
+    } else { path(S); g.stroke(); }
+    g.setLineDash([]);
     if (fin && !opts.noNames) {
       const xs = S.panes.map(i => C.panes[i].x), ys = S.panes.map(i => C.panes[i].y);
       const x = Math.max(0.14, Math.min(0.78, xs.reduce((a, v) => a + v, 0) / xs.length)) * k, y = Math.min(1.6, Math.max(...ys) + 0.045) * k;
@@ -309,9 +455,10 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
   const half = opts.half || {};
   const seqSec = C.sections.find(S2 => S2.seq), next = seqSec ? seqSec.seq.find(j => lit[j] == null) : null;
   C.panes.forEach((q, i) => {
-    const x = q.x * k, y = q.y * k, on = lit[i] != null, r = k * (q.big ? 0.016 : 0.0085 + q.mag * 0.004);
+    const x = q.x * k, y = q.y * k, on = lit[i] != null, r = starSize(q) * k;
     if (!on && (q.vary || q.nova) && !opts.still) return;      // drawn each frame (drawTwists)
-    if (on) { goldStar(g, x, y, r * 1.35, q.big ? 8 : 6, hair); return; }
+    if (STYLE.spread > 0.4 && (q.big || q.mag > 0.88)) { g.strokeStyle = sep(0.6); g.lineWidth = hair * 0.8; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.stroke(); }
+    if (on) { goldStar(g, x, y, r * 1.35, q.big || (STYLE.spread > 0.4 && q.mag > 0.88) ? 8 : 6, hair); return; }
     if (q.ord != null) {
       // join the dots: small numbers, the next one ringed in red
       g.font = font('', k * 0.03); g.textAlign = 'left'; g.textBaseline = 'middle';
@@ -332,7 +479,28 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
     g.fillStyle = 'rgba(243,232,204,.7)'; g.fill();
     g.strokeStyle = q.sec >= 0 || C.v !== 2 ? sep(0.85) : sep(0.55); g.lineWidth = hair; g.stroke();
   });
+  // the brightest stars named, small, as an atlas does
+  if (STYLE.names > 0 && !opts.noNames) {
+    const bright = C.panes.map((q, i) => [q, i]).filter(([q]) => q.mag > 0.86 || q.big).sort((a, b) => b[0].mag - a[0].mag).slice(0, Math.round(3 + 5 * STYLE.names));
+    g.font = font('italic', k * 0.019); g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (const [q, i] of bright) {
+      const nm = STAR_NAMES[(C.n * 7 + i * 13) % STAR_NAMES.length], x = q.x * k + starSize(q) * k * 2.1, y = q.y * k + k * 0.012;
+      g.lineWidth = k * 0.005; g.strokeStyle = 'rgba(239,226,194,.85)'; g.strokeText(nm, x, y); g.fillStyle = sep(0.9); g.fillText(nm, x, y);
+    }
+  }
   g.restore();
+}
+// A star's engraved size: brighter stars much larger when the spread is wide, as atlases show magnitude.
+const starSize = q => { const m = Math.max(0, Math.min(1, (q.mag - 0.55) / 0.4)); return q.big ? 0.016 + 0.006 * STYLE.spread : (0.0085 + q.mag * 0.004) * (1 - STYLE.spread) + (0.0045 + m * m * 0.013) * STYLE.spread; };
+// Invented star names (none borrowed from a real catalog), for the brightest on each chart.
+const STAR_NAMES = ['Alder', 'Brennan', 'Caldra', 'Dovemere', 'Elsin', 'Farrow', 'Galen', 'Hollis', 'Isolde', 'Jessamy', 'Kestrel', 'Lanthe', 'Merrow', 'Nell', 'Orrin', 'Pell', 'Quill', 'Rowan', 'Sabra', 'Tamsin', 'Ulla', 'Vesper', 'Wren', 'Yarrow'];
+// A tapered stroke from (ax,ay) to (bx,by): w0 at the ends, w1 at the middle.
+function taper(g, ax, ay, bx, by, w0, w1) {
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, mx = (ax + bx) / 2, my = (ay + by) / 2;
+  g.beginPath(); g.moveTo(ax + nx * w0 / 2, ay + ny * w0 / 2);
+  g.quadraticCurveTo(mx + nx * w1, my + ny * w1, bx + nx * w0 / 2, by + ny * w0 / 2);
+  g.lineTo(bx - nx * w0 / 2, by - ny * w0 / 2);
+  g.quadraticCurveTo(mx - nx * w1, my - ny * w1, ax - nx * w0 / 2, ay - ny * w0 / 2); g.closePath(); g.fill();
 }
 
 // What moves on a chart each frame: variable stars breathing, and the nova waiting to burst.
@@ -598,12 +766,18 @@ function target(g, k, T, up, i) {
 function ramp(g, k, lift) {
   const hair = Math.max(0.8, k / 1100);
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-  g.save(); g.translate(lift * 0.5, lift * 0.8); rampPath(g, k); g.strokeStyle = sep(0.16); g.lineWidth = k * 0.05; g.stroke(); g.restore();
+  const up = STYLE.ramp;
+  g.save(); g.translate(lift * (0.5 + 1.4 * up), lift * (0.8 + 1.6 * up)); rampPath(g, k); g.strokeStyle = sep(0.16 + 0.08 * up); g.lineWidth = k * 0.05; g.stroke(); g.restore();
+  if (up > 0) {
+    // the ramp's side wall, hatched where it turns from the light
+    rampPath(g, k, 0.03); g.strokeStyle = sep(0.5); g.lineWidth = k * 0.009 * up; g.setLineDash([hair, hair * 1.6]); g.stroke(); g.setLineDash([]);
+  }
   rampPath(g, k); g.strokeStyle = 'rgba(236,222,186,.9)'; g.lineWidth = k * 0.048; g.stroke();
+  if (up > 0) { rampPath(g, k, -0.006); g.strokeStyle = `rgba(252,246,228,${0.6 * up})`; g.lineWidth = k * 0.014; g.stroke(); }
   g.strokeStyle = sep(0.55); g.lineWidth = hair; g.beginPath();
   for (let s = 0.02; s < RAMP.total; s += 0.018) { const p = onRamp(s); g.moveTo((p.x - p.ty * 0.022) * k, (p.y + p.tx * 0.022) * k); g.lineTo((p.x + p.ty * 0.022) * k, (p.y - p.tx * 0.022) * k); }
   g.stroke();
-  for (const o of [-0.023, 0.023]) rail(g, () => rampPath(g, k, o), k * 0.008);
+  for (const o of [-0.023, 0.023]) rail(g, () => rampPath(g, k, o), k * 0.008 * (1 + 0.4 * up));
   g.restore();
 }
 
@@ -628,14 +802,68 @@ function flipper(g, k, F, a, lean) {
 
 // The ball: polished steel, engraved once at its size and kept.
 const BALL_SPRITES = new Map();
-function ballSprite(r) {
-  const key = Math.round(r * 4) / 4;
+function ballSprite(r, turn = 0) {
+  const kind = STYLE.ball, fr = kind === 'earth' ? ((Math.round(turn * 32 / (2 * Math.PI)) % 32) + 32) % 32 : 0, key = kind + '|' + Math.round(r * 4) / 4 + '|' + fr;
   if (BALL_SPRITES.has(key)) return BALL_SPRITES.get(key);
   const W = Math.ceil(r * 2 + 6), cv = canvas(W, W), g = cv.getContext('2d'), c = W / 2;
-  hatchSphere(g, c, c, r, '#bdb8ae', { alpha: 0.7 });
-  g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(c - r * 0.3, c - r * 0.34, r * 0.26, 0, 7); g.fill();
+  if (kind === 'earth') earthMarble(g, c, c, r, fr / 32 * 2 * Math.PI);
+  else if (kind === 'globe') {
+    hatchSphere(g, c, c, r, '#8fb0b4', { alpha: 0.55, hatch: 'contour', extra: m => {
+      // the globe's graticule: parallels and meridians, as an engraved terrestrial globe
+      m.strokeStyle = INK; m.lineWidth = Math.max(0.6, r / 22); const ct = Math.cos(0.41), st = Math.sin(0.41);
+      for (const la of [-0.5, 0, 0.5]) { m.save(); m.translate(c, c); m.rotate(0.41); m.beginPath(); m.ellipse(0, Math.sin(la) * r, Math.cos(la) * r, Math.cos(la) * r * 0.28, 0, 0, Math.PI); m.stroke(); m.restore(); }
+      for (const lo of [-1, -0.35, 0.35, 1]) { m.save(); m.translate(c, c); m.rotate(0.41); m.beginPath(); m.ellipse(0, 0, Math.abs(Math.sin(lo)) * r, r, 0, lo < 0 ? Math.PI / 2 : -Math.PI / 2, lo < 0 ? Math.PI * 1.5 : Math.PI / 2); m.stroke(); m.restore(); }
+      void ct; void st;
+    } });
+    g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(c - r * 0.3, c - r * 0.34, r * 0.2, 0, 7); g.fill();
+  } else {
+    hatchSphere(g, c, c, r, '#bdb8ae', { alpha: 0.7 });
+    g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(c - r * 0.3, c - r * 0.34, r * 0.26, 0, 7); g.fill();
+  }
   BALL_SPRITES.set(key, cv);
   return cv;
+}
+// The Earth as a glass marble: oceans, land and cloud seen through clear glass, turned to
+// `turn`, with the glass's own bright rim and window highlight.
+let EARTH = null;
+function earthMap() {
+  if (EARTH) return EARTH;
+  const W = 256, H = 128, cv = canvas(W, H), g = cv.getContext('2d'), R = mulberry(2026);
+  const sea = g.createLinearGradient(0, 0, 0, H); sea.addColorStop(0, '#2c5f8a'); sea.addColorStop(0.5, '#1f6fa0'); sea.addColorStop(1, '#2c5f8a');
+  g.fillStyle = sea; g.fillRect(0, 0, W, H);
+  // land: clusters of blobs, greener near the middle, sandier toward the tropics, white at the poles
+  const lands = [[40, 45, 26], [70, 80, 18], [120, 40, 22], [140, 70, 20], [190, 50, 30], [215, 88, 14], [95, 100, 10]];
+  for (const [lx, ly, ls] of lands) for (let i = 0; i < 26; i++) {
+    const x = lx + (R() - 0.5) * ls * 1.6, y = ly + (R() - 0.5) * ls, rr = ls * (0.2 + R() * 0.35);
+    g.fillStyle = R() < 0.5 ? '#5d8a4a' : R() < 0.5 ? '#8b9a5a' : '#b59a62';
+    for (const dx of [-W, 0, W]) { g.beginPath(); g.ellipse(x + dx, y, rr, rr * 0.7, R(), 0, 7); g.fill(); }
+  }
+  g.fillStyle = '#eef2f2'; g.fillRect(0, 0, W, 7); g.fillRect(0, H - 8, W, 8);
+  const clouds = canvas(W, H), cg = clouds.getContext('2d');
+  cg.strokeStyle = 'rgba(255,255,255,.75)'; cg.lineCap = 'round';
+  for (let i = 0; i < 40; i++) { const x = R() * W, y = 10 + R() * (H - 20), l = 10 + R() * 30; cg.lineWidth = 1.5 + R() * 3; for (const dx of [-W, 0, W]) { cg.beginPath(); cg.moveTo(x + dx, y); cg.quadraticCurveTo(x + dx + l / 2, y + (R() - 0.5) * 8, x + dx + l, y + (R() - 0.5) * 6); cg.stroke(); } }
+  EARTH = { map: g.getImageData(0, 0, W, H).data, clouds: cg.getImageData(0, 0, W, H).data, W, H };
+  return EARTH;
+}
+function earthMarble(g, cx, cy, r, turn) {
+  const E = earthMap(), x0 = Math.floor(cx - r), y0 = Math.floor(cy - r), S = Math.ceil(2 * r) + 1, img = g.createImageData(S, S), tilt = 0.41, ct = Math.cos(tilt), st = Math.sin(tilt);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const px = (x0 + i + 0.5 - cx) / r, py = (y0 + j + 0.5 - cy) / r, d2 = px * px + py * py;
+    if (d2 > 1) continue;
+    const pz = Math.sqrt(1 - d2), ny = py * ct - px * st, nx = px * ct + py * st;
+    // seen a little magnified through the glass
+    const m = 0.86, lat = Math.asin(Math.max(-1, Math.min(1, ny * m))), lon = Math.atan2(nx * m, pz) + turn;
+    const u = (((lon / (2 * Math.PI)) % 1) + 1) % 1, v = lat / Math.PI + 0.5, ix = Math.floor(u * E.W) % E.W, iy = Math.min(E.H - 1, Math.floor(v * E.H)), o = (iy * E.W + ix) * 4;
+    const ul = ((((lon + 0.5) / (2 * Math.PI)) % 1) + 1) % 1, oc = (iy * E.W + Math.floor(ul * E.W) % E.W) * 4, cl = E.clouds[oc + 3] / 255 * 0.8;
+    const lam = Math.max(0.25, -px * 0.55 - py * 0.6 + pz * 0.6) * 1.1, rim = Math.pow(d2, 3);
+    const q = (j * S + i) * 4;
+    for (let c = 0; c < 3; c++) { const base = E.map[o + c] * (1 - cl) + 255 * cl; img.data[q + c] = Math.min(255, base * lam * (1 - 0.35 * rim) + 60 * rim); }
+    img.data[q + 3] = d2 > 0.97 ? 255 * (1 - (d2 - 0.97) / 0.03) : 255;
+  }
+  const tmp = canvas(S, S); tmp.getContext('2d').putImageData(img, 0, 0); g.drawImage(tmp, x0, y0);
+  // the glass: a bright window highlight, a soft crescent of light on the far edge, an ink rim
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(cx - r * 0.35, cy - r * 0.42, r * 0.24, r * 0.15, -0.6, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = r * 0.12; g.beginPath(); g.arc(cx, cy, r * 0.86, 0.2, 1.4); g.stroke();
 }
 function ball(g, k, b, lean, lift, outline) {
   const s = lift ? 1.16 : 1, r = R * k * s, x = b.x * k, y = b.y * k;
@@ -647,10 +875,16 @@ function ball(g, k, b, lean, lift, outline) {
     gl.addColorStop(0, `rgba(${col},${0.4 * b.charge})`); gl.addColorStop(1, `rgba(${col},0)`);
     g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
   }
-  const sp = ballSprite(r);
+  const sp = ballSprite(r, (b.x * 1.3 + b.y * 0.4) / R);
   g.drawImage(sp, x - sp.width / 2, y - sp.height / 2);
   if (b.charge > 0.05) { g.strokeStyle = gold(g, x - r, y - r, x + r, y + r); g.lineWidth = Math.max(1.5, r * 0.18); g.beginPath(); g.arc(x, y, r * 1.18, 0, 7); g.stroke(); }
   if (outline) { g.strokeStyle = INK; g.lineWidth = Math.max(1.4, r * 0.1); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
+}
+
+// One ball drawn alone at (x, y) with radius r in pixels (the options page's marbles).
+export function drawBall(g, x, y, r, turn = 0) {
+  const sp = ballSprite(r, turn); g.drawImage(sp, x - sp.width / 2, y - sp.height / 2);
+  g.strokeStyle = INK; g.lineWidth = Math.max(1.4, r * 0.08); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
 }
 
 // The spinner across the left orbit lane: a gilt plate on a wire, turning as a ball goes by.
