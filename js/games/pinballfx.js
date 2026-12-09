@@ -1,16 +1,17 @@
-// Orrery's look and feel: points that pop where they were won, sparks and star bursts,
-// bright flashes on the planets and slingshots, a light shake on big moments, lit brass
-// arrows at each shot with what it's worth now, the live score, and the table's quiet
-// life (twinkling stars, glints running down the ramp, a light show while a ball waits).
-// Nothing here changes the game; it only shows it.
+// Orrery's look and feel: points written where they were won, flecks of gold leaf and ink,
+// flashes on the planets and slingshots, a light shake on big moments, a gilt pointing hand
+// at each lit shot with what it's worth now, the score in its banner, and the page's quiet
+// life (stars catching the light, a glint running down the ramp, the hands beckoning while
+// a ball waits). All of it is ink and gold drawn on the atlas page (build 11, Jack's pick of
+// the hand-colored atlas), never light added over it. Nothing here changes the game.
 import * as P from './pinballrules.js';
-import { STAR_COLORS, brass, tablePath } from './pinballart.js';
+import { INK, VERM, gold, font, goldStar, scoreBanner, tablePath } from './pinballart.js';
 
 // Jack's settings from the options page: spectacle 75%, hit feedback 70%, table shake 20%,
 // at most three shots lit at once.
 export const LOOK = { spectacle: 0.75, feedback: 0.7, shake: 0.2, lit: 3 };
 
-// The shots, each with a brass arrow in front of it pointing the way in.
+// The shots, each with a pointing hand in front of it aimed the way in.
 export const SHOTS = [
   { id: 'orbit', x: 0.078, y: 0.925, a: -Math.PI / 2, tx: 0.078, ty: 0.995 },
   { id: 'ramp', x: 0.22, y: 1.03, a: -Math.PI / 2, tx: 0.22, ty: 1.1 },
@@ -18,9 +19,7 @@ export const SHOTS = [
   { id: 'moons', x: 0.705, y: 1.095, a: 0, tx: 0.62, ty: 1.095 },
 ];
 
-const GOLD = '255,214,120', WHITE = '255,248,228';
-const rgb = hex => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
-const starRGB = c => rgb(STAR_COLORS[c] || STAR_COLORS[3]);
+const GOLD = '176,126,36', INKRGB = '43,29,16', PAPERRGB = '239,226,194';
 const fmt = n => Math.round(n).toLocaleString('en-US');
 
 // What each shot is worth now, and whether it's lit (the best few, up to LOOK.lit).
@@ -156,118 +155,116 @@ export class Juice {
     if (this.shownScore > S.score) this.shownScore = S.score;
   }
 
-  // Under the ball: the shot arrows and the planets' flash.
+  // Under the ball: a pointing hand at each shot.
   drawTable(g, k, S, t, still, attract) {
     const vals = shotValues(S);
     g.save(); tablePath(g, k); g.clip();
     SHOTS.forEach((sh, n) => {
       const v = vals.find(x => x.id === sh.id);
-      // While a ball waits in the lane, the arrows chase one after another.
+      // While a ball waits in the lane, the hands beckon one after another.
       const chase = attract && !still ? Math.max(0, Math.sin(t * 3 - n * 1.1)) : 0;
-      arrow(g, k, sh, v, t, still, chase);
+      hand(g, k, sh, v, t, still, chase);
     });
     g.restore();
   }
 
-  // Over everything: flashes, sparks, rings, pops and the glint on the ramp.
+  // Over everything: flashes, flecks, rings, the points written and the glint on the ramp.
   drawOver(g, k, S, t, still) {
-    const now = performance.now();
+    const now = performance.now(), hair = Math.max(0.8, k / 1100);
     g.save(); tablePath(g, k); g.clip();
-    g.globalCompositeOperation = 'lighter';
     const F = LOOK.feedback;
-    // the planets flare when struck
+    // the planets: a ring of engraved rays thrown out when struck
     this.planet.forEach((f, i) => {
       if (f <= 0) return;
-      const p = P.planetAt(S, i), x = p.x * k, y = p.y * k, r = p.r * k;
-      const gr = g.createRadialGradient(x, y, r * 0.6, x, y, r * (1.6 + 1.4 * F));
-      gr.addColorStop(0, `rgba(${WHITE},${0.75 * f * F})`); gr.addColorStop(0.4, `rgba(${GOLD},${0.35 * f * F})`); gr.addColorStop(1, `rgba(${GOLD},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * (1.6 + 1.4 * F), 0, 7); g.fill();
+      const p = P.planetAt(S, i), x = p.x * k, y = p.y * k, r = p.r * k, out = r * (1.25 + (1 - f) * 0.9 * F);
+      g.strokeStyle = `rgba(${INKRGB},${0.7 * f})`; g.lineWidth = hair * 1.2;
+      for (let j = 0; j < 24; j++) { const a = j * Math.PI / 12, l = r * (j % 2 ? 0.14 : 0.26) * (0.6 + F); g.beginPath(); g.moveTo(x + Math.cos(a) * out, y + Math.sin(a) * out); g.lineTo(x + Math.cos(a) * (out + l), y + Math.sin(a) * (out + l)); g.stroke(); }
     });
-    // the slingshots' rubber lights along its length
+    // the slingshots' rubber flashes vermilion and gold along its length
     this.sling.forEach((f, i) => {
       if (f <= 0) return;
       const [a, , c] = P.SLINGS[i];
       g.lineCap = 'round';
-      g.strokeStyle = `rgba(${GOLD},${0.35 * f * F})`; g.lineWidth = k * 0.05 * F;
+      g.strokeStyle = `rgba(156,47,28,${0.8 * f})`; g.lineWidth = k * (0.008 + 0.01 * f * F);
       g.beginPath(); g.moveTo(a[0] * k, a[1] * k); g.lineTo(c[0] * k, c[1] * k); g.stroke();
-      g.strokeStyle = `rgba(${WHITE},${0.9 * f})`; g.lineWidth = Math.max(2, k * 0.008);
-      g.beginPath(); g.moveTo(a[0] * k, a[1] * k); g.lineTo(c[0] * k, c[1] * k); g.stroke();
+      g.strokeStyle = gold(g, a[0] * k, a[1] * k, c[0] * k, c[1] * k); g.globalAlpha = f; g.lineWidth = k * 0.004;
+      g.beginPath(); g.moveTo(a[0] * k, a[1] * k); g.lineTo(c[0] * k, c[1] * k); g.stroke(); g.globalAlpha = 1;
     });
-    // rings of light going out
+    // rings going out, as ripples engraved round a point
     this.rings = this.rings.filter(R => now - R.t0 < 700);
     for (const R of this.rings) {
       const e = (now - R.t0) / 700;
-      g.strokeStyle = `rgba(${R.col},${0.7 * (1 - e) ** 2})`; g.lineWidth = Math.max(1.5, k * 0.012 * (1 - e));
-      g.beginPath(); g.arc(R.x * k, R.y * k, R.r * k * (0.3 + e * 1.2), 0, 7); g.stroke();
+      for (const d of [0, 0.12]) {
+        const ee = Math.max(0, e - d);
+        g.strokeStyle = `rgba(${R.col},${0.7 * (1 - ee) ** 2})`; g.lineWidth = Math.max(hair, k * 0.004 * (1 - ee));
+        g.beginPath(); g.arc(R.x * k, R.y * k, R.r * k * (0.3 + ee * 1.2), 0, 7); g.stroke();
+      }
     }
-    // sparks
+    // flecks: gold-leaf diamonds and ink motes thrown out, each trailing a fine stroke
     for (const s of this.sparks) {
-      const a = Math.max(0, s.life), r = s.r * k * (0.5 + a);
-      g.fillStyle = `rgba(${s.col},${0.85 * a})`;
-      g.beginPath(); g.arc(s.x * k, s.y * k, r, 0, 7); g.fill();
-      if (!still) { g.strokeStyle = `rgba(${s.col},${0.4 * a})`; g.lineWidth = r; g.beginPath(); g.moveTo(s.x * k, s.y * k); g.lineTo((s.x - s.vx * 0.05) * k, (s.y - s.vy * 0.05) * k); g.stroke(); }
+      const a = Math.max(0, s.life), r = s.r * k * (0.5 + a), x = s.x * k, y = s.y * k;
+      if (!still) { g.strokeStyle = `rgba(${s.col},${0.45 * a})`; g.lineWidth = hair; g.beginPath(); g.moveTo(x, y); g.lineTo(x - s.vx * 0.06 * k, y - s.vy * 0.06 * k); g.stroke(); }
+      g.fillStyle = `rgba(${s.col},${0.9 * a})`;
+      g.beginPath(); g.moveTo(x, y - r * 1.5); g.lineTo(x + r * 0.8, y); g.lineTo(x, y + r * 1.5); g.lineTo(x - r * 0.8, y); g.closePath(); g.fill();
     }
-    // now and then a glint of light runs down the ramp's brass
+    // now and then a gilt glint runs down the ramp's rails
     if (!still) {
       if (S.t > this.glint.next) { this.glint = { t0: S.t, next: S.t + 6 + Math.random() * 5 }; }
       const e = (S.t - this.glint.t0) / 1.1;
       if (e >= 0 && e < 1) {
-        const p = P.onRamp(P.RAMP.total * (1 - e)), x = p.x * k, y = p.y * k, r = k * 0.03, al = Math.sin(Math.PI * e);
-        const gr = g.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, `rgba(${WHITE},${0.7 * al})`); gr.addColorStop(1, `rgba(${WHITE},0)`);
-        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-        cross(g, x, y, r * 0.9, `rgba(${WHITE},${0.6 * al})`, Math.max(1, k / 400));
+        const p = P.onRamp(P.RAMP.total * (1 - e)), al = Math.sin(Math.PI * e);
+        g.globalAlpha = al;
+        for (const o of [-0.023, 0.023]) sparkle(g, (p.x - p.ty * o) * k, (p.y + p.tx * o) * k, k * 0.016, hair);
+        g.globalAlpha = 1;
       }
     }
-    g.globalCompositeOperation = 'source-over';
-    // points that pop
+    // points, written in ink where they were won; big moments in red with a gilt rule
     this.pops = this.pops.filter(p => now - p.t0 < (p.big ? 1500 : 1000));
     for (const p of this.pops) {
       const life = p.big ? 1500 : 1000, e = (now - p.t0) / life;
       const rise = still ? 0 : (1 - (1 - e) ** 2) * (p.big ? 0.09 : 0.06);
       const grow = still ? 1 : e < 0.12 ? 0.6 + 0.4 * e / 0.12 * 1.25 : 1.1 - 0.1 * Math.min(1, (e - 0.12) * 4);
-      const size = (p.big ? 0.052 : p.pts >= 500 ? 0.04 : p.pts >= 100 ? 0.033 : 0.026) * grow;
+      const size = (p.big ? 0.054 : p.pts >= 500 ? 0.042 : p.pts >= 100 ? 0.035 : 0.028) * grow;
       const al = e < 0.7 ? 1 : 1 - (e - 0.7) / 0.3;
       const text = p.label ? (p.pts > 0 ? `${p.label} +${fmt(p.pts)}` : p.label) : `+${fmt(p.pts)}`;
       const x = Math.min(0.86, Math.max(0.14, p.x)) * k, y = (Math.max(0.2, p.y) - 0.03 - rise) * k;
-      g.font = `700 ${Math.round(size * k)}px Georgia, 'Times New Roman', serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = font(p.label ? 'italic' : '', size * k); g.textAlign = 'center'; g.textBaseline = 'middle';
       g.globalAlpha = al;
-      g.lineWidth = Math.max(2, size * k * 0.18); g.strokeStyle = 'rgba(10,12,24,.85)'; g.lineJoin = 'round';
+      g.lineWidth = Math.max(3, size * k * 0.28); g.strokeStyle = `rgba(${PAPERRGB},.92)`; g.lineJoin = 'round';
       g.strokeText(text, x, y);
-      const gr = g.createLinearGradient(0, y - size * k / 2, 0, y + size * k / 2);
-      gr.addColorStop(0, '#fff6dc'); gr.addColorStop(0.55, p.big ? '#ffd27a' : '#f3dc9a'); gr.addColorStop(1, '#c9a35a');
-      g.fillStyle = gr; g.fillText(text, x, y);
+      g.fillStyle = p.big ? VERM : INK; g.fillText(text, x, y);
+      if (p.big) {
+        const w = Math.min(0.8 * k, g.measureText(text).width) / 2, yy = y + size * k * 0.62;
+        g.strokeStyle = gold(g, x - w, yy, x + w, yy); g.lineWidth = Math.max(1.5, k * 0.003);
+        g.beginPath(); g.moveTo(x - w, yy); g.lineTo(x + w, yy); g.stroke();
+        goldStar(g, x, yy, k * 0.008, 6, hair);
+      }
       g.globalAlpha = 1;
     }
     g.restore();
   }
 
-  // The lit stars twinkle now and then (drawn in the chart's own turning frame).
+  // The lit stars catch the light now and then (drawn in the chart's own turning frame).
   twinkle(g, k, C, lit, t, attract) {
     const keys = Object.keys(lit);
-    const many = attract ? 14 : 6;
+    const many = attract ? 14 : 6, hair = Math.max(0.8, k / 1100);
     if (!keys.length && !attract) return;
-    g.save(); g.globalCompositeOperation = 'lighter';
+    g.save();
     for (let j = 0; j < many; j++) {
       // each slot picks a new star every couple of seconds
       const slot = Math.floor(t / 2.3 + j * 0.37), e = (t / 2.3 + j * 0.37) % 1;
       const pool = keys.length && !attract ? keys : C.panes.map((q, i) => i);
       const i = +pool[(slot * 7919 + j * 104729) % pool.length], q = C.panes[i];
       if (!q) continue;
-      const al = Math.sin(Math.PI * e) ** 3, r = k * (0.012 + 0.01 * (q.big ? 1 : 0));
-      cross(g, q.x * k, q.y * k, r * (0.6 + al), `rgba(${starRGB(lit[i] != null ? lit[i] : 3)},${0.8 * al})`, Math.max(1, k / 500));
+      const al = Math.sin(Math.PI * e) ** 3, r = k * (0.016 + 0.01 * (q.big ? 1 : 0));
+      g.globalAlpha = al; sparkle(g, q.x * k, q.y * k, r * (0.6 + al), hair);
     }
     g.restore();
   }
 
-  // The score, engraved at the top of the table, rolling up as points come in.
+  // The score, written in the banner at the top of the page, in red while it rolls up.
   drawScore(g, k, S) {
-    const text = fmt(this.shownScore), size = 0.046, x = 0.5 * k, y = 0.058 * k;
-    g.font = `700 ${Math.round(size * k)}px Georgia, 'Times New Roman', serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText(text, x + 1, y + 1);
-    const rolling = this.shownScore < S.score;
-    g.fillStyle = rolling ? '#fff1c4' : brass(g, 0, y - size * k, 0, y + size * k);
-    g.fillText(text, x, y);
+    scoreBanner(g, k, fmt(this.shownScore), this.shownScore < S.score);
   }
 
   // A star lit: a run of them close together climbs a scale.
@@ -278,35 +275,42 @@ export class Juice {
   }
 }
 
-function cross(g, x, y, r, style, w) {
-  g.strokeStyle = style; g.lineWidth = w; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke();
+// A glint caught on gold: four fine ink rays and a small gilt point.
+function sparkle(g, x, y, r, hair) {
+  g.strokeStyle = INK; g.lineWidth = hair; g.lineCap = 'round';
+  g.beginPath();
+  for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4, l = r * (a % 2 ? 0.45 : 1); g.moveTo(x + Math.cos(an) * r * 0.25, y + Math.sin(an) * r * 0.25); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); }
+  g.stroke();
+  g.fillStyle = gold(g, x - r * 0.2, y - r * 0.2, x + r * 0.2, y + r * 0.2); g.beginPath(); g.arc(x, y, r * 0.2, 0, 7); g.fill();
 }
 
-// One shot's arrow: three brass chevrons; lit ones glow and chase toward the shot, with what
-// the shot is worth written beside them.
-function arrow(g, k, sh, v, t, still, chase) {
-  const lit = v && v.lit, s = 0.022 * k;
+// One shot's pointing hand (a manicule, as printers marked a passage), aimed into the shot:
+// gilt while the shot is lit, a faint ink outline when not, with what it's worth beneath.
+function hand(g, k, sh, v, t, still, chase) {
+  const lit = v && v.lit, s = 0.034 * k, hair = Math.max(0.8, k / 1100);
+  const nudge = lit && !still ? Math.sin(t * 5) * 0.004 * k : chase * 0.006 * k;
   g.save();
-  g.translate(sh.x * k, sh.y * k); g.rotate(sh.a + Math.PI / 2);
-  for (let j = 0; j < 3; j++) {
-    const y = (1 - j) * s * 0.95;
-    const on = lit ? (still ? 0.85 : 0.35 + 0.65 * Math.max(0, Math.sin(t * 6 - j * 1.4))) : chase * (0.5 + 0.5 * Math.sin(t * 6 - j * 1.4));
-    g.beginPath(); g.moveTo(-s, y + s * 0.55); g.lineTo(0, y - s * 0.25); g.lineTo(s, y + s * 0.55); g.lineTo(s, y + s * 0.95); g.lineTo(0, y + s * 0.15); g.lineTo(-s, y + s * 0.95); g.closePath();
-    g.fillStyle = 'rgba(0,0,0,.35)'; g.fill();
-    if (on > 0.02) {
-      g.shadowColor = `rgba(${GOLD},${on})`; g.shadowBlur = s * 1.2 * on;
-      g.fillStyle = `rgba(255,${200 + 40 * on},${110 + 80 * on},${0.25 + 0.75 * on})`; g.fill();
-      g.shadowBlur = 0;
-    }
-    g.strokeStyle = lit ? '#f3dc9a' : 'rgba(201,163,90,.55)'; g.lineWidth = Math.max(1, k / 380); g.stroke();
-  }
+  g.translate(sh.x * k + Math.cos(sh.a) * nudge, sh.y * k + Math.sin(sh.a) * nudge + 0.01 * k); g.rotate(sh.a);
+  const on = lit ? 1 : chase;
+  g.globalAlpha = lit ? 1 : 0.35 + 0.65 * on;
+  g.beginPath();
+  g.moveTo(-s * 0.7, -s * 0.18); g.lineTo(s * 0.15, -s * 0.18); g.lineTo(s * 0.7, -s * 0.06); g.quadraticCurveTo(s * 0.82, 0, s * 0.7, s * 0.06); g.lineTo(s * 0.2, s * 0.06);
+  g.quadraticCurveTo(s * 0.3, s * 0.2, s * 0.1, s * 0.26); g.lineTo(-s * 0.4, s * 0.26); g.quadraticCurveTo(-s * 0.7, s * 0.26, -s * 0.7, s * 0.05); g.closePath();
+  if (on > 0.05) { g.fillStyle = gold(g, -s, -s * 0.3, s, s * 0.3); g.fill(); }
+  g.strokeStyle = INK; g.lineWidth = hair * 1.3; g.lineJoin = 'round'; g.stroke();
+  // the cuff, and the curled fingers
+  g.beginPath(); g.rect(-s * 0.98, -s * 0.22, s * 0.28, s * 0.48);
+  if (on > 0.05) { g.fillStyle = '#e7d3a1'; g.fill(); }
+  g.stroke();
+  g.lineWidth = hair * 0.8; g.beginPath();
+  for (let i = 1; i < 4; i++) { g.moveTo(-s * 0.4 + i * s * 0.12, s * 0.06); g.lineTo(-s * 0.4 + i * s * 0.12, s * 0.26); }
+  g.stroke();
   g.restore();
-  if (!v) return;
-  // the value, under the arrow (beside it for the moons)
-  const text = v.label ? v.label : `${fmt(v.pts)}`, size = lit ? 0.022 : 0.018;
-  const x = (sh.id === 'moons' ? sh.x - 0.005 : sh.x) * k, y = (sh.id === 'moons' ? sh.y + 0.05 : sh.y + 0.052) * k;
-  g.font = `${lit ? 700 : 400} ${Math.round(size * k)}px Georgia, 'Times New Roman', serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText(text, x + 1, y + 1);
-  g.fillStyle = lit ? '#ffe3a0' : 'rgba(201,163,90,.7)'; g.fillText(text, x, y);
+  if (!v || !(lit || chase > 0.3)) return;
+  // the value, written under the hand (beside it for the moons); a lit shot in red
+  const text = v.label ? v.label : `${fmt(v.pts)}`, size = lit ? 0.026 : 0.02;
+  const x = (sh.id === 'moons' ? sh.x - 0.01 : sh.x) * k, y = (sh.id === 'moons' ? sh.y + 0.05 : sh.y + 0.06) * k;
+  g.font = font(v.label ? 'italic' : '', size * k); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = Math.max(2.5, size * k * 0.28); g.strokeStyle = `rgba(${PAPERRGB},.9)`; g.lineJoin = 'round'; g.strokeText(text, x, y);
+  g.fillStyle = lit ? VERM : INK; g.fillText(text, x, y);
 }

@@ -17,7 +17,7 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow, STAR_COLORS } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow, INKS, VERM, font } from './pinballart.js';
 import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, isDaily, tonightN, chartName } from './pinballsky.js';
 import { Juice, PUNCH } from './pinballfx.js';
 
@@ -47,7 +47,7 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.g
 const tonightStore = () => { const t = store.get('pinball:tonight') || {}; return t.day === dayKey() ? t : { day: dayKey(), best: 0, stars: 0, done: false, streak: t.streak || 0, last: t.last || null }; };
 // The quiet help reads the last few games (see helpFor).
 const RECENT = 6;
-const rgbOf = c => { const n = parseInt((STAR_COLORS[c] || STAR_COLORS[3]).slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
+const rgbOf = c => { const n = parseInt((INKS[c] || INKS[3]).slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
 
 // A path packed small for keeping: points at least `gap` apart, 2 base-36 digits for x
 // (thousandths) and for y (six-hundredths), a digit for the light ('x' for none), '|'
@@ -96,6 +96,12 @@ export default class Pinball {
     this.gentle = store.get('opt:pinball:gentle', false);
     this.full = store.get('opt:pinball:full', true);
     this.juice = new Juice();
+    // The atlas's type is drawn on the canvas, which doesn't wait for a web font: load it,
+    // then write the chart's names again.
+    if (document.fonts && document.fonts.load) {
+      Promise.all([document.fonts.load(`16px 'IM Fell English'`), document.fonts.load(`italic 16px 'IM Fell English'`)])
+        .then(() => { if (!this.dead) { this.paintChart(); this.draw(); } }).catch(() => {});
+    }
     this.slowAt = 0;
     this.flipWas = [false, false];
     this.sky = skyNow();
@@ -324,7 +330,7 @@ export default class Pinball {
     if (this.nova) {
       const e = (performance.now() - this.nova.t0) / 1100;
       if (e >= 1) this.nova = null;
-      else { const q = C.panes[this.nova.i]; g.strokeStyle = `rgba(255,230,170,${0.8 * (1 - e)})`; g.lineWidth = Math.max(2, u / 120 * (1 - e)); g.beginPath(); g.arc(q.x * u, q.y * u, P.NOVA_R * u * (0.3 + e), 0, 7); g.stroke(); }
+      else { const q = C.panes[this.nova.i]; g.strokeStyle = `rgba(156,47,28,${0.8 * (1 - e)})`; g.lineWidth = Math.max(2, u / 120 * (1 - e)); g.beginPath(); g.arc(q.x * u, q.y * u, P.NOVA_R * u * (0.3 + e), 0, 7); g.stroke(); }
     }
     const tnow = performance.now();
     this.alive = this.alive.filter(a => tnow - a.t0 < ALIVE_MS);
@@ -343,15 +349,14 @@ export default class Pinball {
     if (fin < 1) drawFinish(g, u, C, fin);
     if (this.reveal > 0) drawPath(g, u, S.path, Math.min(1, this.reveal));
     else {
-      // a short fading tail behind the ball while playing
+      // a short trail of ink dots behind the ball while playing, as a comet's track on an old chart
       const P0 = S.path, n = P0.length;
-      g.save(); g.lineCap = 'round';
-      for (let i = Math.max(1, n - 10); i < n; i++) {
-        const a = P0[i - 1], b = P0[i];
-        if (!a || !b) continue;
-        g.strokeStyle = `rgba(230,236,255,${0.03 * (i - n + 10)})`;
-        g.lineWidth = P.R * u * 1.4 * (i - n + 10) / 10;
-        g.beginPath(); g.moveTo(a[0] * u, a[1] * u); g.lineTo(b[0] * u, b[1] * u); g.stroke();
+      g.save(); g.fillStyle = '#2b1d10';
+      for (let i = Math.max(1, n - 12); i < n; i++) {
+        const b = P0[i];
+        if (!b) continue;
+        const f = (i - n + 12) / 12;
+        g.globalAlpha = 0.15 + 0.5 * f; g.beginPath(); g.arc(b[0] * u, b[1] * u, Math.max(0.8, u * 0.0028 * f), 0, 7); g.fill();
       }
       g.restore();
     }
@@ -371,7 +376,7 @@ export default class Pinball {
     const op = this.opening ? (now - this.opening.t0) / OPEN_MS : 1;
     if (op < 1) drawOpening(g, u, op); else this.opening = null;
     if (S.tilt) {
-      g.font = `700 ${Math.round(u * 0.07)}px Georgia, serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,170,150,.85)';
+      g.font = font('', u * 0.08); g.textAlign = 'center'; g.fillStyle = VERM;
       g.fillText('Tilt', 0.46 * u, 1.2 * u);
     }
     if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt || fin < 1 || op < 1)) {
@@ -446,14 +451,15 @@ export default class Pinball {
   // were won, sparks, flashes and a light shake (pinballfx.js), beside the notes.
   show(e) {
     const S = this.S, J = this.juice, still = reducedMotion(), PT = P.POINTS;
-    const GOLD = '255,214,120', BLUE = '159,208,255', WHITE = '255,248,228';
+    // flecks of gold leaf, ultramarine and ink (the atlas's own colors)
+    const GOLD = '176,126,36', BLUE = '63,111,168', WHITE = '43,29,16';
     switch (e.type) {
       case 'bumper': { const p = P.planetAt(S, e.i), [bx, by] = this.ballXY(); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, PT.bumper); J.burst((bx + p.x) / 2, (by + p.y) / 2, GOLD, 7, 0.7, 0, still); J.shake(0.12, still); this.punch('bumper', 0.34); break; }
       case 'sling': { const [a, , c] = P.SLINGS[e.i], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; J.sling[e.i] = 1; J.pop(mx, my, PT.sling); J.burst(mx, my, WHITE, 6, 0.6, 0, still); J.shake(0.1, still); this.punch('sling', 0.3); break; }
       case 'target': { const T = P.TARGETS[e.i], y = (T.y1 + T.y2) / 2; J.pop(T.x - 0.04, y, PT.target); J.burst(T.x - 0.01, y, BLUE, 8, 0.6, 0, still); this.punch('target', 0.26); break; }
       case 'bank': J.pop(0.7, 1.05, PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
       case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); break; }
-      case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, PT.loop); J.burst(x, y, '199,166,255', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
+      case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
       case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
       case 'spin': J.pop(P.SPINNER.x, P.SPINNER.y, e.pts || PT.spin); break;
       case 'star': { const [x, y] = this.starXY(e.i); J.pop(x, y, e.pts || PT.pane); J.burst(x, y, e.col != null ? rgbOf(e.col) : WHITE, 5, 0.35, 0, still); break; }

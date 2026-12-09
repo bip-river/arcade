@@ -205,6 +205,8 @@ const FILES = [
   'assets/fonts/libre-caslon-text-latin-400-normal.woff2',
   'assets/fonts/libre-caslon-text-latin-400-italic.woff2',
   'assets/fonts/libre-caslon-text-latin-700-normal.woff2',
+  'assets/fonts/im-fell-english-latin-400-normal.woff2',
+  'assets/fonts/im-fell-english-latin-400-italic.woff2',
   'assets/img/card-back.svg',
   'assets/img/felt.png',
   'assets/img/pond/back.webp',
