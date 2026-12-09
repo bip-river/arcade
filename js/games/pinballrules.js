@@ -11,7 +11,7 @@
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
-import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo } from './pinballsky.js';
+import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo, isDaily } from './pinballsky.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
@@ -230,6 +230,7 @@ export function makeChart1(n) {
 export function kindOf(n) {
   const k = Math.max(1, n | 0);
   if (k <= KIND_ORDER.length) return KIND_ORDER[k - 1];
+  if (isDaily(k)) return KIND_ORDER[Math.floor(mulberry32(k * 131 + 7)() * KIND_ORDER.length)];
   // After the first meeting, a mix that never repeats the chart before.
   const rnd = mulberry32(k * 131 + 7), prev = kindOf(k - 1);
   const pool = KIND_ORDER.filter(x => x !== prev);
@@ -239,6 +240,7 @@ export function twistOf(n) {
   const k = Math.max(1, n | 0);
   if (k === 1) return null;
   if (k <= TWISTS.length + 1) return TWISTS[k - 2];
+  if (isDaily(k)) return TWISTS[Math.floor(mulberry32(k * 977 + 1)() * TWISTS.length)];
   const rnd = mulberry32(k * 977 + 1), prev = twistOf(k - 1), pool = TWISTS.filter(x => x !== prev);
   return pool[Math.floor(rnd() * pool.length)];
 }
@@ -378,7 +380,7 @@ export function newGame(seed = 1, windowN = 1) {
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
     nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
-    spin: { a: 0, w: 0, n: 0 }, locked: 0, combo: { n: 0, t: -99 }, gentle: false, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
+    spin: { a: 0, w: 0, n: 0 }, locked: 0, combo: { n: 0, t: -99 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
   };
   newBall(S);
   return S;
@@ -413,7 +415,8 @@ export function launch(S, p, f = FEEL) {
   const v = (2.5 + 1.5 * Math.max(0, Math.min(1, p))) * Math.sqrt(gravity(f) / 2.07);
   b.vy = -v; b.vx = 0;
   S.wait = false;
-  S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS);
+  S.launchedAt = S.t;
+  S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS) + (S.help ? S.help.save : 0);
   b.charge = 1; b.col = 5;                 // the launch lights the ball for its trip over the top
   const out = [{ type: 'plunge', p }];
   if (Math.abs(p - S.skill) <= SKILL_BAND / 2) {
@@ -718,7 +721,7 @@ export const starReach = (f, charged) => NEAR * (charged ? 1.6 : 1) * (1 + 1.8 *
 export function reach(S, b) {
   const C = chartOf(S.win);
   const g = goalOf(S);
-  return starReach(g.all ? g.lit / g.all : 0, b.charge > 0.4);
+  return starReach(g.all ? g.lit / g.all : 0, b.charge > 0.4) * (S.help ? S.help.reach : 1);
 }
 function light(S, b, out) {
   if (S.tilt) return;
@@ -776,6 +779,21 @@ function charted(S, C, out) {
     if ((S.extra || 0) < EXTRA_MAX) { S.extra = (S.extra || 0) + 1; out.push({ type: 'extra', balls: ballsOf(S) - S.ball + 1 }); }
     out.push({ type: 'chart', n: S.win });
   }
+}
+
+// ---------- quiet help ----------
+// Help that adjusts itself and says nothing. From the player's recent games: balls that
+// drain fast get a longer ball save; a chart that has stalled for several games lets the
+// ball light stars from a little farther away. `recent` is the last few games, newest last,
+// each { lives: seconds each ball lasted, gained: stars lit on the chart that game }.
+export const HELP = { quick: 30, quicker: 18, stall: 3, stallGames: 3 };
+export function helpFor(recent = []) {
+  const lives = recent.slice(-3).flatMap(r => r.lives || []).sort((a, b) => a - b);
+  const mid = lives.length >= 4 ? lives[Math.floor(lives.length / 2)] : Infinity;
+  const save = mid < HELP.quicker ? 10 : mid < HELP.quick ? 5 : 0;
+  const last = recent.slice(-HELP.stallGames);
+  const stalled = last.length === HELP.stallGames && last.every(r => !r.daily && (r.gained || 0) < HELP.stall);
+  return { save, reach: stalled ? 1.2 : 1 };
 }
 
 // ---------- sky events ----------
@@ -869,6 +887,7 @@ function drains(S, out) {
     return;
   }
   if (S.multi === 'on') S.multi = 'done';
+  S.lives.push(Math.round(S.t - S.launchedAt));
   out.push({ type: 'drain', ball: S.ball });
   if (S.ball >= ballsOf(S)) { S.over = true; out.push({ type: 'over' }); return; }
   S.ball++;

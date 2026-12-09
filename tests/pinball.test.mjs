@@ -389,3 +389,22 @@ test('the spinner turns and scores; the gentle table saves a ball longer', () =>
   const G = P.newGame(13, 1); G.gentle = true; P.launch(G, 0.6);
   assert.equal(Math.round(G.saveUntil - G.t), P.GENTLE.save);
 });
+
+test('tonight’s sky is one chart a day, outside the voyage, with first-lap planets', async () => {
+  const K = await import('../js/games/pinballsky.js');
+  const a = K.tonightN(new Date(2026, 11, 9, 1)), b = K.tonightN(new Date(2026, 11, 9, 23)), c = K.tonightN(new Date(2026, 11, 10, 1));
+  assert.equal(a, b); assert.equal(c, a + 1);
+  const C = P.chartOf(a);
+  assert.ok(C.leg.daily && C.panes.length >= K.SIZE_MIN);
+  for (const m of P.missionsOf({ win: a })) assert.ok(m.need <= 12, `${m.name} ${m.need}`);
+  assert.notDeepEqual(P.chartOf(a).panes.map(q => q.x), P.chartOf(c).panes.map(q => q.x));
+});
+
+test('quiet help: quick drains lengthen the ball save; a stalled chart reaches farther', () => {
+  assert.deepEqual(P.helpFor([]), { save: 0, reach: 1 });
+  assert.equal(P.helpFor([{ lives: [12, 9, 15], gained: 10 }, { lives: [8, 14, 11], gained: 9 }]).save, 10);
+  assert.equal(P.helpFor([{ lives: [25, 22, 28], gained: 10 }, { lives: [20, 26], gained: 9 }]).save, 5);
+  assert.equal(P.helpFor([{ lives: [90, 60, 70], gained: 1 }, { lives: [80], gained: 0 }, { lives: [70], gained: 2 }]).reach, 1.2);
+  const S = P.newGame(3, 1); S.help = { save: 10, reach: 1 }; P.launch(S, 0.5);
+  assert.equal(Math.round(S.saveUntil - S.t), P.SAVE_SECS + 10);
+});

@@ -17,12 +17,12 @@ import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
 import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow } from './pinballart.js';
-import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS } from './pinballsky.js';
+import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, isDaily, tonightN, chartName } from './pinballsky.js';
 
 // What a chart asks, in a sentence.
 const lower1 = t => t[0].toLowerCase() + t.slice(1);
 const goalLine = C => !C.goal || C.goal.type === 'all' ? GOAL_TEXT.all : C.goal.type === 'figures' ? GOAL_TEXT.figures(C.goal.names) : GOAL_TEXT.gold(C.goal.n);
-const chartLine = C => `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}. ${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`;
+const chartLine = C => `${C.leg.daily ? `Tonight’s sky, ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}` : `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}`}. ${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`;
 
 export const NAME = 'Orrery';
 const KEY = 'pinball';
@@ -39,7 +39,12 @@ const FINISH_MS = 2600;          // a chart’s own finish plays before its bann
 // Charts were remade on 2026-12-09 (figures, kinds, painted skies): a sky saved before
 // then keeps its chart number but starts that chart fresh.
 const skyStore = () => { const s = store.get('pinball:sky'); return s && s.n ? (s.v === 2 ? s : { n: s.n, lit: {}, done: [] }) : { n: 1, lit: {}, done: [] }; };
-const saveSky = S => store.set('pinball:sky', { v: 2, n: S.win, lit: S.lit, done: S.done });
+const saveSky = S => { if (!isDaily(S.win)) store.set('pinball:sky', { v: 2, n: S.win, lit: S.lit, done: S.done }); };
+// Tonight's sky: today's chart, the day's best, and how many days in a row it has been played.
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const tonightStore = () => { const t = store.get('pinball:tonight') || {}; return t.day === dayKey() ? t : { day: dayKey(), best: 0, stars: 0, done: false, streak: t.streak || 0, last: t.last || null }; };
+// The quiet help reads the last few games (see helpFor).
+const RECENT = 6;
 
 // A path packed small for keeping: points at least `gap` apart, 2 base-36 digits for x
 // (thousandths) and for y (six-hundredths), a digit for the light ('x' for none), '|'
@@ -134,6 +139,8 @@ export default class Pinball {
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
       'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Each of your first two trips up the ramp holds the ball in a cradle at its foot, and a new ball comes to the lane. The third trip lets both go: multiball, once a game.\n' +
       'Spinner and combos: A ball up the left lane turns the spinner, and every half turn scores. Make big shots one after another (the ramp, the orbit, all three moons, a hard spin, a comet), each within five seconds of the last, for a combo.\n' +
+      'Tonight’s sky: In the menu, a new chart each day, the same for everyone. Each game on it starts fresh; your best score tonight and the nights in a row you’ve played are kept.\n' +
+      'Help: If balls drain quickly, the ball save quietly lasts a little longer. If a chart stalls for a few games, the ball lights stars from a little farther away.\n' +
       'Gentle table: In the menu, for a slower ball and a longer ball save.\n\n' +
       'When a game ends, the ball’s whole path is drawn over the chart. Keep the ones you like.';
   }
@@ -186,6 +193,10 @@ export default class Pinball {
     this.reveal = 0;
     this.picture = null;
     this.finishing = null; this.nova = null; this.gotBall = false; this.alive = []; this.dust = []; this.lands = [];
+    // Tonight's sky starts fresh each game; the voyage carries on from game to game.
+    if (this.mode === 'tonight') { this.S.win = tonightN(); this.S.lit = {}; this.S.done = []; }
+    this.S.help = P.helpFor(store.get('pinball:recent', []) || []);
+    this.litAtStart = Object.keys(this.S.lit).length;
     // the first game of a visit opens with the sky spreading out from the sun
     this.opening = !opened && !reducedMotion() ? { t0: performance.now() } : null;
     opened = true;
@@ -216,6 +227,7 @@ export default class Pinball {
     if (this.dead || this.going) return;
     const S = this.S;
     if (S.over) { this.newGame(); return; }
+    if (this.finished && isDaily(S.win)) this.finished = false;
     if (this.finished) { this.finished = false; P.nextWindow(S); saveSky(S); this.paintBase(); this.paintChart(); this.refresh(); const C = P.chartOf(S.win); this.shell.toast(C.n === C.leg.first ? `${C.leg.name}: new planets, ${P.missionsOf(S).map(m => m.name).join(', ')}.` : `${C.title}. ${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`); }
     this.going = true;
     try {
@@ -430,14 +442,14 @@ export default class Pinball {
     this.finished = true;
     sound.play('chart');
     sound.progress(1);
-    const s = stats.get(KEY);
-    s.charts = Math.max(s.charts || 0, n);
-    stats.put(KEY, s);
+    const daily = isDaily(n);
+    if (daily) { const t = tonightStore(); t.done = true; store.set('pinball:tonight', t); }
+    else { const s = stats.get(KEY); s.charts = Math.max(s.charts || 0, n); stats.put(KEY, s); }
     this.loop.hold('done');
     const keep = el('button', { class: 'pb-keep', type: 'button', text: 'Keep this chart' });
     keep.addEventListener('click', e => { e.stopPropagation(); this.keep(); keep.disabled = true; keep.textContent = 'Kept'; });
     const got = this.gotBall; this.gotBall = false;
-    const show = () => { if (this.dead || this.S !== S) return; this.say(`Chart ${n} finished!`, `${P.chartOf(n).goal && P.chartOf(n).goal.type !== 'all' ? 'Goal met!' : 'Every star is lit.'}${got ? ' You’ve earned a ball.' : ''} The next chart is waiting.`, 'Tap to go on', keep); };
+    const show = () => { if (this.dead || this.S !== S) return; this.say(`${chartName(n)} finished!`, `${P.chartOf(n).goal && P.chartOf(n).goal.type !== 'all' ? 'Goal met!' : 'Every star is lit.'}${got ? ' You’ve earned a ball.' : ''} ${daily ? 'Play on for points. A new sky comes tomorrow.' : 'The next chart is waiting.'}`, 'Tap to go on', keep); };
     if (reducedMotion()) show();
     else { this.finishing = { t0: performance.now() }; this.draw(); setTimeout(show, FINISH_MS); }
   }
@@ -448,6 +460,7 @@ export default class Pinball {
     this.banner.hidden = true;
     saveSky(S);
     const rec = this.record(S);
+    const night = isDaily(S.win) ? this.tonightRecord(S) : null;
     sound.play(rec.best ? 'win' : 'over', { delay: 0.3 });
     // The path is traced over the chart, then the score.
     this.reveal = reducedMotion() ? 1 : 0.001;
@@ -462,11 +475,24 @@ export default class Pinball {
           ['Score', fmtNum(S.score)],
           ['Stars lit', `${lit} of ${all}`],
           ['Constellations', `${S.done.length} of ${P.chartOf(S.win).sections.length}`],
-          ['Best score', fmtNum(rec.stats.bestScore || 0)],
+          ...(night ? [['Tonight’s best', fmtNum(night.best)], ['Nights in a row', fmtNum(night.streak)]] : [['Best score', fmtNum(rec.stats.bestScore || 0)]]),
         ],
         actions: [{ label: 'Keep this picture', onTap: () => this.keep() }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
       });
     }, reducedMotion() ? 300 : 2800);
+  }
+
+  // Tonight's best and the run of nights it has been played.
+  tonightRecord(S) {
+    const t = tonightStore(), lit = Object.keys(S.lit).length;
+    if (t.last !== t.day) {
+      const y = new Date(); y.setDate(y.getDate() - 1);
+      t.streak = t.last === dayKey(y) ? (t.streak || 0) + 1 : 1;
+      t.last = t.day;
+    }
+    t.best = Math.max(t.best || 0, S.score); t.stars = Math.max(t.stars || 0, lit);
+    store.set('pinball:tonight', t);
+    return t;
   }
 
   record(S) {
@@ -474,6 +500,9 @@ export default class Pinball {
     S.recorded = true;
     const s = stats.get(KEY);
     s.played++;
+    const recent = store.get('pinball:recent', []) || [];
+    recent.push({ lives: S.lives || [], gained: Object.keys(S.lit).length - (this.litAtStart || 0), daily: isDaily(S.win) });
+    store.set('pinball:recent', recent.slice(-RECENT));
     s.stars = (s.stars || 0);
     const better = S.score > 0 && stats.better(S.score, s.bestScore, false);
     if (better) s.bestScore = S.score;
@@ -555,11 +584,12 @@ export default class Pinball {
     // The stars, balls and mission are engraved on the table itself (drawHud); the line
     // above stays empty, and the canvas says the same for a screen reader.
     this.shell.status([]);
-    const label = `Chart ${S.win}: ${gl.lit} of ${all} stars lit. Ball ${Math.min(S.ball, P.ballsOf(S))} of ${P.ballsOf(S)}. Score ${fmtNum(S.score)}.`;
+    const label = `${chartName(S.win)}: ${gl.lit} of ${all} stars lit. Ball ${Math.min(S.ball, P.ballsOf(S))} of ${P.ballsOf(S)}. Score ${fmtNum(S.score)}.`;
     if (this.canvas.getAttribute('aria-label') !== label) this.canvas.setAttribute('aria-label', label);
     this.shell.tool('pause', { disabled: S.over || this.loop.held });
   }
 
+  playMode(m) { this.mode = m; this.newGame(); }
   setGentle(on) { this.gentle = on; store.set('opt:pinball:gentle', on); if (this.S) this.S.gentle = on; }
   setThumb(on) { this.oneThumb = on; store.set('opt:pinball:thumb', on); }
 
@@ -568,7 +598,10 @@ export default class Pinball {
     return [
       { label: 'Both flippers with any tap', hint: 'One-thumb play', checked: this.oneThumb, onTap: () => this.setThumb(!this.oneThumb) },
       { label: 'Gentle table', hint: 'A slower ball and a longer ball save', checked: this.gentle, onTap: () => this.setGentle(!this.gentle) },
-      { label: 'Voyage', hint: P.chartOf(this.S.win).leg.name, onTap: () => this.voyage() },
+      this.mode === 'tonight'
+        ? { label: 'Back to the voyage', hint: P.chartOf(skyStore().n).leg.name, onTap: () => this.playMode('voyage') }
+        : { label: 'Tonight’s sky', hint: tonightStore().best ? `Best tonight ${fmtNum(tonightStore().best)}` : 'A new chart each day', onTap: () => this.playMode('tonight') },
+      { label: 'Voyage', hint: P.chartOf(skyStore().n).leg.name, onTap: () => this.voyage() },
       { label: 'Kept pictures', hint: kept().length ? `${kept().length} kept` : 'None yet', onTap: () => this.gallery() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('pinball', NAME, this.rules) },
@@ -597,11 +630,12 @@ export default class Pinball {
     const scrim = el('div', { class: 'scrim pb-gallery' }), sheet = el('div', { class: 'pb-sheet' });
     const close = () => { scrim.remove(); this.draw(); };
     sheet.append(el('div', { class: 'pb-head' }, el('b', { text: 'Voyage' }), el('button', { type: 'button', class: 'pb-close', text: 'Close', onclick: close })));
-    const C = P.chartOf(this.S.win), dpr = Math.min(2, window.devicePixelRatio || 1), w = 320, h = 330;
+    const vn = isDaily(this.S.win) ? skyStore().n : this.S.win;   // the voyage's own chart, even while playing tonight's
+    const C = P.chartOf(vn), dpr = Math.min(2, window.devicePixelRatio || 1), w = 320, h = 330;
     const cv = el('canvas', { class: 'pb-voyage', 'aria-label': `Voyage map. You are on ${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}: ${C.title}.` });
     cv.width = w * dpr; cv.height = h * dpr; cv.style.width = '100%'; cv.style.maxWidth = w + 'px'; cv.style.display = 'block'; cv.style.margin = '0 auto';
-    drawVoyage(cv.getContext('2d'), w * dpr, h * dpr, this.S.win);
-    sheet.append(cv, el('p', { class: 'pb-empty', text: `${C.leg.name}: ${C.title}. ${goalLine(C)} Planets: ${P.missionsOf(this.S).map(m => `${m.name} (${lower1(m.task)})`).join(', ')}.` }));
+    drawVoyage(cv.getContext('2d'), w * dpr, h * dpr, vn);
+    sheet.append(cv, el('p', { class: 'pb-empty', text: `${C.leg.name}: ${C.title}. ${goalLine(C)} Planets: ${P.missionsOf({ win: vn }).map(m => `${m.name} (${lower1(m.task)})`).join(', ')}.` }));
     scrim.append(sheet);
     scrim.addEventListener('click', e => { if (e.target === scrim) close(); });
     document.body.append(scrim);
@@ -621,7 +655,7 @@ export default class Pinball {
       const cv = el('canvas', { class: 'pb-thumb' }), dpr = Math.min(2, window.devicePixelRatio || 1), k = 96 * dpr;
       cv.width = k; cv.height = 2 * k;
       try { drawPicture(cv.getContext('2d'), k, { ...pic, path: unpackPath(pic.path || '') }); } catch { /* an old or damaged picture draws blank */ }
-      const b = el('button', { type: 'button', class: 'pb-pic' }, cv, el('span', { text: `Chart ${pic.n} · ${pic.at || ''}` }));
+      const b = el('button', { type: 'button', class: 'pb-pic' }, cv, el('span', { text: `${chartName(pic.n)} · ${pic.at || ''}` }));
       b.addEventListener('click', () => this.viewPicture(pic, i, scrim));
       grid.append(b);
     });
@@ -641,7 +675,7 @@ export default class Pinball {
     del.addEventListener('click', () => { const list = kept(); list.splice(i, 1); store.set('pinball:kept', list); scrim.remove(); this.gallery(); });
     const back = el('button', { type: 'button', class: 'pb-close', text: 'Back' });
     back.addEventListener('click', () => big.remove());
-    big.append(cv, el('span', { class: 'pb-bigline', text: `Chart ${pic.n} · ${fmtNum(pic.score)} points · ${pic.at || ''}` }), el('div', { class: 'pb-bigbar' }, del, back));
+    big.append(cv, el('span', { class: 'pb-bigline', text: `${chartName(pic.n)} · ${fmtNum(pic.score)} points · ${pic.at || ''}` }), el('div', { class: 'pb-bigbar' }, del, back));
     scrim.append(big);
   }
 }

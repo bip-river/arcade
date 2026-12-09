@@ -10,7 +10,7 @@
 import {
   cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, goalOf,
 } from './pinballrules.js';
-import { LEGS, LEG, legInfo } from './pinballsky.js';
+import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
 // The light of the sky by the hour, and a touch of the season in the far stars.
 export function skyNow(d = new Date()) {
@@ -445,7 +445,7 @@ export function drawHud(g, k, S, lit, all, t, still) {
     g.fillStyle = glow ? `rgba(255,226,150,${0.75 + 0.25 * glow})` : brass(g, 0, (y - size) * k, 0, (y + size) * k); g.fillText(text, x * k, y * k);
   };
   eng(`\u2726 ${lit}/${all}`, 0.03, 0.055, 0.036);
-  eng(`Chart ${S.win}`, 0.03, 0.105, 0.026);
+  eng(chartName(S.win), 0.03, 0.105, 0.026);
   // balls left: filled for each still to play
   const nb = ballsOf(S), left = S.over ? 0 : nb - S.ball + 1;
   for (let i = 0; i < Math.max(BALLS, left); i++) {
