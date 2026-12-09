@@ -2,30 +2,36 @@
 // can test them. The table is 1 unit wide and 2 tall (a real playfield is about 1 to 2, and
 // so is an iPhone held upright), with y running down the table. One unit is about 0.535 m.
 //
-// The game is a window to finish as much as a score to beat: a ball that has just struck
-// something carries that part's light for a moment, and every pane it crosses while lit
-// stays lit. Light every pane in a section and the section is finished; finish every
+// The game is a window to finish as much as a score to beat: every pane (star) the ball
+// crosses lights and stays lit; a ball that has just struck something glows with that
+// part's color and lights a wider path. Light every pane in a section and the section is finished; finish every
 // section and the window is done, and the next window on the ladder opens. Three balls.
 //
 // Everything is in fixed steps (tick), with a seeded generator inside the state, so the
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
+import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS } from './pinballsky.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
 export const LANE = 0.885;              // the plunger lane runs from here to the right wall
 export const BALLS = 3;
+// Finishing a chart earns a ball (Jack's pick, 2026-12-09), up to this many in a game.
+export const EXTRA_MAX = 2;
+export const ballsOf = S => BALLS + (S.extra || 0);
 export const SAVE_SECS = 10;            // ball save after each launch
 export const SUB = 8;                   // physics steps to each tick
+export let DRAG = 0.35, VMAX = 5.5;        // rolling loss per second, and the fastest a ball goes
+export const tune = o => { if (o.drag != null) DRAG = o.drag; if (o.vmax != null) VMAX = o.vmax; };
 
 // How it plays. Jack's picks on the options page (2026-12-09): a 6.5 degree slope at 80%
 // speed, flipper snap 28 rad/s, bounce 45%, bumper kick 100%.
-export const FEEL = { slope: 6.5, speed: 0.8, snap: 28, bounce: 0.45, kick: 1 };
+export const FEEL = { slope: 6.5, speed: 0.72, snap: 28, bounce: 0.45, kick: 1 };
 export const gravity = (f = FEEL) => 9.81 * Math.sin(f.slope * Math.PI / 180) / 0.535;
 
 // Points: the score is a record; the window is the goal.
-export const POINTS = { bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000 };
+export const POINTS = { bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000 };
 
 // ---------- the table ----------
 
@@ -75,28 +81,48 @@ export function onRamp(s) {
 }
 
 export const BUMPERS = [{ x: 0.33, y: 0.6, r: 0.056 }, { x: 0.6, y: 0.57, r: 0.056 }, { x: 0.47, y: 0.8, r: 0.056 }];
-export const SLINGS = [[[0.12, 1.4], [0.12, 1.57], [0.235, 1.645]], [[0.8, 1.4], [0.8, 1.57], [0.685, 1.645]]];
+// The planets turn round the sun together on their brass arms, once in TURN seconds; the
+// BUMPERS above are where they start. During the Grand Alignment they turn three times as fast.
+export const SUN = { x: 0.47, y: 0.66 }, TURN = 100;
+export const ARMS = BUMPERS.map(B => ({ r: Math.hypot(B.x - SUN.x, B.y - SUN.y), a: Math.atan2(B.y - SUN.y, B.x - SUN.x) }));
+export const planetAt = (S, i) => { const a = ARMS[i].a + (S ? S.turn || 0 : 0); return { x: SUN.x + ARMS[i].r * Math.cos(a), y: SUN.y + ARMS[i].r * Math.sin(a), r: BUMPERS[i].r }; };
+
+// Missions: one planet at a time glows; strike it to take on its task. Finish all three
+// and the ramp lights for the Grand Alignment. Each round after asks half as much again.
+export const MISSIONS = [
+  { name: 'Saturn', task: 'Strike Saturn', kind: 'bumper', need: 6 },
+  { name: 'Neptune', task: 'Loop the orbit', kind: 'loop', need: 1 },
+  { name: 'Mars', task: 'Ride the ramp', kind: 'climb', need: 2 },
+];
+export const MISSION_SECS = 50, ALIGN_SECS = 45;
+export const SLINGS = [[[0.155, 1.4], [0.155, 1.555], [0.255, 1.625]], [[0.76, 1.4], [0.76, 1.555], [0.66, 1.625]]];
 export const TARGETS = [0, 1, 2].map(i => ({ x: 0.79, y1: 0.985 + i * 0.077, y2: 1.052 + i * 0.077 }));
 export const FLIPPERS = [
   { x: 0.29, y: 1.735, rest: 0.52, up: -0.5 },
   { x: 0.625, y: 1.735, rest: Math.PI - 0.52, up: Math.PI + 0.5 },
 ];
-export const FLIP_LEN = 0.145, FLIP_R = 0.017;
+export const FLIP_LEN = 0.14, FLIP_R = 0.017;
 export const ORBIT_X = 0.115;            // the left orbit lane is between the wall and this guide
+export const OUT_L = 0.09, OUT_R = 0.826;   // the posts between the outlanes and the inlanes
 
 export const WALLS = [
   ...arch(),
-  seg(0.04, 0.36, 0.04, 1.62), seg(0.04, 1.62, 0.27, 1.71),
-  seg(0.96, 0.36, 0.96, 2.05), seg(LANE, 0.5, LANE, 2.0), seg(LANE, 1.62, 0.655, 1.71),
+  seg(0.04, 0.36, 0.04, 2.1), seg(0.96, 0.36, 0.96, 2.05), seg(LANE, 0.5, LANE, 2.0),
+  // the posts between each outlane (which drains) and inlane (which feeds a flipper)
+  seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.6, 0.27, 1.71),
+  seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.6, 0.645, 1.71),
+  seg(LANE, 1.3, 0.852, 1.355),           // a lip over the right outlane, so a ball dropping down the wall is not sure to drain
   seg(LANE, 1.965, 0.96, 1.965),
   // the one-way gate at the top of the lane: a ball coming down the arch goes onto the table
   seg(0.96, 0.4, LANE, 0.5, { oneway: [-0.8, -0.6] }),
   // the left orbit lane's guide
   seg(ORBIT_X, 0.56, ORBIT_X, 1.03),
+  // under it, a slant that turns a ball coming down the lane back onto the table
+  seg(0.04, 1.07, 0.112, 1.135, { oneway: [0.67, -0.74] }),
   // the ramp's mouth: its two sides
   seg(0.175, 0.9, 0.175, 1.0), seg(0.265, 0.9, 0.265, 1.0),
   // the block behind the drop targets
-  seg(0.79, 0.975, LANE, 0.9), seg(0.79, 1.22, LANE, 1.3), seg(0.805, 0.975, 0.805, 1.22),
+  seg(0.79, 0.975, LANE, 0.9), seg(0.805, 1.22, LANE, 1.15), seg(0.805, 0.975, 0.805, 1.22),
   ...SLINGS.flatMap((t, i) => [seg(...t[0], ...t[2], { sling: i }), seg(...t[0], ...t[1]), seg(...t[1], ...t[2])]),
 ];
 
@@ -116,29 +142,63 @@ export const inField = (x, y) => inTable(x, y) && x < LANE - 0.01 && y < 1.64;
 // join it. The same n always gives the same sky. A lit ball lights every star it passes
 // near; light all of a constellation's stars and it is drawn in; draw in every
 // constellation and the chart is finished, and the next opens.
-export const NEAR = 0.042;               // how near a lit ball must pass to light a star
+export const NEAR = 0.025;              // how near a lit ball must pass to light a star
 const OBJECTS = ['Lantern', 'Heron', 'Kettle', 'Anchor', 'Fox', 'Bell', 'Key', 'Sailboat', 'Willow', 'Hare', 'Comb', 'Kite',
   'Ladder', 'Fiddle', 'Owl', 'Teapot', 'Thimble', 'Pear', 'Swan', 'Compass', 'Spindle', 'Acorn', 'Lighthouse', 'Wren',
   'Shell', 'Mitten', 'Snail', 'Harp', 'Oar', 'Feather', 'Beehive', 'Tortoise', 'Moth', 'Hourglass', 'Pinecone', 'Otter',
   'Locket', 'Windmill', 'Sparrow', 'Candle', 'Trowel', 'Gull', 'Clover', 'Spoon', 'Stag', 'Bellows', 'Quill', 'Fern'];
+// Inside a triangle, or within m of its edges.
+function inTri(x, y, t, m) {
+  let inside = true;
+  for (let i = 0; i < 3; i++) {
+    const [x1, y1] = t[i], [x2, y2] = t[(i + 1) % 3], [x3, y3] = t[(i + 2) % 3];
+    const side = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1), ref = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+    if (side * ref < 0) inside = false;
+  }
+  if (inside) return true;
+  for (let i = 0; i < 3; i++) { const [x1, y1] = t[i], [x2, y2] = t[(i + 1) % 3], dx = x2 - x1, dy = y2 - y1, u = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - x1 - u * dx, y - y1 - u * dy) < m) return true; }
+  return false;
+}
 // Where a star would sit under a part, or where no ball can pass.
 export function blocked(x, y) {
-  if (BUMPERS.some(B => Math.hypot(B.x - x, B.y - y) < B.r + 0.035)) return true;
+  if (Math.hypot(SUN.x - x, SUN.y - y) < 0.075) return true;     // the sun (the planets turn over the stars)
   if (x > 0.77 && y > 0.86 && y < 1.34) return true;             // the drop-target block
   if (x > 0.15 && x < 0.29 && y > 0.86 && y < 1.03) return true;  // the ramp's mouth
   if (Math.abs(x - ORBIT_X) < 0.03 && y > 0.53 && y < 1.06) return true;
   if (x > LANE - 0.04) return true;
+  if (SLINGS.some(t => inTri(x, y, t, 0.03))) return true;            // under a slingshot
   return false;
 }
-export function makeChart(n) {
+// Where the ball spends its time: seconds a minute in each 0.05 cell of the field, as a
+// digit on a doubling scale (0 = never). Measured with the robot player over 80 games
+// (tools: /tests/pinball.test.mjs checks the stars it gives are all within reach).
+const DENSITY = ["00000000000000000000","00000145555555100000","00015555555556651000","00365544555555566300","02555454545555555600","05555555445454555400","05554445454444555400","05555545555445555400","06555555555455555500","07555555555455556500","07555544554005566400","06465200554004666400","06465200544236666400","06465544555566566500","06465555444566666500","06565555103566666400","06566666103666666400","06566666645666667500","06545566666666776000","07546466666667760000","07667666666667760000","07877666666666760000","05777666666666660000","06677777666666660000","06667677667666666600","06677767677666677500","06677767777766677200","06667777777776776300","04557777777777663400","04607777777777465300","04705777777776075300","04851677777775485300","04587677887776861300"];
+export const density = (x, y) => { const r = DENSITY[Math.floor(y * 20)]; return r ? +r[Math.max(0, Math.min(19, Math.floor(x * 20)))] || 0 : 0; };
+export const STARS = 52;
+// The charts as they were before 2026-12-09 (one scatter, eight clusters): kept so
+// pictures kept then still draw as they were.
+export function makeChart1(n) {
   const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3);
-  // Stars spread over the field, none too close together.
-  const stars = [], gap = 0.105;
-  for (let tries = 0; tries < 4000 && stars.length < 56; tries++) {
-    const x = 0.07 + rnd() * (LANE - 0.1), y = 0.08 + rnd() * 1.5;
-    if (!inField(x, y) || y > 1.58 || blocked(x, y)) continue;
-    if (stars.some(q => Math.hypot(q.x - x, q.y - y) < gap)) continue;
-    stars.push({ x, y, sec: -1, c: Math.floor(rnd() * 6), mag: 0.6 + rnd() * 0.4 });
+  const stars = [], gap = 0.1;
+  const add = (x, y, aim) => {
+    if (!inField(x, y) || y > 1.58 || blocked(x, y)) return false;
+    if (stars.some(q => Math.hypot(q.x - x, q.y - y) < gap)) return false;
+    stars.push({ x, y, sec: -1, c: Math.floor(rnd() * 6), mag: 0.6 + rnd() * 0.4, aim: !!aim });
+    return true;
+  };
+  // Stars for aimed shots: along the ramp, which a ball on it lights as it climbs, and up the
+  // orbit lane. A good shot lights a run of them at once.
+  const start = 0.08 + rnd() * 0.06;
+  for (let f = start, put = 0; f < 0.96 && put < 9; f += 0.085 + rnd() * 0.03) {
+    const p = onRamp(f * RAMP.total);
+    if (add(p.x, p.y, true)) put++;
+  }
+  for (let y = 0.66 + rnd() * 0.05, put = 0; y < 1.0 && put < 3; y += 0.12) if (add(0.077, y, true)) put++;
+  // The rest where the ball goes often enough that skill, not luck, finds them.
+  for (let tries = 0; tries < 6000 && stars.length < STARS; tries++) {
+    const x = 0.07 + rnd() * (LANE - 0.1), y = 0.08 + rnd() * 1.5, d = density(x, y);
+    if (d < 5 || rnd() > (d - 3) / 4) continue;
+    add(x, y, false);
   }
   // Constellations: seeds far apart, each star to its nearest seed.
   const m = 8, seeds = [stars[Math.floor(rnd() * stars.length)]];
@@ -158,12 +218,136 @@ export function makeChart(n) {
       for (const a of tree) for (const b of idx) if (!tree.includes(b)) { const d = Math.hypot(stars[a].x - stars[b].x, stars[a].y - stars[b].y); if (d < bd) { bd = d; best = [a, b]; } }
       lines.push(best); tree.push(best[1]);
     }
-    return { name: 'The ' + pool.splice(Math.floor(rnd() * pool.length), 1)[0], panes: idx, lines };
+    return { name: 'The ' + pool.splice(Math.floor(rnd() * pool.length), 1)[0], panes: idx, lines, col: i % 6 };
   });
-  return { n: k, panes: stars, sections, near: (x, y) => { const out = []; stars.forEach((q, i) => { if (Math.abs(q.x - x) < NEAR && Math.abs(q.y - y) < NEAR && Math.hypot(q.x - x, q.y - y) < NEAR) out.push(i); }); return out; } };
+  return { n: k, panes: stars, sections, near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r && Math.hypot(q.x - x, q.y - y) < r) out.push(i); }); return out; } };
 }
-const charts = new Map();
-export const chartOf = n => { if (!charts.has(n)) { charts.set(n, makeChart(n)); if (charts.size > 6) charts.delete(charts.keys().next().value); } return charts.get(n); };
+// Chart n: a kind (where its stars gather), a painted sky, and constellations that are
+// real figures (a heron, a lantern), each placed whole where a ball can reach it. Loose
+// stars fill the kind's shape between them, and a run along the ramp and up the orbit
+// lane is always there for aimed shots. Every star lit finishes the chart.
+export function kindOf(n) {
+  const k = Math.max(1, n | 0);
+  if (k <= KIND_ORDER.length) return KIND_ORDER[k - 1];
+  // After the first meeting, a mix that never repeats the chart before.
+  const rnd = mulberry32(k * 131 + 7), prev = kindOf(k - 1);
+  const pool = KIND_ORDER.filter(x => x !== prev);
+  return pool[Math.floor(rnd() * pool.length)];
+}
+export function twistOf(n) {
+  const k = Math.max(1, n | 0);
+  if (k === 1) return null;
+  if (k <= TWISTS.length + 1) return TWISTS[k - 2];
+  const rnd = mulberry32(k * 977 + 1), prev = twistOf(k - 1), pool = TWISTS.filter(x => x !== prev);
+  return pool[Math.floor(rnd() * pool.length)];
+}
+// A pulsing star is bright a little more than half the time.
+export const varOn = (q, t) => !q.vary || Math.sin(t * 2 * Math.PI / q.vary[0] + q.vary[1]) > -0.25;
+// The turning sky sways round the sun, a third of a radian each way.
+export const chartAngle = (C, t) => C.twist === 'turn' ? 0.3 * Math.sin(t * 2 * Math.PI / 40) : 0;
+export const NOVA_R = 0.17;
+
+export function makeChart(n) {
+  const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3), kind = kindOf(k), K = KINDS[kind];
+  const gauss = () => { let a = 0; for (let i = 0; i < 4; i++) a += rnd(); return (a - 2) / 0.577; };
+  const stars = [];
+  // The last chart of each leg is a grand one, the first after it a little smaller.
+  const grand = k % LEG === 0;
+  const size = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round((K.size + (rnd() - 0.5) * 8) * (grand ? 1.3 : 1))));
+  const big = kind === 'giants';
+  const okAt = (x, y, d0) => inField(x, y) && y <= 1.58 && !blocked(x, y) && density(x, y) >= d0;
+  const clear = (x, y, gap, skip) => !stars.some((q, i) => (skip == null || q.fig !== skip) && Math.hypot(q.x - x, q.y - y) < gap);
+  const put = (x, y, o = {}) => { stars.push({ x, y, sec: -1, c: Math.floor(rnd() * 6), mag: big ? 1 : 0.55 + rnd() * 0.4, aim: false, big, ...o }); };
+
+  // The shape: where figures sit (anchors) and where loose stars gather (loose()).
+  const flip = rnd() < 0.5;
+  let shape = { kind };
+  let anchors = [], loose;
+  if (kind === 'band') {
+    const a = [0.12, 1.45], b = [0.8, 0.18];
+    if (flip) { a[0] = 0.82; b[0] = 0.12; }
+    const at = f => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    shape = { kind, a, b, w: 0.11 };
+    for (let i = 0; i < K.figures; i++) { const [x, y] = at((i + 0.5) / K.figures); const o = (i % 2 ? 1 : -1) * 0.07; anchors.push([x + nx * o, y + ny * o]); }
+    loose = () => { const [x, y] = at(rnd()), o = gauss() * 0.065; return [x + nx * o, y + ny * o]; };
+  } else if (kind === 'spiral') {
+    const a0 = rnd() * Math.PI * 2, turn = flip ? -1 : 1;
+    const arm = (j, f) => { const r = 0.12 + f * 0.5, a = a0 + j * Math.PI + turn * f * 4.2; return [SUN.x + Math.cos(a) * r * 0.85, SUN.y + Math.sin(a) * r * 1.35]; };
+    shape = { kind, a0, turn };
+    for (let i = 0; i < K.figures; i++) anchors.push(arm(i % 2, 0.25 + 0.7 * (i / K.figures)));
+    loose = () => { const [x, y] = arm(rnd() < 0.5 ? 0 : 1, rnd()); return [x + gauss() * 0.025, y + gauss() * 0.03]; };
+  } else {
+    // Far-apart spots the ball visits: the figures' places (and the clusters' middles).
+    const cand = [];
+    for (let t = 0; t < 400; t++) { const x = 0.1 + rnd() * 0.68, y = 0.15 + rnd() * 1.35; if (okAt(x, y, 5)) cand.push([x, y]); }
+    anchors = [cand[Math.floor(rnd() * cand.length)]];
+    while (anchors.length < K.figures) {
+      let best = null, bd = -1;
+      for (const c of cand) { const d = Math.min(...anchors.map(q => Math.hypot(q[0] - c[0], (q[1] - c[1]) * 0.8))); if (d > bd) { bd = d; best = c; } }
+      anchors.push(best);
+    }
+    if (kind === 'clusters') { shape = { kind, at: anchors.map(a => [...a]) }; loose = () => { const c = anchors[Math.floor(rnd() * anchors.length)]; return [c[0] + gauss() * 0.075, c[1] + gauss() * 0.1]; }; }
+    else { shape = { kind, moon: [flip ? 0.24 : 0.7, 0.3] }; loose = () => [0.07 + rnd() * (LANE - 0.1), 0.08 + rnd() * 1.5]; }
+  }
+
+  // The figures: each placed whole, turned a little, near its anchor.
+  const pool = FIGURES.slice(), sections = [];
+  const scale = big ? 0.17 : kind === 'clusters' ? 0.11 : 0.13;
+  for (let f = 0; f < anchors.length && pool.length; f++) {
+    const F = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+    let placed = null;
+    for (let t = 0; t < 80 && !placed; t++) {
+      const j = 0.02 + t * 0.003, cx = anchors[f][0] + gauss() * j, cy = anchors[f][1] + gauss() * j * 1.3;
+      const rot = (rnd() - 0.5) * 0.7, sc = scale * (0.95 + rnd() * 0.2) * (1 - t * 0.003), mir = rnd() < 0.5 ? -1 : 1;
+      const pts = F.p.map(([px, py]) => { const x0 = px * mir, X = x0 * Math.cos(rot) - py * Math.sin(rot), Y = x0 * Math.sin(rot) + py * Math.cos(rot); return [cx + X * sc, cy + Y * sc * 1.05]; });
+      if (pts.every(([x, y]) => okAt(x, y, 4) && clear(x, y, 0.06))) placed = pts;
+    }
+    if (!placed) continue;
+    const sec = sections.length, idx = [];
+    for (const [x, y] of placed) { idx.push(stars.length); put(x, y, { sec, fig: sec }); }
+    sections.push({ name: 'The ' + F.name, figure: F.name, panes: idx, lines: F.l.map(([a, b]) => [idx[a], idx[b]]), col: sec % 6 });
+  }
+  // Stars for aimed shots: up the ramp, and up the orbit lane.
+  const start = 0.1 + rnd() * 0.05;
+  for (let f = start, n2 = 0; f < 0.96 && n2 < 6; f += 0.12 + rnd() * 0.03) {
+    const p = onRamp(f * RAMP.total);
+    if (inField(p.x, p.y) && !blocked(p.x, p.y) && clear(p.x, p.y, 0.08)) { put(p.x, p.y, { aim: true, big: false }); n2++; }
+  }
+  for (let y = 0.66 + rnd() * 0.05, n2 = 0; y < 1.0 && n2 < 2; y += 0.16) if (inField(0.077, y) && !blocked(0.077, y) && clear(0.077, y, 0.08)) { put(0.077, y, { aim: true, big: false }); n2++; }
+  // Loose stars in the kind's shape, where the ball goes often enough to find them.
+  for (let t = 0; t < 8000 && stars.length < size; t++) {
+    const [x, y] = loose();
+    const d = density(x, y);
+    if (!okAt(x, y, 4) || (d < 5 && rnd() < 0.5) || !clear(x, y, big ? 0.1 : 0.065)) continue;
+    put(x, y);
+  }
+  const pal = PALETTES[(k * 5 + (kind.length)) % PALETTES.length];
+  // The chart's twist.
+  const twist = twistOf(k), rt = mulberry32(k * 613 + 9);
+  if (twist === 'variable') stars.forEach(q => { if (!q.aim && rt() < 0.4) q.vary = [3.5 + rt() * 2, rt() * 6.283]; });
+  if (twist === 'double') stars.forEach(q => { if (!q.aim && rt() < 0.4) q.dbl = true; });
+  if (twist === 'order' && sections.length) {
+    // the biggest figure, in the order its lines run, from an end
+    const sec = sections.reduce((a, b) => (b.panes.length > a.panes.length ? b : a));
+    const deg = i => sec.lines.filter(l => l.includes(i)).length;
+    const first = sec.panes.find(i => deg(i) === 1) ?? sec.panes[0], seq = [], stack = [first];
+    while (stack.length) { const i = stack.pop(); if (seq.includes(i)) continue; seq.push(i); sec.lines.filter(l => l.includes(i)).map(l => (l[0] === i ? l[1] : l[0])).reverse().forEach(j => stack.push(j)); }
+    sec.seq = seq; seq.forEach((i, o) => { stars[i].ord = o; });
+  }
+  if (twist === 'nova') {
+    let best = -1, bn = -1;
+    stars.forEach((q, i) => { if (q.sec >= 0 || q.aim) return; const m = stars.filter(o => Math.hypot(o.x - q.x, o.y - q.y) < NOVA_R).length; if (m > bn) { bn = m; best = i; } });
+    if (best >= 0) Object.assign(stars[best], { nova: true, big: true });
+  }
+  return {
+    n: k, v: 2, kind, title: K.title, grand, shape, twist, backdrop: BACKDROP[kind], palette: pal, col: pal.col,
+    panes: stars, sections,
+    near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { const rr = q.big ? r * 1.5 : r; if (Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr && Math.hypot(q.x - x, q.y - y) < rr) out.push(i); }); return out; },
+  };
+}
+const charts = new Map(), charts1 = new Map();
+const cache = (m, f, n) => { if (!m.has(n)) { m.set(n, f(n)); if (m.size > 6) m.delete(m.keys().next().value); } return m.get(n); };
+export const chartOf = (n, v = 2) => v === 1 ? cache(charts1, makeChart1, n) : cache(charts, makeChart, n);
 export const windowOf = chartOf;
 
 // ---------- a game ----------
@@ -173,11 +357,12 @@ const LANE_X = 0.9225, LANE_Y = 1.965 - R;
 export function newGame(seed = 1, windowN = 1) {
   const S = {
     seed: seed | 0, r: seed | 0, t: 0, score: 0, ball: 1, over: false,
-    win: windowN, lit: {}, done: [], windows: 0,
+    win: windowN, lit: {}, half: {}, done: [], windows: 0, extra: 0,
     balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5,
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
-    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0 },
+    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
+    turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
   };
   newBall(S);
   return S;
@@ -197,6 +382,7 @@ export function newBall(S) {
   S.balls = [makeBall(LANE_X, LANE_Y)];
   S.wait = true;
   S.tilt = 0;
+  S.kick = true;                          // the kickback in the left outlane, lit for each new ball
   S.nudges = [];
   S.skill = 0.3 + rand(S) * 0.5;
   S.path.push(null);
@@ -252,9 +438,10 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     for (const b of S.balls) {
       if (b.on === 'ramp') { rampStep(S, b, h, g, out); continue; }
       b.vy += g * h;
+      const dr = 1 - DRAG * h; b.vx *= dr; b.vy *= dr;
       b.x += b.vx * h; b.y += b.vy * h;
       const sp = Math.hypot(b.vx, b.vy);
-      if (sp > 7) { b.vx *= 7 / sp; b.vy *= 7 / sp; }
+      if (sp > VMAX) { b.vx *= VMAX / sp; b.vy *= VMAX / sp; }
       collide(S, b, e, g, f, out);
       b.charge = Math.max(0, b.charge - h * 1.2);
       // A ball come to rest anywhere but a flipper or the lane is shaken loose.
@@ -263,6 +450,9 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     if (n % 2) for (const b of S.balls) light(S, b, out);
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
+  S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : 1)) % (2 * Math.PI);
+  if (S.ms.on && S.t > S.ms.on.until) { out.push({ type: 'mfail', i: S.ms.on.i }); S.ms.on = null; }
+  if (S.align === 'on' && (S.t > S.alignUntil || (S.balls.length < 2 && S.t > S.alignUntil - ALIGN_SECS + 4))) endAlign(S, out);
   // targets come back up a while after the bank is cleared
   if (S.bankAt && S.t > S.bankAt) { S.targets = [true, true, true]; S.bankAt = 0; out.push({ type: 'reset' }); }
   for (const b of S.balls) {
@@ -283,11 +473,59 @@ function rampStep(S, b, h, g, out) {
     S.climbs++; S.hits.climb++; S.score += POINTS.climb;
     charge(b, COLORS.climb);
     out.push({ type: 'climb', n: S.climbs });
-    if (S.multi === 'off' && S.climbs >= 3) { S.multi = 'lit'; out.push({ type: 'lit' }); }
+    mission(S, 'climb', -1, out);
+    if (S.align === 'lit') startAlign(S, out);
+    else if (S.multi === 'off' && S.climbs >= 3) { S.multi = 'lit'; out.push({ type: 'lit' }); }
     else if (S.multi === 'lit') startMulti(S, out);
   } else if (b.s <= 0) {
     b.on = 'table'; b.x = 0.22; b.y = RAMP.mouth.y + 0.01; b.vx = 0; b.vy = Math.max(0.3, -b.v);
   } else { b.x = p.x; b.y = p.y; }
+}
+
+// Missions: strike the glowing planet to start its task; finish it inside the time.
+function mission(S, kind, i, out) {
+  const M = S.ms;
+  if (S.tilt || S.align === 'on') return;
+  if (!M.on) {
+    if (kind === 'bumper' && i === M.offer && !M.done[i]) {
+      M.on = { i, have: 0, need: Math.ceil(MISSIONS[i].need * (1 + 0.5 * M.round)), until: S.t + MISSION_SECS };
+      out.push({ type: 'mstart', i, need: M.on.need });
+    }
+    return;
+  }
+  const m = MISSIONS[M.on.i];
+  if (m.kind !== kind || (kind === 'bumper' && i !== M.on.i)) return;
+  M.on.have++;
+  out.push({ type: 'mstep', i: M.on.i, have: M.on.have, need: M.on.need });
+  if (M.on.have < M.on.need) return;
+  const done = M.on.i;
+  M.done[done] = true; M.on = null;
+  S.score += POINTS.mission * (M.round + 1); S.hits.mission++;
+  out.push({ type: 'mdone', i: done });
+  const next = [1, 2, 3].map(d => (done + d) % 3).find(j => !M.done[j]);
+  if (next == null) { S.align = 'lit'; out.push({ type: 'alignlit' }); }
+  else M.offer = next;
+}
+
+// The Grand Alignment: three balls, the planets turning fast, every star lit in gold and
+// worth three times as much, until the time runs out or one ball is left.
+function startAlign(S, out) {
+  S.align = 'on';
+  S.alignUntil = S.t + ALIGN_SECS;
+  S.hits.align++;
+  S.score += POINTS.align * (S.ms.round + 1);
+  for (let k = 0; S.balls.length < 3; k++) {
+    const nb = makeBall(LANE_X, LANE_Y - k * 0.05);
+    nb.vy = -(3.3 + k * 0.25); nb.id = S.balls.length + 10;
+    S.balls.push(nb);
+  }
+  S.saveUntil = S.t + 15;
+  out.push({ type: 'align' });
+}
+function endAlign(S, out) {
+  S.align = 'off';
+  S.ms = { offer: 0, on: null, done: [false, false, false], round: S.ms.round + 1 };
+  out.push({ type: 'alignend' });
 }
 
 function startMulti(S, out) {
@@ -344,11 +582,11 @@ function collide(S, b, e, g, f, out) {
       charge(b, COLORS.target);
       S.score += POINTS.target;
       out.push({ type: 'target', i });
-      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; S.bankAt = S.t + 3; out.push({ type: 'bank' }); }
+      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; S.bankAt = S.t + 3; out.push({ type: 'bank' }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
-  BUMPERS.forEach((B, i) => {
-    const nx0 = b.x - B.x, ny0 = b.y - B.y, d = Math.hypot(nx0, ny0);
+  BUMPERS.forEach((B0, i) => {
+    const B = planetAt(S, i), nx0 = b.x - B.x, ny0 = b.y - B.y, d = Math.hypot(nx0, ny0);
     if (d >= R + B.r || d < 1e-9) return;
     const nx = nx0 / d, ny = ny0 / d;
     b.x = B.x + nx * (R + B.r); b.y = B.y + ny * (R + B.r);
@@ -359,6 +597,7 @@ function collide(S, b, e, g, f, out) {
     charge(b, COLORS.bumper[i]);
     S.score += POINTS.bumper; S.hits.bumper++;
     out.push({ type: 'bumper', i });
+    mission(S, 'bumper', i, out);
   });
   FLIPPERS.forEach((F, i) => {
     const st = S.flip[i], ex = Math.cos(st.a) * FLIP_LEN, ey = Math.sin(st.a) * FLIP_LEN;
@@ -401,32 +640,70 @@ function sense(S, b, out) {
     b.orb = 0; S.score += POINTS.loop; S.hits.loop++;
     charge(b, COLORS.loop);
     out.push({ type: 'loop' });
+    mission(S, 'loop', -1, out);
   }
   if (b.orb && (b.y > 0.75 || S.t - b.orb > 2.5)) b.orb = 0;
+  // The kickback: a lit crescent at the foot of the left outlane throws the ball back up.
+  if (S.kick && !S.tilt && b.x < OUT_L && b.y > 1.74 && b.vy > 0) {
+    S.kick = false; b.y = 1.74; b.vx = 0; b.vy = -2.6 * Math.sqrt(gravity() / 2.07);
+    charge(b, COLORS.lane);
+    out.push({ type: 'kickback' });
+  }
   if (S.wait && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.05) { b.vx = 0; b.vy = 0; }
   if (!S.wait && S.balls.length === 1 && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.03) S.wait = true;   // fell back down the lane
 }
 
-// A lit ball lights the stars it passes near.
-function light(S, b, out) {
-  if (b.charge < 0.4 || S.tilt) return;
+// Every star the ball passes lights. A ball that has just struck something carries that
+// part's color, and lights a wider swath. Near the end of a chart the last stars reach out
+// a little further, so finishing never comes down to one star nobody can reach.
+export const starReach = (f, charged) => NEAR * (charged ? 1.6 : 1) * (1 + 1.8 * f ** 8);   // f: share of the chart lit
+export function reach(S, b) {
   const C = chartOf(S.win);
-  for (const i of C.near(b.x, b.y)) {
-    if (S.lit[i] != null) continue;
-    S.lit[i] = b.col;
-    S.score += POINTS.pane;
+  return starReach(Object.keys(S.lit).length / C.panes.length, b.charge > 0.4);
+}
+function light(S, b, out) {
+  if (S.tilt) return;
+  const C = chartOf(S.win);
+  const gold = S.align === 'on';
+  // On a turning sky, the ball is turned back to find where it is among the stars.
+  let bx = b.x, by = b.y;
+  const ang = chartAngle(C, S.t);
+  if (ang) { const dx = b.x - SUN.x, dy = b.y - SUN.y, c = Math.cos(-ang), sn = Math.sin(-ang); bx = SUN.x + dx * c - dy * sn; by = SUN.y + dx * sn + dy * c; }
+  const one = i => {
+    const q = C.panes[i];
+    S.lit[i] = gold ? 0 : b.charge > 0.4 ? b.col : q.sec >= 0 ? C.sections[q.sec].col : C.col;
+    S.score += POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1);
     out.push({ type: 'star', i, col: b.col });
-    const sec = C.panes[i].sec, all = C.sections[sec];
-    if (all && !S.done.includes(sec) && all.panes.every(j => S.lit[j] != null)) {
-      S.done.push(sec);
+    const all = q.sec >= 0 && C.sections[q.sec];
+    if (all && !S.done.includes(q.sec) && all.panes.every(j => S.lit[j] != null)) {
+      S.done.push(q.sec);
       S.score += POINTS.figure;
-      out.push({ type: 'constellation', sec, name: all.name, n: S.done.length, of: C.sections.length });
-      if (S.done.length >= C.sections.length) {
-        S.score += POINTS.picture * S.win;
-        S.windows++;
-        out.push({ type: 'chart', n: S.win });
-      }
+      out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length });
     }
+  };
+  for (const i of C.near(bx, by, reach(S, b) * (gold ? 1.5 : 1))) {
+    if (S.lit[i] != null) continue;
+    const q = C.panes[i];
+    if (!gold) {
+      if (q.vary && !varOn(q, S.t)) continue;
+      if (q.dbl) {
+        if (S.half[i] == null) { S.half[i] = S.t; out.push({ type: 'half', i }); continue; }
+        if (S.t - S.half[i] < 0.6) continue;           // the same pass doesn't count twice
+      }
+      if (q.ord != null && C.sections[q.sec].seq.find(j => S.lit[j] == null) !== i) continue;
+    }
+    one(i);
+    if (q.nova) {
+      C.panes.forEach((o, j) => { if (S.lit[j] == null && Math.hypot(o.x - q.x, o.y - q.y) < NOVA_R) one(j); });
+      out.push({ type: 'nova', i });
+    }
+  }
+  if (!S.charted && Object.keys(S.lit).length >= C.panes.length) {
+    S.charted = true;
+    S.score += POINTS.picture * S.win;
+    S.windows++;
+    if ((S.extra || 0) < EXTRA_MAX) { S.extra = (S.extra || 0) + 1; out.push({ type: 'extra', balls: ballsOf(S) - S.ball + 1 }); }
+    out.push({ type: 'chart', n: S.win });
   }
 }
 
@@ -457,7 +734,7 @@ function drains(S, out) {
   }
   if (S.multi === 'on') S.multi = 'done';
   out.push({ type: 'drain', ball: S.ball });
-  if (S.ball >= BALLS) { S.over = true; out.push({ type: 'over' }); return; }
+  if (S.ball >= ballsOf(S)) { S.over = true; out.push({ type: 'over' }); return; }
   S.ball++;
   newBall(S);
 }
@@ -465,6 +742,8 @@ function drains(S, out) {
 // Moves on to the next window (after one is finished). The lit panes start again.
 export function nextWindow(S) {
   S.win++;
+  S.charted = false;
+  S.half = {};
   S.lit = {};
   S.done = [];
   S.path.push(null);
@@ -492,3 +771,6 @@ export function autoKeys(S) {
   }
   return keys;
 }
+
+// For the tests only.
+export const _inner = { mission, startAlign, endAlign };

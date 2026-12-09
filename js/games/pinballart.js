@@ -8,7 +8,7 @@
 // times k, the pixels a unit takes.
 
 import {
-  R, LANE, WALLS, BUMPERS, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf,
+  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R,
 } from './pinballrules.js';
 
 // The light of the sky by the hour, and a touch of the season in the far stars.
@@ -42,22 +42,98 @@ export function tablePath(g, k) {
 
 const brass = (g, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, BRASS[0]); gr.addColorStop(0.45, BRASS[1]); gr.addColorStop(1, BRASS[2]); return gr; };
 
+// Each kind of chart paints its own backdrop, dim enough that the ball reads over it:
+// the river of stars, the whirlpool's arms, nebulae round the sisters, a great moon over
+// the giants, an aurora over the open sky.
+function backdrop(g, k, C, pal) {
+  const sh = C.shape, glow = pal.glow, rnd = mulberry(C.n * 31 + 5);
+  const dust = (x, y, a) => { g.fillStyle = hexA(glow, a); g.beginPath(); g.arc(x * k, y * k, Math.max(0.5, (0.5 + rnd() * 0.9) * k / 420), 0, 7); g.fill(); };
+  const gaussR = () => { let a = 0; for (let i = 0; i < 4; i++) a += rnd(); return (a - 2) / 0.577; };
+  if (sh.kind === 'band') {
+    const [ax, ay] = sh.a, [bx, by] = sh.b, L = Math.hypot(bx - ax, by - ay), ang = Math.atan2(by - ay, bx - ax);
+    g.save(); g.translate((ax + bx) / 2 * k, (ay + by) / 2 * k); g.rotate(ang);
+    for (const [w, a] of [[0.24, 0.10], [0.12, 0.12], [0.05, 0.10]]) {
+      const gr = g.createLinearGradient(0, -w * k, 0, w * k);
+      gr.addColorStop(0, hexA(glow, 0)); gr.addColorStop(0.5, hexA(glow, a)); gr.addColorStop(1, hexA(glow, 0));
+      g.fillStyle = gr; g.fillRect(-L * 0.7 * k, -w * k, L * 1.4 * k, 2 * w * k);
+    }
+    // a dark lane of dust down the middle, as the real Milky Way has
+    const dl = g.createLinearGradient(0, -0.03 * k, 0, 0.03 * k);
+    dl.addColorStop(0, 'rgba(0,0,0,0)'); dl.addColorStop(0.5, 'rgba(0,0,0,.16)'); dl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = dl; g.fillRect(-L * 0.7 * k, -0.03 * k + 0.012 * k, L * 1.4 * k, 0.06 * k);
+    g.restore();
+    for (let i = 0; i < 700; i++) { const f = rnd() * 1.4 - 0.2, o = gaussR() * 0.06; dust(ax + (bx - ax) * f - (by - ay) / L * o, ay + (by - ay) * f + (bx - ax) / L * o, 0.1 + rnd() * 0.35); }
+  } else if (sh.kind === 'spiral') {
+    const core = g.createRadialGradient(SUN.x * k, SUN.y * k, 0, SUN.x * k, SUN.y * k, 0.32 * k);
+    core.addColorStop(0, hexA(glow, 0.22)); core.addColorStop(1, hexA(glow, 0));
+    g.fillStyle = core; g.beginPath(); g.ellipse(SUN.x * k, SUN.y * k, 0.36 * k, 0.5 * k, 0, 0, 7); g.fill();
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 90; i++) {
+      const f = i / 90, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * f * 4.2;
+      const x = SUN.x + Math.cos(a) * r * 0.85, y = SUN.y + Math.sin(a) * r * 1.35, R0 = (0.05 + f * 0.05) * k;
+      const gl = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, R0); gl.addColorStop(0, hexA(glow, 0.05 * (1 - f * 0.6))); gl.addColorStop(1, hexA(glow, 0));
+      g.fillStyle = gl; g.beginPath(); g.arc(x * k, y * k, R0, 0, 7); g.fill();
+      for (let d = 0; d < 4; d++) dust(x + gaussR() * 0.02, y + gaussR() * 0.025, 0.15 + rnd() * 0.3);
+    }
+  } else if (sh.kind === 'clusters') {
+    sh.at.forEach(([x, y], i) => {
+      for (let p = 0; p < 4; p++) {
+        const px = x + gaussR() * 0.05, py = y + gaussR() * 0.06, R0 = (0.1 + rnd() * 0.1) * k, hue = p % 2 ? glow : STAR_COLORS[(i + 2) % 6];
+        const gl = g.createRadialGradient(px * k, py * k, 0, px * k, py * k, R0); gl.addColorStop(0, hexA(hue, 0.13)); gl.addColorStop(1, hexA(hue, 0));
+        g.fillStyle = gl; g.beginPath(); g.arc(px * k, py * k, R0, 0, 7); g.fill();
+      }
+      for (let d = 0; d < 60; d++) dust(x + gaussR() * 0.06, y + gaussR() * 0.08, 0.15 + rnd() * 0.4);
+    });
+  } else if (sh.kind === 'giants') {
+    const [mx, my] = sh.moon, r = 0.16 * k, x = mx * k, y = my * k;
+    const halo = g.createRadialGradient(x, y, r * 0.8, x, y, r * 3); halo.addColorStop(0, hexA(glow, 0.14)); halo.addColorStop(1, hexA(glow, 0));
+    g.fillStyle = halo; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
+    // a waxing moon, its dark side faintly lit by the earth
+    g.fillStyle = 'rgba(230,226,210,.07)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+    const lit = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r * 1.2); lit.addColorStop(0, 'rgba(250,244,225,.30)'); lit.addColorStop(1, 'rgba(210,200,175,.16)');
+    g.fillStyle = lit; g.beginPath(); g.arc(x, y, r, -Math.PI / 2, Math.PI / 2); g.ellipse(x, y, r * 0.45, r, 0, Math.PI / 2, -Math.PI / 2, true); g.fill();
+    for (let m = 0; m < 7; m++) { g.fillStyle = 'rgba(120,110,90,.08)'; g.beginPath(); g.arc(x + (0.2 + rnd() * 0.7) * r, y + (rnd() - 0.5) * 1.4 * r, (0.06 + rnd() * 0.12) * r, 0, 7); g.fill(); }
+    g.restore();
+  } else {
+    // aurora curtains under the arch
+    for (let c = 0; c < 3; c++) {
+      const base = 0.2 + c * 0.13, hue = c === 1 ? STAR_COLORS[5] : glow;
+      for (let i = 0; i <= 60; i++) {
+        const x = 0.06 + i / 60 * 0.82, y = base + Math.sin(i * 0.21 + c * 2 + C.n) * 0.05 + Math.sin(i * 0.07 + c) * 0.04, h = (0.12 + 0.1 * Math.sin(i * 0.33 + c)) * k;
+        const gr = g.createLinearGradient(0, y * k - h, 0, y * k + 0.02 * k);
+        gr.addColorStop(0, hexA(hue, 0)); gr.addColorStop(0.8, hexA(hue, 0.1)); gr.addColorStop(1, hexA(hue, 0));
+        g.fillStyle = gr; g.fillRect(x * k, y * k - h, 0.82 / 60 * k + 1, h + 0.02 * k);
+      }
+    }
+  }
+}
+
 // The table: sky, far stars, engraved orbits, the rails and the fixed parts with shadows.
 // `lean` moves the shadows a little (the phone's tilt), so the parts stand up off the sky.
-export function drawTable(g, k, sky, lean = { x: 0, y: 0 }) {
+export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
   const Wd = k, Hd = 2 * k;
   g.save();
   g.fillStyle = '#05070d';
   g.fillRect(0, 0, Wd, Hd);
   tablePath(g, k);
   g.clip();
-  const c = SKIES[sky.time] || SKIES.night, gr = g.createLinearGradient(0, 0, 0, Hd);
+  // The chart's own painted sky; the hour lifts or warms it.
+  const C = chart || null, pal = C && C.palette ? C.palette : null;
+  const c = pal ? pal.sky : (SKIES[sky.time] || SKIES.night), gr = g.createLinearGradient(0, 0, 0, Hd);
   gr.addColorStop(0, c[0]); gr.addColorStop(0.55, c[1]); gr.addColorStop(1, c[2]);
   g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd);
-  // A faint band of the galaxy, in the season's tint.
-  const band = g.createLinearGradient(0, 0.2 * k, Wd, 1.6 * k);
-  band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, hexA(SEASON_TINT[sky.season], 0.07)); band.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = band; g.fillRect(0, 0, Wd, Hd);
+  if (pal && sky.time !== 'night') {
+    const veil = g.createLinearGradient(0, 0, 0, Hd), warm = sky.time === 'day' ? 'rgba(120,160,220,' : 'rgba(255,170,130,';
+    veil.addColorStop(0, warm + (sky.time === 'day' ? '.10)' : '0)')); veil.addColorStop(1, warm + (sky.time === 'day' ? '.14)' : '.16)'));
+    g.fillStyle = veil; g.fillRect(0, 0, Wd, Hd);
+  }
+  if (C && C.shape) backdrop(g, k, C, pal);
+  else {
+    // A faint band of the galaxy, in the season's tint.
+    const band = g.createLinearGradient(0, 0.2 * k, Wd, 1.6 * k);
+    band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, hexA(SEASON_TINT[sky.season], 0.07)); band.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = band; g.fillRect(0, 0, Wd, Hd);
+  }
   // Far stars, too faint to light.
   const rnd = mulberry(91);
   for (let i = 0; i < 260; i++) {
@@ -111,39 +187,123 @@ function sun(g, x, y, r) {
 // The chart: every star (lit ones bright, with a glint), and the lines of each
 // constellation drawn in, with its name engraved beside it.
 export function drawChart(g, k, n, lit, done, opts = {}) {
-  const C = chartOf(n);
+  const C = chartOf(n, opts.v || 2);
   g.save();
   tablePath(g, k); g.clip();
-  g.lineCap = 'round';
-  for (const sec of done) {
-    const S = C.sections[sec];
-    if (!S) continue;
-    g.strokeStyle = 'rgba(243,220,154,.7)'; g.lineWidth = Math.max(1, k / 300);
-    g.beginPath();
-    for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); }
-    g.stroke();
-    if (!opts.noNames) {
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // Each figure's lines are faintly engraved from the start, so you can see the heron
+  // waiting to be lit; a finished one is drawn in bright brass and named.
+  C.sections.forEach((S, sec) => {
+    const fin = done.includes(sec);
+    if (fin) {
+      g.strokeStyle = 'rgba(255,214,120,.18)'; g.lineWidth = Math.max(2, k / 90);
+      g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
+    }
+    g.strokeStyle = fin ? 'rgba(243,220,154,.85)' : C.v === 2 ? 'rgba(214,178,106,.3)' : 'rgba(0,0,0,0)';
+    g.lineWidth = Math.max(1, k / (fin ? 260 : 420));
+    if (!fin && C.v === 2) g.setLineDash([k / 160, k / 110]);
+    g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
+    g.setLineDash([]);
+    if (fin && !opts.noNames) {
       const xs = S.panes.map(i => C.panes[i].x), ys = S.panes.map(i => C.panes[i].y);
-      const x = xs.reduce((a, v) => a + v, 0) / xs.length, y = Math.max(...ys) + 0.045;
-      g.font = `italic ${Math.round(k * 0.03)}px Georgia, 'Times New Roman', serif`;
+      const x = xs.reduce((a, v) => a + v, 0) / xs.length, y = Math.max(...ys) + 0.04;
+      g.font = `italic ${Math.round(k * 0.03)}px 'Libre Caslon Text', Georgia, serif`;
       g.textAlign = 'center';
-      g.fillStyle = 'rgba(243,220,154,.8)';
+      g.fillStyle = 'rgba(243,220,154,.85)';
       g.fillText(S.name, Math.max(0.12, Math.min(0.8, x)) * k, Math.min(1.6, y) * k);
     }
-  }
+  });
+  // An unlit star: a clear point with a faint ring as wide as a ball must pass to light it.
+  // Near the end of a chart the ring grows (so does the reach) and the last few brighten.
+  const nLit = Object.keys(lit).length, ringR = Math.max(0.012, starReach(nLit / C.panes.length, false)), last = C.panes.length - nLit <= 5;
+  const half = opts.half || {};
+  const seqSec = C.sections.find(S2 => S2.seq), next = seqSec ? seqSec.seq.find(j => lit[j] == null) : null;
   C.panes.forEach((q, i) => {
-    const x = q.x * k, y = q.y * k, on = lit[i] != null;
-    if (!on) {
-      // an unlit star: a clear point with a faint ring, so it reads as one to light
-      g.strokeStyle = 'rgba(214,224,255,.22)'; g.lineWidth = Math.max(0.8, k / 500);
-      g.beginPath(); g.arc(x, y, k * 0.012, 0, 7); g.stroke();
-      g.fillStyle = 'rgba(230,236,255,.8)';
-      g.beginPath(); g.arc(x, y, Math.max(1.2, k * 0.0045 * (0.7 + q.mag * 0.5)), 0, 7); g.fill();
+    const x = q.x * k, y = q.y * k, on = lit[i] != null, gr = q.big ? 1.5 : 1;
+    if (!on && (q.vary || q.nova) && !opts.still) return;      // drawn each frame (drawTwists)
+    if (!on && q.ord != null) {
+      // join the dots: tiny engraved numbers, the next one ringed in gold
+      g.font = `700 ${Math.round(k * 0.03)}px 'Libre Caslon Text', Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillStyle = i === next ? 'rgba(255,226,150,1)' : 'rgba(224,190,120,.8)';
+      g.fillText(String(q.ord + 1), x + k * 0.014, y - k * 0.014);
+      if (i === next) { g.strokeStyle = 'rgba(255,214,120,.9)'; g.lineWidth = Math.max(1.2, k / 260); g.beginPath(); g.arc(x, y, k * 0.02, 0, 7); g.stroke(); }
+    }
+    if (!on && q.dbl) {
+      // a double star: two points; the first pass lights one of them
+      const d = k * 0.007, col = half[i] != null ? STAR_COLORS[q.sec >= 0 ? C.sections[q.sec].col : C.col] : 'rgba(236,240,255,.85)';
+      g.strokeStyle = 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / 500); g.beginPath(); g.arc(x, y, k * ringR, 0, 7); g.stroke();
+      g.fillStyle = 'rgba(236,240,255,.85)'; g.beginPath(); g.arc(x - d, y, Math.max(1.2, k * 0.004), 0, 7); g.fill();
+      g.fillStyle = col; g.beginPath(); g.arc(x + d, y, Math.max(1.2, k * (half[i] != null ? 0.006 : 0.004)), 0, 7); g.fill();
       return;
     }
-    star(g, x, y, k * 0.011 * (0.8 + q.mag * 0.4), STAR_COLORS[lit[i]] || STAR_COLORS[3]);
+    if (!on) {
+      g.strokeStyle = last ? 'rgba(243,220,154,.6)' : 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / (last ? 300 : 500));
+      g.beginPath(); g.arc(x, y, k * ringR * gr, 0, 7); g.stroke();
+      g.fillStyle = q.sec >= 0 || C.v !== 2 ? 'rgba(236,240,255,.85)' : 'rgba(220,228,255,.6)';
+      g.beginPath(); g.arc(x, y, Math.max(1.2, k * 0.0045 * (0.7 + q.mag * 0.5) * (q.big ? 1.6 : 1)), 0, 7); g.fill();
+      return;
+    }
+    star(g, x, y, k * 0.011 * (0.8 + q.mag * 0.4) * (q.big ? 1.4 : 1), STAR_COLORS[lit[i]] || STAR_COLORS[3]);
   });
   g.restore();
+}
+
+// What moves on a chart each frame: pulsing stars, and the nova waiting to burst.
+export function drawTwists(g, k, S, t, still) {
+  const C = chartOf(S.win);
+  if (C.twist !== 'variable' && C.twist !== 'nova') return;
+  C.panes.forEach((q, i) => {
+    if (S.lit[i] != null) return;
+    const x = q.x * k, y = q.y * k;
+    if (q.vary) {
+      const b = still ? 1 : 0.5 + 0.5 * Math.sin(t * 2 * Math.PI / q.vary[0] + q.vary[1]), on = still || varOn(q, t);
+      const gl = g.createRadialGradient(x, y, 0, x, y, k * 0.03); gl.addColorStop(0, `rgba(200,220,255,${0.35 * b})`); gl.addColorStop(1, 'rgba(200,220,255,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(x, y, k * 0.03, 0, 7); g.fill();
+      g.fillStyle = `rgba(236,240,255,${0.25 + 0.7 * b})`; g.beginPath(); g.arc(x, y, Math.max(1, k * (0.003 + 0.004 * b)), 0, 7); g.fill();
+      if (on) { g.strokeStyle = `rgba(214,224,255,${0.15 + 0.25 * b})`; g.lineWidth = Math.max(0.8, k / 500); g.beginPath(); g.arc(x, y, k * 0.026, 0, 7); g.stroke(); }
+    } else if (q.nova) {
+      const p = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 2.4), r = k * (0.022 + 0.005 * p);
+      g.strokeStyle = `rgba(255,214,140,${0.25 + 0.15 * p})`; g.lineWidth = Math.max(1, k / 400); g.setLineDash([k / 120, k / 90]);
+      g.beginPath(); g.arc(x, y, NOVA_R * k, 0, 7); g.stroke(); g.setLineDash([]);
+      const gl = g.createRadialGradient(x, y, 0, x, y, r * 4); gl.addColorStop(0, `rgba(255,220,150,${0.45 + 0.2 * p})`); gl.addColorStop(1, 'rgba(255,220,150,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 4, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,240,200,.8)'; g.lineWidth = Math.max(1, k / 300);
+      for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4 + t * 0.2, l = r * (a % 2 ? 1.6 : 2.6); g.beginPath(); g.moveTo(x + Math.cos(an) * r * 0.6, y + Math.sin(an) * r * 0.6); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
+      g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(x, y, r * 0.6, 0, 7); g.fill();
+    }
+  });
+}
+
+// A chart's finish, in its own way: e runs 0 to 1 over the finish.
+export function drawFinish(g, k, C, e) {
+  const sh = C.shape || {}, glow = (C.palette && C.palette.glow) || '#ffe2a0', fade = Math.min(1, e * 4, (1 - e) * 3);
+  g.save(); tablePath(g, k); g.clip();
+  // every figure's lines flare gold, one after another
+  C.sections.forEach((S2, i) => {
+    const w = Math.max(0, 1 - Math.abs(e * (C.sections.length + 1) - i - 0.5));
+    if (!w) return;
+    g.strokeStyle = `rgba(255,226,150,${0.8 * w})`; g.lineWidth = Math.max(2, k / 80 * w); g.lineCap = 'round';
+    g.beginPath(); for (const [a, b] of S2.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
+  });
+  const blob = (x, y, r, a, col = glow) => { const gl = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * k); gl.addColorStop(0, hexA(col, a)); gl.addColorStop(1, hexA(col, 0)); g.fillStyle = gl; g.beginPath(); g.arc(x * k, y * k, r * k, 0, 7); g.fill(); };
+  if (sh.kind === 'band') { const f = e * 1.3 - 0.15; blob(sh.a[0] + (sh.b[0] - sh.a[0]) * f, sh.a[1] + (sh.b[1] - sh.a[1]) * f, 0.3, 0.45 * fade); }
+  else if (sh.kind === 'spiral') { for (let j = 0; j < 2; j++) for (let i = 0; i < 24; i++) { const f = i / 24, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * (f * 4.2 + e * 3); blob(SUN.x + Math.cos(a) * r * 0.85, SUN.y + Math.sin(a) * r * 1.35, 0.07, 0.25 * fade * (1 - f * 0.5)); } }
+  else if (sh.kind === 'clusters') { sh.at.forEach(([x, y], i) => { const r = 0.05 + e * 0.35; g.strokeStyle = hexA(STAR_COLORS[(i + 2) % 6], 0.6 * (1 - e)); g.lineWidth = Math.max(1, k / 200); g.beginPath(); g.ellipse(x * k, y * k, r * k, r * 1.2 * k, 0, 0, 7); g.stroke(); blob(x, y, 0.15, 0.3 * fade); }); }
+  else if (sh.kind === 'giants') { const [x, y] = sh.moon; blob(x, y, 0.5, 0.35 * fade, '#fff4d6'); g.fillStyle = `rgba(255,248,230,${0.35 * fade})`; g.beginPath(); g.arc(x * k, y * k, 0.16 * k, 0, 7); g.fill(); }
+  else { for (let i = 0; i <= 40; i++) { const x = 0.06 + i / 40 * 0.82, w = Math.max(0, 1 - Math.abs(i / 40 - e * 1.2 + 0.1) * 4); blob(x, 0.32 + Math.sin(i * 0.4) * 0.05, 0.12, 0.3 * w * fade, i % 2 ? glow : STAR_COLORS[5]); } }
+  g.restore();
+}
+
+// The kickback: a crescent moon at the foot of the left outlane, bright while it is lit.
+function kickback(g, k, on, t) {
+  const x = (0.04 + OUT_L) / 2 * k, y = 1.8 * k, r = (OUT_L - 0.04) * 0.36 * k;
+  if (on) {
+    const gl = g.createRadialGradient(x, y, 0, x, y, r * 3);
+    gl.addColorStop(0, `rgba(255,214,120,${0.4 + 0.15 * Math.sin(t * 3)})`); gl.addColorStop(1, 'rgba(255,214,120,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
+  }
+  g.fillStyle = on ? '#f3dc9a' : 'rgba(201,163,90,.28)';
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.moveTo(x + r * 1.3, y - r * 0.2); g.arc(x + r * 0.45, y - r * 0.2, r * 0.85, 0, 7, true); g.fill('evenodd');
 }
 
 function star(g, x, y, r, col) {
@@ -200,6 +360,97 @@ function planet(g, i, x, y, r, flash, t) {
   }
   g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, r * 0.05); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
   if (flash > 0) { g.fillStyle = `rgba(255,248,220,${flash * 0.5})`; g.beginPath(); g.arc(x, y, r * (1 + flash * 0.15), 0, 7); g.fill(); }
+}
+
+// The working orrery: brass arms from the sun carry the planets round; a hub of gears at
+// the sun. The planet offering a mission glows; one on a mission shows its time as a ring;
+// a finished one wears a gold ring. In the Grand Alignment the moon covers the sun.
+function orrery(g, k, S, fx, lean, t, still) {
+  const sx = SUN.x * k, sy = SUN.y * k, Ps = [0, 1, 2].map(i => planetAt(S, i)), M = S.ms || { done: [], offer: -1 };
+  const align = S.align === 'on';
+  g.lineCap = 'round';
+  for (const [dx, dy, style, w] of [[(0.006 + lean.x * 0.004) * k, (0.009 + lean.y * 0.004) * k, 'rgba(0,0,0,.4)', 0.011], [0, 0, align ? '#ffe08a' : brass(g, sx - 0.2 * k, sy - 0.2 * k, sx + 0.2 * k, sy + 0.2 * k), 0.008], [0, -0.0015 * k, 'rgba(255,240,200,.35)', 0.0022]]) {
+    g.strokeStyle = style; g.lineWidth = w * k; g.beginPath();
+    for (const P of Ps) { g.moveTo(sx + dx, sy + dy); g.lineTo(P.x * k + dx, P.y * k + dy); }
+    g.stroke();
+  }
+  // the hub: a toothed brass wheel turning with the arms
+  const teeth = 14, r0 = 0.026 * k, r1 = 0.032 * k, a0 = S.turn || 0;
+  g.fillStyle = brass(g, sx - r1, sy - r1, sx + r1, sy + r1); g.beginPath();
+  for (let i = 0; i < teeth * 2; i++) { const a = a0 + i * Math.PI / teeth, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+  g.closePath(); g.fill();
+  sunDisc(g, sx, sy, 0.022 * k, align, t);
+  Ps.forEach((P, i) => {
+    const x = P.x * k, y = P.y * k, r = P.r * k;
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x + (0.009 + lean.x * 0.005) * k, y + (0.013 + lean.y * 0.005) * k, r, 0, 7); g.fill();
+    const on = M.on && M.on.i === i, offer = !M.on && !align && S.align !== 'lit' && M.offer === i && !M.done[i];
+    if (offer || on || align) {
+      const pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4);
+      const gl = g.createRadialGradient(x, y, r, x, y, r * 1.9);
+      gl.addColorStop(0, `rgba(255,214,120,${0.25 + 0.3 * pulse})`); gl.addColorStop(1, 'rgba(255,214,120,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.fill();
+    }
+    planet(g, i, x, y, r, still ? 0 : fx.flash[i] || 0, t);
+    if (M.done[i]) { g.strokeStyle = '#ffd27a'; g.lineWidth = Math.max(1.5, k * 0.005); g.beginPath(); g.arc(x, y, r * 1.18, 0, 7); g.stroke(); }
+    if (on) {
+      const left = Math.max(0, (M.on.until - S.t) / MISSION_SECS);
+      g.strokeStyle = '#ffe9b0'; g.lineWidth = Math.max(2, k * 0.007);
+      g.beginPath(); g.arc(x, y, r * 1.25, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI); g.stroke();
+    }
+  });
+  // the ramp's mouth glows while the Grand Alignment waits for a shot
+  if (S.align === 'lit') {
+    const m = RAMP.mouth, pulse = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 5), cx = (m.x1 + m.x2) / 2 * k, cy = (m.y + 0.03) * k;
+    g.fillStyle = `rgba(255,214,120,${0.35 + 0.4 * pulse})`;
+    g.beginPath(); g.moveTo(cx, cy - 0.05 * k); g.lineTo(cx - 0.03 * k, cy); g.lineTo(cx + 0.03 * k, cy); g.closePath(); g.fill();
+  }
+}
+function sunDisc(g, x, y, r, eclipse, t) {
+  if (!eclipse) {
+    const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
+    gr.addColorStop(0, '#fff1c4'); gr.addColorStop(0.6, '#e8b44e'); gr.addColorStop(1, '#9a6a1e');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    return;
+  }
+  const co = g.createRadialGradient(x, y, r * 0.9, x, y, r * 3.2);
+  co.addColorStop(0, 'rgba(255,240,200,.9)'); co.addColorStop(0.3, 'rgba(255,214,120,.35)'); co.addColorStop(1, 'rgba(255,214,120,0)');
+  g.fillStyle = co; g.beginPath(); g.arc(x, y, r * 3.2, 0, 7); g.fill();
+  g.fillStyle = '#0b0f1c'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+
+// The engraved display on the cabinet: stars and balls in the top corners, the mission on
+// the apron below the flippers. The score shows at each drain and at the end.
+export function drawHud(g, k, S, lit, all, t, still) {
+  const eng = (text, x, y, size, align = 'left', glow = 0) => {
+    g.font = `${size > 0.03 ? 700 : 400} ${Math.round(size * k)}px Georgia, 'Times New Roman', serif`; g.textAlign = align; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText(text, x * k + 1, y * k + 1);
+    g.fillStyle = glow ? `rgba(255,226,150,${0.75 + 0.25 * glow})` : brass(g, 0, (y - size) * k, 0, (y + size) * k); g.fillText(text, x * k, y * k);
+  };
+  eng(`\u2726 ${lit}/${all}`, 0.03, 0.055, 0.036);
+  eng(`Chart ${S.win}`, 0.03, 0.105, 0.026);
+  // balls left: filled for each still to play
+  const nb = ballsOf(S), left = S.over ? 0 : nb - S.ball + 1;
+  for (let i = 0; i < Math.max(BALLS, left); i++) {
+    const x = (0.94 - i * 0.045) * k, y = 0.058 * k, r = 0.014 * k;
+    g.strokeStyle = '#c9a35a'; g.lineWidth = Math.max(1, k / 400); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+    if (i < left) { g.fillStyle = brass(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r * 0.75, 0, 7); g.fill(); }
+  }
+  // the apron
+  const M = S.ms, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4), cx = 0.458;
+  let line = '', sub = '', frac = -1;
+  if (S.align === 'on') { line = 'Grand Alignment!'; sub = `${Math.max(0, Math.ceil(S.alignUntil - S.t))}`; frac = Math.max(0, (S.alignUntil - S.t) / ALIGN_SECS); }
+  else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; }
+  else if (M && M.on) { const m = MISSIONS[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); }
+  else if (M) { line = `Strike ${MISSIONS[M.offer].name}`; sub = 'for a mission'; }
+  if (line) {
+    eng(line, cx, 1.905, 0.034, 'center', S.align !== 'off' || (M && M.on) ? pulse : 0);
+    if (sub) eng(sub, cx, 1.955, 0.025, 'center');
+    if (frac >= 0) {
+      const w = 0.3 * k, x0 = cx * k - w / 2, y = 1.99 * k;
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x0, y, w, Math.max(2, k / 200));
+      g.fillStyle = '#ffd27a'; g.fillRect(x0, y, w * frac, Math.max(2, k / 200));
+    }
+  }
 }
 
 // Moon phases on the three drop targets.
@@ -263,15 +514,13 @@ export function drawParts(g, k, S, fx, opts = {}) {
   g.save();
   tablePath(g, k); g.clip();
   TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
-  BUMPERS.forEach((B, i) => {
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc((B.x + 0.009 + lean.x * 0.005) * k, (B.y + 0.013 + lean.y * 0.005) * k, B.r * k, 0, 7); g.fill();
-    planet(g, i, B.x * k, B.y * k, B.r * k, opts.still ? 0 : fx.flash[i] || 0, t);
-  });
+  orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
   ramp(g, k, 0.012 * k);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
+  kickback(g, k, S.kick, t);
   // the plunger, drawn back as it is pulled, and the skill band on the ladder
   const pull = opts.pull || 0;
   if (S.wait) {
@@ -292,8 +541,8 @@ export function drawParts(g, k, S, fx, opts = {}) {
 
 // A finished picture, small or large: the sky, the chart and the path, with no moving parts.
 export function drawPicture(g, k, pic, sky = { time: 'night', season: 'winter' }) {
-  drawTable(g, k, sky);
-  drawChart(g, k, pic.n, pic.lit, pic.done, { noNames: k < 200 });
+  drawTable(g, k, sky, undefined, pic.v === 2 ? chartOf(pic.n) : null);
+  drawChart(g, k, pic.n, pic.lit, pic.done, { noNames: k < 200, v: pic.v || 1, still: true });
   drawPath(g, k, pic.path, 1, 0.7);
 }
 

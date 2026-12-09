@@ -27,13 +27,13 @@ export const howto = {
         { say: 'Hold to keep a flipper up.', set: { L: { svg: flipL(28) }, b: { at: [62, 34] } } },
       ] }) },
     { head: 'Light the stars', fig: sky({
-      alt: 'The ball strikes a planet, glows, and lights the stars it passes.',
+      alt: 'The ball rolls over stars and lights them; after striking a planet it glows and lights a wider path.',
       items: { p: { svg: planet, at: [40, 30], r: 0 }, b: { svg: ball, at: [30, 58], r: 4 }, s1: { svg: dim, at: [62, 20], r: 0 }, s2: { svg: dim, at: [78, 12], r: 0 }, g1: { svg: lit(), at: [62, 20], r: 0, hide: true }, g2: { svg: lit(), at: [78, 12], r: 0, hide: true } },
-      start: 'A ball that strikes something carries its light for a moment.',
+      start: 'Every star the ball rolls over lights.',
       steps: [
-        { say: 'The ball strikes a planet…', set: { b: { at: [36, 40] } } },
-        { say: '…and glows. Every star it passes near stays lit!', set: { b: { at: [64, 21] }, g1: { hide: false } } },
-        { say: 'Light stars near what you strike.', set: { b: { at: [80, 14] }, g2: { hide: false } } },
+        { say: 'Strike a planet and the ball glows…', set: { b: { at: [36, 40] } } },
+        { say: '…and lights stars a little farther away!', set: { b: { at: [64, 21] }, g1: { hide: false } } },
+        { say: 'Lit stars stay lit.', set: { b: { at: [80, 14] }, g2: { hide: false } } },
       ] }) },
     { head: 'Goal', fig: sky({
       mode: 'still', alt: 'Five lit stars joined by fine lines, with the name The Kettle below them.',
@@ -53,12 +53,14 @@ export const guide = {
   tips: [
     { head: 'Catch the ball first.', text: 'Hold a flipper up as the ball comes down and let it roll to a stop. A still ball can be aimed; a moving one only flies off.' },
     { head: 'Aim with where the ball sits.', text: 'Near the tip of a flipper, the ball goes across the table. Near the middle, it goes straight up. Let it roll a little before you flip to send it farther over.' },
-    { head: 'Light comes from what you strike.', text: 'The glow lasts about a second. To light a star, strike something close to it: the planets for the middle, the ramp and orbit for the top, the slingshots for the bottom.' },
-    { head: 'The ramp and the orbit reach the top.', text: 'Stars under the arch are hard to reach. The ramp carries a lit ball over the top, and so does the left orbit lane. A launch lights the ball for its first trip round too.' },
-    { head: 'Finish what’s close.', text: 'A constellation is drawn in only when every one of its stars is lit. Work one at a time rather than lighting a star here and there.' },
+    { head: 'A glowing ball lights a wider path.', text: 'Any star the ball rolls over lights. Just after it strikes a planet, slingshot, target, the ramp or the orbit, it glows for about a second and lights stars a little farther away too.' },
+    { head: 'The ramp and the orbit reach the top.', text: 'Every chart puts a run of stars along the ramp and up the left orbit lane. One good shot lights them all. The ramp is the way to the stars under the arch.' },
+    { head: 'The last stars reach for you.', text: 'As a chart fills, the rings round the unlit stars grow, and a ball lights them from farther away. The last five glow gold so you can find them.' },
+    { head: 'Save your outlanes.', text: 'A ball down an outlane, either side of the slingshots, drains. The moon at the foot of the left one is a kickback: while it glows it throws the ball back up. Clear the three moon targets to light it again.' },
+    { head: 'Finish what’s close.', text: 'A constellation is drawn in only when every one of its stars is lit. Its faint lines show where they are. Work one figure at a time rather than lighting a star here and there.' },
     { head: 'Save multiball for the stars you’re missing.', text: 'Three trips up the ramp light multiball. Three lit balls at once is the fastest way to finish a stubborn constellation.' },
     { head: 'Bump gently, and not too often.', text: 'A flick up the screen can save a ball heading for the gap, but three in five seconds tilts the table and the flippers stop.' },
     { head: 'Nothing is lost when a game ends.', text: 'Stars stay lit from game to game until the chart is finished, so every game adds to the same picture.' },
   ],
-  fine: 'Points: 10 a planet, 25 a star, 100 a moon target and 750 for all three, 200 round the orbit, 300 up the ramp, 500 a constellation, 1,000 a skill shot, and 5,000 times the chart’s number for a finished chart.',
+  fine: 'Points: 10 a planet, 25 a star, 100 a moon target and 750 for all three, 200 round the orbit, 300 up the ramp, 500 a constellation, 75 a giant star, 1,000 a skill shot, and 5,000 times the chart’s number for a finished chart.',
 };

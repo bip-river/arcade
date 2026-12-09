@@ -13,7 +13,12 @@ test('a chart is the same every time, with stars clear of the parts', () => {
   assert.ok(a.panes.length >= 45, 'enough stars: ' + a.panes.length);
   for (const q of a.panes) { assert.ok(P.inField(q.x, q.y)); assert.ok(!P.blocked(q.x, q.y)); }
   assert.equal(new Set(a.sections.map(s => s.name)).size, a.sections.length, 'names differ');
-  for (const s of a.sections) assert.equal(s.lines.length, s.panes.length - 1, 'a constellation is joined by one line fewer than its stars');
+  for (const s of a.sections) {
+    // a figure's lines join all its stars
+    const seen = new Set([s.panes[0]]);
+    for (let grow = true; grow;) { grow = false; for (const [x, y] of s.lines) if (seen.has(x) !== seen.has(y)) { seen.add(x); seen.add(y); grow = true; } }
+    assert.equal(seen.size, s.panes.length, s.name + ' is joined up');
+  }
 });
 
 test('a new game waits in the lane, and letting go launches', () => {
@@ -38,7 +43,7 @@ test('a skill shot needs the gold band', () => {
 
 test('a flipper sends a ball coming down back up the table', () => {
   const S = P.newGame(5); S.wait = false;
-  const b = S.balls[0]; b.x = 0.42; b.y = 1.5;
+  const b = S.balls[0]; b.x = 0.37; b.y = 1.5;
   let top = 9, flipAt = -1;
   for (let i = 0; i < 300 && S.balls.includes(b); i++) {
     if (flipAt < 0 && b.y > 1.66) flipAt = i;
@@ -63,16 +68,41 @@ test('a ball lost early is saved; a late one costs a ball; the third ends the ga
   assert.ok(S.over);
 });
 
-test('a lit ball lights stars; an unlit one does not', () => {
+test('any ball lights the stars it passes: a charged one in its part\'s color, wider', () => {
   const S = P.newGame(11); S.wait = false;
   const C = P.chartOf(S.win), q = C.panes[10], b = S.balls[0];
   Object.assign(b, { x: q.x, y: q.y, vx: 0, vy: 0, charge: 0 });
+  assert.ok(run(S, 1).some(e => e.type === 'star' && e.i === 10));
+  assert.equal(S.lit[10], C.sections[q.sec].col);
+  const r = C.panes[20];
+  Object.assign(b, { x: r.x + P.NEAR * 1.3, y: r.y, vx: 0, vy: 0, charge: 0 });
   run(S, 1);
-  assert.equal(S.lit[10], undefined);
-  Object.assign(b, { x: q.x, y: q.y, vx: 0, vy: 0, charge: 1, col: 2 });
-  const ev = run(S, 1);
-  assert.ok(ev.some(e => e.type === 'star' && e.i === 10));
-  assert.equal(S.lit[10], 2);
+  assert.equal(S.lit[20], undefined, 'an uncharged ball must pass within its reach');
+  Object.assign(b, { x: r.x + P.NEAR * 1.3, y: r.y, vx: 0, vy: 0, charge: 1, col: 2 });
+  run(S, 1);
+  assert.equal(S.lit[20], 2);
+});
+
+test('every star sits where the ball goes, and a run of them lies along the ramp', () => {
+  for (let n = 1; n <= 12; n++) {
+    const C = P.chartOf(n);
+    assert.ok(C.panes.length >= 32 && C.panes.length <= 72, 'chart ' + n + ' size ' + C.panes.length);
+    assert.ok(C.panes.filter(q => q.aim).length >= 4, 'aimed stars in chart ' + n);
+    assert.ok(C.sections.length >= 3, 'figures in chart ' + n);
+    for (const q of C.panes) if (!q.aim) assert.ok(P.density(q.x, q.y) >= 4, `chart ${n} star at ${q.x.toFixed(2)},${q.y.toFixed(2)}`);
+  }
+});
+
+test('the kickback throws a ball back up once, and the drop-target bank relights it', () => {
+  const S = P.newGame(13); P.launch(S, 0.5); run(S, 2);
+  Object.assign(S.balls[0], { x: 0.065, y: 1.72, vx: 0, vy: 1.5, on: 'table' });
+  assert.ok(run(S, 10).some(e => e.type === 'kickback'));
+  assert.equal(S.kick, false);
+  S.targets = [false, false, true];
+  Object.assign(S.balls[0], { x: P.TARGETS[2].x - 0.03, y: (P.TARGETS[2].y1 + P.TARGETS[2].y2) / 2, vx: 1.5, vy: 0, on: 'table', charge: 0 });
+  const ev = run(S, 10);
+  assert.ok(ev.some(e => e.type === 'bank') && ev.some(e => e.type === 'kicklit'));
+  assert.equal(S.kick, true);
 });
 
 test('three nudges in five seconds tilt the table', () => {
@@ -93,4 +123,174 @@ test('a robot on the flippers lights most of a chart', () => {
     lit += P.progress(S);
   }
   assert.ok(lit / 2 > 0.5, 'lit ' + (lit / 2).toFixed(2));
+});
+
+test('a mission starts on the glowing planet, counts its task and lights the next', () => {
+  const S = P.newGame(11); S.wait = false;
+  const out = [];
+  P._inner.mission(S, 'bumper', 1, out);
+  assert.equal(S.ms.on, null, 'a planet that is not glowing starts nothing');
+  P._inner.mission(S, 'bumper', 0, out);
+  assert.equal(S.ms.on.i, 0); assert.equal(S.ms.on.need, P.MISSIONS[0].need);
+  P._inner.mission(S, 'loop', -1, out);
+  assert.equal(S.ms.on.have, 0, 'other hits do not count');
+  for (let k = 0; k < P.MISSIONS[0].need; k++) P._inner.mission(S, 'bumper', 0, out);
+  assert.ok(out.some(e => e.type === 'mdone' && e.i === 0));
+  assert.ok(S.ms.done[0] && S.ms.offer === 1 && S.score >= P.POINTS.mission);
+});
+
+test('a mission not finished in time fails, and the planet can be tried again', () => {
+  const S = P.newGame(12); S.wait = false;
+  P._inner.mission(S, 'bumper', 0, []);
+  S.t = S.ms.on.until + 0.01;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'mfail'));
+  assert.equal(S.ms.on, null); assert.equal(S.ms.offer, 0);
+});
+
+test('three missions light the Grand Alignment; a ramp climb starts it with three balls', () => {
+  const S = P.newGame(13); S.wait = false;
+  const out = [];
+  for (const [i, kind] of [[0, 'bumper'], [1, 'loop'], [2, 'climb']]) {
+    P._inner.mission(S, 'bumper', i, out);
+    const need = S.ms.on.need;
+    for (let k = 0; k < need; k++) P._inner.mission(S, kind, i, out);
+  }
+  assert.equal(S.align, 'lit'); assert.ok(out.some(e => e.type === 'alignlit'));
+  const b = S.balls[0]; b.on = 'ramp'; b.s = P.RAMP.total - 0.001; b.v = 1;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'align'));
+  assert.equal(S.align, 'on'); assert.equal(S.balls.length, 3);
+  P._inner.mission(S, 'bumper', 0, []);
+  assert.equal(S.ms.on, null, 'no missions during the alignment');
+  S.t = S.alignUntil + 0.01;
+  assert.ok(run(S, 1).some(e => e.type === 'alignend'));
+  assert.equal(S.align, 'off'); assert.equal(S.ms.round, 1);
+  assert.deepEqual(S.ms.done, [false, false, false]);
+  P._inner.mission(S, 'bumper', 0, []);
+  assert.equal(S.ms.on.need, Math.ceil(P.MISSIONS[0].need * 1.5), 'the next round asks half as much again');
+});
+
+test('during the alignment stars light gold and are worth more', () => {
+  const S = P.newGame(14); S.wait = false;
+  P._inner.startAlign(S, []);
+  const C = P.chartOf(S.win), i = 5, q = C.panes[i];
+  const b = S.balls[0]; Object.assign(b, { x: q.x, y: q.y, vx: 0.01, vy: 0, on: 'table' });
+  const before = S.score;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'star' && e.i === i), 'the star lit');
+  assert.equal(S.lit[i], 0, 'in gold');
+  assert.ok(S.score - before >= P.POINTS.pane * 3);
+});
+
+test('the planets turn on the orrery', () => {
+  const S = P.newGame(15); S.wait = false;
+  const a = P.planetAt(S, 0);
+  run(S, 120);
+  const b = P.planetAt(S, 0);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.001);
+  assert.ok(Math.abs(Math.hypot(b.x - P.SUN.x, b.y - P.SUN.y) - P.ARMS[0].r) < 1e-9, 'on its arm');
+});
+
+test('charts differ: each of the first five is a different kind, and no kind comes twice running', () => {
+  const kinds = [1, 2, 3, 4, 5].map(n => P.chartOf(n).kind);
+  assert.equal(new Set(kinds).size, 5);
+  for (let n = 2; n <= 40; n++) assert.notEqual(P.kindOf(n), P.kindOf(n - 1));
+  const names = P.chartOf(2).sections.map(s => s.figure);
+  assert.equal(new Set(names).size, names.length, 'no figure twice in a chart');
+});
+
+test('lighting every star finishes the chart once, loose stars included', () => {
+  const S = P.newGame(21); S.wait = false;
+  const C = P.chartOf(S.win), out = [];
+  C.panes.forEach((q, i) => { if (i) S.lit[i] = 3; });
+  const b = S.balls[0]; Object.assign(b, { x: C.panes[0].x, y: C.panes[0].y, vx: 0.01, vy: 0, on: 'table' });
+  const ev = run(S, 1);
+  assert.equal(ev.filter(e => e.type === 'chart').length, 1);
+  assert.ok(ev.some(e => e.type === 'extra'), 'a finished chart earns a ball');
+  assert.equal(P.ballsOf(S), P.BALLS + 1);
+  assert.equal(run(S, 2).filter(e => e.type === 'chart').length, 0);
+  P.nextWindow(S);
+  assert.equal(S.charted, false);
+});
+
+test('old charts stay as they were, for pictures kept before', () => {
+  const C = P.chartOf(3, 1);
+  assert.equal(C.panes.length, P.STARS);
+  assert.notEqual(C.v, 2);
+});
+
+test('an earned ball is played before the game ends, up to the most a game allows', () => {
+  const S = P.newGame(22); S.extra = 1; S.ball = 3;
+  P.launch(S, 0.5); S.saveUntil = 0; Object.assign(S.balls[0], { x: 0.46, y: 2.09, vx: 0, vy: 1 });
+  run(S, 1);
+  assert.ok(!S.over); assert.equal(S.ball, 4);
+  S.extra = P.EXTRA_MAX;
+  const C = P.chartOf(S.win); C.panes.forEach((q, i) => { if (i) S.lit[i] = 3; });
+  Object.assign(S.balls[0], { x: C.panes[0].x, y: C.panes[0].y, vx: 0.01, vy: 0, on: 'table' }); S.wait = false;
+  assert.ok(!run(S, 1).some(e => e.type === 'extra'));
+});
+
+// A ball placed on star i, at rest, for one tick of lighting.
+const onStar = (S, i) => { const C = P.chartOf(S.win), q = C.panes[i]; S.wait = false; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0, on: 'table', charge: 0 }); };
+const chartWith = (tw, from = 2) => { for (let n = from; n < 60; n++) if (P.chartOf(n).twist === tw) return n; };
+
+test('twists arrive one at a time: none on chart 1, a new one on each of charts 2 to 6', () => {
+  assert.equal(P.twistOf(1), null);
+  assert.deepEqual([2, 3, 4, 5, 6].map(P.twistOf), ['variable', 'double', 'order', 'nova', 'turn']);
+  for (let n = 8; n < 40; n++) assert.notEqual(P.twistOf(n), P.twistOf(n - 1));
+});
+
+test('a pulsing star lights only while it is bright', () => {
+  const S = P.newGame(31, chartWith('variable')), C = P.chartOf(S.win);
+  const i = C.panes.findIndex(q => q.vary);
+  onStar(S, i);
+  const q = C.panes[i];
+  // find a dim moment, then a bright one
+  let t = 0; while (P.varOn(q, t)) t += 0.05;
+  S.t = t; S.balls[0].y = q.y; P.tick(S, 0.0001); // tiny step keeps the ball in place
+  assert.equal(S.lit[i], undefined, 'dim: not lit');
+  while (!P.varOn(q, t)) t += 0.05;
+  S.t = t + 0.05; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0 }); P.tick(S, 0.0001);
+  assert.notEqual(S.lit[i], undefined, 'bright: lit');
+});
+
+test('a double star needs two passes', () => {
+  const S = P.newGame(32, chartWith('double')), C = P.chartOf(S.win);
+  const i = C.panes.findIndex(q => q.dbl);
+  onStar(S, i); P.tick(S, 0.0001);
+  assert.equal(S.lit[i], undefined); assert.ok(S.half[i] != null);
+  S.t += 1; onStar(S, i); P.tick(S, 0.0001);
+  assert.notEqual(S.lit[i], undefined);
+});
+
+test('join the dots: a figure lights only in order', () => {
+  const S = P.newGame(33, chartWith('order')), C = P.chartOf(S.win);
+  const sec = C.sections.find(x => x.seq);
+  onStar(S, sec.seq[1]); P.tick(S, 0.0001);
+  assert.equal(S.lit[sec.seq[1]], undefined, 'second before first does nothing');
+  onStar(S, sec.seq[0]); P.tick(S, 0.0001);
+  assert.notEqual(S.lit[sec.seq[0]], undefined);
+});
+
+test('the nova lights the stars around it', () => {
+  const S = P.newGame(34, chartWith('nova')), C = P.chartOf(S.win);
+  const i = C.panes.findIndex(q => q.nova);
+  onStar(S, i);
+  const ev = P.tick(S, 0.0001);
+  assert.ok(ev.some(e => e.type === 'nova'));
+  assert.ok(ev.filter(e => e.type === 'star').length >= 3, 'neighbors lit');
+});
+
+test('on a turning sky, a star is found where it has turned to', () => {
+  const S = P.newGame(35, chartWith('turn')), C = P.chartOf(S.win);
+  let t = 0; while (Math.abs(P.chartAngle(C, t)) < 0.25) t += 0.1;
+  const a = P.chartAngle(C, t), i = C.panes.findIndex(q => Math.hypot(q.x - P.SUN.x, q.y - P.SUN.y) > 0.3 && !q.aim), q = C.panes[i];
+  S.t = t;
+  onStar(S, i); P.tick(S, 0.0001);
+  assert.equal(S.lit[i], undefined, 'not where it was');
+  const dx = q.x - P.SUN.x, dy = q.y - P.SUN.y, c = Math.cos(a), s = Math.sin(a);
+  S.t = t; Object.assign(S.balls[0], { x: P.SUN.x + dx * c - dy * s, y: P.SUN.y + dx * s + dy * c, vx: 0.001, vy: 0 });
+  P.tick(S, 0.0001);
+  assert.notEqual(S.lit[i], undefined, 'lit where it turned to');
 });

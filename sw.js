@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.40.0';
+const VERSION = '0.41.0';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.5';
 const WAIT_MS = 2500;
@@ -167,6 +167,7 @@ const FILES = [
   'js/games/walls.js',
   'js/games/pinball.js',
   'js/games/pinballrules.js',
+  'js/games/pinballsky.js',
   'js/games/pinballart.js',
   'js/games/powder.js',
   'js/games/powderhill.js',
