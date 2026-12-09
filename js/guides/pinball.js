@@ -59,8 +59,9 @@ export const guide = {
     { head: 'Save your outlanes.', text: 'A ball down an outlane, either side of the slingshots, drains. The moon at the foot of the left one is a kickback: while it glows it throws the ball back up. Clear the three moon targets to light it again.' },
     { head: 'Finish what’s close.', text: 'A constellation is drawn in only when every one of its stars is lit. Its faint lines show where they are. Work one figure at a time rather than lighting a star here and there.' },
     { head: 'Save multiball for the stars you’re missing.', text: 'Three trips up the ramp light multiball. Three lit balls at once is the fastest way to finish a stubborn constellation.' },
+    { head: 'Chase the comet.', text: 'A comet crosses high on the table now and then. Send the ball up through its bright head to light every star along its tail. Then draw in figures: every fourth one in a game brings a meteor shower, when stars count double.' },
     { head: 'Bump gently, and not too often.', text: 'A flick up the screen can save a ball heading for the gap, but three in five seconds tilts the table and the flippers stop.' },
     { head: 'Nothing is lost when a game ends.', text: 'Stars stay lit from game to game until the chart is finished, so every game adds to the same picture.' },
   ],
-  fine: 'Points: 10 a planet, 25 a star, 100 a moon target and 750 for all three, 200 round the orbit, 300 up the ramp, 500 a constellation, 75 a giant star, 1,000 a skill shot, and 5,000 times the chart’s number for a finished chart.',
+  fine: 'Points: 10 a planet, 25 a star, 100 a moon target and 750 for all three, 200 round the orbit, 300 up the ramp, 500 a constellation, 75 a giant star, 1,000 a skill shot, 3,000 a comet, and 5,000 times the chart’s number for a finished chart.',
 };

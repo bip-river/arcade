@@ -16,7 +16,7 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, tablePath, skyNow } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow } from './pinballart.js';
 import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS } from './pinballsky.js';
 
 // What a chart asks, in a sentence.
@@ -126,6 +126,7 @@ export default class Pinball {
 
   get rules() {
     return 'Goal: Light the stars. Every star the ball rolls over lights and stays lit. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit glows for a moment and lights stars a little farther away. Each constellation is a figure, faintly drawn from the start. Light all its stars and it’s drawn in. Light every star to finish the chart. Each chart is a different sky. Its biggest stars are worth three times as much. Finishing a chart earns a ball, up to two a game. The chart carries on from game to game.\n' +
+      'Sky events: Now and then a comet crosses the sky. Catch its head with the ball to light the stars along its tail. Every fourth constellation you draw in a game brings a meteor shower: falling stars light the chart, and stars count double while it lasts. In the Grand Alignment the moon covers the sun.\n' +
       'Voyage: Charts come in legs of four, each with its own three planets and missions. The third chart of each leg asks for something else, such as three named figures or the gold stars. Open Voyage in the menu to see the map.\n' +
       'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
       'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
@@ -180,7 +181,7 @@ export default class Pinball {
     this.S.done = [...sky.done];
     this.reveal = 0;
     this.picture = null;
-    this.finishing = null; this.nova = null; this.gotBall = false; this.alive = []; this.dust = [];
+    this.finishing = null; this.nova = null; this.gotBall = false; this.alive = []; this.dust = []; this.lands = [];
     // the first game of a visit opens with the sky spreading out from the sun
     this.opening = !opened && !reducedMotion() ? { t0: performance.now() } : null;
     opened = true;
@@ -291,8 +292,16 @@ export default class Pinball {
     const tnow = performance.now();
     this.alive = this.alive.filter(a => tnow - a.t0 < ALIVE_MS);
     for (const a of this.alive) drawAlive(g, u, C, a.sec, (tnow - a.t0) / ALIVE_MS);
+    // the meteor shower: a star falling onto the chart, and rings where they landed
+    const aim = S.shower && S.shower.aim;
+    if (aim && !still && C.panes[aim.i]) drawMeteor(g, u, C.panes[aim.i], Math.min(1, (S.t - aim.t0) / (aim.at - aim.t0)));
+    this.lands = this.lands.filter(l => tnow - l.t0 < 900);
+    for (const l of this.lands) if (C.panes[l.i]) drawLanding(g, u, C.panes[l.i], (tnow - l.t0) / 900);
     g.restore();
+    if (S.shower && !still) drawShowerSky(g, u, S.t, Math.min(1, (S.shower.until - S.t) / 1.5, 1));
+    if (S.align === 'on') drawEclipse(g, u, S.t, Math.min(1, (S.t - S.alignUntil + P.ALIGN_SECS) / 1.5, (S.alignUntil - S.t) / 1.5), still);
     drawDust(g, u, this.dust);
+    drawComet(g, u, S, still);
     const fin = this.finishing ? (performance.now() - this.finishing.t0) / FINISH_MS : 1;
     if (fin < 1) drawFinish(g, u, C, fin);
     if (this.reveal > 0) drawPath(g, u, S.path, Math.min(1, this.reveal));
@@ -382,6 +391,10 @@ export default class Pinball {
         case 'star': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col }); break;
         case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
         case 'chart': chart = true; this.chartDone(e.n); break;
+        case 'cometin': sound.play('loop'); this.shell.toast('A comet! Catch it with the ball.'); break;
+        case 'comet': chart = true; sound.play('constellation', { n: 5 }); this.shell.toast(e.n ? `Comet caught! ${e.n} star${e.n === 1 ? '' : 's'} lit.` : 'Comet caught!'); break;
+        case 'shower': sound.play('bank'); this.shell.toast('Meteor shower! Stars count double.'); break;
+        case 'meteor': chart = true; this.lands.push({ i: e.i, t0: performance.now() }); break;
         case 'half': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col || 3 }); break;
         case 'nova': chart = true; this.nova = { i: e.i, t0: performance.now() }; sound.play('constellation', { n: 4 }); this.shell.toast('Nova!'); break;
         case 'extra': this.gotBall = true; break;   // told on the chart's banner

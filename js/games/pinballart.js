@@ -8,7 +8,7 @@
 // times k, the pixels a unit takes.
 
 import {
-  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, goalOf,
+  cometAt, COMET, R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, goalOf,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo } from './pinballsky.js';
 
@@ -681,5 +681,93 @@ export function drawOpening(g, k, e) {
   const gr = g.createRadialGradient(x, y, Math.max(0, R1 - 0.22 * k), x, y, R1);
   gr.addColorStop(0, 'rgba(4,6,14,0)'); gr.addColorStop(0.75, 'rgba(255,224,150,' + 0.22 * (1 - e) + ')'); gr.addColorStop(0.86, 'rgba(4,6,14,.6)'); gr.addColorStop(1, 'rgba(4,6,14,.97)');
   g.fillStyle = gr; g.fillRect(0, 0, k, 2.1 * k);
+  g.restore();
+}
+
+// ---------- sky events ----------
+
+// The comet: a bright head and a long tail streaming away from the sun, fading in and out
+// at the edges of the table. Catch its head with the ball.
+export function drawComet(g, k, S, still) {
+  if (!S.comet) return;
+  const h = cometAt(S.comet, S.t);
+  if (h.f < 0 || h.f >= 1) return;
+  const a = Math.min(1, h.f * 10, (1 - h.f) * 10), x = h.x * k, y = h.y * k;
+  // the tail points away from the sun, swept back a little by the comet's own motion
+  const mx = S.comet.x1 - S.comet.x0, my = S.comet.y1 - S.comet.y0, ml = Math.hypot(mx, my) || 1;
+  let tx = h.x - SUN.x - mx / ml * 0.6, ty = h.y - SUN.y - my / ml * 0.6; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const L = 0.34 * k, W = 0.045 * k, nx = -ty, ny = tx;
+  g.save(); tablePath(g, k); g.clip(); g.globalCompositeOperation = 'lighter';
+  for (const [len, wid, al, col] of [[1, 1, 0.32, '190,220,255'], [0.7, 0.45, 0.5, '255,246,220']]) {
+    const ex = x + tx * L * len, ey = y + ty * L * len, gr = g.createLinearGradient(x, y, ex, ey);
+    gr.addColorStop(0, `rgba(${col},${al * a})`); gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr; g.beginPath();
+    g.moveTo(x + nx * W * 0.25 * wid, y + ny * W * 0.25 * wid);
+    g.quadraticCurveTo(x + tx * L * len * 0.5 + nx * W * wid, y + ty * L * len * 0.5 + ny * W * wid, ex + nx * W * 0.6 * wid, ey + ny * W * 0.6 * wid);
+    g.lineTo(ex - nx * W * 0.6 * wid, ey - ny * W * 0.6 * wid);
+    g.quadraticCurveTo(x + tx * L * len * 0.5 - nx * W * wid, y + ty * L * len * 0.5 - ny * W * wid, x - nx * W * 0.25 * wid, y - ny * W * 0.25 * wid);
+    g.fill();
+  }
+  if (!still) for (let i = 0; i < 7; i++) {          // sparks shed along the tail
+    const f = ((S.t * 0.9 + i / 7) % 1), off = Math.sin(i * 12.9 + S.t * 3) * W * 0.5 * f;
+    g.fillStyle = `rgba(230,240,255,${0.7 * a * (1 - f)})`;
+    g.beginPath(); g.arc(x + tx * L * f * 0.8 + nx * off, y + ty * L * f * 0.8 + ny * off, Math.max(1, k / 300), 0, 7); g.fill();
+  }
+  const R0 = COMET.catchR * k, gl = g.createRadialGradient(x, y, 0, x, y, R0);
+  gl.addColorStop(0, `rgba(255,255,255,${a})`); gl.addColorStop(0.18, `rgba(220,236,255,${0.85 * a})`); gl.addColorStop(1, 'rgba(160,200,255,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(x, y, R0, 0, 7); g.fill();
+  g.restore();
+}
+
+// A falling star in the shower, drawn among the stars (inside the chart's turn): a streak that
+// lands on the star it lights. `e` runs 0 to 1 as it falls.
+export function drawMeteor(g, k, q, e) {
+  const sx = q.x + 0.22, sy = q.y - 0.5, f = e * e, x = (sx + (q.x - sx) * f) * k, y = (sy + (q.y - sy) * f) * k;
+  const bx = (sx + (q.x - sx) * Math.max(0, f - 0.25)) * k, by = (sy + (q.y - sy) * Math.max(0, f - 0.25)) * k;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  const gr = g.createLinearGradient(bx, by, x, y);
+  gr.addColorStop(0, 'rgba(255,240,210,0)'); gr.addColorStop(1, 'rgba(255,244,220,.95)');
+  g.strokeStyle = gr; g.lineWidth = Math.max(1.5, k / 220); g.beginPath(); g.moveTo(bx, by); g.lineTo(x, y); g.stroke();
+  g.fillStyle = 'rgba(255,255,240,.95)'; g.beginPath(); g.arc(x, y, Math.max(1.5, k / 200), 0, 7); g.fill();
+  g.restore();
+}
+// where a falling star landed: a ring of light spreading out (`e` 0 to 1)
+export function drawLanding(g, k, q, e) {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  g.strokeStyle = `rgba(255,236,190,${0.75 * (1 - e)})`; g.lineWidth = Math.max(1, k / 260 * (1 - e) * 2);
+  g.beginPath(); g.arc(q.x * k, q.y * k, (0.015 + 0.06 * e) * k, 0, 7); g.stroke();
+  g.restore();
+}
+// The shower itself: faint streaks crossing the whole sky while it lasts.
+export function drawShowerSky(g, k, t, a) {
+  g.save(); tablePath(g, k); g.clip(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const p = (t * 0.55 + i * 0.37) % 1.6, seed = Math.floor(t * 0.55 + i * 0.37 - p + 0.0001) * 7 + i * 13;
+    if (p > 1) continue;
+    const x0 = (((Math.sin(seed * 91.7) + 1) / 2) * 1.1 - 0.05) * k, y0 = (((Math.sin(seed * 37.3) + 1) / 2) * 0.8) * k;
+    const x = x0 - p * 0.35 * k, y = y0 + p * 0.7 * k, al = 0.6 * a * Math.sin(Math.PI * p);
+    const gr = g.createLinearGradient(x + 0.08 * k, y - 0.16 * k, x, y);
+    gr.addColorStop(0, 'rgba(255,240,210,0)'); gr.addColorStop(1, `rgba(255,240,210,${al})`);
+    g.strokeStyle = gr; g.lineWidth = Math.max(1, k / 380); g.beginPath(); g.moveTo(x + 0.08 * k, y - 0.16 * k); g.lineTo(x, y); g.stroke();
+  }
+  g.restore();
+}
+// The Grand Alignment as an eclipse: the sky dims, and the sun's corona streams out round the moon.
+export function drawEclipse(g, k, t, a, still) {
+  const x = SUN.x * k, y = SUN.y * k;
+  g.save(); tablePath(g, k); g.clip();
+  const v = g.createRadialGradient(x, y, 0.12 * k, x, y, 1.4 * k);
+  v.addColorStop(0, 'rgba(3,5,12,0)'); v.addColorStop(1, `rgba(3,5,12,${0.38 * a})`);
+  g.fillStyle = v; g.fillRect(0, 0, k, 2.1 * k);
+  g.globalCompositeOperation = 'lighter';
+  const turn = still ? 0 : t * 0.15;
+  for (let i = 0; i < 12; i++) {
+    const ang = turn + i * Math.PI / 6 + Math.sin(i * 7.3) * 0.2, len = (0.11 + 0.07 * ((Math.sin(i * 3.1) + 1) / 2) + (still ? 0 : 0.015 * Math.sin(t * 1.3 + i))) * k;
+    const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len, gr = g.createLinearGradient(x, y, ex, ey);
+    gr.addColorStop(0, `rgba(255,236,190,${0.4 * a})`); gr.addColorStop(1, 'rgba(255,236,190,0)');
+    g.fillStyle = gr; g.beginPath();
+    const w = 0.012 * k, nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w;
+    g.moveTo(x + nx, y + ny); g.lineTo(ex, ey); g.lineTo(x - nx, y - ny); g.fill();
+  }
   g.restore();
 }
