@@ -109,6 +109,7 @@ const games = {
 test('lessons: real positions, and every move gets the verdict the lesson gives', async () => {
   for (const id of Object.keys(GUIDES)) {
     const g = await loadGuide(id);
+    if (g.levels) { assert.equal(g.lessons.length, GUIDES[id].puzzles, `${id}: the library says a different number of puzzles`); continue; }  // puzzles: tested on their own
     assert.equal((g.lessons || []).length, GUIDES[id].lessons, `${id}: the library says a different number of lessons`);
     if (!GUIDES[id].lessons) continue;
     assert.ok(games[id] || id === 'mines', `${id}: lessons with nothing here to check them`);
@@ -290,6 +291,83 @@ test('Checkers figures: every move shown is one the game allows, and each ends w
   const { ckFig, board } = await import('../js/guides/checkersfig.js');
   assert.throws(() => ckFig({ rows: board('r b2, w c3'), script: [{ go: 'b2 a3' }] }), /Not a legal move/);  // a jump must be taken
   assert.throws(() => board('r a2'), /Not a dark square/);
+});
+
+test('Checkers guide levels: few words, and every puzzle has one right answer', async () => {
+  const { guide } = await import('../js/guides/checkers.js');
+  const { puzzleState, stepMoves, puzzleStep } = await import('../js/guides/ckpuzzle.js');
+  const { moves, play, rate } = await import('../js/solve/checkers.js');
+  assert.deepEqual(guide.levels.map(L => L.name), ['Beginner', 'Intermediate', 'Advanced']);
+  // Jack's picks: one line of words under a Beginner or Intermediate tip, two under an Advanced one.
+  const sentences = t => (t.match(/[.!?](\s|$)/g) || []).length;
+  guide.levels.forEach((L, i) => {
+    for (const t of L.tips) assert.ok(sentences(t.text || '') <= (i === 2 ? 2 : 1), `${L.name}: "${t.head}" says too much`);
+  });
+  assert.deepEqual(guide.levels.map(L => L.puzzles.length), [0, 2, 3]);
+  assert.equal(guide.lessons.length, 5);
+  const same = (m, x) => m.from === x.from && m.path.join() === x.path.join();
+  for (const P of guide.lessons) {
+    const S = puzzleState(P);
+    P.line.forEach((_, i) => {
+      const want = stepMoves(P, i), legal = moves(S);
+      for (const w of want) assert.ok(legal.some(m => same(m, w)), `${P.title}: step ${i + 1} isn't legal`);
+      if (i % 2 === 0 && legal.length > 1) {
+        // The right moves are the best the game's own search finds, clearly ahead of every other.
+        const r = rate(S, 12, { ms: 60000 });
+        const right = r.filter(x => want.some(w => same(x.move, w))), wrong = r.filter(x => !right.includes(x));
+        assert.ok(Math.min(...right.map(x => x.score)) >= r[0].score, `${P.title}: step ${i + 1} isn't the best`);
+        assert.ok(wrong.every(x => x.score <= r[0].score - 10), `${P.title}: another move is as good at step ${i + 1}`);
+      }
+      const m = legal.find(x => same(x, want[0]));
+      assert.notEqual(puzzleStep(P, i, m), 'wrong');
+      play(S, m);
+    });
+    // Each ends with the point made: a piece or more won, or the game won.
+    const n = s => s.b.filter(p => (s === 'r' ? p > 0 : p < 0)).length;
+    const red = S.b.filter(p => p > 0).length, white = S.b.filter(p => p < 0).length;
+    const red0 = puzzleState(P).b.filter(p => p > 0).length, white0 = puzzleState(P).b.filter(p => p < 0).length;
+    assert.ok(red - white > red0 - white0 || (S.over && S.over.winner === 1) || white === 1, `${P.title} doesn't end ahead`);
+    void n;
+  }
+});
+
+test('Two kings beat one in at most 18 moves, under the game’s own rules (the Advanced tip)', async () => {
+  const { moves, play, playable } = await import('../js/solve/checkers.js');
+  const sqs = [...Array(64).keys()].filter(playable);
+  const key = (a, c, w, t) => [Math.min(a, c), Math.max(a, c), w, t].join(',');
+  const states = new Map();
+  for (const a of sqs) for (const c of sqs) if (a < c) for (const w of sqs) if (w !== a && w !== c) for (const t of [1, -1]) {
+    const b = new Array(64).fill(0); b[a] = 2; b[c] = 2; b[w] = -2;
+    const S = { b, turn: t, forced: true, quiet: 0, ply: 0, seen: {}, over: null };
+    const succ = moves(S).map(m => {
+      const T = play({ ...S, b: S.b.slice(), seen: {} }, m);
+      const red = [], white = [];
+      T.b.forEach((p, i) => { if (p > 0) red.push(i); else if (p < 0) white.push(i); });
+      return !white.length ? 'won' : red.length < 2 ? 'out' : key(red[0], red[1], white[0], -t);
+    });
+    states.set(key(a, c, w, t), { t, succ, d: null });
+  }
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const s of states.values()) {
+      if (s.d != null) continue;
+      const ds = s.succ.map(x => (x === 'won' ? 0 : x === 'out' ? null : states.get(x).d));
+      if (s.t === 1) { const ok = ds.filter(d => d != null); if (ok.length) { s.d = Math.min(...ok) + 1; changed = true; } }
+      else if (!ds.length) { s.d = 0; changed = true; }
+      else if (ds.every(d => d != null)) { s.d = Math.max(...ds) + 1; changed = true; }
+    }
+  }
+  // Nearly every position with red to move is won, and none takes more than 18 moves. (A
+  // handful, 36 of 14,880, are traps already sprung: the kings can't get out without
+  // giving one up.)
+  let worst = 0, open = 0, all = 0;
+  for (const s of states.values()) {
+    if (s.t !== 1) continue;
+    all++;
+    if (s.d == null) open++; else worst = Math.max(worst, s.d);
+  }
+  assert.ok(open <= 36 && all === 14880, `${open} of ${all} not won`);
+  assert.ok(Math.ceil(worst / 2) <= 18, `takes ${Math.ceil(worst / 2)} moves`);
 });
 
 test('Chess figures: every move is legal, and the mate and the fork are what they say', async () => {

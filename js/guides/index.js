@@ -22,7 +22,7 @@ export const GUIDES = {
   marblerun: { load: () => import('./marblerun.js'), lessons: 0 },
   escape: { load: () => import('./escape.js'), lessons: 0 },
   dominoes: { load: () => import('./dominoes.js'), lessons: 0 },
-  checkers: { load: () => import('./checkers.js'), lessons: 0 },
+  checkers: { load: () => import('./checkers.js'), lessons: 0, puzzles: 5 },
   liarsdice: { load: () => import('./liarsdice.js'), lessons: 0 },
   blueribbon: { load: () => import('./blueribbon.js'), lessons: 0 },
   chess: { load: () => import('./chess.js'), lessons: 0 },
@@ -33,7 +33,14 @@ export const GUIDES = {
 export const hasGuide = id => id in GUIDES;
 export const lessonCount = id => (GUIDES[id] ? GUIDES[id].lessons : 0);
 // What a menu says beside a game's guide.
-export const guideHint = id => (lessonCount(id) ? 'Guide and lessons' : 'Guide');
+export const guideHint = id => (lessonCount(id) ? 'Guide and lessons' : GUIDES[id] && GUIDES[id].puzzles ? 'Guide and puzzles' : 'Guide');
+
+// A guide in levels (Checkers first) can have a level locked, for a paid version some
+// day (Jack, 2026-12-09: build the hook now). Nothing is locked: to lock one, add
+// 'game:level' here, such as 'checkers:2' for Checkers' Advanced. A locked level keeps its
+// tab, and says it isn't open yet.
+export const LOCKED = new Set();
+export const isLocked = (id, level) => LOCKED.has(`${id}:${level}`);
 
 export async function loadGuide(id) {
   const g = GUIDES[id];
