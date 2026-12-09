@@ -10,11 +10,33 @@
 //   pairs['a|b']     seconds two koi have spent swimming side by side
 // How often each was fed by hand is the existing `pond:fed`; age in games is `pond:age`.
 //
+// Lifespans (Jack, 2026-12-09, picks "16c 17b 18a 19c 20c 21b 22c", and "koi only die of
+// old age now"): a koi's age counts games, no more than ten a day. Each has a span of about
+// 300 games (Hana, Yuki and Kin the longest, about 500). In its last fifth it grows old:
+// slower, paler, resting deeper, its whiskers longer. When its time has come it waits for
+// a win, leads the circle, and slips away into the deep, for good. Fry come from friends:
+// two koi long side by side have fry now and then, the pond kept between three and six
+// koi; grown, each is a koi of its parents' breed with a new name from a list, which a
+// second long press can change. Taps and lost games no longer kill a koi: they stun it,
+// for a while or until the next deal.
+//
+//   pond:members     koi hatched here: { id: { breed, name, len, parents } }
+//   pond:gone        koi that died of old age
+//   pond:ageDay      { day, n }: games counted toward age today
+//
 // Installed onto Pond and Koi by extend() at the end of pond.js, after pondplay.js.
 
 import { store } from '../core/store.js';
 
 const FRIENDS_AFTER = 900;            // seconds side by side (a few days of play) to become friends
+const ORIGINAL = ['kohaku', 'tancho', 'ogon'];
+const BREEDS = ['kohaku', 'tancho', 'ogon', 'shusui', 'chagoi'];
+const MIN_KOI = 3, MAX_KOI = 6;
+const AGE_A_DAY = 10;
+// names for koi hatched in the pond, never used twice
+export const NAMES = ['Haru', 'Natsu', 'Aki', 'Fuyu', 'Hoshi', 'Kaze', 'Ume', 'Momo', 'Nami', 'Hikari', 'Sumi', 'Ren', 'Kai', 'Mizu',
+  'Yume', 'Tama', 'Riku', 'Asa', 'Yoru', 'Kiku', 'Nori', 'Beni', 'Hotaru', 'Ame', 'Kawa', 'Mori', 'Hisui', 'Sango', 'Botan',
+  'Fuji', 'Tsubaki', 'Nagi', 'Shizuku', 'Kasumi', 'Akari', 'Ruri', 'Suzu'];
 const SPOT_WORDS = [
   ['in the top left corner', 'in the middle of the top', 'in the top right corner'],
   ['near the bottom on the left', 'at the bottom in the middle', 'near the bottom on the right'],
@@ -128,6 +150,7 @@ export function extend(Pond, Koi, H) {
   Pond.prototype.story = function (k) {
     const name = KINDS[k.kind].name;
     if (k.visitor || !this.life) return [name + ' · ' + this.age(k)];
+    if (!this.life.koi[k.kind]) rec(this.life, k.kind);
     const r = rec(this.life, k.kind), T = this.lifeTemper(k, this.temperOf ? this.temperOf(k) : { curious: 0.5, shy: 0.5, greedy: 0.4, bold: 0.4 });
     const lines = [name + ' · ' + this.age(k)];
     const top = Object.entries(T).sort((a, b) => b[1] - a[1])[0][0];
@@ -138,6 +161,12 @@ export function extend(Pond, Koi, H) {
     if (r.friend && KINDS[r.friend]) lines.push('Friends with ' + KINDS[r.friend].name + '.');
     if (r.whirls) lines.push(r.whirls === 1 ? 'Rode out a whirlpool.' : 'Rode out ' + r.whirls + ' whirlpools.');
     if (r.born != null) lines.push(r.born === 0 ? 'Here before you came.' : 'Hatched in game ' + r.born + '.');
+    const m = members()[k.kind];
+    if (m && m.parents && m.parents.length === 2 && KINDS[m.parents[0]] && KINDS[m.parents[1]]) lines.push('Child of ' + KINDS[m.parents[0]].name + ' and ' + KINDS[m.parents[1]].name + '.');
+    if (k.stunUntil) lines.push('Stunned. Leave it be a while.');
+    else if (this.oldness(k) > 0.6) lines.push('Very old now.');
+    else if (this.oldness(k) > 0) lines.push('Growing old.');
+    lines.push('Hold again to rename.');
     return lines;
   };
 
@@ -147,6 +176,9 @@ export function extend(Pond, Koi, H) {
     if (this.moonAt && this.moonAt(x, y)) return held0.call(this, x, y);
     const k = this.koiAt(x, y);
     if (!k) return held0.call(this, x, y);
+    const now = performance.now(), S = this.lastStory;
+    if (!k.visitor && S && S.k === k && now - S.t < 7000) { this.lastStory = null; this.rename(k); return true; }
+    this.lastStory = { k, t: now };
     this.storyTag(k.x, k.y - k.L * 0.45, this.story(k));
     return true;
   };
@@ -194,12 +226,21 @@ export function extend(Pond, Koi, H) {
 
   const dealt0 = Pond.prototype.dealt;
   Pond.prototype.dealt = function () {
+    // a new deal wakes the stunned; age counts at most ten games a day
+    for (const k of this.koi) if (k.stunUntil) k.recover();
+    const day = new Date().toDateString(), D = store.get('pond:ageDay', null) || { day, n: 0 };
+    if (D.day !== day) { D.day = day; D.n = 0; }
+    const ages = { ...this.ages }, counts = D.n < AGE_A_DAY;
+    if (counts) D.n++;
+    store.set('pond:ageDay', D);
     dealt0.call(this);
+    if (!counts) { this.ages = ages; store.set('pond:age', ages); }
     if (!this.life) return;
     this.life.games++;
     for (const k of this.koi) if (!k.visitor && !k.fry) { const r = rec(this.life, k.kind); if (r.born == null) r.born = ['kohaku', 'tancho', 'ogon'].includes(k.kind) ? 0 : this.life.games; k.grow(this.fed[k.kind] || 0); }
     store.set('pond:life', this.life);
     this.mature();
+    this.fryCheck();
   };
 
   Pond.prototype.lifeInit = function () {
@@ -207,5 +248,180 @@ export function extend(Pond, Koi, H) {
     this.lifeBeat = 0;
     for (const k of this.koi) if (!k.visitor && !k.fry) { const r = rec(this.life, k.kind); if (r.born == null) r.born = ['kohaku', 'tancho', 'ogon'].includes(k.kind) ? 0 : this.life.games; k.grow(this.fed[k.kind] || 0); }
     this.mature();
+  };
+
+  // ---- koi hatched in the pond, and names ----
+
+  const members = () => store.get('pond:members', {});
+  const register = (id, m) => { KINDS[id] = { len: m.len, name: m.name, marks: KINDS[m.breed].marks, breed: m.breed }; };
+  for (const [id, m] of Object.entries(members())) if (KINDS[m.breed]) register(id, m);
+  // names given by the player, kept with each koi's record
+  for (const [kind, r] of Object.entries((store.get('pond:life', null) || {}).koi || {})) if (r.name && KINDS[kind]) KINDS[kind].name = r.name;
+  const usedNames = () => new Set(Object.values(KINDS).map(k => k.name));
+  const freshNames = n => { const used = usedNames(); return NAMES.filter(x => !used.has(x)).sort(() => Math.random() - 0.5).slice(0, n); };
+
+  // ---- age and its span ----
+
+  const spanOf = (L, kind) => {
+    const r = rec(L, kind);
+    if (!r.span) r.span = Math.round(ORIGINAL.includes(kind) ? rand(420, 600) : rand(200, 400));
+    return r.span;
+  };
+  // 0 until the last fifth of its span, then rising to 1 when its time has come
+  Pond.prototype.oldness = function (k) {
+    if (k.visitor || !this.life) return 0;
+    const span = spanOf(this.life, k.kind), age = this.ages[k.kind] || 0;
+    return Math.max(0, Math.min(1, (age - span * 0.8) / (span * 0.2)));
+  };
+  Pond.prototype.due = function (k) { return !k.visitor && !!this.life && (this.ages[k.kind] || 0) >= spanOf(this.life, k.kind); };
+
+  const grow1 = Koi.prototype.grow;
+  Koi.prototype.grow = function (fed) {
+    grow1.call(this, fed);
+    const P = this.pond, old = P.life ? P.oldness(this) : 0, age = this.visitor || !P.ages ? 0 : P.ages[this.kind] || 0;
+    this.old = old;
+    this.whisk = 1 + 0.6 * old;
+    if (this.g) {
+      this.g.style.setProperty('--deep', ((0.8 + 0.2 * Math.min(1, age / 150)) * (1 - 0.3 * old)).toFixed(3));
+      this.g.classList.toggle('old', old > 0);
+    }
+  };
+
+  // old: everything a little slower, and it rests deeper
+  const step0 = Koi.prototype.step;
+  Koi.prototype.step = function (dt, time) {
+    const t = performance.now() / 1000;
+    if (this.stunUntil) {
+      if (t < this.stunUntil) { this.mode = this.mode === 'dead' ? 'dead' : 'rest'; this.wait = 99; this.food = null; this.path = null; }
+      else this.recover();
+    }
+    return step0.call(this, dt * (1 - 0.3 * (this.old || 0)), time);
+  };
+  const depth1 = Koi.prototype.depth;
+  Koi.prototype.depth = function () {
+    const d = depth1.call(this);
+    if (this.stunUntil) return Math.max(d, 0.72);
+    return this.old && this.mode === 'rest' ? Math.max(d, 0.75 + 0.15 * this.old) : d;
+  };
+
+  // ---- stunned, not killed ----
+
+  Koi.prototype.kill = function (now = false) {
+    if (this.visitor) return;
+    const P = this.pond, untilDeal = now || (P.ending && P.ending.startsWith('lose'));
+    this.stunUntil = performance.now() / 1000 + (untilDeal ? 1e7 : rand(8, 45));
+    this.mode = 'rest'; this.wait = 99; this.path = null; this.food = null; this.target = null;
+    if (this.leap) { this.leap = null; P.splash(this); }
+    this.rollT = 0.9; this.rollDur = 0.9;          // a flinch that shows its side
+    this.g.classList.add('stunned');
+  };
+  Koi.prototype.recover = function () {
+    this.stunUntil = 0;
+    this.g.classList.remove('stunned');
+    this.wait = rand(0.3, 1.2);
+    this.pokes = [];
+    if (this.pond && !this.pond.dead) this.pond.ring(this.pond.water, this.x, this.y, 'faint');
+  };
+  const busy0 = Pond.prototype.busy;
+  Pond.prototype.busy = function (k) { return busy0.call(this, k) || !!k.stunUntil || !!k.departing; };
+
+  // ---- a win: a koi whose time has come leads the circle, then slips away ----
+
+  const celebrate0 = Pond.prototype.celebrate;
+  Pond.prototype.celebrate = function (order, way) {
+    for (const k of this.koi) if (k.stunUntil) k.recover();
+    const adults = this.koi.filter(k => !k.visitor && !k.fry);
+    const fryComing = !!store.get('pond:fry', null);
+    // never below three: while no fry are growing, the last three wait
+    const due = adults.filter(k => this.due(k) && !k.departing).sort((a, b) => this.oldness(b) - this.oldness(a))[0];
+    const may = due && (adults.length > MIN_KOI || fryComing);
+    if (may) {
+      this.koi.splice(this.koi.indexOf(due), 1); this.koi.unshift(due);     // it leads
+      this.departAfter(due, this.still ? 0 : 7000);
+    }
+    return celebrate0.call(this, order, way);
+  };
+
+  Pond.prototype.departAfter = function (k, ms) {
+    k.departing = true;
+    const gone = store.get('pond:gone', []);
+    if (!gone.includes(k.kind)) store.set('pond:gone', gone.concat(k.kind));
+    store.set('pond:extra', store.get('pond:extra', []).filter(x => x !== k.kind));
+    if (this.life) { rec(this.life, k.kind).died = this.life.games; store.set('pond:life', this.life); }
+    const go = () => {
+      if (this.dead) return;
+      // down into the deep, fading as it goes
+      k.zHold = { z: 0.98, until: performance.now() / 1000 + 60 };
+      k.mode = 'swim'; k.cruise = 9; k.turn = 0.5; k.path = null;
+      const [W, H] = this.size();
+      k.target = this.inWater(k, k.x + (k.x < W / 2 ? -1 : 1) * W * 0.25, Math.min(H - 20, k.y + 60));
+      this.later(() => { k.sinking = true; }, 2500);
+    };
+    if (ms) this.later(go, ms); else go();
+  };
+
+  // ---- fry, from friends, keeping the pond between three and six ----
+
+  Pond.prototype.fryWin = function () {};             // wins no longer bring fry: friendships do
+
+  Pond.prototype.fryCheck = function () {
+    if (this.still || store.get('pond:fry', null) || this.fry.length) return;
+    const adults = this.koi.filter(k => !k.visitor && !k.fry && !k.departing);
+    if (adults.length >= MAX_KOI) return;
+    const L = this.life;
+    const pair = adults.map(a => [a, adults.find(b => b.kind === rec(L, a.kind).friend)]).find(([, b]) => b);
+    let chance = pair ? 1 / 6 : 0;
+    if (adults.length < MIN_KOI) chance = Math.max(chance, 1 / 3);
+    if (adults.length <= MIN_KOI && adults.some(k => this.oldness(k) > 0.5)) chance = Math.max(chance, 1 / 2);
+    if (Math.random() >= chance) return;
+    const parents = pair ? [pair[0].kind, pair[1].kind] : adults.slice(0, 2).map(k => k.kind);
+    const F = { age: 0, n: 3 + Math.floor(Math.random() * 2), parents };
+    store.set('pond:fry', F);
+    this.later(() => this.spawnFry(F), 2500);
+  };
+
+  // grown: a koi of its parents' breed (now and then another), with a fresh name
+  const fryDeal0 = Pond.prototype.fryDeal;
+  Pond.prototype.fryDeal = function () {
+    const F = store.get('pond:fry', null);
+    if (!F || F.age + 1 < 30) return fryDeal0.call(this);
+    store.set('pond:fry', null);
+    for (const k of this.fry) this.part(k);
+    this.fry = [];
+    const L = this.life, ms = members();
+    const from = (F.parents || []).map(p => KINDS[p] && (KINDS[p].breed || p)).filter(b => BREEDS.includes(b));
+    const breed = from.length && Math.random() < 0.75 ? from[Math.floor(Math.random() * from.length)] : BREEDS[Math.floor(Math.random() * BREEDS.length)];
+    const id = 'koi' + ((L.nextId = (L.nextId || 0) + 1));
+    const m = { breed, name: freshNames(1)[0] || 'Koi ' + L.nextId, len: Math.round(KINDS[breed].len * rand(0.9, 1.1)), parents: F.parents || [] };
+    ms[id] = m; store.set('pond:members', ms);
+    register(id, m);
+    store.set('pond:extra', store.get('pond:extra', []).concat(id));
+    const r = rec(L, id); r.born = L.games; spanOf(L, id);
+    store.set('pond:life', L);
+    const [W, H] = this.size(), k = new Koi(this, id, rand(0.3, 0.7) * W, rand(this.openTop() + 30, H - 30));
+    k.grow(0);
+    this.koi.push(k); this.add(k);
+    this.ring(this.water, k.x, k.y, 'win');
+  };
+
+  // ---- a second long press: a new name ----
+
+  Pond.prototype.rename = function (k) {
+    const shell = this.game && this.game.shell;
+    if (!shell || !shell.dialog) return;
+    const old = KINDS[k.kind].name;
+    let close = null;
+    const pickName = n => {
+      KINDS[k.kind].name = n;
+      rec(this.life, k.kind).name = n;
+      store.set('pond:life', this.life);
+      if (close) close();
+      this.tag(k.x, k.y - k.L * 0.45, n);
+    };
+    close = shell.dialog({
+      title: 'A new name for ' + old,
+      buttons: freshNames(6).map(n => ({ label: n, onTap: () => pickName(n) })),
+      actions: [{ label: 'Keep ' + old, primary: true }],
+    });
   };
 }

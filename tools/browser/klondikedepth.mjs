@@ -99,6 +99,34 @@ await P(() => { const p = window.arcade.game.pond, k = p.koi.find(k => k.kind ==
 await page.waitForTimeout(500);
 await shot('7-story');
 
+// lifespans: taps stun (a new deal wakes them); an old koi grows slow and pale and, at a win,
+// leads the circle and slips away for good; fry from friends hatch into a named koi
+const stun = await P(() => { const p = window.arcade.game.pond, k = p.koi.find(k => k.kind === 'tancho'); k.kill(); return { alive: k.alive, stunned: !!k.stunUntil, cls: k.g.classList.contains('stunned') }; });
+ok(stun.alive && stun.stunned && stun.cls, 'three taps stun a koi, they no longer kill it');
+await P(() => window.arcade.game.newGame()); await page.waitForTimeout(400);
+ok(await P(() => !window.arcade.game.pond.koi.find(k => k.kind === 'tancho').stunUntil), 'a new deal wakes it');
+const old = await P(() => { const p = window.arcade.game.pond, k = p.koi.find(k => k.kind === 'ogon'); p.life.koi.ogon.span = 100; p.ages.ogon = 100; k.grow(0); return { old: k.old, whisk: k.whisk, due: p.due(k), cls: k.g.classList.contains('old') }; });
+ok(old.old === 1 && old.whisk > 1.5 && old.due && old.cls, 'its time come: old, long-whiskered, pale');
+// (with only three koi, one may go only while fry are growing to take its place)
+await P(() => { localStorage.setItem('arcade:pond:fry', JSON.stringify({ age: 3, n: 3, parents: ['kohaku', 'tancho'] })); const g = window.arcade.game; g.pond.celebrate(g.winOrder()); });
+ok(await P(() => window.arcade.game.pond.koi[0].kind === 'ogon' && JSON.parse(localStorage.getItem('arcade:pond:gone')).includes('ogon')), 'at a win it leads the circle, and is gone for good');
+await page.waitForTimeout(3000); await shot('8-last-circle');
+await page.waitForTimeout(10500);
+ok(await P(() => !window.arcade.game.pond.koi.some(k => k.kind === 'ogon')), 'it has slipped away into the deep');
+// fry from the friends, grown into a new koi
+await P(() => { localStorage.setItem('arcade:pond:fry', JSON.stringify({ age: 29, n: 3, parents: ['kohaku', 'tancho'] })); window.arcade.game.newGame(); });
+await page.waitForTimeout(600);
+const born = await P(() => { const p = window.arcade.game.pond, m = JSON.parse(localStorage.getItem('arcade:pond:members')), id = Object.keys(m)[0], k = p.koi.find(k => k.kind === id); return { m: m[id], here: !!k, story: k ? p.story(k) : [] }; });
+ok(born.here && ['kohaku', 'tancho', 'ogon', 'shusui', 'chagoi'].includes(born.m.breed) && born.m.name, `fry grown: ${born.m.name}, a ${born.m.breed}; ${born.story.join(' / ')}`);
+await page.reload(); await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.pond); await page.waitForTimeout(600);
+ok(await P(() => { const p = window.arcade.game.pond; return !p.koi.some(k => k.kind === 'ogon') && p.koi.some(k => /^koi\d/.test(k.kind)); }), 'after a reload: the old koi stays gone, the new one stays');
+await P(() => { const p = window.arcade.game.pond, k = p.koi.find(k => k.kind === 'kohaku'); p.lastStory = { k, t: performance.now() }; p.held(k.x, k.y); });
+await page.waitForTimeout(400); await shot('9-rename');
+const nm = await page.$$eval('.dialog .pick', b => b.map(x => x.textContent));
+ok(nm.length === 6, 'a second long press offers six new names: ' + nm.join(', '));
+await page.click('.dialog .pick'); await page.waitForTimeout(300);
+ok(await P(n => JSON.parse(localStorage.getItem('arcade:pond:life')).koi.kohaku.name === n, nm[0]), 'Hana is now ' + nm[0]);
+
 console.log(errors.length ? 'ERRORS ' + errors.join('\n') : 'no page errors');
 assert.equal(errors.length, 0);
 await browser.close();

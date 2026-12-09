@@ -25,7 +25,7 @@ export function extend(Pond, Koi, H) {
     shusui: { curious: 0.6, shy: 0.4, greedy: 0.5, bold: 0.5 },
     chagoi: { curious: 0.85, shy: 0.1, greedy: 0.7, bold: 0.6 },
   };
-  const base = k => TEMPER[k.kind] || { curious: 0.5, shy: 0.5, greedy: 0.3, bold: 0.4 };
+  const base = k => TEMPER[k.kind] || TEMPER[k.breed] || { curious: 0.5, shy: 0.5, greedy: 0.3, bold: 0.4 };
   // what it has lived through shifts it (pondlife.js)
   const temper = k => (k.pond && k.pond.lifeTemper ? k.pond.lifeTemper(k, base(k)) : base(k));
   Pond.prototype.temperOf = base;

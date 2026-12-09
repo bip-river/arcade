@@ -78,3 +78,9 @@
   .pond-reeds .reed { stroke: #2f4f3a; opacity: .85; }
   .pond-reeds .reed-head { stroke: #3a2a1a; }
 }
+
+/* old age: paler fins; stunned: still, faded, the colour drained a little */
+.koi.old .koi-fin { opacity: .38; }
+.koi.old .koi-dorsal { opacity: .6; }
+.koi.stunned { opacity: .72; }
+.koi.stunned .koi-marks { opacity: .6; }

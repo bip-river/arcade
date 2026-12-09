@@ -103,7 +103,8 @@ const KINDS = {
 };
 const HOME = ['kohaku', 'tancho', 'ogon'];
 // with any koi grown from fry, kept between visits
-const homeKinds = () => HOME.concat(store.get('pond:extra', []));
+// those that have died of old age are gone for good (pondlife.js)
+const homeKinds = () => HOME.concat(store.get('pond:extra', [])).filter(k => KINDS[k] && !store.get('pond:gone', []).includes(k));
 const WINS = ['circle', 'leap', 'lotus', 'lanterns', 'spiral'];
 const LOSSES = ['still', 'ink', 'rain', 'slow', 'fog'];
 const KING_OF_HEARTS = 50;                 // (13 - 1) * 4 + hearts
@@ -114,6 +115,7 @@ class Koi {
   constructor(pond, kind, x, y, visitor = false) {
     this.pond = pond;
     this.kind = kind;
+    this.breed = KINDS[kind].breed || kind;      // a koi hatched in the pond looks like its breed
     this.visitor = visitor;
     this.base = this.L = KINDS[kind].len;
     this.x = x; this.y = y;
@@ -136,7 +138,7 @@ class Koi {
   build() {
     const id = 'koi' + (++uid);
     const S = (cls, tag = 'path', at = {}) => svg(tag, { class: cls, ...at });
-    this.g = svg('g', { class: 'koi koi-' + this.kind + (this.visitor ? ' visitor' : '') });
+    this.g = svg('g', { class: 'koi koi-' + this.kind + (this.breed !== this.kind ? ' koi-' + this.breed : '') + (this.visitor ? ' visitor' : '') });
     // seen through the water: the deeper it swims, the smaller, softer and more the colour
     // of the water it looks. Its own filter, so each koi can be at its own depth.
     this.d = svg('g');
@@ -312,7 +314,7 @@ class Koi {
     for (const sg of [1, -1]) {
       // (they hang from under the snout, drawn beneath the head: from above, only the part
       // reaching past its outline shows)
-      const [ax, ay] = pt(-L * 0.01, L * 0.03 * sg * flat), [qx, qy] = pt(-L * (0.002 + 0.01 * drift), L * (0.075 + tw) * sg), [bx, by] = pt(-L * (0.034 + 0.026 * drift), L * (0.098 - 0.014 * drift) * sg);
+      const [ax, ay] = pt(-L * 0.01, L * 0.03 * sg * flat), [qx, qy] = pt(-L * (0.002 + 0.01 * drift), L * (0.075 + tw) * sg), [bx, by] = pt(-L * (0.034 + 0.026 * drift) * (this.whisk || 1), L * (0.098 - 0.014 * drift) * sg * (this.whisk || 1));
       bd += `M${f(ax)} ${f(ay)}Q${f(qx)} ${f(qy)} ${f(bx)} ${f(by)}`;                       // long barbel
       const [cx, cy] = pt(L * 0.002, L * 0.012 * sg * flat), [rx, ry] = pt(L * 0.016, L * 0.03 * sg), [ux, uy] = pt(L * (0.008 - 0.01 * drift), L * 0.05 * sg);
       bd += `M${f(cx)} ${f(cy)}Q${f(rx)} ${f(ry)} ${f(ux)} ${f(uy)}`;                       // short barbel
@@ -668,7 +670,8 @@ export class Pond {
     this.lifeInit();
     // koi come back on a reload, as on a win or a new deal (Jack, 2026-12-08: "koi should
     // revive one at a time, every few minutes and on wins, reloads, and new deals")
-    if (store.get('pond:dead', []).length) { for (const k of homeKinds()) this.ages[k] = store.get('pond:dead', []).includes(k) ? 0 : this.ages[k]; store.set('pond:age', this.ages); store.set('pond:dead', []); }
+    // (koi die only of old age now, Jack 2026-12-09: any left from the old tap game are simply well again)
+    if (store.get('pond:dead', []).length) store.set('pond:dead', []);
     // any touch anywhere on the table ends a pause (and the rain with it); a press on the
     // king of hearts, or on the dragonfly resting there, sends the dragonfly off
     this.woke = e => {
