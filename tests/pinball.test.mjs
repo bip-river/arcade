@@ -366,3 +366,26 @@ test('a comet caught lights the stars along its tail; a shower lights stars as t
   assert.ok(met >= 1 && Object.keys(S.lit).length > lit0, 'a falling star lit');
   assert.ok(C.panes.length > 0);
 });
+
+test('the ramp holds two balls, and the third climb sets off multiball with all three', () => {
+  const S = P.newGame(11, 1); P.launch(S, 0.6);
+  const climb = () => { const b = S.balls[0]; b.on = 'ramp'; b.s = P.RAMP.total - 1e-4; b.v = 1; return P.tick(S, 1 / 60); };
+  let ev = climb();
+  assert.ok(ev.some(e => e.type === 'lock' && e.n === 1) && S.locked === 1 && S.wait, 'first ball held, a new one in the lane');
+  P.launch(S, 0.6); ev = climb();
+  assert.ok(ev.some(e => e.type === 'lit') && S.locked === 2 && S.multi === 'lit', 'two held lights multiball');
+  P.launch(S, 0.6); ev = climb();
+  assert.ok(ev.some(e => e.type === 'multi') && S.balls.length === 3 && S.locked === 0, 'multiball');
+  assert.ok(ev.some(e => e.type === 'combo'), 'three climbs in a row make a combo');
+  assert.equal(S.ball, 1, 'held balls cost nothing');
+});
+
+test('the spinner turns and scores; the gentle table saves a ball longer', () => {
+  const S = P.newGame(12, 1); P.launch(S, 0.6);
+  const b = S.balls[0]; b.on = 'table'; b.x = 0.07; b.y = P.SPINNER.y + 0.01; b.ly = b.y; b.vx = 0; b.vy = -2.5;
+  const score = S.score; let spins = 0;
+  for (let i = 0; i < 90; i++) spins += P.tick(S, 1 / 60).filter(e => e.type === 'spin').reduce((a, e) => a + e.n, 0);
+  assert.ok(spins >= 3 && S.score >= score + spins * P.POINTS.spin, `spins ${spins}`);
+  const G = P.newGame(13, 1); G.gentle = true; P.launch(G, 0.6);
+  assert.equal(Math.round(G.saveUntil - G.t), P.GENTLE.save);
+});

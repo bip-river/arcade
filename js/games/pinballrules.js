@@ -21,6 +21,9 @@ export const BALLS = 3;
 export const EXTRA_MAX = 2;
 export const ballsOf = S => BALLS + (S.extra || 0);
 export const SAVE_SECS = 10;            // ball save after each launch
+export const GENTLE = { save: 20, speed: 0.85 };   // the gentle table: a longer ball save, and a slower ball (speed is for the UI's clock)
+export const COMBO_SECS = 5;            // big shots this close together make a combo
+export const SPINNER = { x: 0.075, y: 0.5, w: 0.07 };   // the spinner across the left orbit lane
 export const SUB = 8;                   // physics steps to each tick
 export let DRAG = 0.35, VMAX = 5.5;        // rolling loss per second, and the fastest a ball goes
 export const tune = o => { if (o.drag != null) DRAG = o.drag; if (o.vmax != null) VMAX = o.vmax; };
@@ -31,7 +34,7 @@ export const FEEL = { slope: 6.5, speed: 0.72, snap: 28, bounce: 0.45, kick: 1 }
 export const gravity = (f = FEEL) => 9.81 * Math.sin(f.slope * Math.PI / 180) / 0.535;
 
 // Points: the score is a record; the window is the goal.
-export const POINTS = { bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000 };
+export const POINTS = { spin: 40, combo: 750, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000 };
 
 // ---------- the table ----------
 
@@ -375,7 +378,7 @@ export function newGame(seed = 1, windowN = 1) {
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
     nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
-    turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
+    spin: { a: 0, w: 0, n: 0 }, locked: 0, combo: { n: 0, t: -99 }, gentle: false, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
   };
   newBall(S);
   return S;
@@ -410,7 +413,7 @@ export function launch(S, p, f = FEEL) {
   const v = (2.5 + 1.5 * Math.max(0, Math.min(1, p))) * Math.sqrt(gravity(f) / 2.07);
   b.vy = -v; b.vx = 0;
   S.wait = false;
-  S.saveUntil = S.t + SAVE_SECS;
+  S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS);
   b.charge = 1; b.col = 5;                 // the launch lights the ball for its trip over the top
   const out = [{ type: 'plunge', p }];
   if (Math.abs(p - S.skill) <= SKILL_BAND / 2) {
@@ -472,6 +475,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     if (b.on === 'table') sense(S, b, out);
     trace(S, b);
   }
+  spinTurn(S, dt, out);
   skyEvents(S, out);
   drains(S, out);
   return out;
@@ -488,8 +492,9 @@ function rampStep(S, b, h, g, out) {
     charge(b, COLORS.climb);
     out.push({ type: 'climb', n: S.climbs });
     mission(S, 'climb', -1, out);
+    combo(S, out);
     if (S.align === 'lit') startAlign(S, out);
-    else if (S.multi === 'off' && S.climbs >= 3) { S.multi = 'lit'; out.push({ type: 'lit' }); }
+    else if (S.multi === 'off' && S.balls.length === 1 && S.locked < 2) lock(S, b, out);
     else if (S.multi === 'lit') startMulti(S, out);
   } else if (b.s <= 0) {
     b.on = 'table'; b.x = 0.22; b.y = RAMP.mouth.y + 0.01; b.vx = 0; b.vy = Math.max(0.3, -b.v);
@@ -542,14 +547,50 @@ function endAlign(S, out) {
   out.push({ type: 'alignend' });
 }
 
+// The ramp's cradle holds a ball after each of the first two climbs, and a new ball comes to
+// the lane. Two held, and the next climb lets them both go: multiball.
+function lock(S, b, out) {
+  S.locked++;
+  S.score += POINTS.lock;
+  S.balls = [makeBall(LANE_X, LANE_Y)];
+  S.wait = true;
+  S.skill = 0.3 + rand(S) * 0.5;
+  out.push({ type: 'lock', n: S.locked });
+  if (S.locked >= 2) { S.multi = 'lit'; out.push({ type: 'lit' }); }
+}
+
+// A combo: big shots (the ramp, the orbit, the moon bank, the spinner spun hard, a comet)
+// one after another, each within a few seconds of the last.
+function combo(S, out) {
+  const c = S.combo;
+  c.n = S.t - c.t < COMBO_SECS ? c.n + 1 : 1; c.t = S.t;
+  if (c.n >= 2) { S.score += POINTS.combo * (c.n - 1); out.push({ type: 'combo', n: c.n }); }
+}
+
+// The spinner: a ball through the orbit lane sets it turning, faster for a faster ball; each
+// half turn scores.
+function spinHit(S, v, out) {
+  S.spin.w = Math.min(14, S.spin.w + v * 5);
+  if (v > 1.4) combo(S, out);
+}
+function spinTurn(S, dt, out) {
+  const sp = S.spin;
+  if (sp.w < 0.05) { sp.w = 0; return; }
+  const before = Math.floor(sp.a * 2);
+  sp.a += sp.w * dt; sp.w *= Math.exp(-1.4 * dt);
+  const halves = Math.floor(sp.a * 2) - before;
+  if (halves > 0) { S.score += POINTS.spin * halves; sp.n += halves; out.push({ type: 'spin', n: halves }); }
+}
+
 function startMulti(S, out) {
   S.multi = 'on';
+  S.locked = 0;
   for (let k = 0; k < 2; k++) {
     const nb = makeBall(LANE_X, LANE_Y - k * 0.05);
     nb.vy = -(3.3 + k * 0.25); nb.id = S.balls.length + k;
     S.balls.push(nb);
   }
-  S.saveUntil = S.t + SAVE_SECS;
+  S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS);
   out.push({ type: 'multi' });
 }
 
@@ -596,7 +637,7 @@ function collide(S, b, e, g, f, out) {
       charge(b, COLORS.target);
       S.score += POINTS.target;
       out.push({ type: 'target', i });
-      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank' }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
+      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank' }); combo(S, out); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
   BUMPERS.forEach((B0, i) => {
@@ -655,8 +696,11 @@ function sense(S, b, out) {
     charge(b, COLORS.loop);
     out.push({ type: 'loop' });
     mission(S, 'loop', -1, out);
+    combo(S, out);
   }
   if (b.orb && (b.y > 0.75 || S.t - b.orb > 2.5)) b.orb = 0;
+  if (b.x < ORBIT_X && b.ly != null && (b.ly - SPINNER.y) * (b.y - SPINNER.y) < 0) spinHit(S, Math.abs(b.vy), out);
+  b.ly = b.y;
   // The kickback: a lit crescent at the foot of the left outlane throws the ball back up.
   if (S.kick && !S.tilt && b.x < OUT_L && b.y > 1.74 && b.vy > 0) {
     S.kick = false; b.y = 1.74; b.vx = 0; b.vy = -2.6 * Math.sqrt(gravity() / 2.07);
@@ -777,6 +821,7 @@ function skyEvents(S, out) {
         for (const i of C.near(cx, cy, COMET.tail)) if (S.lit[i] == null) lightOne(S, C, i, 3, out);
       }
       S.score += COMET.points;
+      combo(S, out);
       out.push({ type: 'comet', x: h.x, y: h.y, n: Object.keys(S.lit).length - n0 });
       S.comet = null; S.nextComet = S.t + COMET.every[0] + rand(S) * (COMET.every[1] - COMET.every[0]);
       charted(S, C, out);
