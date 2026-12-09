@@ -112,7 +112,7 @@ await P(() => window.__sound.setInstrument('piano'));
 await P(() => { window.__sound.setWater(0); window.__calls = []; });
 await page.waitForTimeout(1500); await peaks();
 await tapAt(await spot()); await page.waitForTimeout(400);
-ok((await P(() => window.__calls)).find(c => c[0] === 'tap')[1] === null, 'Water at 0: no note');
+ok((await P(() => window.__calls)).find(c => c[0] === 'tap')[1] === null, 'Pond at 0: no note');
 await P(() => { window.__sound.setWater(70); window.__sound.setLevel('off'); window.__calls = []; });
 await tapAt(await spot());
 ok((await P(() => window.__calls)).find(c => c[0] === 'tap')[1] === null, 'sound Off: the pond is silent');
@@ -121,7 +121,7 @@ await P(() => window.__sound.setLevel('on'));
 // 5. Settings in Klondike shows the Water slider
 await P(() => window.arcade.settings());
 await page.waitForTimeout(400);
-ok(await P(() => document.querySelectorAll('input[aria-label="Water"]').length === 1), 'Settings in Klondike has a Water slider');
+ok(await P(() => document.querySelectorAll('input[aria-label="Pond"]').length === 1), 'Settings in Klondike has a Pond slider');
 await page.screenshot({ path: '/tmp/pondsound-settings.png' });
 
 ok(!errors.length, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

@@ -113,10 +113,10 @@ export function openSettings(ctx, page = 'home') {
       marks.push(() => { amb.hidden = !sound.score; });
       // Water: how loud the pond answers a touch (Klondike's koi pond; Jack, 2026-12-09, 6a).
       // Shown in Klondike, the one game with a pond.
-      const wrange = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Water' });
+      const wrange = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Pond' });
       wrange.value = String(sound.waterLevel);
       wrange.addEventListener('input', () => { sound.unlock(); sound.setWater(wrange.value); });
-      const pond = sound.game === 'klondike' ? el('label', { class: 'set-row' }, el('span', {}, 'Water', el('small', { text: 'The pond when you touch it' })), wrange) : null;
+      const pond = sound.game === 'klondike' ? el('label', { class: 'set-row' }, el('span', {}, 'Pond', el('small', { text: 'Notes when you touch the pond' })), wrange) : null;
       const state = el('p', { class: 'set-note', 'aria-live': 'polite' });
       marks.push(() => {
         const w = sound.waiting;

@@ -764,7 +764,7 @@ function build() {
 //     and a slow, lingering one softer, and a fast swipe louder than a slow one. Where real
 //     pressure is known (a pen, an App Store build) it is used instead.
 //   - At most six notes a second; past that they turn into a faint shimmer an octave up.
-// Its own Water slider. Positions are 0 to 1 across (x) and down (y) the pond.
+// Its own Pond slider (Settings; stored as opt:water). Positions are 0 to 1 across (x) and down (y) the pond.
 export const WATER_DEFAULT = 70;
 const WATER_CAP = 6, POND_VOICE = 'kalimba';
 const MID = 74, OCTAVES = 3;              // D5, and the span top to bottom
