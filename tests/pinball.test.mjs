@@ -118,3 +118,70 @@ test('a robot on the flippers lights most of a chart', () => {
   }
   assert.ok(lit / 2 > 0.5, 'lit ' + (lit / 2).toFixed(2));
 });
+
+test('a mission starts on the glowing planet, counts its task and lights the next', () => {
+  const S = P.newGame(11); S.wait = false;
+  const out = [];
+  P._inner.mission(S, 'bumper', 1, out);
+  assert.equal(S.ms.on, null, 'a planet that is not glowing starts nothing');
+  P._inner.mission(S, 'bumper', 0, out);
+  assert.equal(S.ms.on.i, 0); assert.equal(S.ms.on.need, P.MISSIONS[0].need);
+  P._inner.mission(S, 'loop', -1, out);
+  assert.equal(S.ms.on.have, 0, 'other hits do not count');
+  for (let k = 0; k < P.MISSIONS[0].need; k++) P._inner.mission(S, 'bumper', 0, out);
+  assert.ok(out.some(e => e.type === 'mdone' && e.i === 0));
+  assert.ok(S.ms.done[0] && S.ms.offer === 1 && S.score >= P.POINTS.mission);
+});
+
+test('a mission not finished in time fails, and the planet can be tried again', () => {
+  const S = P.newGame(12); S.wait = false;
+  P._inner.mission(S, 'bumper', 0, []);
+  S.t = S.ms.on.until + 0.01;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'mfail'));
+  assert.equal(S.ms.on, null); assert.equal(S.ms.offer, 0);
+});
+
+test('three missions light the Grand Alignment; a ramp climb starts it with three balls', () => {
+  const S = P.newGame(13); S.wait = false;
+  const out = [];
+  for (const [i, kind] of [[0, 'bumper'], [1, 'loop'], [2, 'climb']]) {
+    P._inner.mission(S, 'bumper', i, out);
+    const need = S.ms.on.need;
+    for (let k = 0; k < need; k++) P._inner.mission(S, kind, i, out);
+  }
+  assert.equal(S.align, 'lit'); assert.ok(out.some(e => e.type === 'alignlit'));
+  const b = S.balls[0]; b.on = 'ramp'; b.s = P.RAMP.total - 0.001; b.v = 1;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'align'));
+  assert.equal(S.align, 'on'); assert.equal(S.balls.length, 3);
+  P._inner.mission(S, 'bumper', 0, []);
+  assert.equal(S.ms.on, null, 'no missions during the alignment');
+  S.t = S.alignUntil + 0.01;
+  assert.ok(run(S, 1).some(e => e.type === 'alignend'));
+  assert.equal(S.align, 'off'); assert.equal(S.ms.round, 1);
+  assert.deepEqual(S.ms.done, [false, false, false]);
+  P._inner.mission(S, 'bumper', 0, []);
+  assert.equal(S.ms.on.need, Math.ceil(P.MISSIONS[0].need * 1.5), 'the next round asks half as much again');
+});
+
+test('during the alignment stars light gold and are worth more', () => {
+  const S = P.newGame(14); S.wait = false;
+  P._inner.startAlign(S, []);
+  const C = P.chartOf(S.win), i = 5, q = C.panes[i];
+  const b = S.balls[0]; Object.assign(b, { x: q.x, y: q.y, vx: 0.01, vy: 0, on: 'table' });
+  const before = S.score;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'star' && e.i === i), 'the star lit');
+  assert.equal(S.lit[i], 0, 'in gold');
+  assert.ok(S.score - before >= P.POINTS.pane * 3);
+});
+
+test('the planets turn on the orrery', () => {
+  const S = P.newGame(15); S.wait = false;
+  const a = P.planetAt(S, 0);
+  run(S, 120);
+  const b = P.planetAt(S, 0);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.001);
+  assert.ok(Math.abs(Math.hypot(b.x - P.SUN.x, b.y - P.SUN.y) - P.ARMS[0].r) < 1e-9, 'on its arm');
+});

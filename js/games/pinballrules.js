@@ -27,7 +27,7 @@ export const FEEL = { slope: 6.5, speed: 0.72, snap: 28, bounce: 0.45, kick: 1 }
 export const gravity = (f = FEEL) => 9.81 * Math.sin(f.slope * Math.PI / 180) / 0.535;
 
 // Points: the score is a record; the window is the goal.
-export const POINTS = { bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000 };
+export const POINTS = { bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000 };
 
 // ---------- the table ----------
 
@@ -77,6 +77,20 @@ export function onRamp(s) {
 }
 
 export const BUMPERS = [{ x: 0.33, y: 0.6, r: 0.056 }, { x: 0.6, y: 0.57, r: 0.056 }, { x: 0.47, y: 0.8, r: 0.056 }];
+// The planets turn round the sun together on their brass arms, once in TURN seconds; the
+// BUMPERS above are where they start. During the Grand Alignment they turn three times as fast.
+export const SUN = { x: 0.47, y: 0.66 }, TURN = 100;
+export const ARMS = BUMPERS.map(B => ({ r: Math.hypot(B.x - SUN.x, B.y - SUN.y), a: Math.atan2(B.y - SUN.y, B.x - SUN.x) }));
+export const planetAt = (S, i) => { const a = ARMS[i].a + (S ? S.turn || 0 : 0); return { x: SUN.x + ARMS[i].r * Math.cos(a), y: SUN.y + ARMS[i].r * Math.sin(a), r: BUMPERS[i].r }; };
+
+// Missions: one planet at a time glows; strike it to take on its task. Finish all three
+// and the ramp lights for the Grand Alignment. Each round after asks half as much again.
+export const MISSIONS = [
+  { name: 'Saturn', task: 'Strike Saturn', kind: 'bumper', need: 6 },
+  { name: 'Neptune', task: 'Loop the orbit', kind: 'loop', need: 1 },
+  { name: 'Mars', task: 'Ride the ramp', kind: 'climb', need: 2 },
+];
+export const MISSION_SECS = 50, ALIGN_SECS = 45;
 export const SLINGS = [[[0.155, 1.4], [0.155, 1.555], [0.255, 1.625]], [[0.76, 1.4], [0.76, 1.555], [0.66, 1.625]]];
 export const TARGETS = [0, 1, 2].map(i => ({ x: 0.79, y1: 0.985 + i * 0.077, y2: 1.052 + i * 0.077 }));
 export const FLIPPERS = [
@@ -143,7 +157,7 @@ function inTri(x, y, t, m) {
 }
 // Where a star would sit under a part, or where no ball can pass.
 export function blocked(x, y) {
-  if (BUMPERS.some(B => Math.hypot(B.x - x, B.y - y) < B.r + 0.035)) return true;
+  if (Math.hypot(SUN.x - x, SUN.y - y) < 0.075) return true;     // the sun (the planets turn over the stars)
   if (x > 0.77 && y > 0.86 && y < 1.34) return true;             // the drop-target block
   if (x > 0.15 && x < 0.29 && y > 0.86 && y < 1.03) return true;  // the ramp's mouth
   if (Math.abs(x - ORBIT_X) < 0.03 && y > 0.53 && y < 1.06) return true;
@@ -217,7 +231,8 @@ export function newGame(seed = 1, windowN = 1) {
     balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5,
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
-    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0 },
+    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
+    turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
   };
   newBall(S);
   return S;
@@ -305,6 +320,9 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     if (n % 2) for (const b of S.balls) light(S, b, out);
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
+  S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : 1)) % (2 * Math.PI);
+  if (S.ms.on && S.t > S.ms.on.until) { out.push({ type: 'mfail', i: S.ms.on.i }); S.ms.on = null; }
+  if (S.align === 'on' && (S.t > S.alignUntil || (S.balls.length < 2 && S.t > S.alignUntil - ALIGN_SECS + 4))) endAlign(S, out);
   // targets come back up a while after the bank is cleared
   if (S.bankAt && S.t > S.bankAt) { S.targets = [true, true, true]; S.bankAt = 0; out.push({ type: 'reset' }); }
   for (const b of S.balls) {
@@ -325,11 +343,59 @@ function rampStep(S, b, h, g, out) {
     S.climbs++; S.hits.climb++; S.score += POINTS.climb;
     charge(b, COLORS.climb);
     out.push({ type: 'climb', n: S.climbs });
-    if (S.multi === 'off' && S.climbs >= 3) { S.multi = 'lit'; out.push({ type: 'lit' }); }
+    mission(S, 'climb', -1, out);
+    if (S.align === 'lit') startAlign(S, out);
+    else if (S.multi === 'off' && S.climbs >= 3) { S.multi = 'lit'; out.push({ type: 'lit' }); }
     else if (S.multi === 'lit') startMulti(S, out);
   } else if (b.s <= 0) {
     b.on = 'table'; b.x = 0.22; b.y = RAMP.mouth.y + 0.01; b.vx = 0; b.vy = Math.max(0.3, -b.v);
   } else { b.x = p.x; b.y = p.y; }
+}
+
+// Missions: strike the glowing planet to start its task; finish it inside the time.
+function mission(S, kind, i, out) {
+  const M = S.ms;
+  if (S.tilt || S.align === 'on') return;
+  if (!M.on) {
+    if (kind === 'bumper' && i === M.offer && !M.done[i]) {
+      M.on = { i, have: 0, need: Math.ceil(MISSIONS[i].need * (1 + 0.5 * M.round)), until: S.t + MISSION_SECS };
+      out.push({ type: 'mstart', i, need: M.on.need });
+    }
+    return;
+  }
+  const m = MISSIONS[M.on.i];
+  if (m.kind !== kind || (kind === 'bumper' && i !== M.on.i)) return;
+  M.on.have++;
+  out.push({ type: 'mstep', i: M.on.i, have: M.on.have, need: M.on.need });
+  if (M.on.have < M.on.need) return;
+  const done = M.on.i;
+  M.done[done] = true; M.on = null;
+  S.score += POINTS.mission * (M.round + 1); S.hits.mission++;
+  out.push({ type: 'mdone', i: done });
+  const next = [1, 2, 3].map(d => (done + d) % 3).find(j => !M.done[j]);
+  if (next == null) { S.align = 'lit'; out.push({ type: 'alignlit' }); }
+  else M.offer = next;
+}
+
+// The Grand Alignment: three balls, the planets turning fast, every star lit in gold and
+// worth three times as much, until the time runs out or one ball is left.
+function startAlign(S, out) {
+  S.align = 'on';
+  S.alignUntil = S.t + ALIGN_SECS;
+  S.hits.align++;
+  S.score += POINTS.align * (S.ms.round + 1);
+  for (let k = 0; S.balls.length < 3; k++) {
+    const nb = makeBall(LANE_X, LANE_Y - k * 0.05);
+    nb.vy = -(3.3 + k * 0.25); nb.id = S.balls.length + 10;
+    S.balls.push(nb);
+  }
+  S.saveUntil = S.t + 15;
+  out.push({ type: 'align' });
+}
+function endAlign(S, out) {
+  S.align = 'off';
+  S.ms = { offer: 0, on: null, done: [false, false, false], round: S.ms.round + 1 };
+  out.push({ type: 'alignend' });
 }
 
 function startMulti(S, out) {
@@ -389,8 +455,8 @@ function collide(S, b, e, g, f, out) {
       if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; S.bankAt = S.t + 3; out.push({ type: 'bank' }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
-  BUMPERS.forEach((B, i) => {
-    const nx0 = b.x - B.x, ny0 = b.y - B.y, d = Math.hypot(nx0, ny0);
+  BUMPERS.forEach((B0, i) => {
+    const B = planetAt(S, i), nx0 = b.x - B.x, ny0 = b.y - B.y, d = Math.hypot(nx0, ny0);
     if (d >= R + B.r || d < 1e-9) return;
     const nx = nx0 / d, ny = ny0 / d;
     b.x = B.x + nx * (R + B.r); b.y = B.y + ny * (R + B.r);
@@ -401,6 +467,7 @@ function collide(S, b, e, g, f, out) {
     charge(b, COLORS.bumper[i]);
     S.score += POINTS.bumper; S.hits.bumper++;
     out.push({ type: 'bumper', i });
+    mission(S, 'bumper', i, out);
   });
   FLIPPERS.forEach((F, i) => {
     const st = S.flip[i], ex = Math.cos(st.a) * FLIP_LEN, ey = Math.sin(st.a) * FLIP_LEN;
@@ -443,6 +510,7 @@ function sense(S, b, out) {
     b.orb = 0; S.score += POINTS.loop; S.hits.loop++;
     charge(b, COLORS.loop);
     out.push({ type: 'loop' });
+    mission(S, 'loop', -1, out);
   }
   if (b.orb && (b.y > 0.75 || S.t - b.orb > 2.5)) b.orb = 0;
   // The kickback: a lit crescent at the foot of the left outlane throws the ball back up.
@@ -466,10 +534,11 @@ export function reach(S, b) {
 function light(S, b, out) {
   if (S.tilt) return;
   const C = chartOf(S.win);
-  for (const i of C.near(b.x, b.y, reach(S, b))) {
+  const gold = S.align === 'on';
+  for (const i of C.near(b.x, b.y, reach(S, b) * (gold ? 1.5 : 1))) {
     if (S.lit[i] != null) continue;
-    S.lit[i] = b.charge > 0.4 ? b.col : C.sections[C.panes[i].sec].col;
-    S.score += POINTS.pane;
+    S.lit[i] = gold ? 0 : b.charge > 0.4 ? b.col : C.sections[C.panes[i].sec].col;
+    S.score += POINTS.pane * (gold ? 3 : 1);
     out.push({ type: 'star', i, col: b.col });
     const sec = C.panes[i].sec, all = C.sections[sec];
     if (all && !S.done.includes(sec) && all.panes.every(j => S.lit[j] != null)) {
@@ -547,3 +616,6 @@ export function autoKeys(S) {
   }
   return keys;
 }
+
+// For the tests only.
+export const _inner = { mission, startAlign, endAlign };

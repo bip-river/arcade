@@ -8,7 +8,7 @@
 // times k, the pixels a unit takes.
 
 import {
-  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf,
+  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf,
 } from './pinballrules.js';
 
 // The light of the sky by the hour, and a touch of the season in the far stars.
@@ -216,6 +216,97 @@ function planet(g, i, x, y, r, flash, t) {
   if (flash > 0) { g.fillStyle = `rgba(255,248,220,${flash * 0.5})`; g.beginPath(); g.arc(x, y, r * (1 + flash * 0.15), 0, 7); g.fill(); }
 }
 
+// The working orrery: brass arms from the sun carry the planets round; a hub of gears at
+// the sun. The planet offering a mission glows; one on a mission shows its time as a ring;
+// a finished one wears a gold ring. In the Grand Alignment the moon covers the sun.
+function orrery(g, k, S, fx, lean, t, still) {
+  const sx = SUN.x * k, sy = SUN.y * k, Ps = [0, 1, 2].map(i => planetAt(S, i)), M = S.ms || { done: [], offer: -1 };
+  const align = S.align === 'on';
+  g.lineCap = 'round';
+  for (const [dx, dy, style, w] of [[(0.006 + lean.x * 0.004) * k, (0.009 + lean.y * 0.004) * k, 'rgba(0,0,0,.4)', 0.011], [0, 0, align ? '#ffe08a' : brass(g, sx - 0.2 * k, sy - 0.2 * k, sx + 0.2 * k, sy + 0.2 * k), 0.008], [0, -0.0015 * k, 'rgba(255,240,200,.35)', 0.0022]]) {
+    g.strokeStyle = style; g.lineWidth = w * k; g.beginPath();
+    for (const P of Ps) { g.moveTo(sx + dx, sy + dy); g.lineTo(P.x * k + dx, P.y * k + dy); }
+    g.stroke();
+  }
+  // the hub: a toothed brass wheel turning with the arms
+  const teeth = 14, r0 = 0.026 * k, r1 = 0.032 * k, a0 = S.turn || 0;
+  g.fillStyle = brass(g, sx - r1, sy - r1, sx + r1, sy + r1); g.beginPath();
+  for (let i = 0; i < teeth * 2; i++) { const a = a0 + i * Math.PI / teeth, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+  g.closePath(); g.fill();
+  sunDisc(g, sx, sy, 0.022 * k, align, t);
+  Ps.forEach((P, i) => {
+    const x = P.x * k, y = P.y * k, r = P.r * k;
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x + (0.009 + lean.x * 0.005) * k, y + (0.013 + lean.y * 0.005) * k, r, 0, 7); g.fill();
+    const on = M.on && M.on.i === i, offer = !M.on && !align && S.align !== 'lit' && M.offer === i && !M.done[i];
+    if (offer || on || align) {
+      const pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4);
+      const gl = g.createRadialGradient(x, y, r, x, y, r * 1.9);
+      gl.addColorStop(0, `rgba(255,214,120,${0.25 + 0.3 * pulse})`); gl.addColorStop(1, 'rgba(255,214,120,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.fill();
+    }
+    planet(g, i, x, y, r, still ? 0 : fx.flash[i] || 0, t);
+    if (M.done[i]) { g.strokeStyle = '#ffd27a'; g.lineWidth = Math.max(1.5, k * 0.005); g.beginPath(); g.arc(x, y, r * 1.18, 0, 7); g.stroke(); }
+    if (on) {
+      const left = Math.max(0, (M.on.until - S.t) / MISSION_SECS);
+      g.strokeStyle = '#ffe9b0'; g.lineWidth = Math.max(2, k * 0.007);
+      g.beginPath(); g.arc(x, y, r * 1.25, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI); g.stroke();
+    }
+  });
+  // the ramp's mouth glows while the Grand Alignment waits for a shot
+  if (S.align === 'lit') {
+    const m = RAMP.mouth, pulse = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 5), cx = (m.x1 + m.x2) / 2 * k, cy = (m.y + 0.03) * k;
+    g.fillStyle = `rgba(255,214,120,${0.35 + 0.4 * pulse})`;
+    g.beginPath(); g.moveTo(cx, cy - 0.05 * k); g.lineTo(cx - 0.03 * k, cy); g.lineTo(cx + 0.03 * k, cy); g.closePath(); g.fill();
+  }
+}
+function sunDisc(g, x, y, r, eclipse, t) {
+  if (!eclipse) {
+    const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
+    gr.addColorStop(0, '#fff1c4'); gr.addColorStop(0.6, '#e8b44e'); gr.addColorStop(1, '#9a6a1e');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    return;
+  }
+  const co = g.createRadialGradient(x, y, r * 0.9, x, y, r * 3.2);
+  co.addColorStop(0, 'rgba(255,240,200,.9)'); co.addColorStop(0.3, 'rgba(255,214,120,.35)'); co.addColorStop(1, 'rgba(255,214,120,0)');
+  g.fillStyle = co; g.beginPath(); g.arc(x, y, r * 3.2, 0, 7); g.fill();
+  g.fillStyle = '#0b0f1c'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+
+// The engraved display on the cabinet: stars and balls in the top corners, the mission on
+// the apron below the flippers. The score shows at each drain and at the end.
+export function drawHud(g, k, S, lit, all, t, still) {
+  const eng = (text, x, y, size, align = 'left', glow = 0) => {
+    g.font = `${size > 0.03 ? 700 : 400} ${Math.round(size * k)}px Georgia, 'Times New Roman', serif`; g.textAlign = align; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText(text, x * k + 1, y * k + 1);
+    g.fillStyle = glow ? `rgba(255,226,150,${0.75 + 0.25 * glow})` : brass(g, 0, (y - size) * k, 0, (y + size) * k); g.fillText(text, x * k, y * k);
+  };
+  eng(`\u2726 ${lit}/${all}`, 0.03, 0.055, 0.036);
+  eng(`Chart ${S.win}`, 0.03, 0.105, 0.026);
+  // balls left: filled for each still to play
+  const left = S.over ? 0 : BALLS - S.ball + 1;
+  for (let i = 0; i < BALLS; i++) {
+    const x = (0.94 - i * 0.045) * k, y = 0.058 * k, r = 0.014 * k;
+    g.strokeStyle = '#c9a35a'; g.lineWidth = Math.max(1, k / 400); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+    if (i < left) { g.fillStyle = brass(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r * 0.75, 0, 7); g.fill(); }
+  }
+  // the apron
+  const M = S.ms, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4), cx = 0.458;
+  let line = '', sub = '', frac = -1;
+  if (S.align === 'on') { line = 'Grand Alignment!'; sub = `${Math.max(0, Math.ceil(S.alignUntil - S.t))}`; frac = Math.max(0, (S.alignUntil - S.t) / ALIGN_SECS); }
+  else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; }
+  else if (M && M.on) { const m = MISSIONS[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); }
+  else if (M) { line = `Strike ${MISSIONS[M.offer].name}`; sub = 'for a mission'; }
+  if (line) {
+    eng(line, cx, 1.905, 0.034, 'center', S.align !== 'off' || (M && M.on) ? pulse : 0);
+    if (sub) eng(sub, cx, 1.955, 0.025, 'center');
+    if (frac >= 0) {
+      const w = 0.3 * k, x0 = cx * k - w / 2, y = 1.99 * k;
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x0, y, w, Math.max(2, k / 200));
+      g.fillStyle = '#ffd27a'; g.fillRect(x0, y, w * frac, Math.max(2, k / 200));
+    }
+  }
+}
+
 // Moon phases on the three drop targets.
 function target(g, k, T, up, i) {
   const x = T.x * k, y1 = T.y1 * k, y2 = T.y2 * k, w = 0.018 * k;
@@ -277,10 +368,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
   g.save();
   tablePath(g, k); g.clip();
   TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
-  BUMPERS.forEach((B, i) => {
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc((B.x + 0.009 + lean.x * 0.005) * k, (B.y + 0.013 + lean.y * 0.005) * k, B.r * k, 0, 7); g.fill();
-    planet(g, i, B.x * k, B.y * k, B.r * k, opts.still ? 0 : fx.flash[i] || 0, t);
-  });
+  orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
   ramp(g, k, 0.012 * k);

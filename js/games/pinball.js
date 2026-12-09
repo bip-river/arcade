@@ -16,7 +16,7 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, skyNow } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, skyNow } from './pinballart.js';
 
 export const NAME = 'Orrery';
 const KEY = 'pinball';
@@ -267,6 +267,7 @@ export default class Pinball {
     const now = performance.now();
     const pull = this.pullAt ? Math.min(1, (now - this.pullAt) / PULL_FULL) : 0;
     drawParts(g, u, S, this.fx, { lean: this.lean, t: S.t, pull, still: reducedMotion() });
+    drawHud(g, u, S, this.litCount(), P.chartOf(S.win).panes.length, S.t, reducedMotion());
     if (S.tilt) {
       g.font = `700 ${Math.round(u * 0.07)}px Georgia, serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,170,150,.85)';
       g.fillText('Tilt', 0.46 * u, 1.2 * u);
@@ -324,7 +325,14 @@ export default class Pinball {
         case 'kicklit': this.shell.toast('Kickback lit'); break;
         case 'tilt': sound.play('tilt'); break;
         case 'nudge': if (e.warn) this.shell.toast('Careful: one more bump tilts it.'); break;
-        case 'drain': sound.play('drain'); if (!S.over) this.shell.toast(`Ball ${S.ball} of ${P.BALLS}`); break;
+        case 'drain': sound.play('drain'); if (!S.over) this.shell.toast(`Score ${fmtNum(S.score)}. Ball ${S.ball} of ${P.BALLS}`); break;
+        case 'mstart': sound.play('loop'); this.shell.toast(`${P.MISSIONS[e.i].name}: ${P.MISSIONS[e.i].task.toLowerCase()} ${e.need === 1 ? 'once' : e.need === 2 ? 'twice' : e.need + ' times'}!`); break;
+        case 'mstep': if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: 0 }); break;
+        case 'mdone': sound.play('constellation', { n: 3 }); this.shell.toast(`${P.MISSIONS[e.i].name} done!`); break;
+        case 'mfail': this.shell.toast('Out of time. Strike it again to retry.'); break;
+        case 'alignlit': sound.play('bank'); this.shell.toast('All three done! Shoot the ramp for the Grand Alignment.'); break;
+        case 'align': sound.play('chart'); this.shell.toast('Grand Alignment! Every star is gold.'); break;
+        case 'alignend': sound.play('constellation', { n: 5 }); this.shell.toast('The planets part. New missions are open.'); break;
         case 'over': this.over(); break;
         default: break;
       }
@@ -456,7 +464,11 @@ export default class Pinball {
     const S = this.S;
     if (!S) return;
     const all = P.chartOf(S.win).panes.length;
-    this.shell.status([['Chart', S.win], ['Stars', `${this.litCount()}/${all}`], ['Ball', `${Math.min(S.ball, P.BALLS)}/${P.BALLS}`], ['Score', fmtNum(S.score)]]);
+    // The stars, balls and mission are engraved on the table itself (drawHud); the line
+    // above stays empty, and the canvas says the same for a screen reader.
+    this.shell.status([]);
+    const label = `Chart ${S.win}: ${this.litCount()} of ${all} stars lit. Ball ${Math.min(S.ball, P.BALLS)} of ${P.BALLS}. Score ${fmtNum(S.score)}.`;
+    if (this.canvas.getAttribute('aria-label') !== label) this.canvas.setAttribute('aria-label', label);
     this.shell.tool('pause', { disabled: S.over || this.loop.held });
   }
 
