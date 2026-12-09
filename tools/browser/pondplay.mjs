@@ -11,7 +11,7 @@ const browser = await launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: scheme, recordVideo: process.env.VIDEO ? { dir, size: { width: 390, height: 664 } } : undefined });
 const page = await ctx.newPage(); const errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(BASE); await page.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:pond:season', JSON.stringify('winter')); });
+await page.goto(BASE); await page.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:pond:season', JSON.stringify('winter')); localStorage.setItem('arcade:pond:flat', 'true'); });   // (drawn rings: real water has its own check, pondwater.mjs)
 await page.goto(BASE + '#/klondike'); await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.pond);
 await page.waitForTimeout(1000);
 const ok = (c, m) => { assert.ok(c, m); console.log('ok', m); };
