@@ -8,7 +8,7 @@
 // times k, the pixels a unit takes.
 
 import {
-  R, LANE, WALLS, BUMPERS, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf,
+  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf,
 } from './pinballrules.js';
 
 // The light of the sky by the hour, and a touch of the season in the far stars.
@@ -131,12 +131,14 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
       g.fillText(S.name, Math.max(0.12, Math.min(0.8, x)) * k, Math.min(1.6, y) * k);
     }
   }
+  // An unlit star: a clear point with a faint ring as wide as a ball must pass to light it.
+  // Near the end of a chart the ring grows (so does the reach) and the last few brighten.
+  const nLit = Object.keys(lit).length, ringR = Math.max(0.012, starReach(nLit / C.panes.length, false)), last = C.panes.length - nLit <= 5;
   C.panes.forEach((q, i) => {
     const x = q.x * k, y = q.y * k, on = lit[i] != null;
     if (!on) {
-      // an unlit star: a clear point with a faint ring, so it reads as one to light
-      g.strokeStyle = 'rgba(214,224,255,.22)'; g.lineWidth = Math.max(0.8, k / 500);
-      g.beginPath(); g.arc(x, y, k * 0.012, 0, 7); g.stroke();
+      g.strokeStyle = last ? 'rgba(243,220,154,.6)' : 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / (last ? 300 : 500));
+      g.beginPath(); g.arc(x, y, k * ringR, 0, 7); g.stroke();
       g.fillStyle = 'rgba(230,236,255,.8)';
       g.beginPath(); g.arc(x, y, Math.max(1.2, k * 0.0045 * (0.7 + q.mag * 0.5)), 0, 7); g.fill();
       return;
@@ -144,6 +146,18 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
     star(g, x, y, k * 0.011 * (0.8 + q.mag * 0.4), STAR_COLORS[lit[i]] || STAR_COLORS[3]);
   });
   g.restore();
+}
+
+// The kickback: a crescent moon at the foot of the left outlane, bright while it is lit.
+function kickback(g, k, on, t) {
+  const x = (0.04 + OUT_L) / 2 * k, y = 1.8 * k, r = (OUT_L - 0.04) * 0.36 * k;
+  if (on) {
+    const gl = g.createRadialGradient(x, y, 0, x, y, r * 3);
+    gl.addColorStop(0, `rgba(255,214,120,${0.4 + 0.15 * Math.sin(t * 3)})`); gl.addColorStop(1, 'rgba(255,214,120,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
+  }
+  g.fillStyle = on ? '#f3dc9a' : 'rgba(201,163,90,.28)';
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.moveTo(x + r * 1.3, y - r * 0.2); g.arc(x + r * 0.45, y - r * 0.2, r * 0.85, 0, 7, true); g.fill('evenodd');
 }
 
 function star(g, x, y, r, col) {
@@ -272,6 +286,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
   ramp(g, k, 0.012 * k);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
+  kickback(g, k, S.kick, t);
   // the plunger, drawn back as it is pulled, and the skill band on the ladder
   const pull = opts.pull || 0;
   if (S.wait) {

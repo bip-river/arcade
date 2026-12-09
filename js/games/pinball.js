@@ -1,5 +1,5 @@
-// Orrery: pinball on a brass model of the night sky. The ball lights the stars it passes
-// just after striking something; light all of a constellation's stars and it is drawn in
+// Orrery: pinball on a brass model of the night sky. The ball lights every star it passes
+// (wider just after striking something); light all of a constellation's stars and it is drawn in
 // and named; draw in every constellation and the chart is finished, and the next opens.
 // The chart carries on from game to game. A game ends as a picture: the chart as it
 // stands, with the ball's whole path traced over it, which can be kept.
@@ -112,11 +112,11 @@ export default class Pinball {
   }
 
   get rules() {
-    return 'Goal: Light the stars. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit carries light for a moment, and every star it passes near stays lit. Light all of a constellation’s stars and it’s drawn in. Draw in every constellation to finish the chart. The chart carries on from game to game.\n' +
+    return 'Goal: Light the stars. Every star the ball rolls over lights and stays lit. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit glows for a moment and lights stars a little farther away. Light all of a constellation’s stars and it’s drawn in. Draw in every constellation to finish the chart. The chart carries on from game to game.\n' +
       'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
       'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
-      'Balls: Three a game. A ball lost in its first 10 seconds comes back. Three trips up the ramp light it for multiball, once a game.\n\n' +
+      'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Three trips up the ramp light multiball, once a game.\n\n' +
       'When a game ends, the ball’s whole path is drawn over the chart. Keep the ones you like.';
   }
 
@@ -320,6 +320,8 @@ export default class Pinball {
         case 'constellation': chart = true; sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
         case 'chart': chart = true; this.chartDone(e.n); break;
         case 'saved': sound.play('saved'); this.shell.toast('Ball saved'); break;
+        case 'kickback': sound.play('saved'); break;
+        case 'kicklit': this.shell.toast('Kickback lit'); break;
         case 'tilt': sound.play('tilt'); break;
         case 'nudge': if (e.warn) this.shell.toast('Careful: one more bump tilts it.'); break;
         case 'drain': sound.play('drain'); if (!S.over) this.shell.toast(`Ball ${S.ball} of ${P.BALLS}`); break;

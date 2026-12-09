@@ -2,9 +2,9 @@
 // can test them. The table is 1 unit wide and 2 tall (a real playfield is about 1 to 2, and
 // so is an iPhone held upright), with y running down the table. One unit is about 0.535 m.
 //
-// The game is a window to finish as much as a score to beat: a ball that has just struck
-// something carries that part's light for a moment, and every pane it crosses while lit
-// stays lit. Light every pane in a section and the section is finished; finish every
+// The game is a window to finish as much as a score to beat: every pane (star) the ball
+// crosses lights and stays lit; a ball that has just struck something glows with that
+// part's color and lights a wider path. Light every pane in a section and the section is finished; finish every
 // section and the window is done, and the next window on the ladder opens. Three balls.
 //
 // Everything is in fixed steps (tick), with a seeded generator inside the state, so the
@@ -18,10 +18,12 @@ export const LANE = 0.885;              // the plunger lane runs from here to th
 export const BALLS = 3;
 export const SAVE_SECS = 10;            // ball save after each launch
 export const SUB = 8;                   // physics steps to each tick
+export let DRAG = 0.35, VMAX = 5.5;        // rolling loss per second, and the fastest a ball goes
+export const tune = o => { if (o.drag != null) DRAG = o.drag; if (o.vmax != null) VMAX = o.vmax; };
 
 // How it plays. Jack's picks on the options page (2026-12-09): a 6.5 degree slope at 80%
 // speed, flipper snap 28 rad/s, bounce 45%, bumper kick 100%.
-export const FEEL = { slope: 6.5, speed: 0.8, snap: 28, bounce: 0.45, kick: 1 };
+export const FEEL = { slope: 6.5, speed: 0.72, snap: 28, bounce: 0.45, kick: 1 };
 export const gravity = (f = FEEL) => 9.81 * Math.sin(f.slope * Math.PI / 180) / 0.535;
 
 // Points: the score is a record; the window is the goal.
@@ -75,28 +77,34 @@ export function onRamp(s) {
 }
 
 export const BUMPERS = [{ x: 0.33, y: 0.6, r: 0.056 }, { x: 0.6, y: 0.57, r: 0.056 }, { x: 0.47, y: 0.8, r: 0.056 }];
-export const SLINGS = [[[0.12, 1.4], [0.12, 1.57], [0.235, 1.645]], [[0.8, 1.4], [0.8, 1.57], [0.685, 1.645]]];
+export const SLINGS = [[[0.155, 1.4], [0.155, 1.555], [0.255, 1.625]], [[0.76, 1.4], [0.76, 1.555], [0.66, 1.625]]];
 export const TARGETS = [0, 1, 2].map(i => ({ x: 0.79, y1: 0.985 + i * 0.077, y2: 1.052 + i * 0.077 }));
 export const FLIPPERS = [
   { x: 0.29, y: 1.735, rest: 0.52, up: -0.5 },
   { x: 0.625, y: 1.735, rest: Math.PI - 0.52, up: Math.PI + 0.5 },
 ];
-export const FLIP_LEN = 0.145, FLIP_R = 0.017;
+export const FLIP_LEN = 0.14, FLIP_R = 0.017;
 export const ORBIT_X = 0.115;            // the left orbit lane is between the wall and this guide
+export const OUT_L = 0.09, OUT_R = 0.826;   // the posts between the outlanes and the inlanes
 
 export const WALLS = [
   ...arch(),
-  seg(0.04, 0.36, 0.04, 1.62), seg(0.04, 1.62, 0.27, 1.71),
-  seg(0.96, 0.36, 0.96, 2.05), seg(LANE, 0.5, LANE, 2.0), seg(LANE, 1.62, 0.655, 1.71),
+  seg(0.04, 0.36, 0.04, 2.1), seg(0.96, 0.36, 0.96, 2.05), seg(LANE, 0.5, LANE, 2.0),
+  // the posts between each outlane (which drains) and inlane (which feeds a flipper)
+  seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.6, 0.27, 1.71),
+  seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.6, 0.645, 1.71),
+  seg(LANE, 1.3, 0.852, 1.355),           // a lip over the right outlane, so a ball dropping down the wall is not sure to drain
   seg(LANE, 1.965, 0.96, 1.965),
   // the one-way gate at the top of the lane: a ball coming down the arch goes onto the table
   seg(0.96, 0.4, LANE, 0.5, { oneway: [-0.8, -0.6] }),
   // the left orbit lane's guide
   seg(ORBIT_X, 0.56, ORBIT_X, 1.03),
+  // under it, a slant that turns a ball coming down the lane back onto the table
+  seg(0.04, 1.07, 0.112, 1.135, { oneway: [0.67, -0.74] }),
   // the ramp's mouth: its two sides
   seg(0.175, 0.9, 0.175, 1.0), seg(0.265, 0.9, 0.265, 1.0),
   // the block behind the drop targets
-  seg(0.79, 0.975, LANE, 0.9), seg(0.79, 1.22, LANE, 1.3), seg(0.805, 0.975, 0.805, 1.22),
+  seg(0.79, 0.975, LANE, 0.9), seg(0.805, 1.22, LANE, 1.15), seg(0.805, 0.975, 0.805, 1.22),
   ...SLINGS.flatMap((t, i) => [seg(...t[0], ...t[2], { sling: i }), seg(...t[0], ...t[1]), seg(...t[1], ...t[2])]),
 ];
 
@@ -116,11 +124,23 @@ export const inField = (x, y) => inTable(x, y) && x < LANE - 0.01 && y < 1.64;
 // join it. The same n always gives the same sky. A lit ball lights every star it passes
 // near; light all of a constellation's stars and it is drawn in; draw in every
 // constellation and the chart is finished, and the next opens.
-export const NEAR = 0.042;               // how near a lit ball must pass to light a star
+export const NEAR = 0.025;              // how near a lit ball must pass to light a star
 const OBJECTS = ['Lantern', 'Heron', 'Kettle', 'Anchor', 'Fox', 'Bell', 'Key', 'Sailboat', 'Willow', 'Hare', 'Comb', 'Kite',
   'Ladder', 'Fiddle', 'Owl', 'Teapot', 'Thimble', 'Pear', 'Swan', 'Compass', 'Spindle', 'Acorn', 'Lighthouse', 'Wren',
   'Shell', 'Mitten', 'Snail', 'Harp', 'Oar', 'Feather', 'Beehive', 'Tortoise', 'Moth', 'Hourglass', 'Pinecone', 'Otter',
   'Locket', 'Windmill', 'Sparrow', 'Candle', 'Trowel', 'Gull', 'Clover', 'Spoon', 'Stag', 'Bellows', 'Quill', 'Fern'];
+// Inside a triangle, or within m of its edges.
+function inTri(x, y, t, m) {
+  let inside = true;
+  for (let i = 0; i < 3; i++) {
+    const [x1, y1] = t[i], [x2, y2] = t[(i + 1) % 3], [x3, y3] = t[(i + 2) % 3];
+    const side = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1), ref = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+    if (side * ref < 0) inside = false;
+  }
+  if (inside) return true;
+  for (let i = 0; i < 3; i++) { const [x1, y1] = t[i], [x2, y2] = t[(i + 1) % 3], dx = x2 - x1, dy = y2 - y1, u = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - x1 - u * dx, y - y1 - u * dy) < m) return true; }
+  return false;
+}
 // Where a star would sit under a part, or where no ball can pass.
 export function blocked(x, y) {
   if (BUMPERS.some(B => Math.hypot(B.x - x, B.y - y) < B.r + 0.035)) return true;
@@ -128,17 +148,37 @@ export function blocked(x, y) {
   if (x > 0.15 && x < 0.29 && y > 0.86 && y < 1.03) return true;  // the ramp's mouth
   if (Math.abs(x - ORBIT_X) < 0.03 && y > 0.53 && y < 1.06) return true;
   if (x > LANE - 0.04) return true;
+  if (SLINGS.some(t => inTri(x, y, t, 0.03))) return true;            // under a slingshot
   return false;
 }
+// Where the ball spends its time: seconds a minute in each 0.05 cell of the field, as a
+// digit on a doubling scale (0 = never). Measured with the robot player over 80 games
+// (tools: /tests/pinball.test.mjs checks the stars it gives are all within reach).
+const DENSITY = ["00000000000000000000","00000145555555100000","00015555555556651000","00365544555555566300","02555454545555555600","05555555445454555400","05554445454444555400","05555545555445555400","06555555555455555500","07555555555455556500","07555544554005566400","06465200554004666400","06465200544236666400","06465544555566566500","06465555444566666500","06565555103566666400","06566666103666666400","06566666645666667500","06545566666666776000","07546466666667760000","07667666666667760000","07877666666666760000","05777666666666660000","06677777666666660000","06667677667666666600","06677767677666677500","06677767777766677200","06667777777776776300","04557777777777663400","04607777777777465300","04705777777776075300","04851677777775485300","04587677887776861300"];
+export const density = (x, y) => { const r = DENSITY[Math.floor(y * 20)]; return r ? +r[Math.max(0, Math.min(19, Math.floor(x * 20)))] || 0 : 0; };
+export const STARS = 52;
 export function makeChart(n) {
   const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3);
-  // Stars spread over the field, none too close together.
-  const stars = [], gap = 0.105;
-  for (let tries = 0; tries < 4000 && stars.length < 56; tries++) {
-    const x = 0.07 + rnd() * (LANE - 0.1), y = 0.08 + rnd() * 1.5;
-    if (!inField(x, y) || y > 1.58 || blocked(x, y)) continue;
-    if (stars.some(q => Math.hypot(q.x - x, q.y - y) < gap)) continue;
-    stars.push({ x, y, sec: -1, c: Math.floor(rnd() * 6), mag: 0.6 + rnd() * 0.4 });
+  const stars = [], gap = 0.1;
+  const add = (x, y, aim) => {
+    if (!inField(x, y) || y > 1.58 || blocked(x, y)) return false;
+    if (stars.some(q => Math.hypot(q.x - x, q.y - y) < gap)) return false;
+    stars.push({ x, y, sec: -1, c: Math.floor(rnd() * 6), mag: 0.6 + rnd() * 0.4, aim: !!aim });
+    return true;
+  };
+  // Stars for aimed shots: along the ramp, which a ball on it lights as it climbs, and up the
+  // orbit lane. A good shot lights a run of them at once.
+  const start = 0.08 + rnd() * 0.06;
+  for (let f = start, put = 0; f < 0.96 && put < 9; f += 0.085 + rnd() * 0.03) {
+    const p = onRamp(f * RAMP.total);
+    if (add(p.x, p.y, true)) put++;
+  }
+  for (let y = 0.66 + rnd() * 0.05, put = 0; y < 1.0 && put < 3; y += 0.12) if (add(0.077, y, true)) put++;
+  // The rest where the ball goes often enough that skill, not luck, finds them.
+  for (let tries = 0; tries < 6000 && stars.length < STARS; tries++) {
+    const x = 0.07 + rnd() * (LANE - 0.1), y = 0.08 + rnd() * 1.5, d = density(x, y);
+    if (d < 5 || rnd() > (d - 3) / 4) continue;
+    add(x, y, false);
   }
   // Constellations: seeds far apart, each star to its nearest seed.
   const m = 8, seeds = [stars[Math.floor(rnd() * stars.length)]];
@@ -158,9 +198,9 @@ export function makeChart(n) {
       for (const a of tree) for (const b of idx) if (!tree.includes(b)) { const d = Math.hypot(stars[a].x - stars[b].x, stars[a].y - stars[b].y); if (d < bd) { bd = d; best = [a, b]; } }
       lines.push(best); tree.push(best[1]);
     }
-    return { name: 'The ' + pool.splice(Math.floor(rnd() * pool.length), 1)[0], panes: idx, lines };
+    return { name: 'The ' + pool.splice(Math.floor(rnd() * pool.length), 1)[0], panes: idx, lines, col: i % 6 };
   });
-  return { n: k, panes: stars, sections, near: (x, y) => { const out = []; stars.forEach((q, i) => { if (Math.abs(q.x - x) < NEAR && Math.abs(q.y - y) < NEAR && Math.hypot(q.x - x, q.y - y) < NEAR) out.push(i); }); return out; } };
+  return { n: k, panes: stars, sections, near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r && Math.hypot(q.x - x, q.y - y) < r) out.push(i); }); return out; } };
 }
 const charts = new Map();
 export const chartOf = n => { if (!charts.has(n)) { charts.set(n, makeChart(n)); if (charts.size > 6) charts.delete(charts.keys().next().value); } return charts.get(n); };
@@ -197,6 +237,7 @@ export function newBall(S) {
   S.balls = [makeBall(LANE_X, LANE_Y)];
   S.wait = true;
   S.tilt = 0;
+  S.kick = true;                          // the kickback in the left outlane, lit for each new ball
   S.nudges = [];
   S.skill = 0.3 + rand(S) * 0.5;
   S.path.push(null);
@@ -252,9 +293,10 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     for (const b of S.balls) {
       if (b.on === 'ramp') { rampStep(S, b, h, g, out); continue; }
       b.vy += g * h;
+      const dr = 1 - DRAG * h; b.vx *= dr; b.vy *= dr;
       b.x += b.vx * h; b.y += b.vy * h;
       const sp = Math.hypot(b.vx, b.vy);
-      if (sp > 7) { b.vx *= 7 / sp; b.vy *= 7 / sp; }
+      if (sp > VMAX) { b.vx *= VMAX / sp; b.vy *= VMAX / sp; }
       collide(S, b, e, g, f, out);
       b.charge = Math.max(0, b.charge - h * 1.2);
       // A ball come to rest anywhere but a flipper or the lane is shaken loose.
@@ -344,7 +386,7 @@ function collide(S, b, e, g, f, out) {
       charge(b, COLORS.target);
       S.score += POINTS.target;
       out.push({ type: 'target', i });
-      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; S.bankAt = S.t + 3; out.push({ type: 'bank' }); }
+      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; S.bankAt = S.t + 3; out.push({ type: 'bank' }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
   BUMPERS.forEach((B, i) => {
@@ -403,17 +445,30 @@ function sense(S, b, out) {
     out.push({ type: 'loop' });
   }
   if (b.orb && (b.y > 0.75 || S.t - b.orb > 2.5)) b.orb = 0;
+  // The kickback: a lit crescent at the foot of the left outlane throws the ball back up.
+  if (S.kick && !S.tilt && b.x < OUT_L && b.y > 1.74 && b.vy > 0) {
+    S.kick = false; b.y = 1.74; b.vx = 0; b.vy = -2.6 * Math.sqrt(gravity() / 2.07);
+    charge(b, COLORS.lane);
+    out.push({ type: 'kickback' });
+  }
   if (S.wait && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.05) { b.vx = 0; b.vy = 0; }
   if (!S.wait && S.balls.length === 1 && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.03) S.wait = true;   // fell back down the lane
 }
 
-// A lit ball lights the stars it passes near.
-function light(S, b, out) {
-  if (b.charge < 0.4 || S.tilt) return;
+// Every star the ball passes lights. A ball that has just struck something carries that
+// part's color, and lights a wider swath. Near the end of a chart the last stars reach out
+// a little further, so finishing never comes down to one star nobody can reach.
+export const starReach = (f, charged) => NEAR * (charged ? 1.6 : 1) * (1 + 1.8 * f ** 8);   // f: share of the chart lit
+export function reach(S, b) {
   const C = chartOf(S.win);
-  for (const i of C.near(b.x, b.y)) {
+  return starReach(Object.keys(S.lit).length / C.panes.length, b.charge > 0.4);
+}
+function light(S, b, out) {
+  if (S.tilt) return;
+  const C = chartOf(S.win);
+  for (const i of C.near(b.x, b.y, reach(S, b))) {
     if (S.lit[i] != null) continue;
-    S.lit[i] = b.col;
+    S.lit[i] = b.charge > 0.4 ? b.col : C.sections[C.panes[i].sec].col;
     S.score += POINTS.pane;
     out.push({ type: 'star', i, col: b.col });
     const sec = C.panes[i].sec, all = C.sections[sec];

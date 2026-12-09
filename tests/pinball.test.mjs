@@ -38,7 +38,7 @@ test('a skill shot needs the gold band', () => {
 
 test('a flipper sends a ball coming down back up the table', () => {
   const S = P.newGame(5); S.wait = false;
-  const b = S.balls[0]; b.x = 0.42; b.y = 1.5;
+  const b = S.balls[0]; b.x = 0.37; b.y = 1.5;
   let top = 9, flipAt = -1;
   for (let i = 0; i < 300 && S.balls.includes(b); i++) {
     if (flipAt < 0 && b.y > 1.66) flipAt = i;
@@ -63,16 +63,40 @@ test('a ball lost early is saved; a late one costs a ball; the third ends the ga
   assert.ok(S.over);
 });
 
-test('a lit ball lights stars; an unlit one does not', () => {
+test('any ball lights the stars it passes: a charged one in its part\'s color, wider', () => {
   const S = P.newGame(11); S.wait = false;
   const C = P.chartOf(S.win), q = C.panes[10], b = S.balls[0];
   Object.assign(b, { x: q.x, y: q.y, vx: 0, vy: 0, charge: 0 });
+  assert.ok(run(S, 1).some(e => e.type === 'star' && e.i === 10));
+  assert.equal(S.lit[10], C.sections[q.sec].col);
+  const r = C.panes[20];
+  Object.assign(b, { x: r.x + P.NEAR * 1.3, y: r.y, vx: 0, vy: 0, charge: 0 });
   run(S, 1);
-  assert.equal(S.lit[10], undefined);
-  Object.assign(b, { x: q.x, y: q.y, vx: 0, vy: 0, charge: 1, col: 2 });
-  const ev = run(S, 1);
-  assert.ok(ev.some(e => e.type === 'star' && e.i === 10));
-  assert.equal(S.lit[10], 2);
+  assert.equal(S.lit[20], undefined, 'an uncharged ball must pass within its reach');
+  Object.assign(b, { x: r.x + P.NEAR * 1.3, y: r.y, vx: 0, vy: 0, charge: 1, col: 2 });
+  run(S, 1);
+  assert.equal(S.lit[20], 2);
+});
+
+test('every star sits where the ball goes, and a run of them lies along the ramp', () => {
+  for (let n = 1; n <= 12; n++) {
+    const C = P.chartOf(n);
+    assert.equal(C.panes.length, P.STARS, 'chart ' + n);
+    assert.ok(C.panes.filter(q => q.aim).length >= 8, 'aimed stars in chart ' + n);
+    for (const q of C.panes) if (!q.aim) assert.ok(P.density(q.x, q.y) >= 5, `chart ${n} star at ${q.x.toFixed(2)},${q.y.toFixed(2)}`);
+  }
+});
+
+test('the kickback throws a ball back up once, and the drop-target bank relights it', () => {
+  const S = P.newGame(13); P.launch(S, 0.5); run(S, 2);
+  Object.assign(S.balls[0], { x: 0.065, y: 1.72, vx: 0, vy: 1.5, on: 'table' });
+  assert.ok(run(S, 10).some(e => e.type === 'kickback'));
+  assert.equal(S.kick, false);
+  S.targets = [false, false, true];
+  Object.assign(S.balls[0], { x: P.TARGETS[2].x - 0.03, y: (P.TARGETS[2].y1 + P.TARGETS[2].y2) / 2, vx: 1.5, vy: 0, on: 'table', charge: 0 });
+  const ev = run(S, 10);
+  assert.ok(ev.some(e => e.type === 'bank') && ev.some(e => e.type === 'kicklit'));
+  assert.equal(S.kick, true);
 });
 
 test('three nudges in five seconds tilt the table', () => {
