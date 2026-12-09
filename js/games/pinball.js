@@ -5,6 +5,7 @@
 // stands, with the ball's whole path traced over it, which can be kept.
 //
 // Rules and physics: pinballrules.js (no screen, tested in Node). Drawing: pinballart.js.
+// Points that pop, sparks, flashes, shot arrows and the live score: pinballfx.js.
 // Clock: core/realtime.js. The tilt of the phone, when allowed, only moves the light and
 // the shadows (core/motion.js); it never steers the ball.
 
@@ -16,8 +17,9 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow, STAR_COLORS } from './pinballart.js';
 import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, isDaily, tonightN, chartName } from './pinballsky.js';
+import { Juice, PUNCH } from './pinballfx.js';
 
 // What a chart asks, in a sentence.
 const lower1 = t => t[0].toLowerCase() + t.slice(1);
@@ -45,6 +47,7 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.g
 const tonightStore = () => { const t = store.get('pinball:tonight') || {}; return t.day === dayKey() ? t : { day: dayKey(), best: 0, stars: 0, done: false, streak: t.streak || 0, last: t.last || null }; };
 // The quiet help reads the last few games (see helpFor).
 const RECENT = 6;
+const rgbOf = c => { const n = parseInt((STAR_COLORS[c] || STAR_COLORS[3]).slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
 
 // A path packed small for keeping: points at least `gap` apart, 2 base-36 digits for x
 // (thousandths) and for y (six-hundredths), a digit for the light ('x' for none), '|'
@@ -91,6 +94,10 @@ export default class Pinball {
     this.lean = { x: 0, y: 0 };
     this.oneThumb = store.get('opt:pinball:thumb', false);
     this.gentle = store.get('opt:pinball:gentle', false);
+    this.full = store.get('opt:pinball:full', true);
+    this.juice = new Juice();
+    this.slowAt = 0;
+    this.flipWas = [false, false];
     this.sky = skyNow();
     this.lastNote = {};          // when each kind of note last played (see ready)
     this.asked = false;
@@ -100,7 +107,12 @@ export default class Pinball {
     this.canvas = el('canvas', { class: 'pb-field' });
     this.board.append(this.canvas);
     this.banner = el('button', { class: 'rt-banner pb-banner', type: 'button', hidden: true });
-    this.wrap.append(this.board, this.banner);
+    // In full screen, the bars above and below slide away while a ball is in play; this tab
+    // at the top pauses and brings them back.
+    this.peek = el('button', { class: 'pb-peek', type: 'button', 'aria-label': 'Pause and show the buttons' });
+    this.peek.addEventListener('click', () => this.pauseNow());
+    this.wrap.append(this.board, this.banner, this.peek);
+    this.playEl = document.getElementById('play');
     this.stage.append(this.wrap);
     this.base = document.createElement('canvas');
     this.chart = document.createElement('canvas');
@@ -139,6 +151,8 @@ export default class Pinball {
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
       'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Each of your first two trips up the ramp holds the ball in a cradle at its foot, and a new ball comes to the lane. The third trip lets both go: multiball, once a game.\n' +
       'Spinner and combos: A ball up the left lane turns the spinner, and every half turn scores. Make big shots one after another (the ramp, the orbit, all three moons, a hard spin, a comet), each within five seconds of the last, for a combo.\n' +
+      'Shots: The brass arrows show what each shot is worth right now. The lit ones, up to three, are the best shots to make.\n' +
+      'Full screen: While a ball is in play, the buttons slide away. Tap the bar at the top to pause and bring them back. You can turn this off in the menu.\n' +
       'Tonight’s sky: In the menu, a new chart each day, the same for everyone. Each game on it starts fresh; your best score tonight and the nights in a row you’ve played are kept.\n' +
       'Help: If balls drain quickly, the ball save quietly lasts a little longer. If a chart stalls for a few games, the ball lights stars from a little farther away.\n' +
       'Gentle table: In the menu, for a slower ball and a longer ball save.\n\n' +
@@ -151,6 +165,7 @@ export default class Pinball {
       { id: 'pause', label: 'Pause', onTap: () => this.pauseNow() },
       { id: 'kept', label: 'Kept', onTap: () => this.gallery() },
     ]);
+    this.setFull(this.full);
     this.newGame(true);
   }
 
@@ -162,6 +177,8 @@ export default class Pinball {
     this.sleep();
     this.ro.disconnect();
     this.wrap.remove();
+    if (this.playEl) this.playEl.classList.remove('pb-full', 'pb-bars');
+    this.canvas.style.transform = '';
     if (this.S && !this.S.over && this.S.t > 2) this.record(this.S);
   }
 
@@ -193,6 +210,7 @@ export default class Pinball {
     this.reveal = 0;
     this.picture = null;
     this.finishing = null; this.nova = null; this.gotBall = false; this.alive = []; this.dust = []; this.lands = [];
+    this.juice.reset(0);
     // Tonight's sky starts fresh each game; the voyage carries on from game to game.
     if (this.mode === 'tonight') { this.S.win = tonightN(); this.S.lit = {}; this.S.done = []; }
     this.S.help = P.helpFor(store.get('pinball:recent', []) || []);
@@ -265,7 +283,8 @@ export default class Pinball {
   fit() {
     const W = this.stage.clientWidth, H = this.stage.clientHeight;
     if (!W || !H) return;
-    const k = Math.floor(Math.min((W - 8), (H - 8) / 2));
+    const cs = getComputedStyle(this.wrap), pad = side => parseFloat(cs['padding' + side]) || 0;
+    const k = Math.floor(Math.min(W - pad('Left') - pad('Right'), (H - pad('Top') - pad('Bottom')) / 2));
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     this.k = k; this.u = k * dpr; this.dpr = dpr;
     for (const cv of [this.canvas, this.base, this.chart]) { cv.width = Math.round(this.u); cv.height = Math.round(2 * this.u); }
@@ -300,6 +319,8 @@ export default class Pinball {
     if (ang) { g.translate(P.SUN.x * u, P.SUN.y * u); g.rotate(ang); g.translate(-P.SUN.x * u, -P.SUN.y * u); }
     g.drawImage(this.chart, 0, 0);
     drawTwists(g, u, S, S.t, still);
+    const attract = S.wait && !this.loop.held && !S.over;
+    if (!still) this.juice.twinkle(g, u, C, S.lit, S.t, attract);
     if (this.nova) {
       const e = (performance.now() - this.nova.t0) / 1100;
       if (e >= 1) this.nova = null;
@@ -336,9 +357,17 @@ export default class Pinball {
     }
     const now = performance.now();
     const pull = this.pullAt ? Math.min(1, (now - this.pullAt) / PULL_FULL) : 0;
+    // while a ball waits in the lane, the planets glint one after another
+    if (attract && !still) for (let i = 0; i < 3; i++) this.juice.planet[i] = Math.max(this.juice.planet[i], 0.35 * Math.max(0, Math.sin(S.t * 2 - i * 2.1)) ** 4);
+    if (this.reveal <= 0) this.juice.drawTable(g, u, S, S.t, still, attract);
     drawParts(g, u, S, this.fx, { lean: this.lean, t: S.t, pull, still: reducedMotion() });
+    if (this.reveal <= 0) this.juice.drawOver(g, u, S, S.t, still);
     const gl = P.goalOf(S);
     drawHud(g, u, S, gl.lit, gl.all, S.t, reducedMotion());
+    this.juice.drawScore(g, u, S);
+    // a light shake on big moments (moves the whole table in its frame)
+    const [sx, sy] = this.juice.shakeOffset(), tf = sx || sy ? `translate(${(sx * this.k).toFixed(1)}px,${(sy * this.k).toFixed(1)}px)` : '';
+    if (this.canvas.style.transform !== tf) this.canvas.style.transform = tf;
     const op = this.opening ? (now - this.opening.t0) / OPEN_MS : 1;
     if (op < 1) drawOpening(g, u, op); else this.opening = null;
     if (S.tilt) {
@@ -358,9 +387,15 @@ export default class Pinball {
     if (S.over) return;
     if (this.input.mode === 'tilt') { const l = this.input.read(dt); this.lean = { x: l.x, y: l.y }; }
     this.keys = this.oneThumb ? [this.anyHeld(), this.anyHeld()] : [this.sideHeld(0), this.sideHeld(1)];
-    const events = P.tick(S, dt * SPEED * (S.gentle ? P.GENTLE.speed : 1), this.keys);
+    // the flippers clack as they go up
+    for (let i = 0; i < 2; i++) { if (this.keys[i] && !this.flipWas[i] && !S.tilt) this.punch('flipper', 0.16); this.flipWas[i] = this.keys[i]; }
+    // a moment of slow motion as multiball or the Grand Alignment begins
+    const slow = this.slowAt ? Math.min(1, (performance.now() - this.slowAt) / 900) : 1;
+    if (slow >= 1) this.slowAt = 0;
+    const events = P.tick(S, dt * SPEED * (S.gentle ? P.GENTLE.speed : 1) * (0.35 + 0.65 * slow * slow), this.keys);
     for (let i = 0; i < 3; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
     if (events.length) this.happened(events);
+    this.juice.step(dt, S);
     this.stardust(dt);
     if (S.t - (this.shownAt || 0) > 0.5) { this.shownAt = S.t; this.refresh(); }
   }
@@ -390,10 +425,59 @@ export default class Pinball {
     return true;
   }
 
+  // A short thump, snap or whoosh beside the music (pinballfx.js PUNCH), not twice too close.
+  punch(name, gain, gap = 0.05) { if (this.ready('p-' + name, gap)) sound.noise(PUNCH[name], gain); }
+  // Where the first ball is now, and where a star of the chart is now (the chart may turn).
+  ballXY() { const b = this.S.balls[0]; return b ? [b.x, b.y] : [0.47, 1.3]; }
+  starXY(i) {
+    const C = P.chartOf(this.S.win), q = C.panes[i];
+    if (!q) return this.ballXY();
+    const a = P.chartAngle(C, this.S.t), dx = q.x - P.SUN.x, dy = q.y - P.SUN.y;
+    return [P.SUN.x + dx * Math.cos(a) - dy * Math.sin(a), P.SUN.y + dx * Math.sin(a) + dy * Math.cos(a)];
+  }
+  sectionXY(sec) {
+    const C = P.chartOf(this.S.win), ps = (C.sections[sec] || {}).panes || [];
+    if (!ps.length) return this.ballXY();
+    const xy = ps.map(i => this.starXY(i));
+    return [xy.reduce((a, p) => a + p[0], 0) / xy.length, xy.reduce((a, p) => a + p[1], 0) / xy.length];
+  }
+
+  // What the player sees and feels for each thing that happens: points popping where they
+  // were won, sparks, flashes and a light shake (pinballfx.js), beside the notes.
+  show(e) {
+    const S = this.S, J = this.juice, still = reducedMotion(), PT = P.POINTS;
+    const GOLD = '255,214,120', BLUE = '159,208,255', WHITE = '255,248,228';
+    switch (e.type) {
+      case 'bumper': { const p = P.planetAt(S, e.i), [bx, by] = this.ballXY(); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, PT.bumper); J.burst((bx + p.x) / 2, (by + p.y) / 2, GOLD, 7, 0.7, 0, still); J.shake(0.12, still); this.punch('bumper', 0.34); break; }
+      case 'sling': { const [a, , c] = P.SLINGS[e.i], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; J.sling[e.i] = 1; J.pop(mx, my, PT.sling); J.burst(mx, my, WHITE, 6, 0.6, 0, still); J.shake(0.1, still); this.punch('sling', 0.3); break; }
+      case 'target': { const T = P.TARGETS[e.i], y = (T.y1 + T.y2) / 2; J.pop(T.x - 0.04, y, PT.target); J.burst(T.x - 0.01, y, BLUE, 8, 0.6, 0, still); this.punch('target', 0.26); break; }
+      case 'bank': J.pop(0.7, 1.05, PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
+      case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); break; }
+      case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, PT.loop); J.burst(x, y, '199,166,255', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
+      case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
+      case 'spin': J.pop(P.SPINNER.x, P.SPINNER.y, e.pts || PT.spin); break;
+      case 'star': { const [x, y] = this.starXY(e.i); J.pop(x, y, e.pts || PT.pane); J.burst(x, y, e.col != null ? rgbOf(e.col) : WHITE, 5, 0.35, 0, still); break; }
+      case 'meteor': case 'nova': { const [x, y] = this.starXY(e.i); J.burst(x, y, WHITE, 14, 0.6, 0.1, still); break; }
+      case 'constellation': { const [x, y] = e.sec != null ? this.sectionXY(e.sec) : this.ballXY(); J.pop(x, y, e.pts || PT.figure, e.name, true); J.burst(x, y, GOLD, 40, 0.9, 0.16, still); J.shake(0.4, still); break; }
+      case 'chart': J.pop(0.47, 0.5, e.pts || 0, 'Chart finished', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 90, 1.3, 0.5, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); break;
+      case 'lock': J.pop(0.22, 0.92, PT.lock, 'Ball held', true); J.burst(0.22, 0.95, GOLD, 18, 0.7, 0.1, still); J.shake(0.4, still); this.punch('boom', 0.3, 0.5); break;
+      case 'multi': J.pop(0.47, 0.9, 0, 'Multiball!', true); J.burst(0.22, 0.95, GOLD, 50, 1.1, 0.3, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
+      case 'combo': { const [x, y] = this.ballXY(); J.pop(x, y - 0.06, e.pts || 0, `Combo ×${e.n}`, true); J.shake(0.3 + 0.1 * Math.min(5, e.n), still); break; }
+      case 'comet': J.pop(e.x, e.y, e.pts || 0, 'Comet', true); J.burst(e.x, e.y, WHITE, 50, 1.0, 0.25, still); J.shake(0.8, still); this.punch('boom', 0.4, 0.5); break;
+      case 'mdone': { const p = P.planetAt(S, e.i); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, e.pts || 0, 'Mission', true); J.burst(p.x, p.y, GOLD, 30, 0.9, 0.18, still); J.shake(0.5, still); break; }
+      case 'align': J.pop(0.47, 0.5, e.pts || 0, 'Grand Alignment', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 80, 1.2, 0.45, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
+      case 'saved': case 'kickback': { const [x, y] = this.ballXY(); J.burst(x, y, BLUE, 16, 0.7, 0.08, still); break; }
+      case 'drain': this.punch('drain', 0.2, 0.5); break;
+      case 'tilt': J.shake(1, still); break;
+      default: break;
+    }
+  }
+
   happened(events) {
     const S = this.S;
     let chart = false;
     for (const e of events) {
+      try { this.show(e); } catch (err) { console.error(err); }
       switch (e.type) {
         case 'bumper': this.fx.flash[e.i] = 1; if (this.ready('bumper')) sound.play('bumper', { i: e.i }); break;
         case 'sling': if (this.ready('sling', 0.15)) sound.play('sling'); break;
@@ -404,12 +488,12 @@ export default class Pinball {
         case 'multi': sound.play('climb', { n: 6 }); this.shell.toast('Multiball!'); break;
         case 'loop': sound.play('loop'); break;
         case 'skill': sound.play('loop'); this.shell.toast('Skill shot!'); break;
-        case 'star': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col }); break;
+        case 'star': { chart = true; const n = this.juice.chainStep(S.t); if (this.ready('twinkle', 0.06)) { if (n >= 3) sound.play('chain', { n: Math.min(8, n - 1) }); else sound.play('twinkle', { c: e.col }); } break; }
         case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
         case 'chart': chart = true; this.chartDone(e.n); break;
         case 'spin': if (this.ready('spin', 0.07)) sound.play('target', { i: 1 }); break;
         case 'lock': sound.play('bank'); if (e.n < 2) this.shell.toast('Ball held! Hold one more for multiball.'); break;
-        case 'combo': sound.play('constellation', { n: Math.min(6, e.n + 1) }); this.shell.toast(`Combo ×${e.n}!`); break;
+        case 'combo': sound.play('constellation', { n: Math.min(6, e.n + 1) }); break;   // shown as points that pop
         case 'cometin': sound.play('loop'); this.shell.toast('A comet! Catch it with the ball.'); break;
         case 'comet': chart = true; sound.play('constellation', { n: 5 }); this.shell.toast(e.n ? `Comet caught! ${e.n} star${e.n === 1 ? '' : 's'} lit.` : 'Comet caught!'); break;
         case 'shower': sound.play('bank'); this.shell.toast('Meteor shower! Stars count double.'); break;
@@ -587,6 +671,21 @@ export default class Pinball {
     const label = `${chartName(S.win)}: ${gl.lit} of ${all} stars lit. Ball ${Math.min(S.ball, P.ballsOf(S))} of ${P.ballsOf(S)}. Score ${fmtNum(S.score)}.`;
     if (this.canvas.getAttribute('aria-label') !== label) this.canvas.setAttribute('aria-label', label);
     this.shell.tool('pause', { disabled: S.over || this.loop.held });
+    this.bars();
+  }
+
+  // Full screen while playing: the bars slide away while a ball is in play and come back
+  // whenever the game stops (paused, a banner, the menu, the game over).
+  setFull(on) {
+    this.full = on; store.set('opt:pinball:full', on);
+    if (this.playEl) this.playEl.classList.toggle('pb-full', on);
+    this.peek.hidden = !on;
+    this.bars();
+  }
+  bars() {
+    if (!this.playEl || !this.S) return;
+    const show = !this.full || this.loop.held || this.S.over;
+    this.playEl.classList.toggle('pb-bars', show);
   }
 
   playMode(m) { this.mode = m; this.newGame(); }
@@ -598,6 +697,7 @@ export default class Pinball {
     return [
       { label: 'Both flippers with any tap', hint: 'One-thumb play', checked: this.oneThumb, onTap: () => this.setThumb(!this.oneThumb) },
       { label: 'Gentle table', hint: 'A slower ball and a longer ball save', checked: this.gentle, onTap: () => this.setGentle(!this.gentle) },
+      { label: 'Full screen while playing', hint: 'Tap the top edge to pause', checked: this.full, onTap: () => this.setFull(!this.full) },
       this.mode === 'tonight'
         ? { label: 'Back to the voyage', hint: P.chartOf(skyStore().n).leg.name, onTap: () => this.playMode('voyage') }
         : { label: 'Tonight’s sky', hint: tonightStore().best ? `Best tonight ${fmtNum(tonightStore().best)}` : 'A new chart each day', onTap: () => this.playMode('tonight') },

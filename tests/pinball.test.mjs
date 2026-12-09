@@ -408,3 +408,28 @@ test('quiet help: quick drains lengthen the ball save; a stalled chart reaches f
   const S = P.newGame(3, 1); S.help = { save: 10, reach: 1 }; P.launch(S, 0.5);
   assert.equal(Math.round(S.saveUntil - S.t), P.SAVE_SECS + 10);
 });
+
+test('shot arrows: values, a lit lock at the start, never more than three lit', async () => {
+  const { shotValues, LOOK, PUNCH } = await import('../js/games/pinballfx.js');
+  const S = P.newGame(42, 1);
+  let v = shotValues(S);
+  assert.equal(v.length, 4);
+  const ramp = v.find(s => s.id === 'ramp');
+  assert.equal(ramp.label, 'Lock');
+  assert.equal(ramp.pts, P.POINTS.climb + P.POINTS.lock);
+  S.multi = 'lit'; S.combo = { n: 2, t: S.t }; S.kick = false;
+  v = shotValues(S);
+  assert.equal(v.find(s => s.id === 'ramp').label, 'Multiball');
+  assert.ok(v.filter(s => s.lit).length <= LOOK.lit);
+  // the punchy sounds start and end silent (no clicks)
+  for (const f of Object.values(PUNCH)) { const a = f(44100); assert.ok(Math.abs(a[0]) < 1e-3 && Math.abs(a[a.length - 1]) < 1e-3); }
+});
+
+test('points carried on events for the pops', () => {
+  const S = P.newGame(7, 1);
+  P.launch(S, 0.8);
+  const seen = [];
+  for (let i = 0; i < 60 * 40 && !S.over; i++) for (const e of P.tick(S, 1 / 60, [i % 50 < 6, i % 50 > 25 && i % 50 < 31])) if (e.type === 'star') seen.push(e);
+  assert.ok(seen.length > 0);
+  assert.ok(seen.every(e => e.pts >= P.POINTS.pane));
+});

@@ -523,7 +523,7 @@ function mission(S, kind, i, out) {
   const done = M.on.i;
   M.done[done] = true; M.on = null;
   S.score += POINTS.mission * (M.round + 1); S.hits.mission++;
-  out.push({ type: 'mdone', i: done });
+  out.push({ type: 'mdone', i: done, pts: POINTS.mission * (M.round + 1) });
   const next = [1, 2, 3].map(d => (done + d) % 3).find(j => !M.done[j]);
   if (next == null) { S.align = 'lit'; out.push({ type: 'alignlit' }); }
   else M.offer = next;
@@ -542,7 +542,7 @@ function startAlign(S, out) {
     S.balls.push(nb);
   }
   S.saveUntil = S.t + 15;
-  out.push({ type: 'align' });
+  out.push({ type: 'align', pts: POINTS.align * (S.ms.round + 1) });
 }
 function endAlign(S, out) {
   S.align = 'off';
@@ -567,7 +567,7 @@ function lock(S, b, out) {
 function combo(S, out) {
   const c = S.combo;
   c.n = S.t - c.t < COMBO_SECS ? c.n + 1 : 1; c.t = S.t;
-  if (c.n >= 2) { S.score += POINTS.combo * (c.n - 1); out.push({ type: 'combo', n: c.n }); }
+  if (c.n >= 2) { S.score += POINTS.combo * (c.n - 1); out.push({ type: 'combo', n: c.n, pts: POINTS.combo * (c.n - 1) }); }
 }
 
 // The spinner: a ball through the orbit lane sets it turning, faster for a faster ball; each
@@ -582,7 +582,7 @@ function spinTurn(S, dt, out) {
   const before = Math.floor(sp.a * 2);
   sp.a += sp.w * dt; sp.w *= Math.exp(-1.4 * dt);
   const halves = Math.floor(sp.a * 2) - before;
-  if (halves > 0) { S.score += POINTS.spin * halves; sp.n += halves; out.push({ type: 'spin', n: halves }); }
+  if (halves > 0) { S.score += POINTS.spin * halves; sp.n += halves; out.push({ type: 'spin', n: halves, pts: POINTS.spin * halves }); }
 }
 
 function startMulti(S, out) {
@@ -756,15 +756,16 @@ function light(S, b, out) {
 function lightOne(S, C, i, col, out) {
   const q = C.panes[i], gold = S.align === 'on';
   S.lit[i] = gold ? 0 : col != null ? col : q.sec >= 0 ? C.sections[q.sec].col : C.col;
-  S.score += POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1) * (S.shower && S.t < S.shower.until ? 2 : 1);
-  out.push({ type: 'star', i, col: col != null ? col : 3 });
+  const pts = POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1) * (S.shower && S.t < S.shower.until ? 2 : 1);
+  S.score += pts;
+  out.push({ type: 'star', i, col: col != null ? col : 3, pts });
   mission(S, 'star', -1, out);
   const all = q.sec >= 0 && C.sections[q.sec];
   if (all && !S.done.includes(q.sec) && all.panes.every(j => S.lit[j] != null)) {
     S.done.push(q.sec);
     S.score += POINTS.figure;
     S.figs = (S.figs || 0) + 1;
-    out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length });
+    out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length, pts: POINTS.figure });
     mission(S, 'figure', -1, out);
     // every fourth figure drawn in a game brings a meteor shower
     if (S.figs % SHOWER.figs === 0 && !(S.shower && S.t < S.shower.until)) startShower(S, out);
@@ -777,7 +778,7 @@ function charted(S, C, out) {
     S.score += POINTS.picture * S.win;
     S.windows++;
     if ((S.extra || 0) < EXTRA_MAX) { S.extra = (S.extra || 0) + 1; out.push({ type: 'extra', balls: ballsOf(S) - S.ball + 1 }); }
-    out.push({ type: 'chart', n: S.win });
+    out.push({ type: 'chart', n: S.win, pts: POINTS.picture * S.win });
   }
 }
 
@@ -840,7 +841,7 @@ function skyEvents(S, out) {
       }
       S.score += COMET.points;
       combo(S, out);
-      out.push({ type: 'comet', x: h.x, y: h.y, n: Object.keys(S.lit).length - n0 });
+      out.push({ type: 'comet', x: h.x, y: h.y, n: Object.keys(S.lit).length - n0, pts: COMET.points });
       S.comet = null; S.nextComet = S.t + COMET.every[0] + rand(S) * (COMET.every[1] - COMET.every[0]);
       charted(S, C, out);
     }

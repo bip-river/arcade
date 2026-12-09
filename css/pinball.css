@@ -40,3 +40,29 @@
 .pb-bigpic { border-radius: 8px; box-shadow: 0 0 0 1px #7c5a24; }
 .pb-bigline { color: #f3ecd8; font-size: 14px; text-align: center; }
 .pb-bigbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; color: #f3ecd8; font-size: 14px; }
+
+/* Full screen while playing: the bars above and below lie over the table and slide away
+   while a ball is in play, so the table can use the whole screen. A tap on the tab at the
+   top pauses and brings them back. */
+.play.pb-full { position: relative; }
+.play.pb-full .bar, .play.pb-full .tools {
+  position: absolute; left: 0; right: 0; z-index: 4;
+  transition: transform .28s cubic-bezier(.3,.7,.3,1), opacity .28s;
+}
+.play.pb-full .bar { top: 0; }
+.play.pb-full .tools { bottom: 0; }
+.play.pb-full:not(.pb-bars) .bar { transform: translateY(-105%); opacity: 0; pointer-events: none; }
+.play.pb-full:not(.pb-bars) .tools { transform: translateY(105%); opacity: 0; pointer-events: none; }
+.play.pb-full .pb-wrap { padding: calc(var(--sat) + 4px) 4px calc(var(--sab) + 4px); }
+.pb-peek {
+  position: absolute; top: calc(var(--sat) + 2px); left: 50%; z-index: 3;
+  width: 96px; height: 30px; margin-left: -48px; padding: 0; border: 0; background: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.pb-peek::after {
+  content: ""; position: absolute; left: 30px; right: 30px; top: 8px; height: 5px; border-radius: 3px;
+  background: #c9a35a; opacity: .55;
+}
+.pb-peek:active::after { opacity: 1; }
+.play:not(.pb-full) .pb-peek, .play.pb-bars .pb-peek { display: none; }
+@media (prefers-reduced-motion: reduce) { .play.pb-full .bar, .play.pb-full .tools { transition: none; } }

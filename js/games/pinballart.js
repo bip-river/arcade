@@ -41,7 +41,7 @@ export function tablePath(g, k) {
   g.closePath();
 }
 
-const brass = (g, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, BRASS[0]); gr.addColorStop(0.45, BRASS[1]); gr.addColorStop(1, BRASS[2]); return gr; };
+export const brass = (g, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, BRASS[0]); gr.addColorStop(0.45, BRASS[1]); gr.addColorStop(1, BRASS[2]); return gr; };
 
 // Each kind of chart paints its own backdrop, dim enough that the ball reads over it:
 // the river of stars, the whirlpool's arms, nebulae round the sisters, a great moon over
