@@ -850,7 +850,7 @@ function wHow(ms, force) {
   if (typeof ms !== 'number') return 0.8;
   return Math.max(0.35, Math.min(1.1, 1.25 - ms / 400));
 }
-const wTouch = () => { played = nowS(); };
+const wTouch = () => { played = nowS(); if (band) try { band.player.stir(ctx.currentTime); } catch (e) { note(e); } };
 const pondWater = {
   // A tap on open water: a note, higher the higher up the pond it lands. Felt as a tick
   // where taps tick. `ms` is how long the finger was down; `force` real pressure, if known.
@@ -871,7 +871,7 @@ const pondWater = {
   },
   swipeEnd() { wSwipe = { i: -1, at: 0 }; },
   // The whirlpool is silent (Jack's pick): the music carries it.
-  whirl() {},
+  whirl() { if (wet()) wTouch(); },
   whirlEnd() {},
   // A koi touched: a note an octave down, by its nature. Bold: the lowest; curious: a
   // middle one; greedy: two quick ones; shy: a high, soft one.

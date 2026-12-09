@@ -279,7 +279,10 @@ export class ScorePlayer {
     const S = this.S, A = S.amb || {}, E = this.E, n = this.bars++, s = this.ended ? 0 : this.stage;
     const has = p => (p && S.parts[p] ? p : null), pick = (key, list) => (key in A ? has(A[key]) : list.map(has).find(Boolean) || null);
     // With nobody moving, the harmony moves on by itself every four bars.
-    const since = Math.max(this.lastTurn, this.last ?? -99, this.ambTurn ?? -99), idle = t0 - (this.last ?? t0);
+    // (`idle` counts touches of the pond as playing too, `stir()`, Jack 2026-12-09: a player
+    // making music on the water keeps the song going; only no touch at all lets it rest)
+    const played = Math.max(this.last ?? -Infinity, this.stirred ?? -Infinity);
+    const since = Math.max(this.lastTurn, this.last ?? -99, this.ambTurn ?? -99), idle = t0 - (played > -Infinity ? played : t0);
     // A Score whose harmony follows the bar from a section on (`onBar`): a chord to each bar,
     // whatever the player does, until nobody has moved for `drop` seconds (a song the player
     // plays along with, its words in time).
@@ -326,6 +329,10 @@ export class ScorePlayer {
       if (S.groove) this.me.groove({ add, t0, len, E, s, n, C, c: this.c, sec: this.sec, far: this.far, swing: this.swing, idle, ended: this.ended, fresh, moved });
     } finally { this.amb = false; }
   }
+
+  // The player is playing without a move of the game (Klondike's pond): the song keeps
+  // going as it would after a move, but nothing of a move is played or dropped.
+  stir(t = this.out.now()) { this.stirred = t; }
 
   event(kind, o = {}) {
     const S = this.S, out = this.out, now = out.now(), move = MOVES.has(kind);
