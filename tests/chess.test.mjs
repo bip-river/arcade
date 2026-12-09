@@ -120,3 +120,31 @@ test('pieces lost, who is ahead, and how far along the game is', () => {
   assert.equal(progress(new Position()), 0);
   assert.ok(progress(new Position('8/8/4k3/8/8/2R5/4K3/8 w - - 0 1')) === 1);
 });
+
+test('the guide’s puzzles: the right moves are the best by a wide margin, and they end as they say', async () => {
+  const { guide } = await import('../js/guides/chess.js');
+  const { Position, sqName, from, to, outcome } = await import('../js/games/chessrules.js');
+  const { rate } = await import('../js/solve/chess.js');
+  const name = m => sqName(from(m)) + ' ' + sqName(to(m));
+  assert.deepEqual(guide.levels.map(L => L.puzzles.length), [0, 2, 3]);
+  for (const P of guide.lessons) {
+    const pos = new Position(P.fen), me = pos.turn;
+    const worth0 = rate(pos, 4, 3000)[0].score;
+    P.line.forEach((step, k) => {
+      const want = step.split('|').map(s => s.trim());
+      const legal = pos.legal();
+      for (const w of want) assert.ok(legal.some(m => name(m) === w), `${P.title}: ${w} isn’t legal`);
+      if (pos.turn === me) {
+        const r = rate(pos, 5, 8000), top = r[0].score;
+        const right = r.filter(x => want.includes(name(x.move)));
+        assert.ok(right.every(x => x.score >= top - 1), `${P.title}: step ${k + 1} isn’t the best`);
+        // a mate: every other move mates later or not at all; material: every other is far worse
+        const gap = top > 29000 ? 1 : 300;
+        assert.ok(r.filter(x => !want.includes(name(x.move))).every(x => x.score <= top - gap), `${P.title}: another move is nearly as good at step ${k + 1}`);
+      }
+      pos.make(legal.find(m => name(m) === want[0]));
+    });
+    if (/mate/i.test(P.ask)) assert.equal(outcome(pos).over, 'mate', P.title);
+    else assert.ok(rate(pos, 3, 3000)[0].score <= -300 && worth0 >= 300, `${P.title}: doesn’t win material`);   // black to move, and lost
+  }
+});

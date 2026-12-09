@@ -12,7 +12,7 @@ export const GUIDES = {
   pipes: { load: () => import('./pipes.js'), lessons: 0 },
   blocks: { load: () => import('./blocks.js'), lessons: 0 },
   labyrinth: { load: () => import('./labyrinth.js'), lessons: 0 },
-  tictactoe: { load: () => import('./tictactoe.js'), lessons: 0 },
+  tictactoe: { load: () => import('./tictactoe.js'), lessons: 0, puzzles: 2 },
   catmouse: { load: () => import('./catmouse.js'), lessons: 0 },
   slide: { load: () => import('./slide.js'), lessons: 0 },
   bubbles: { load: () => import('./bubbles.js'), lessons: 0 },
@@ -25,7 +25,7 @@ export const GUIDES = {
   checkers: { load: () => import('./checkers.js'), lessons: 0, puzzles: 5 },
   liarsdice: { load: () => import('./liarsdice.js'), lessons: 0 },
   blueribbon: { load: () => import('./blueribbon.js'), lessons: 0 },
-  chess: { load: () => import('./chess.js'), lessons: 0 },
+  chess: { load: () => import('./chess.js'), lessons: 0, puzzles: 5 },
   go: { load: () => import('./go.js'), lessons: 0 },
   backgammon: { load: () => import('./backgammon.js'), lessons: 0 },
 };
