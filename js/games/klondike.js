@@ -2,7 +2,7 @@
 
 import { CardGame, columns } from '../core/cardgame.js';
 import { mk, isUp, rankOf, suitOf, isRed, faceUp, faceDown, freshDeck, cardWords, SUIT_PATHS } from '../core/cards.js';
-import { shuffle, mulberry32, sleep, fmtTime, fmtNum } from '../core/util.js';
+import { shuffle, mulberry32, sleep, fmtTime, fmtNum, randomSeed } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { dealSeed } from '../core/deals.js';
@@ -37,6 +37,21 @@ export function hopeless(S) {
   if (solveKlondike(S, { nodes: 12000 }).moves) return false;
   const r = solveKlondike(S, { nodes: 20000, all: true });
   return !r.moves && !r.gaveUp;
+}
+
+// A deal the solver has already won, for "Winnable deals". About two in three random
+// deals give up a winning line within a few dozen milliseconds, so this usually takes one
+// or two tries. If none turns up within `limitMs`, the last deal tried is used anyway and
+// the result says it was not proven.
+export function winnableSeed(draw, { avoid = 0, limitMs = 1500, rnd = randomSeed } = {}) {
+  const started = Date.now();
+  let seed = rnd();
+  for (let tries = 0; tries < 400; tries++) {
+    if (seed !== avoid && solveKlondike(dealKlondike(seed, draw), { nodes: 30000 }).moves) return { seed, proven: true };
+    if (Date.now() - started > limitMs) break;
+    seed = rnd();
+  }
+  return { seed, proven: false };
 }
 
 export function toFoundation(piles, v, f) {
@@ -210,6 +225,7 @@ export default class Klondike extends CardGame {
   constructor(ctx) {
     super(ctx);
     this.draw = store.get('opt:klondike:draw', 1) === 3 ? 3 : 1;
+    this.winnable = store.get('opt:klondike:winnable', false) === true;
   }
 
   // Klondike's own look: ink-wash cards on a pond (css/pond.css).
@@ -239,14 +255,29 @@ export default class Klondike extends CardGame {
   }
 
   get rules() {
-    return 'Goal: Move every card to the four foundations, ace to king, one suit each.\nTable: Build down in alternating colors. Only a king can go in an empty column.\nPlay: Tap the stock to turn cards. Tap a card to send it to its best spot, or drag it.\nScoring: 10 points for each card moved to a foundation. 5 for each card moved from the waste to the table or turned face up. Bonus points for finishing fast.\n\nDeals are random, so some can’t be won. Hint can see every card, even face-down ones.';
+    return 'Goal: Move every card to the four foundations, ace to king, one suit each.\nTable: Build down in alternating colors. Only a king can go in an empty column.\nPlay: Tap the stock to turn cards. Tap a card to send it to its best spot, or drag it.\nScoring: 10 points for each card moved to a foundation. 5 for each card moved from the waste to the table or turned face up. Bonus points for finishing fast.\n\nDeals are random, so some can’t be won. Choose Winnable deals in the menu to play only deals that can be won. Hint can see every card, even face-down ones.';
   }
 
-  statsKey() { return 'klondike-' + (this.state ? this.state.draw : this.draw); }
+  // Winnable deals keep their own statistics: their win rate means something else.
+  statsKey() {
+    const S = this.state;
+    return 'klondike-' + (S ? S.draw : this.draw) + ((S ? S.winnable : this.winnable) ? 'w' : '');
+  }
 
   deal(opts) {
-    const seed = opts.seed || dealSeed({ deal: s => dealKlondike(s, this.draw), hopeless, avoid: this.state ? this.state.seed : 0 });
-    return dealKlondike(seed, this.draw);
+    const avoid = this.state ? this.state.seed : 0;
+    if (opts.seed) {
+      const S = dealKlondike(opts.seed, this.draw);
+      if (this.state && this.state.seed === opts.seed && this.state.winnable) S.winnable = true;
+      return S;
+    }
+    if (this.winnable) {
+      const { seed, proven } = winnableSeed(this.draw, { avoid });
+      const S = dealKlondike(seed, this.draw);
+      if (proven) S.winnable = true;
+      return S;
+    }
+    return dealKlondike(dealSeed({ deal: s => dealKlondike(s, this.draw), hopeless, avoid }), this.draw);
   }
 
   layout(W, H) {
@@ -437,28 +468,41 @@ export default class Klondike extends CardGame {
     this.shell.toast(n === 3 ? 'New deal, drawing three at a time' : 'New deal, drawing one at a time');
   }
 
+  setWinnable(on) {
+    if (on === this.winnable) return;
+    this.winnable = on;
+    store.set('opt:klondike:winnable', on);
+    this.newGame();
+    this.shell.toast(on ? 'New deal. Every deal can be won.' : 'New deal. Any deal, as it comes.');
+  }
+
   extraMenu() {
     return [
       { label: 'Draw one', hint: 'Easier', checked: this.draw === 1, onTap: () => this.setDraw(1) },
       { label: 'Draw three', hint: 'Classic', checked: this.draw === 3, onTap: () => this.setDraw(3) },
+      { label: 'Any deal', hint: 'Some can’t be won', checked: !this.winnable, onTap: () => this.setWinnable(false) },
+      { label: 'Winnable deals', hint: 'Every deal can be won', checked: this.winnable, onTap: () => this.setWinnable(true) },
     ];
   }
 
+  // Fewest moves is a record of its own, kept with the other bests.
+  scoreOrder() { return { moves: this.state.moves }; }
+
   showStats() {
-    this.shell.dialog({
-      title: 'Statistics',
-      groups: [
-        { name: 'Draw one', rows: this.statRows('klondike-1') },
-        { name: 'Draw three', rows: this.statRows('klondike-3') },
-      ],
-      actions: [{ label: 'Close', primary: true }],
-    });
+    const groups = [
+      { name: 'Draw one', rows: this.statRows('klondike-1') },
+      { name: 'Draw three', rows: this.statRows('klondike-3') },
+    ];
+    for (const [key, name] of [['klondike-1w', 'Draw one, winnable deals'], ['klondike-3w', 'Draw three, winnable deals']])
+      if (stats.get(key).played || this.statsKey() === key) groups.push({ name, rows: this.statRows(key) });
+    this.shell.dialog({ title: 'Statistics', groups, actions: [{ label: 'Close', primary: true }] });
   }
 
   statRows(key) {
-    const rows = super.statRows(key);
-    const best = store.get('stats:' + key, {}).bestScore;
-    rows.push(['Best score', best == null ? '–' : fmtNum(best)]);
+    const rows = super.statRows(key), s = stats.get(key);
+    rows.splice(rows.length - 1, 1, ['Fastest win', s.bestTime == null ? '–' : fmtTime(s.bestTime)]);
+    rows.push(['Fewest moves', s.bestMoves == null ? '–' : fmtNum(s.bestMoves)]);
+    rows.push(['Best score', s.bestScore == null ? '–' : fmtNum(s.bestScore)]);
     return rows;
   }
 }
