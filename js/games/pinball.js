@@ -16,7 +16,7 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, tablePath, skyNow } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, tablePath, skyNow } from './pinballart.js';
 import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS } from './pinballsky.js';
 
 // What a chart asks, in a sentence.
@@ -27,8 +27,12 @@ const chartLine = C => `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}.
 export const NAME = 'Orrery';
 const KEY = 'pinball';
 const PULL_FULL = 900;            // ms of holding the plunger for a full pull
-const SPEED = P.FEEL.speed;
-const FINISH_MS = 2600;          // a chart's own finish plays before its banner       // the game runs at this share of real time
+const SPEED = P.FEEL.speed;       // the game runs at this share of real time
+const ALIVE_MS = 1700;           // a constellation comes alive for this long when drawn in
+const OPEN_MS = 2200;            // the first game of a visit opens from the sun
+const DEPTH = 0.008;             // how far the stars slide against the brass with a full tilt
+let opened = false;
+const FINISH_MS = 2600;          // a chart’s own finish plays before its banner
 
 // ---------- the sky that carries on between games, and the kept pictures ----------
 
@@ -176,13 +180,21 @@ export default class Pinball {
     this.S.done = [...sky.done];
     this.reveal = 0;
     this.picture = null;
-    this.finishing = null; this.nova = null; this.gotBall = false;
+    this.finishing = null; this.nova = null; this.gotBall = false; this.alive = []; this.dust = [];
+    // the first game of a visit opens with the sky spreading out from the sun
+    this.opening = !opened && !reducedMotion() ? { t0: performance.now() } : null;
+    opened = true;
     if (!first) sound.play('deal');
     sound.progress(P.progress(this.S));
     this.fit();
     const C = P.chartOf(this.S.win);
     this.say(C.title, `${chartLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start');
     this.refresh();
+    if (this.opening) {
+      const S = this.S;
+      this.banner.hidden = true; this.draw();
+      setTimeout(() => { if (!this.dead && this.S === S && this.loop.held && !S.over) this.banner.hidden = false; }, OPEN_MS);
+    }
   }
 
   litCount() { return Object.keys(this.S.lit).length; }
@@ -264,7 +276,11 @@ export default class Pinball {
     // The chart, turned round the sun on a turning sky, and what moves on it.
     const C = P.chartOf(S.win), ang = P.chartAngle(C, S.t), still = reducedMotion();
     g.save();
-    if (ang) { tablePath(g, u); g.clip(); g.translate(P.SUN.x * u, P.SUN.y * u); g.rotate(ang); g.translate(-P.SUN.x * u, -P.SUN.y * u); }
+    // depth: the stars lie a little deeper than the brass, so they slide against it as the phone tilts
+    const dx = -this.lean.x * DEPTH * u, dy = -this.lean.y * DEPTH * u;
+    tablePath(g, u); g.clip();
+    if (dx || dy) g.translate(dx, dy);
+    if (ang) { g.translate(P.SUN.x * u, P.SUN.y * u); g.rotate(ang); g.translate(-P.SUN.x * u, -P.SUN.y * u); }
     g.drawImage(this.chart, 0, 0);
     drawTwists(g, u, S, S.t, still);
     if (this.nova) {
@@ -272,7 +288,11 @@ export default class Pinball {
       if (e >= 1) this.nova = null;
       else { const q = C.panes[this.nova.i]; g.strokeStyle = `rgba(255,230,170,${0.8 * (1 - e)})`; g.lineWidth = Math.max(2, u / 120 * (1 - e)); g.beginPath(); g.arc(q.x * u, q.y * u, P.NOVA_R * u * (0.3 + e), 0, 7); g.stroke(); }
     }
+    const tnow = performance.now();
+    this.alive = this.alive.filter(a => tnow - a.t0 < ALIVE_MS);
+    for (const a of this.alive) drawAlive(g, u, C, a.sec, (tnow - a.t0) / ALIVE_MS);
     g.restore();
+    drawDust(g, u, this.dust);
     const fin = this.finishing ? (performance.now() - this.finishing.t0) / FINISH_MS : 1;
     if (fin < 1) drawFinish(g, u, C, fin);
     if (this.reveal > 0) drawPath(g, u, S.path, Math.min(1, this.reveal));
@@ -294,11 +314,13 @@ export default class Pinball {
     drawParts(g, u, S, this.fx, { lean: this.lean, t: S.t, pull, still: reducedMotion() });
     const gl = P.goalOf(S);
     drawHud(g, u, S, gl.lit, gl.all, S.t, reducedMotion());
+    const op = this.opening ? (now - this.opening.t0) / OPEN_MS : 1;
+    if (op < 1) drawOpening(g, u, op); else this.opening = null;
     if (S.tilt) {
       g.font = `700 ${Math.round(u * 0.07)}px Georgia, serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,170,150,.85)';
       g.fillText('Tilt', 0.46 * u, 1.2 * u);
     }
-    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt || fin < 1)) {
+    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt || fin < 1 || op < 1)) {
       if (!this.still) this.still = requestAnimationFrame(() => { this.still = 0; this.redrawHeld(); });
     }
   }
@@ -314,7 +336,21 @@ export default class Pinball {
     const events = P.tick(S, dt * SPEED, this.keys);
     for (let i = 0; i < 3; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
     if (events.length) this.happened(events);
+    this.stardust(dt);
     if (S.t - (this.shownAt || 0) > 0.5) { this.shownAt = S.t; this.refresh(); }
+  }
+
+  // Motes of stardust fall behind a glowing ball and fade (none under reduced motion).
+  stardust(dt) {
+    const D = this.dust;
+    for (const d of D) { d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt / 0.6; }
+    while (D.length && D[0].life <= 0) D.shift();
+    if (reducedMotion()) return;
+    for (const b of this.S.balls) {
+      if (b.charge < 0.3 || D.length > 140) continue;
+      const v = Math.hypot(b.vx, b.vy), n = v > 0.4 ? 2 : 1;
+      for (let i = 0; i < n; i++) D.push({ x: b.x + (Math.random() - 0.5) * P.R, y: b.y + (Math.random() - 0.5) * P.R, vx: -b.vx * 0.08 + (Math.random() - 0.5) * 0.06, vy: -b.vy * 0.08 + (Math.random() - 0.5) * 0.06, life: 0.6 + Math.random() * 0.4 * b.charge, col: b.col });
+    }
   }
 
   sideHeld(i) { if (i ? this.held.r : this.held.l) return true; for (const p of this.ptrs.values()) if (p.side === i) return true; return false; }
@@ -344,7 +380,7 @@ export default class Pinball {
         case 'loop': sound.play('loop'); break;
         case 'skill': sound.play('loop'); this.shell.toast('Skill shot!'); break;
         case 'star': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col }); break;
-        case 'constellation': chart = true; sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
+        case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
         case 'chart': chart = true; this.chartDone(e.n); break;
         case 'half': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col || 3 }); break;
         case 'nova': chart = true; this.nova = { i: e.i, t0: performance.now() }; sound.play('constellation', { n: 4 }); this.shell.toast('Nova!'); break;

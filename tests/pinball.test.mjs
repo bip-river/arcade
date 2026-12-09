@@ -334,3 +334,15 @@ test('missions of the later legs count their own hits', () => {
   for (let k = 0; k < 8; k++) P._inner.mission(S, 'star', -1, out);
   assert.equal(S.align, 'lit', 'Mercury: stars; all three lights the alignment');
 });
+
+test('every figure knows how it comes alive, and its stars remember their place in it', async () => {
+  const { FIGURES } = await import('../js/games/pinballsky.js');
+  for (const F of FIGURES) assert.ok(['fly', 'hop', 'sway', 'spin', 'glow'].includes(F.move), F.name);
+  for (let n = 1; n <= 12; n++) {
+    const C = P.makeChart(n);
+    for (const s of C.sections) {
+      assert.ok(s.move, `chart ${n} ${s.name}`);
+      for (const i of s.panes) assert.ok(Array.isArray(C.panes[i].tp), `chart ${n} ${s.name} star ${i}`);
+    }
+  }
+});
