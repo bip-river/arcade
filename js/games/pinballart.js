@@ -519,6 +519,15 @@ function ball(g, k, b, lean, lift, outline) {
     const col = STAR_COLORS[b.col] || STAR_COLORS[3], gl = g.createRadialGradient(x, y, r, x, y, r * 3.4);
     gl.addColorStop(0, hexA(col, 0.55 * b.charge)); gl.addColorStop(1, hexA(col, 0));
     g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3.4, 0, 7); g.fill();
+    // its light falls on the brass and glass nearby
+    const far = g.createRadialGradient(x, y, r, x, y, r * 9);
+    far.addColorStop(0, hexA(col, 0.22 * b.charge)); far.addColorStop(1, hexA(col, 0));
+    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = far; g.beginPath(); g.arc(x, y, r * 9, 0, 7); g.fill(); g.restore();
+  } else {
+    // a little starlight caught by the steel ball
+    const soft = g.createRadialGradient(x, y, r, x, y, r * 4);
+    soft.addColorStop(0, 'rgba(220,230,255,.10)'); soft.addColorStop(1, 'rgba(220,230,255,0)');
+    g.fillStyle = soft; g.beginPath(); g.arc(x, y, r * 4, 0, 7); g.fill();
   }
   const gr = g.createRadialGradient(x - r * 0.35 - lean.x * r * 0.2, y - r * 0.4 - lean.y * r * 0.2, r * 0.08, x, y, r);
   gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#dfe4ea'); gr.addColorStop(1, '#5c646e');
@@ -599,4 +608,78 @@ export function drawVoyage(g, w, h, n) {
     g.fillStyle = done || here ? '#ffd27a' : 'rgba(214,224,255,.35)';
     g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill();
   });
+}
+
+// A constellation comes alive for a moment when it is drawn in: a bird flaps, a fox hops,
+// a boat sways, a windmill turns, a lantern glows. `e` runs 0 to 1; it ends where it began.
+export function drawAlive(g, k, C, si, e) {
+  const sec = C.sections[si];
+  if (!sec || e >= 1) return;
+  const ps = sec.panes.map(i => C.panes[i]);
+  const cx = ps.reduce((a, q) => a + q.x, 0) / ps.length, cy = ps.reduce((a, q) => a + q.y, 0) / ps.length;
+  const bot = Math.max(...ps.map(q => q.y)), env = Math.sin(Math.PI * e), mv = sec.move || 'glow';
+  const cos = Math.cos(sec.rot || 0), sin = Math.sin(sec.rot || 0);
+  const turn = (x, y, ox, oy, a) => { const c = Math.cos(a), s = Math.sin(a), dx = x - ox, dy = y - oy; return [ox + dx * c - dy * s, oy + dx * s + dy * c]; };
+  const at = ps.map(q => {
+    const tp = q.tp || [0, 0];
+    let x = q.x, y = q.y;
+    if (mv === 'fly') {
+      // wings beat (stars far from the middle of the figure), and the bird lifts a little
+      const w = Math.min(1, Math.abs(tp[0])), beat = Math.sin(e * Math.PI * 6) * 0.035 * w * env;
+      x += sin * beat; y += -cos * beat - 0.025 * env;
+    } else if (mv === 'hop') {
+      const h = Math.abs(Math.sin(e * Math.PI * 2)) * 0.05 * (1 - e * 0.4);
+      y -= h; x += (e < 0.5 ? 1 : -1) * 0.012 * env;
+    } else if (mv === 'sway') {
+      [x, y] = turn(x, y, cx, bot, 0.16 * Math.sin(e * Math.PI * 3) * (1 - e));
+      y += 0.008 * Math.sin(e * Math.PI * 4);
+    } else if (mv === 'spin') {
+      const s = e < 0.5 ? 2 * e * e : 1 - (-2 * e + 2) ** 2 / 2;
+      [x, y] = turn(x, y, cx, cy, s * Math.PI * 2);
+    } else {
+      const f = 1 + 0.14 * env; x = cx + (x - cx) * f; y = cy + (y - cy) * f;
+    }
+    return [x * k, y * k];
+  });
+  const col = STAR_COLORS[sec.col] || '#fff0c8', a = Math.min(1, e * 8) * (1 - e ** 3);
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  if (mv === 'glow') {
+    const R0 = 0.22 * k * (0.6 + env), gl = g.createRadialGradient(cx * k, cy * k, 0, cx * k, cy * k, R0);
+    gl.addColorStop(0, hexA(col, 0.35 * a)); gl.addColorStop(1, hexA(col, 0));
+    g.fillStyle = gl; g.beginPath(); g.arc(cx * k, cy * k, R0, 0, 7); g.fill();
+  }
+  g.lineCap = 'round';
+  for (const [w, al] of [[k / 70, 0.18], [k / 260, 0.8]]) {
+    g.strokeStyle = hexA(col, al * a); g.lineWidth = Math.max(1, w);
+    g.beginPath();
+    for (const [i, j] of sec.lines) { const p = at[sec.panes.indexOf(i)], q = at[sec.panes.indexOf(j)]; if (p && q) { g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); } }
+    g.stroke();
+  }
+  g.fillStyle = `rgba(255,250,235,${0.9 * a})`;
+  for (const [x, y] of at) { g.beginPath(); g.arc(x, y, Math.max(1.5, k / 170), 0, 7); g.fill(); }
+  g.restore();
+}
+
+// Stardust shed by a glowing ball: each mote is { x, y, vx, vy, life, col } (life 1 to 0).
+export function drawDust(g, k, dust) {
+  if (!dust.length) return;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const d of dust) {
+    const col = STAR_COLORS[d.col] || STAR_COLORS[3];
+    g.fillStyle = hexA(col, 0.7 * d.life);
+    g.beginPath(); g.arc(d.x * k, d.y * k, Math.max(0.8, k / 320) * (0.5 + d.life), 0, 7); g.fill();
+  }
+  g.restore();
+}
+
+// The opening: the table is dark, and the sky spreads out from the sun, a ring of light at its edge.
+export function drawOpening(g, k, e) {
+  if (e >= 1) return;
+  const s = e * e * (3 - 2 * e), R1 = 0.03 * k + s * 1.9 * k, x = SUN.x * k, y = SUN.y * k;
+  g.save(); tablePath(g, k); g.clip();
+  const gr = g.createRadialGradient(x, y, Math.max(0, R1 - 0.22 * k), x, y, R1);
+  gr.addColorStop(0, 'rgba(4,6,14,0)'); gr.addColorStop(0.75, 'rgba(255,224,150,' + 0.22 * (1 - e) + ')'); gr.addColorStop(0.86, 'rgba(4,6,14,.6)'); gr.addColorStop(1, 'rgba(4,6,14,.97)');
+  g.fillStyle = gr; g.fillRect(0, 0, k, 2.1 * k);
+  g.restore();
 }

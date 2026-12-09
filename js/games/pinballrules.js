@@ -293,17 +293,17 @@ export function makeChart(n) {
   const scale = big ? 0.17 : kind === 'clusters' ? 0.11 : 0.13;
   for (let f = 0; f < anchors.length && pool.length; f++) {
     const F = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
-    let placed = null;
+    let placed = null, placedRot = 0, placedMir = 1;
     for (let t = 0; t < 80 && !placed; t++) {
       const j = 0.02 + t * 0.003, cx = anchors[f][0] + gauss() * j, cy = anchors[f][1] + gauss() * j * 1.3;
       const rot = (rnd() - 0.5) * 0.7, sc = scale * (0.95 + rnd() * 0.2) * (1 - t * 0.003), mir = rnd() < 0.5 ? -1 : 1;
       const pts = F.p.map(([px, py]) => { const x0 = px * mir, X = x0 * Math.cos(rot) - py * Math.sin(rot), Y = x0 * Math.sin(rot) + py * Math.cos(rot); return [cx + X * sc, cy + Y * sc * 1.05]; });
-      if (pts.every(([x, y]) => okAt(x, y, 4) && clear(x, y, 0.06))) placed = pts;
+      if (pts.every(([x, y]) => okAt(x, y, 4) && clear(x, y, 0.06))) { placed = pts; placedRot = rot; placedMir = mir; }
     }
     if (!placed) continue;
     const sec = sections.length, idx = [];
-    for (const [x, y] of placed) { idx.push(stars.length); put(x, y, { sec, fig: sec }); }
-    sections.push({ name: 'The ' + F.name, figure: F.name, panes: idx, lines: F.l.map(([a, b]) => [idx[a], idx[b]]), col: sec % 6 });
+    placed.forEach(([x, y], j) => { idx.push(stars.length); put(x, y, { sec, fig: sec, tp: [F.p[j][0] * placedMir, F.p[j][1]] }); });
+    sections.push({ name: 'The ' + F.name, figure: F.name, move: F.move || 'glow', rot: placedRot, mir: placedMir, panes: idx, lines: F.l.map(([a, b]) => [idx[a], idx[b]]), col: sec % 6 });
   }
   // Stars for aimed shots: up the ramp, and up the orbit lane.
   const start = 0.1 + rnd() * 0.05;

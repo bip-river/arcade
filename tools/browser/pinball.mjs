@@ -10,7 +10,9 @@ const G = fn => page.evaluate(fn);
 await page.addInitScript(() => localStorage.removeItem('arcade:pinball:sky'));
 await page.goto(BASE + '#/pinball');
 await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
-await page.waitForTimeout(400);
+// the first game of a visit opens with the sky spreading out from the sun, then the banner
+await page.waitForFunction(() => !window.arcade.game.banner.hidden, null, { timeout: 5000 });
+await page.waitForTimeout(200);
 await page.screenshot({ path: `${SHOTS}/pinball-start.png` });
 const fit = await G(() => {
   const st = document.querySelector('.pb-wrap').getBoundingClientRect(), f = document.querySelector('.pb-field').getBoundingClientRect();
