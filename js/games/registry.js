@@ -6,6 +6,7 @@ import { SUIT_PATHS } from '../core/cards.js';
 import { winsVsComputer } from '../core/opponents.js';
 import { EMBLEM as DICE } from './liarsdiceart.js';
 import { EMBLEM as RIBBON } from './blueribbonart.js';
+import { EMBLEM as ORRERY } from './pinballart.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -133,6 +134,15 @@ export const GAMES = [
       `<g stroke="#5a3a22" stroke-width="3.4"><path d="M7 22H32M44 22H53M20 37H42V28M20 37V46"/></g>` +
       `<circle cx="44" cy="45" r="4.6" fill="${INK}" stroke="none"/>` +
       `<circle cx="15" cy="14" r="4.6" fill="#c9ced3" stroke="#6d747b" stroke-width="1.2"/><circle cx="13.600" cy="12.600" r="1.4" fill="#fff" stroke="none"/>`),
+  },
+  {
+    id: 'pinball', name: 'Orrery', blurb: 'Pinball under the stars',
+    load: () => import('./pinball.js'),
+    note: () => {
+      const s = stats.get('pinball');
+      return s.bestScore == null ? null : `Best ${fmtNum(s.bestScore)}`;
+    },
+    emblem: svg(ORRERY(INK)),
   },
   {
     id: 'tictactoe', name: 'Tic-tac-toe', blurb: 'Three in a row', section: 'opponents',
@@ -306,5 +316,5 @@ export const GAMES = [
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
 export const COMING = [
-  ['Last, if they earn their place', ['Pinball', 'Marbles']],
+  ['Last, if they earn their place', ['Marbles']],
 ];

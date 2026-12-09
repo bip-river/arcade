@@ -1,0 +1,64 @@
+// Orrery's guide: principles only. The ball never stands still, so there is no position a
+// lesson could settle for certain.
+
+import { scene, arrow } from './sketch.js';
+
+// How to play, in pictures: the night sky, brass flippers, a steel ball and its stars.
+const SKY = `<rect x="4" y="2" width="92" height="66" rx="3" fill="#0c1530" stroke="#c9a35a" stroke-width="1"/>`;
+const ball = `<circle cx=".6" cy=".9" r="3" fill="#000" opacity=".35"/><circle r="3" fill="#d9dde3" stroke="#fff" stroke-width=".6"/><circle cx="-1" cy="-1" r=".9" fill="#fff"/>`;
+const lit = (c = '#ffd27a') => `<circle r="5" fill="${c}" opacity=".25"/><path d="M0 -3.600Q0 0 3.600 0Q0 0 0 3.600Q0 0 -3.600 0Q0 0 0 -3.600Z" fill="#fffaf0"/><circle r="1.1" fill="${c}"/>`;
+const dim = `<circle r="1" fill="#d6e0ff" opacity=".55"/>`;
+const flipL = a => `<g transform="rotate(${a})"><path d="M0 -2.400L15 -1.300A1.300 1.300 0 0 1 15 1.300L0 2.400A2.400 2.400 0 0 1 0 -2.400Z" fill="#c9a35a" stroke="#5b4119" stroke-width=".5"/></g>`;
+const flipR = a => `<g transform="rotate(${180 - a})"><path d="M0 -2.400L15 -1.300A1.300 1.300 0 0 1 15 1.300L0 2.400A2.400 2.400 0 0 1 0 -2.400Z" fill="#c9a35a" stroke="#5b4119" stroke-width=".5"/></g>`;
+const planet = `<circle cx="1" cy="1.400" r="6" fill="#000" opacity=".35"/><circle r="6" fill="#e3b866"/><ellipse rx="10" ry="3" fill="none" stroke="#f3dc9a" stroke-width="1" transform="rotate(-18)"/>`;
+const line = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#f3dc9a" stroke-width=".8" opacity=".8"/>`;
+const sky = o => scene({ h: 70, ground: SKY, ...o });
+
+export const howto = {
+  title: 'Orrery',
+  panels: [
+    { head: 'Flippers', fig: sky({
+      alt: 'A ball rolls down to the left flipper. A tap on the left half of the screen flips it back up the table.',
+      items: { L: { svg: flipL(28), at: [34, 60], r: 0 }, R: { svg: flipR(28), at: [66, 60], r: 0 }, b: { svg: ball, at: [36, 30], r: 4 } },
+      start: 'The ball rolls down toward the flippers.',
+      steps: [
+        { say: 'Tap the left half for the left flipper…', tap: [24, 50], set: { b: { at: [42, 57] } } },
+        { say: '…and it sends the ball back up.', set: { L: { svg: flipL(-26) }, b: { at: [56, 18] } } },
+        { say: 'Hold to keep a flipper up.', set: { L: { svg: flipL(28) }, b: { at: [62, 34] } } },
+      ] }) },
+    { head: 'Light the stars', fig: sky({
+      alt: 'The ball strikes a planet, glows, and lights the stars it passes.',
+      items: { p: { svg: planet, at: [40, 30], r: 0 }, b: { svg: ball, at: [30, 58], r: 4 }, s1: { svg: dim, at: [62, 20], r: 0 }, s2: { svg: dim, at: [78, 12], r: 0 }, g1: { svg: lit(), at: [62, 20], r: 0, hide: true }, g2: { svg: lit(), at: [78, 12], r: 0, hide: true } },
+      start: 'A ball that strikes something carries its light for a moment.',
+      steps: [
+        { say: 'The ball strikes a planet…', set: { b: { at: [36, 40] } } },
+        { say: '…and glows. Every star it passes near stays lit!', set: { b: { at: [64, 21] }, g1: { hide: false } } },
+        { say: 'Light stars near what you strike.', set: { b: { at: [80, 14] }, g2: { hide: false } } },
+      ] }) },
+    { head: 'Goal', fig: sky({
+      mode: 'still', alt: 'Five lit stars joined by fine lines, with the name The Kettle below them.',
+      items: {
+        ln: { svg: line(24, 20, 40, 14) + line(40, 14, 56, 22) + line(56, 22, 70, 16) + line(56, 22, 52, 38), at: [0, 0], r: 0 },
+        a: { svg: lit(), at: [24, 20], r: 0 }, b2: { svg: lit('#9fd0ff'), at: [40, 14], r: 0 }, c: { svg: lit('#ff9fb2'), at: [56, 22], r: 0 }, d: { svg: lit(), at: [70, 16], r: 0 }, e: { svg: lit('#c7a6ff'), at: [52, 38], r: 0 },
+        name: { svg: `<text x="0" y="0" font-size="5" font-style="italic" fill="#f3dc9a" text-anchor="middle" font-family="Georgia, serif">The Kettle</text>`, at: [48, 50], r: 0 },
+      },
+      steps: [{ say: 'Light all its stars to draw a constellation in.' }] }) },
+  ],
+  fine: 'Hold the lane at the bottom right and let go to launch. Let go in the gold band for a skill shot.\nFlick a thumb up the screen to bump the table. Three bumps in five seconds tilt it.\nThree balls a game. The chart carries on from game to game, and when a game ends, the ball’s path is drawn over it. Keep the ones you like.',
+};
+
+export const guide = {
+  game: 'pinball',
+  title: 'Playing Orrery well',
+  tips: [
+    { head: 'Catch the ball first.', text: 'Hold a flipper up as the ball comes down and let it roll to a stop. A still ball can be aimed; a moving one only flies off.' },
+    { head: 'Aim with where the ball sits.', text: 'Near the tip of a flipper, the ball goes across the table. Near the middle, it goes straight up. Let it roll a little before you flip to send it farther over.' },
+    { head: 'Light comes from what you strike.', text: 'The glow lasts about a second. To light a star, strike something close to it: the planets for the middle, the ramp and orbit for the top, the slingshots for the bottom.' },
+    { head: 'The ramp and the orbit reach the top.', text: 'Stars under the arch are hard to reach. The ramp carries a lit ball over the top, and so does the left orbit lane. A launch lights the ball for its first trip round too.' },
+    { head: 'Finish what’s close.', text: 'A constellation is drawn in only when every one of its stars is lit. Work one at a time rather than lighting a star here and there.' },
+    { head: 'Save multiball for the stars you’re missing.', text: 'Three trips up the ramp light multiball. Three lit balls at once is the fastest way to finish a stubborn constellation.' },
+    { head: 'Bump gently, and not too often.', text: 'A flick up the screen can save a ball heading for the gap, but three in five seconds tilts the table and the flippers stop.' },
+    { head: 'Nothing is lost when a game ends.', text: 'Stars stay lit from game to game until the chart is finished, so every game adds to the same picture.' },
+  ],
+  fine: 'Points: 10 a planet, 25 a star, 100 a moon target and 750 for all three, 200 round the orbit, 300 up the ramp, 500 a constellation, 1,000 a skill shot, and 5,000 times the chart’s number for a finished chart.',
+};

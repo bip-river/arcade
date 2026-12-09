@@ -42,6 +42,10 @@ export const FITS = {
     keep: ['stack', 'clockwork', 'musicbox', 'neon', 'workshop', 'cabinet', 'frontporch'],
     hidden: ['fizz', 'barndance', 'sunday', 'silentpicture', 'veranda', 'pizzicato', 'alpine', 'invention', 'ballroom', 'stillwater', 'cathedral', 'rainyday'],
   },
+  pinball: {
+    keep: ['clockwork', 'starfield', 'musicbox', 'workshop', 'nocturne', 'overture'],
+    hidden: ['stillwater', 'cathedral', 'veranda', 'ballroom', 'pizzicato'],
+  },
   labyrinth: {
     keep: ['pastorale', 'workshop', 'clockwork', 'tavern', 'musicbox', 'overture'],
     hidden: ['ballroom', 'pizzicato'],

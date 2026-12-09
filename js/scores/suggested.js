@@ -26,6 +26,7 @@ export const SUGGESTED = {
   bubbles: 'fizz',
   slalom: 'alpine',
   walls: 'starfield',
+  pinball: 'clockwork',      // a placeholder: Orrery gets its own Score once it plays well
   powder: 'snowfall',
   marblerun: 'clockwork',
   escape: 'countdown',

@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.39.0';
+const VERSION = '0.40.0';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.5';
 const WAIT_MS = 2500;
@@ -42,6 +42,7 @@ const FILES = [
   'css/bubbles.css',
   'css/slalom.css',
   'css/walls.css',
+  'css/pinball.css',
   'css/powder.css',
   'css/marblerun.css',
   'css/escape.css',
@@ -114,6 +115,7 @@ const FILES = [
   'js/guides/bubbles.js',
   'js/guides/slalom.js',
   'js/guides/walls.js',
+  'js/guides/pinball.js',
   'js/guides/powder.js',
   'js/guides/marblerun.js',
   'js/guides/escape.js',
@@ -163,6 +165,9 @@ const FILES = [
   'js/games/slalom.js',
   'js/games/slalomart.js',
   'js/games/walls.js',
+  'js/games/pinball.js',
+  'js/games/pinballrules.js',
+  'js/games/pinballart.js',
   'js/games/powder.js',
   'js/games/powderhill.js',
   'js/games/marblerun.js',

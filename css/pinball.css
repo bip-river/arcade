@@ -1,0 +1,42 @@
+/* Orrery: pinball on a brass model of the night sky. The table is drawn on a canvas. */
+
+.pb-wrap {
+  position: absolute; inset: 0; overflow: hidden; padding: 4px;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(120% 90% at 50% 0%, #1a1f33 0%, #0b0e18 70%, #05070d 100%);
+}
+.pb-board { position: relative; flex: none; }
+.pb-field {
+  display: block; border-radius: 10px;
+  box-shadow: 0 0 0 2px #7c5a24, 0 0 0 4px #2b2012, 0 8px 26px #000a;
+  touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+.pb-banner { font: inherit; border: 0; }
+.pb-keep {
+  margin-top: 6px; align-self: center; font: inherit; font-size: 15px; min-height: 40px; padding: 0 16px;
+  border-radius: 10px; border: 1px solid var(--brass); background: transparent; color: var(--ivory); cursor: pointer;
+}
+.pb-keep:disabled { opacity: .6; }
+
+.pb-gallery { display: flex; align-items: center; justify-content: center; }
+.pb-sheet {
+  width: min(560px, 94vw); max-height: 86vh; overflow: auto; padding: 14px 14px 18px;
+  background: #121828; color: #f3ecd8; border-radius: 16px; box-shadow: 0 0 0 1px #7c5a24, 0 10px 40px #000a;
+}
+.pb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.pb-head b { font-size: 20px; }
+.pb-close {
+  font: inherit; font-size: 15px; min-height: 40px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid #7c5a24; background: #1d2540; color: #f3ecd8; cursor: pointer;
+}
+.pb-empty { color: #c9c2ad; margin: 6px 2px; }
+.pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.pb-pic { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; color: #c9c2ad; font: inherit; font-size: 12px; cursor: pointer; }
+.pb-thumb { width: 96px; height: 192px; border-radius: 6px; box-shadow: 0 0 0 1px #7c5a24; }
+.pb-big {
+  position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: #05070df2; padding: 12px;
+}
+.pb-bigpic { border-radius: 8px; box-shadow: 0 0 0 1px #7c5a24; }
+.pb-bigline { color: #f3ecd8; font-size: 14px; text-align: center; }
+.pb-bigbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; color: #f3ecd8; font-size: 14px; }
