@@ -13,7 +13,7 @@ page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if 
 await page.goto(BASE); await page.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:pond:season', JSON.stringify('spring')); });   // no winter ice to catch taps
 await page.goto(BASE + '#/klondike'); await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.pond);
 await page.waitForTimeout(1200);
-const info = () => page.evaluate(() => { const P = window.arcade.game.pond, b = P.water.getBoundingClientRect(); return { b: [b.left, b.top], top: P.openTop(), size: P.size(), koi: P.koi.map(k => ({ kind: k.kind, x: k.x, y: k.y, mode: k.mode, L: k.L, base: k.base })), food: P.food.length, pellets: P.pellets }; });
+const info = () => page.evaluate(() => { const P = window.arcade.game.pond, b = P.water.getBoundingClientRect(); return { b: [b.left, b.top], top: P.openTop(), size: P.size(), koi: P.koi.map(k => ({ kind: k.kind, x: k.x, y: k.y, mode: k.stunUntil ? 'stunned' : k.mode, L: k.L, base: k.base })), food: P.food.length, pellets: P.pellets }; });
 let I = await info();
 const [W, H] = I.size, tap = (x, y) => page.touchscreen.tap(I.b[0] + x, I.b[1] + y);
 const shot = name => page.screenshot({ path: `${dir}/${name}.png` });
@@ -35,19 +35,19 @@ if (!onlyEndings) {
 
   // 2. pressure (an App Store build): soft presses do not hurt, three hard ones do
   await page.evaluate(() => { window.__p = 0.3; window.ArcadeNative = { pressure: () => window.__p }; });
-  const target = async () => (await info()).koi.find(k => k.mode !== 'dead' && k.y > I.top + 10 && k.x > 30 && k.x < W - 30) || (await info()).koi[0];
+  const target = async () => (await info()).koi.find(k => k.mode !== 'stunned' && k.y > I.top + 10 && k.x > 30 && k.x < W - 30) || (await info()).koi[0];
   let k = await target();
   for (let i = 0; i < 4; i++) { const c = (await info()).koi.find(q => q.kind === k.kind); await tap(c.x, c.y); await page.waitForTimeout(250); }
-  ok((await info()).koi.find(q => q.kind === k.kind).mode !== 'dead', 'four soft presses: ' + k.kind + ' lives');
+  ok((await info()).koi.find(q => q.kind === k.kind).mode !== 'stunned', 'four soft presses: ' + k.kind + ' lives');
   await page.evaluate(() => { window.__p = 0.95; });
   for (let i = 0; i < 3; i++) { const c = (await info()).koi.find(q => q.kind === k.kind); await tap(c.x, c.y); await page.waitForTimeout(300); }
   await page.waitForTimeout(1200);
-  ok((await info()).koi.find(q => q.kind === k.kind).mode === 'dead', 'three hard presses: ' + k.kind + ' dies');
+  ok((await info()).koi.find(q => q.kind === k.kind).mode === 'stunned', 'three hard presses: ' + k.kind + ' is stunned (koi die only of old age)');
   await page.evaluate(() => { delete window.ArcadeNative; });
 
-  // 3. a new deal brings the dead back, and ages the rest
+  // 3. a new deal wakes the stunned, and ages the rest
   await page.evaluate(() => window.arcade.game.newGame()); await page.waitForTimeout(1200);
-  I = await info(); ok(I.koi.every(q => q.mode !== 'dead'), 'a new deal brings them back');
+  I = await info(); ok(I.koi.every(q => q.mode !== 'stunned'), 'a new deal brings them back');
   const ages = await page.evaluate(() => localStorage.getItem('arcade:pond:age')); console.log('  ages', ages);
 
   // 4. Hint: a koi swims under the card to move
@@ -136,10 +136,10 @@ for (const way of ['circle', 'leap', 'lotus', 'lanterns', 'spiral']) {
 for (const way of ['still', 'ink', 'rain', 'slow', 'fog']) {
   await page.evaluate(w => { const g = window.arcade.game; g.pond.pickWay = () => w; g.gameOver('No winning moves left'); }, way);
   await page.waitForTimeout(1800); await shot('lose-' + way); await page.waitForTimeout(1700);
-  ok((await info()).koi.filter(q => !['ghost', 'golden', 'fry'].includes(q.kind)).every(q => q.mode === 'dead'), 'loss "' + way + '": all die within 3.5 s');
+  ok((await info()).koi.filter(q => !['ghost', 'golden', 'fry'].includes(q.kind)).every(q => q.mode === 'stunned'), 'loss "' + way + '": all are stunned within 3.5 s');
   await page.waitForTimeout(1200);
   await closeDialog(); await page.waitForTimeout(1500);
-  ok((await info()).koi.every(q => q.mode !== 'dead'), 'and come back on the next deal');
+  ok((await info()).koi.every(q => q.mode !== 'stunned'), 'and come back on the next deal');
 }
 await ctx.close(); await browser.close();
 console.log(errors.join('\n') || 'no console errors');

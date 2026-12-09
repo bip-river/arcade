@@ -210,7 +210,7 @@ export class CardGame {
         title: 'You won!',
         rows: [
           ['Time', fmtTime(S.time) + (rec.newBestTime ? ' · New best!' : '')],
-          ['Moves', fmtNum(S.moves)],
+          ['Moves', fmtNum(S.moves) + (rec.newBestMoves ? ' · New best!' : '')],
           ...rows,
           ['Win streak', fmtNum(rec.stats.streak)],
         ],

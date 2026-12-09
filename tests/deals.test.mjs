@@ -285,3 +285,15 @@ test('Mines: the thorough reasoning finds exactly what is certain, checked again
   }
   assert.ok(boardsWithSafe > 60 && needThorough > 3, `${boardsWithSafe} positions had a certain square; ${needThorough} needed the thorough step`);
 });
+
+test('Klondike winnable deals: a proven seed really wins by the game\'s rules, for both draws', () => {
+  for (const draw of [1, 3]) {
+    const r = mulberry32(draw * 101);
+    for (let n = 0; n < 6; n++) {
+      const { seed, proven } = K.winnableSeed(draw, { rnd: () => Math.floor(r() * 2147483646) + 1, limitMs: 5000 });
+      assert.ok(proven, 'a winnable deal is found within the time');
+      const S = K.dealKlondike(seed, draw), line = solveKlondike(K.dealKlondike(seed, draw), { nodes: 30000 }).moves;
+      assert.ok(K.replay(S, line) && K.isWon(S), 'its winning line wins');
+    }
+  }
+});

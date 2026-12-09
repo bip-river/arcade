@@ -1,14 +1,16 @@
 // Golden Koi: Klondike's own Score (0.32.0; drafted as "Anthem", named by Jack 2026-12-09). Jack, 2026-12-08: a Score that "gets the heart
 // elevated and body moving", a cinematic soaring voice married to a worship anthem (their
 // qualities only, nothing of either song). A worship band (piano, pads, bass, a real drum
-// kit) and the real VocalSet choir, and a song with a form that the game moves through: a
+// kit) and strings, and a song with a form that the game moves through: a
 // soft verse in the first third, a build in the second, the anthem with two choruses and a
 // bridge in the last. The harmony follows the bar from the first move, so the song keeps
 // its time whatever the player does; the band plays on a minute after the last move, then
 // only a heartbeat, until the next. Every move plays a written figure on the piano (strings
-// join later); while the choir sings, a move answers it softly instead of doubling the tune.
-// The choir sings the tune without words, legato. Lyrics (by Claude), set aside for a real
-// singer one day; the tunes in MEL were written to them:
+// join later).
+// No voices: Jack, 2026-12-08, after hearing 0.32.0 in play: "The vocals are distracting
+// while playing... let's remove them entirely." The choir's tunes (MEL) are kept for the
+// win, on the strings. Lyrics (by Claude), set aside for a real singer one day; the tunes in
+// MEL were written to them:
 //
 //   Verse (first third, a chord to two bars: B minor, G, D, A)
 //     Under the moon the water sleeps / Gold in the deep, a quiet flame /
@@ -29,8 +31,7 @@ import { at, voices, rec, hit, SECTION, fall } from './shared.js';
 // Day and night follow the phone's light or dark setting, as the pond does (Jack, 2026-12-09:
 // "brighter by day, softer and with more space at night"). By night the drums are softer,
 // the piano keeps to the beat and the shaker waits until the game has built, the hats never double, the piano's
-// figures sit an octave lower, the choir sings "oo" where by day it opens to "ah", and the
-// glockenspiel's sparkle is left out.
+// figures sit an octave lower, and the glockenspiel's sparkle is left out.
 const night = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 const KIT = new Set(['kick', 'taiko', 'tom', 'snare', 'clap', 'hat', 'shaker', 'tamb', 'cymbal']);
 
@@ -86,11 +87,11 @@ function plan(sec, r, c) {
 }
 
 export const Anthem = {
-  id: 'anthem', game: 'klondike', bpm: 76, name: 'Golden Koi', collection: 'Klondike', players: 'piano, band, choir', leadName: 'Grand piano', leadIcon: 'piano', leads: ['violins', 'epiano'],
+  id: 'anthem', game: 'klondike', bpm: 76, name: 'Golden Koi', collection: 'Klondike', players: 'piano, strings, band', leadName: 'Grand piano', leadIcon: 'piano', leads: ['violins', 'epiano'],
   touch: { part: 'keys', vel: 0.1, len: 0.5 }, amb: { level: 1, hold: 'pad', notes: 'bed', arp: null, low: null, holdVel: 0.18 },
   crown: { part: 'bells', vel: 0.12, top: 93 },
   // the four endings every Score shares (endings.js), on this band: all in D
-  cast: { keys: [50, 50, 50], chord: [['pad'], ['choirah', 0.8]], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['choirah', 0, 0.9], ['choirah', 7, 0.8]], top: 93 },
+  cast: { keys: [50, 50, 50], chord: [['pad'], ['bed', 0.8]], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['bed', 0, 0.9], ['violins', 7, 0.6]], top: 93 },
   rest: 180, drop: 60, onBar: 0, barsPer: [2, 1, 1],
   loud: 0.15, gain: 0.72, sectionAt: THIRDS, hall: { room: 0.88, damp: 0.4, wet: 0.3 }, most: 14,
   parts: {
@@ -102,11 +103,6 @@ export const Anthem = {
     bed: { ...SECTION, vel: 1.4, len: 8, most: 10 },
     violins: { ...rec('violins', { attack: 0.08, release: 0.35, level: 0.9, soften: 3400 }), len: 2.4, pan: 0.15, most: 6 },
     drive: { ...rec('low strings', { attack: 0.01, release: 0.1, level: 1.1, soften: 2600 }), len: 0.28, pan: -0.15, most: 8 },
-    choir: { ...rec('choir', { attack: 0.8, release: 1.4, level: 1.8, soften: 3600 }), vel: 0.5, len: 6, most: 10, pan: -0.05 },
-    choirah: { ...rec('choir ah', { attack: 0.35, release: 1.6, level: 1.7, soften: 4200 }), vel: 0.5, len: 6, most: 12, pan: 0.05 },
-    mel: { ...rec('choir ah', { attack: 0.14, release: 0.35, level: 1.9, soften: 4600, vibrato: [5.2, 12, 0.4] }), len: 2, most: 4, pan: 0 },
-    meloo: { ...rec('choir', { attack: 0.16, release: 0.35, level: 2.1, soften: 4000 }), len: 2, most: 4, pan: 0 },
-    harm: { ...rec('choir ah', { attack: 0.14, release: 0.35, level: 1.6, soften: 4200 }), len: 2, most: 4, pan: -0.25 },
     glock: { ...rec('glock', { release: 0.3, level: 0.3, soften: 4000 }), len: 2, pan: 0.3, most: 6 },
     bells: { ...rec('glock', { release: 0.3, level: 0.3, soften: 4000 }), len: 2, pan: 0.25, most: 12 },
     kick: { ...drum('kick', 1.3), len: 1.4, most: 6 }, taiko: { ...drum('taiko', 1.2), len: 1.4, most: 6, pan: -0.05 },
@@ -116,7 +112,7 @@ export const Anthem = {
     cymbal: { ...hit('cymbal', { level: 0.5, release: 1.5 }), len: 7, most: 2, pan: 0.2 },
   },
   sections: SECTIONS,
-  state: () => ({ under: still(), n: 0, koi: 0, rounds: [-1, -1, -1], singing: -9, now: null }),
+  state: () => ({ under: still(), n: 0, koi: 0, rounds: [-1, -1, -1], now: null }),
   pads(x) { if (x.sec >= 1) pad(x, this.under, 'bed', voices(x, x.C.bed), 0.1 + 0.04 * x.sec, 8); },
   // The band and the voices, a bar at a time.
   groove({ add: add0, t0, len, E, s, n, C, c, sec, idle, ended, fresh, moved }) {
@@ -125,7 +121,6 @@ export const Anthem = {
     const add = !dark ? add0 : (p, t, m, v, l) => {
       if (p === 'glock' || (p === 'shaker' && s < 4)) return;                     // (the night still builds, later)
       if (p === 'keys' && s < 3 && Math.round((t - t0) / E) % 2) return;          // the piano on the beat, until the game builds
-      if (p === 'choirah') p = 'choir';
       add0(p, t, m, v * (KIT.has(p) ? 0.72 : p === 'keys' ? 0.85 : 1), l);
     };
     const beat = k => t0 + k * 2 * E, low = C.root - 12 < 33 ? C.root : C.root - 12, per = this.barsPer[sec];
@@ -140,11 +135,10 @@ export const Anthem = {
       const p = plan(sec, r, c);
       this.now = p;
       if (p && p.line) {
-        this.vocalise(add, t0, E, p.line, sec === 0 ? 'meloo' : 'mel', sec === 0 ? 0.36 : 0.42);
-        if (p.harm) this.vocalise(add, t0, E, p.line, 'harm', 0.26, true);
-        this.singing = t0 + per * len;
+        // (no voices while playing, Jack 2026-12-08: "the vocals are distracting while playing...
+        // let's remove them entirely": where the choir sang, the band plays on)
       }
-      if (p && p.choir) C.bed.forEach((m, j) => add(p.choir === 'ah' ? 'choirah' : 'choir', t0 + j * 0.05, m < 46 ? m + 12 : m, p.choir === 'ah' ? 0.26 : 0.2, per * len + 1.5));
+      if (p && p.choir) C.bed.forEach((m, j) => add('bed', t0 + j * 0.05, m < 46 ? m + 12 : m, p.choir === 'ah' ? 0.2 : 0.15, per * len + 1.5));   // where the choir held a chord, the strings swell
       if (sec === 2 && c % 4 === 0 && r >= 1) add('cymbal', t0, { which: 1 }, 0.22, 5);
     }
     // verse: a heartbeat, the piano in quarters then eighths, a long low note
@@ -200,12 +194,6 @@ export const Anthem = {
   },
   lead(x, note, held, fig) {
     const n = this.n++;
-    if (this.singing > x.t) {
-      // under the words a move answers them softly: a chord high on the piano and a bell, never the tune
-      const b = x.C.bed; [b[1] + 12, b[2] + 12, b[3] + 12].forEach((m, j) => x.add('stab', x.t + j * 0.012, m, x.sec ? 0.16 : 0.12, 1.2));
-      if (n % 2 === 0 && !night()) x.add('glock', x.t + 0.02, x.C.high[(n >> 1) % 3], 0.08);
-      return;
-    }
     const dark = night();
     sing(x, 'lead', fig, ([0.46, 0.4, 0.43, 0.4][n % 4] + 0.04 * x.sec) * (dark ? 0.85 : 1), held, { shift: dark ? -12 : 0 });
     if (x.sec >= 1) sing(x, 'violins', fig, 0.22 + 0.05 * x.sec, held, { shift: x.sec === 2 ? 0 : -12 });
@@ -214,13 +202,13 @@ export const Anthem = {
   stock(x) { if (x.sec >= 1) [0, 1].forEach(j => x.add('tom', x.t + j * x.E, { which: 1 + j }, 0.14)); },
   answer(x, kind) {
     this.pads(x);
-    if (kind !== 'stock' && x.sec === 0 && x.moves % 3 === 2 && !(this.singing > x.t) && !night()) at(x, 0.5, w => x.add('glock', w, x.C.high[x.moves % 3], 0.1));
+    if (kind !== 'stock' && x.sec === 0 && x.moves % 3 === 2 && !night()) at(x, 0.5, w => x.add('glock', w, x.C.high[x.moves % 3], 0.1));
   },
   // a card home: a koi leaps. A soft drum on the beat and the chord thrown up high.
   home(x, tone) {
     const k = this.koi++, h = x.C.high;
     x.add('kick', x.t, { which: 1 }, 0.16 + 0.04 * x.sec);
-    if (x.sec === 0) { if (!night()) x.add('glock', x.t + 0.02, tone, 0.14); if (!(this.singing > x.t)) x.add('lead', x.t + 0.02, tone - 12, 0.2, 1.4); }
+    if (x.sec === 0) { if (!night()) x.add('glock', x.t + 0.02, tone, 0.14); x.add('lead', x.t + 0.02, tone - 12, 0.2, 1.4); }
     else [h[0] - 12, h[1] - 12, h[2] - 12].forEach((m, j) => x.add('violins', x.t + j * 0.05, m, 0.16 + 0.03 * x.sec, 1.2));
     if (k % 3 === 2) x.add('cymbal', x.t, { which: 1 }, 0.12, 4);
   },
@@ -235,8 +223,8 @@ export const Anthem = {
     x.add('cymbal', Math.max(t, land - 1.6), { which: 0 }, 0.4, 6);
     for (let k = 0; k < 6; k++) { const w = land - 1.5 + k * 0.25; if (w >= t) x.add('tom', w, { which: k % 2 ? 1 : 2 }, 0.2 + 0.04 * k); }
     x.add('kick', land, { which: 2 }, 0.5); x.add('taiko', land, { which: 0 }, 0.45); x.add('cymbal', land, { which: 1 }, 0.4, 6);
-    this.vocalise(x.add, land, x.E, 'T', 'mel', 0.46); this.vocalise(x.add, land, x.E, 'T', 'harm', 0.28, true);
-    [50, 57, 62, 66, 69].forEach((m, j) => x.add('choirah', land + j * 0.05, m, 0.34 - j * 0.02, 7.5));
+    this.vocalise(x.add, land, x.E, 'T', 'violins', 0.4);           // the chorus's tune on the strings, legato
+    [50, 57, 62, 66, 69].forEach((m, j) => x.add('bed', land + j * 0.05, m, 0.3 - j * 0.02, 7.5));
     [62, 66, 69, 74].forEach(m => x.add('pad', land, m, 0.22, 7.5));
     for (let k = 0; k < 4; k++) x.add('kick', land + k * beat, { which: 0 }, 0.34);
     for (const k of [1, 3]) { x.add('snare', land + k * beat, { which: 1 }, 0.3); x.add('clap', land + k * beat, { which: 0 }, 0.16); }
@@ -250,6 +238,6 @@ export const Anthem = {
     this.under = still();
     [55, 62, 67, 71].forEach(m => x.add('pad', x.t + 0.2, m, 0.2, 8));                  // G, the fourth: not home, but warm
     const end = fall(x, 'lead', [74, 71, 69, 67], { vel: 0.34, gap: 0.62, len: 4 });
-    [55, 59, 62].forEach((m, j) => x.add('choir', end + j * 0.05, m, 0.2, 5)); x.add('bass', end, 43, 0.22, 5);
+    [55, 59, 62].forEach((m, j) => x.add('bed', end + j * 0.05, m, 0.18, 5)); x.add('bass', end, 43, 0.22, 5);
   },
 };

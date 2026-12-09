@@ -25,7 +25,10 @@ export function extend(Pond, Koi, H) {
     shusui: { curious: 0.6, shy: 0.4, greedy: 0.5, bold: 0.5 },
     chagoi: { curious: 0.85, shy: 0.1, greedy: 0.7, bold: 0.6 },
   };
-  const temper = k => TEMPER[k.kind] || { curious: 0.5, shy: 0.5, greedy: 0.3, bold: 0.4 };
+  const base = k => TEMPER[k.kind] || TEMPER[k.breed] || { curious: 0.5, shy: 0.5, greedy: 0.3, bold: 0.4 };
+  // what it has lived through shifts it (pondlife.js)
+  const temper = k => (k.pond && k.pond.lifeTemper ? k.pond.lifeTemper(k, base(k)) : base(k));
+  Pond.prototype.temperOf = base;
   // the mood on top: startled a lot lately, any koi turns shy
   const shyness = k => Math.min(1, temper(k).shy + 0.15 * (k.scared || 0));
   const choose = weights => {
@@ -37,6 +40,14 @@ export function extend(Pond, Koi, H) {
   };
 
   // ---- Koi: held depths, wariness, a roll that flashes its side ----
+
+  // A pad's own parts for play: its edge under the water, its wet top, how it tips and nods.
+  Pond.prototype.padExtras = function (p) {
+    p.sub = svg('ellipse', { class: 'pad-sub' });
+    p.wet = svg('ellipse', { class: 'pad-wet' });
+    p.g.append(p.sub, p.wet);
+    p.tl = 0; p.tlv = 0; p.tang = 0; p.spin = 0; p.nod = 0; p.nodv = 0; p.bob = 0; p.drops = [];
+  };
 
   const depth0 = Koi.prototype.depth;
   Koi.prototype.depth = function () {
@@ -102,12 +113,8 @@ export function extend(Pond, Koi, H) {
       this.surf.insertBefore(this.wakeG, this.padG);
       this.lights = svg('g', { class: 'pond-lights' });
       this.rip.after(this.lights);
-      for (const p of this.lilies) {
-        p.sub = svg('ellipse', { class: 'pad-sub' });
-        p.wet = svg('ellipse', { class: 'pad-wet' });
-        p.g.append(p.sub, p.wet);
-        p.tl = 0; p.tlv = 0; p.tang = 0; p.spin = 0; p.nod = 0; p.nodv = 0; p.bob = 0; p.drops = [];
-      }
+      for (const p of this.lilies) this.padExtras(p);
+      this.padsReady = true;
       this.drawCoins();
       if (this.still) return;
       this.season = this.seasonNow();

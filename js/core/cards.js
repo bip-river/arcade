@@ -227,10 +227,17 @@ export class CardTable {
   }
 
   // The turn itself is a CSS transition on the card's inner layer.
-  setFace(c, up) {
+  setFace(c, up, anim = false) {
     if (c.up === up) return;
+    const was = c.up;
     c.up = up;
     c.el.classList.toggle('down', !up);
+    // a card turning over where it lies (not being dealt): a game's look may lift it as it turns
+    if (anim && was !== undefined) {
+      c.el.classList.add('turning');
+      clearTimeout(c.tt);
+      c.tt = setTimeout(() => c.el.classList.remove('turning'), 560);
+    }
   }
 
   render({ instant = false, stagger = 0 } = {}) {
@@ -278,7 +285,7 @@ export class CardTable {
       const delay = stagger && moved ? n++ * stagger : 0;
       if (delay) {
         node.style.transitionDelay = delay + 'ms';
-        setTimeout(() => { if (this.gen === gen) this.setFace(c, j.up, true); }, delay);
+        setTimeout(() => { if (this.gen === gen) this.setFace(c, j.up, false); }, delay);
       } else {
         node.style.transitionDelay = '';
         this.setFace(c, j.up, true);
@@ -294,6 +301,7 @@ export class CardTable {
     }
     void this.board.offsetWidth;
     for (const j of jobs) j.c.el.classList.remove('no-anim');
+    if (this.game.rendered) this.game.rendered();
   }
 
   select(ids) {
