@@ -8,8 +8,9 @@
 // times k, the pixels a unit takes.
 
 import {
-  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R,
+  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, goalOf,
 } from './pinballrules.js';
+import { LEGS, LEG, legInfo } from './pinballsky.js';
 
 // The light of the sky by the hour, and a touch of the season in the far stars.
 export function skyNow(d = new Date()) {
@@ -199,9 +200,10 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
       g.strokeStyle = 'rgba(255,214,120,.18)'; g.lineWidth = Math.max(2, k / 90);
       g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
     }
-    g.strokeStyle = fin ? 'rgba(243,220,154,.85)' : C.v === 2 ? 'rgba(214,178,106,.3)' : 'rgba(0,0,0,0)';
-    g.lineWidth = Math.max(1, k / (fin ? 260 : 420));
-    if (!fin && C.v === 2) g.setLineDash([k / 160, k / 110]);
+    const asked = C.goal && C.goal.type === 'figures' && C.goal.secs.includes(sec);
+    g.strokeStyle = fin ? 'rgba(243,220,154,.85)' : asked ? 'rgba(255,214,120,.7)' : C.v === 2 ? 'rgba(214,178,106,.3)' : 'rgba(0,0,0,0)';
+    g.lineWidth = Math.max(1, k / (fin ? 260 : asked ? 200 : 420));
+    if (!fin && !asked && C.v === 2) g.setLineDash([k / 160, k / 110]);
     g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
     g.setLineDash([]);
     if (fin && !opts.noNames) {
@@ -215,7 +217,7 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
   });
   // An unlit star: a clear point with a faint ring as wide as a ball must pass to light it.
   // Near the end of a chart the ring grows (so does the reach) and the last few brighten.
-  const nLit = Object.keys(lit).length, ringR = Math.max(0.012, starReach(nLit / C.panes.length, false)), last = C.panes.length - nLit <= 5;
+  const G = C.goalStars || C.panes.map((_, i) => i), nLit = G.filter(i => lit[i] != null).length, ringR = Math.max(0.012, starReach(nLit / G.length, false)), last = G.length - nLit <= 5;
   const half = opts.half || {};
   const seqSec = C.sections.find(S2 => S2.seq), next = seqSec ? seqSec.seq.find(j => lit[j] == null) : null;
   C.panes.forEach((q, i) => {
@@ -236,6 +238,7 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
       g.fillStyle = col; g.beginPath(); g.arc(x + d, y, Math.max(1.2, k * (half[i] != null ? 0.006 : 0.004)), 0, 7); g.fill();
       return;
     }
+    if (!on && q.gold) { g.strokeStyle = 'rgba(255,210,110,.95)'; g.lineWidth = Math.max(1.2, k / 260); g.beginPath(); g.arc(x, y, k * 0.016 * gr, 0, 7); g.stroke(); }
     if (!on) {
       g.strokeStyle = last ? 'rgba(243,220,154,.6)' : 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / (last ? 300 : 500));
       g.beginPath(); g.arc(x, y, k * ringR * gr, 0, 7); g.stroke();
@@ -341,20 +344,34 @@ export function drawPath(g, k, path, upTo = 1, alpha = 0.75) {
 
 // Planets: three of them, each its own: a ringed gold one, a banded blue one, a small rose
 // one with a moon. A struck planet flashes (not under reduced motion).
-function planet(g, i, x, y, r, flash, t) {
-  const looks = [['#f6dc9c', '#c48a3a', '#5e3b12'], ['#bfe0ff', '#4f7fc0', '#1b2b55'], ['#ffd0d8', '#c46a84', '#4d1f33']][i];
+// The planets, by look: Saturn, Neptune and Mars sail the first leg; others the later ones.
+const LOOKS = {
+  saturn: ['#f6dc9c', '#c48a3a', '#5e3b12'], neptune: ['#bfe0ff', '#4f7fc0', '#1b2b55'], mars: ['#ffd0d8', '#c46a84', '#4d1f33'],
+  jupiter: ['#fbe6c8', '#c9925e', '#5a3418'], venus: ['#fff4d0', '#e8c27a', '#6e5022'], mercury: ['#e6e2dc', '#9a948c', '#3c3934'],
+  uranus: ['#d8fbf6', '#6cc4c0', '#1d4a52'], earth: ['#d6f0ff', '#3d7fc4', '#123058'], pluto: ['#f6e6dc', '#b89a88', '#4a382e'],
+  ceres: ['#ece6dc', '#8e8478', '#353029'], io: ['#fff6b0', '#e0b440', '#6a4a10'], titan: ['#ffe2b8', '#d08a40', '#5a3410'],
+};
+function planet(g, look, x, y, r, flash, t) {
+  const c = LOOKS[look] || LOOKS.saturn;
   const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-  gr.addColorStop(0, looks[0]); gr.addColorStop(0.55, looks[1]); gr.addColorStop(1, looks[2]);
-  if (i === 0) { g.strokeStyle = 'rgba(243,220,154,.85)'; g.lineWidth = r * 0.12; g.beginPath(); g.ellipse(x, y, r * 1.65, r * 0.5, -0.35, Math.PI * 1.02, Math.PI * 1.98); g.stroke(); }
+  gr.addColorStop(0, c[0]); gr.addColorStop(0.55, c[1]); gr.addColorStop(1, c[2]);
+  const ring = look === 'saturn' ? [-0.35, 'rgba(243,220,154,.85)'] : look === 'uranus' ? [1.25, 'rgba(200,250,245,.7)'] : null;
+  if (ring) { g.strokeStyle = ring[1]; g.lineWidth = r * 0.12; g.beginPath(); g.ellipse(x, y, r * 1.65, r * 0.5, ring[0], Math.PI * 1.02, Math.PI * 1.98); g.stroke(); }
   g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-  if (i === 1) {
-    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
-    g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = r * 0.14;
-    for (const d of [-0.45, 0, 0.4]) { g.beginPath(); g.moveTo(x - r, y + d * r); g.quadraticCurveTo(x, y + d * r + r * 0.12, x + r, y + d * r); g.stroke(); }
-    g.restore();
+  g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+  if (look === 'neptune' || look === 'jupiter') {
+    g.strokeStyle = look === 'jupiter' ? 'rgba(120,60,20,.28)' : 'rgba(255,255,255,.16)'; g.lineWidth = r * 0.14;
+    for (const d of (look === 'jupiter' ? [-0.55, -0.2, 0.15, 0.5] : [-0.45, 0, 0.4])) { g.beginPath(); g.moveTo(x - r, y + d * r); g.quadraticCurveTo(x, y + d * r + r * 0.12, x + r, y + d * r); g.stroke(); }
+    if (look === 'jupiter') { g.fillStyle = 'rgba(190,80,50,.55)'; g.beginPath(); g.ellipse(x + r * 0.3, y + r * 0.3, r * 0.22, r * 0.13, 0, 0, 7); g.fill(); }
   }
-  if (i === 0) { g.strokeStyle = 'rgba(243,220,154,.85)'; g.lineWidth = r * 0.12; g.beginPath(); g.ellipse(x, y, r * 1.65, r * 0.5, -0.35, -0.02 * Math.PI, Math.PI * 1.02); g.stroke(); }
-  if (i === 2) {
+  if (look === 'earth') { g.fillStyle = 'rgba(90,160,90,.7)'; for (const [dx, dy, rr] of [[-0.3, -0.2, 0.35], [0.35, 0.3, 0.28], [0.1, -0.55, 0.2]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, rr * r, 0, 7); g.fill(); } g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x - r, y - r * 0.05, r * 2, r * 0.08); }
+  if (look === 'mercury' || look === 'ceres' || look === 'pluto') { g.fillStyle = 'rgba(0,0,0,.18)'; for (const [dx, dy, rr] of [[-0.35, 0.1, 0.18], [0.3, -0.3, 0.14], [0.2, 0.45, 0.12], [-0.1, -0.5, 0.1]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, rr * r, 0, 7); g.fill(); } }
+  if (look === 'pluto') { g.fillStyle = 'rgba(255,250,240,.45)'; g.beginPath(); g.ellipse(x + r * 0.15, y + r * 0.25, r * 0.4, r * 0.32, 0.3, 0, 7); g.fill(); }
+  if (look === 'io') { g.fillStyle = 'rgba(200,80,20,.45)'; for (const [dx, dy] of [[-0.3, -0.1], [0.25, 0.3], [0.35, -0.4], [-0.1, 0.5]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, r * 0.1, 0, 7); g.fill(); } }
+  if (look === 'venus' || look === 'titan') { g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = r * 0.2; for (const d of [-0.4, 0.1]) { g.beginPath(); g.moveTo(x - r, y + d * r); g.bezierCurveTo(x - r * 0.3, y + (d - 0.3) * r, x + r * 0.3, y + (d + 0.3) * r, x + r, y + d * r); g.stroke(); } }
+  g.restore();
+  if (ring) { g.strokeStyle = ring[1]; g.lineWidth = r * 0.12; g.beginPath(); g.ellipse(x, y, r * 1.65, r * 0.5, ring[0], -0.02 * Math.PI, Math.PI * 1.02); g.stroke(); }
+  if (look === 'mars' || look === 'earth') {
     const a = t * 0.9, mx = x + Math.cos(a) * r * 1.5, my = y + Math.sin(a) * r * 0.6;
     g.fillStyle = '#e8e4da'; g.beginPath(); g.arc(mx, my, r * 0.22, 0, 7); g.fill();
   }
@@ -380,6 +397,7 @@ function orrery(g, k, S, fx, lean, t, still) {
   for (let i = 0; i < teeth * 2; i++) { const a = a0 + i * Math.PI / teeth, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
   g.closePath(); g.fill();
   sunDisc(g, sx, sy, 0.022 * k, align, t);
+  const looks = missionsOf(S).map(m => m.look);
   Ps.forEach((P, i) => {
     const x = P.x * k, y = P.y * k, r = P.r * k;
     g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x + (0.009 + lean.x * 0.005) * k, y + (0.013 + lean.y * 0.005) * k, r, 0, 7); g.fill();
@@ -390,7 +408,7 @@ function orrery(g, k, S, fx, lean, t, still) {
       gl.addColorStop(0, `rgba(255,214,120,${0.25 + 0.3 * pulse})`); gl.addColorStop(1, 'rgba(255,214,120,0)');
       g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.fill();
     }
-    planet(g, i, x, y, r, still ? 0 : fx.flash[i] || 0, t);
+    planet(g, looks[i], x, y, r, still ? 0 : fx.flash[i] || 0, t);
     if (M.done[i]) { g.strokeStyle = '#ffd27a'; g.lineWidth = Math.max(1.5, k * 0.005); g.beginPath(); g.arc(x, y, r * 1.18, 0, 7); g.stroke(); }
     if (on) {
       const left = Math.max(0, (M.on.until - S.t) / MISSION_SECS);
@@ -440,8 +458,8 @@ export function drawHud(g, k, S, lit, all, t, still) {
   let line = '', sub = '', frac = -1;
   if (S.align === 'on') { line = 'Grand Alignment!'; sub = `${Math.max(0, Math.ceil(S.alignUntil - S.t))}`; frac = Math.max(0, (S.alignUntil - S.t) / ALIGN_SECS); }
   else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; }
-  else if (M && M.on) { const m = MISSIONS[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); }
-  else if (M) { line = `Strike ${MISSIONS[M.offer].name}`; sub = 'for a mission'; }
+  else if (M && M.on) { const m = missionsOf(S)[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); }
+  else if (M) { line = `Strike ${missionsOf(S)[M.offer].name}`; sub = 'for a mission'; }
   if (line) {
     eng(line, cx, 1.905, 0.034, 'center', S.align !== 'off' || (M && M.on) ? pulse : 0);
     if (sub) eng(sub, cx, 1.955, 0.025, 'center');
@@ -553,3 +571,32 @@ export const EMBLEM = (INK) =>
   `<circle cx="22" cy="27" r="7" fill="#e3b866" stroke="none"/><path d="M11 30Q22 21 33 24" stroke="#f3dc9a" stroke-width="1.6" fill="none"/>` +
   `<circle cx="44" cy="40" r="3.4" fill="#dfe4ea" stroke="${INK}" stroke-width="1"/>` +
   `<path d="M42 13l1.2 3.300 3.300 1.200-3.300 1.200L42 22l-1.2-3.300-3.300-1.200 3.300-1.200Z" fill="#fff4d6" stroke="none"/>`;
+
+// The voyage map: a dotted route down the page through each leg's island, a star for each
+// chart (lit once passed), the chart you're on glowing, and the legs ahead faint.
+export function drawVoyage(g, w, h, n) {
+  const cur = legInfo(n), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7);
+  g.fillStyle = '#0b1222'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(220,230,255,${0.1 + rnd() * 0.3})`; g.fillRect(rnd() * w, rnd() * h, 1.2, 1.2); }
+  const pts = [], isle = L => [w * (L % 2 ? 0.66 : 0.34), h * (0.1 + 0.8 * L / Math.max(1, legs - 1))];
+  for (let L = 0; L < legs; L++) for (let c = 0; c < LEG; c++) {
+    const [cx, cy] = isle(L), a = Math.PI * (L % 2 ? 1.25 - c * 0.5 / (LEG - 1) * 1.5 : -0.25 + c * 0.5 / (LEG - 1) * 1.5);
+    pts.push([cx + Math.cos(a) * w * 0.12, cy + Math.sin(a) * h * 0.05, L, L * LEG + c + 1]);
+  }
+  g.setLineDash([w / 80, w / 60]); g.strokeStyle = 'rgba(214,178,106,.5)'; g.lineWidth = Math.max(1, w / 220);
+  g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); g.setLineDash([]);
+  for (let L = 0; L < legs; L++) {
+    const [cx, cy] = isle(L);
+    const info = legInfo(L * LEG + 1), here = L === cur.index, ahead = L > cur.index;
+    g.fillStyle = here ? 'rgba(214,178,106,.14)' : 'rgba(214,178,106,.05)'; g.beginPath(); g.ellipse(cx, cy, w * 0.17, h * 0.075, 0, 0, 7); g.fill();
+    g.font = `${here ? 700 : 400} ${Math.round(w * 0.05)}px 'Libre Caslon Text', Georgia, serif`; g.textBaseline = 'middle';
+    g.textAlign = cx > w / 2 ? 'right' : 'left'; g.fillStyle = ahead ? 'rgba(214,178,106,.45)' : '#f3dc9a';
+    g.fillText(info.name, cx > w / 2 ? cx - w * 0.22 : cx + w * 0.22, cy);
+  }
+  pts.forEach(([x, y, L, m]) => {
+    const done = m < n, here = m === n, r = w * (here ? 0.03 : 0.018);
+    if (here) { const gl = g.createRadialGradient(x, y, 0, x, y, r * 3); gl.addColorStop(0, 'rgba(255,214,120,.6)'); gl.addColorStop(1, 'rgba(255,214,120,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill(); }
+    g.fillStyle = done || here ? '#ffd27a' : 'rgba(214,224,255,.35)';
+    g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill();
+  });
+}

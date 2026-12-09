@@ -64,3 +64,34 @@ export const TWIST_TEXT = {
   nova: 'Light the nova and it bursts, lighting the stars around it.',
   turn: 'The sky turns slowly, bringing its stars to you.',
 };
+
+// The voyage: charts come in legs of LEG, each with its own name and its own three
+// planets, each bringing a mission. After the last leg the voyage goes round again,
+// asking a quarter more each time.
+export const LEGS = [
+  { name: 'The Harbor', planets: [
+    { name: 'Saturn', look: 'saturn', task: 'Strike Saturn', kind: 'bumper', need: 6 },
+    { name: 'Neptune', look: 'neptune', task: 'Loop the orbit', kind: 'loop', need: 1 },
+    { name: 'Mars', look: 'mars', task: 'Ride the ramp', kind: 'climb', need: 2 }] },
+  { name: 'Open Sea', planets: [
+    { name: 'Jupiter', look: 'jupiter', task: 'Strike Jupiter', kind: 'bumper', need: 6 },
+    { name: 'Venus', look: 'venus', task: 'Clear the moon targets', kind: 'bank', need: 1 },
+    { name: 'Mercury', look: 'mercury', task: 'Light stars', kind: 'star', need: 8 }] },
+  { name: 'The Far North', planets: [
+    { name: 'Uranus', look: 'uranus', task: 'Ride the ramp', kind: 'climb', need: 2 },
+    { name: 'Earth', look: 'earth', task: 'Draw in a figure', kind: 'figure', need: 1 },
+    { name: 'Pluto', look: 'pluto', task: 'Strike Pluto', kind: 'bumper', need: 5 }] },
+  { name: 'The Coral Reach', planets: [
+    { name: 'Ceres', look: 'ceres', task: 'Hit the slingshots', kind: 'sling', need: 8 },
+    { name: 'Io', look: 'io', task: 'Loop the orbit', kind: 'loop', need: 2 },
+    { name: 'Titan', look: 'titan', task: 'Strike Titan', kind: 'bumper', need: 6 }] },
+];
+export const legOf = n => Math.floor((Math.max(1, n | 0) - 1) / LEG);
+export const legInfo = n => { const L = legOf(n), lap = Math.floor(L / LEGS.length); return { index: L, lap, ...LEGS[L % LEGS.length], name: LEGS[L % LEGS.length].name + (lap ? ' ' + 'I'.repeat(lap + 1).replace('IIII', 'IV') : ''), first: L * LEG + 1, last: L * LEG + LEG }; };
+
+// Goals: most charts ask for every star. The third chart of each leg asks something else.
+export const GOAL_TEXT = {
+  all: 'Light every star.',
+  figures: names => `Draw in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.`,
+  gold: n => `Light the ${n} gold stars.`,
+};
