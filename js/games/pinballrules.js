@@ -11,12 +11,15 @@
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
-import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG } from './pinballsky.js';
+import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS } from './pinballsky.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
 export const LANE = 0.885;              // the plunger lane runs from here to the right wall
 export const BALLS = 3;
+// Finishing a chart earns a ball (Jack's pick, 2026-12-09), up to this many in a game.
+export const EXTRA_MAX = 2;
+export const ballsOf = S => BALLS + (S.extra || 0);
 export const SAVE_SECS = 10;            // ball save after each launch
 export const SUB = 8;                   // physics steps to each tick
 export let DRAG = 0.35, VMAX = 5.5;        // rolling loss per second, and the fastest a ball goes
@@ -231,6 +234,19 @@ export function kindOf(n) {
   const pool = KIND_ORDER.filter(x => x !== prev);
   return pool[Math.floor(rnd() * pool.length)];
 }
+export function twistOf(n) {
+  const k = Math.max(1, n | 0);
+  if (k === 1) return null;
+  if (k <= TWISTS.length + 1) return TWISTS[k - 2];
+  const rnd = mulberry32(k * 977 + 1), prev = twistOf(k - 1), pool = TWISTS.filter(x => x !== prev);
+  return pool[Math.floor(rnd() * pool.length)];
+}
+// A pulsing star is bright a little more than half the time.
+export const varOn = (q, t) => !q.vary || Math.sin(t * 2 * Math.PI / q.vary[0] + q.vary[1]) > -0.25;
+// The turning sky sways round the sun, a third of a radian each way.
+export const chartAngle = (C, t) => C.twist === 'turn' ? 0.3 * Math.sin(t * 2 * Math.PI / 40) : 0;
+export const NOVA_R = 0.17;
+
 export function makeChart(n) {
   const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3), kind = kindOf(k), K = KINDS[kind];
   const gauss = () => { let a = 0; for (let i = 0; i < 4; i++) a += rnd(); return (a - 2) / 0.577; };
@@ -306,8 +322,25 @@ export function makeChart(n) {
     put(x, y);
   }
   const pal = PALETTES[(k * 5 + (kind.length)) % PALETTES.length];
+  // The chart's twist.
+  const twist = twistOf(k), rt = mulberry32(k * 613 + 9);
+  if (twist === 'variable') stars.forEach(q => { if (!q.aim && rt() < 0.4) q.vary = [3.5 + rt() * 2, rt() * 6.283]; });
+  if (twist === 'double') stars.forEach(q => { if (!q.aim && rt() < 0.4) q.dbl = true; });
+  if (twist === 'order' && sections.length) {
+    // the biggest figure, in the order its lines run, from an end
+    const sec = sections.reduce((a, b) => (b.panes.length > a.panes.length ? b : a));
+    const deg = i => sec.lines.filter(l => l.includes(i)).length;
+    const first = sec.panes.find(i => deg(i) === 1) ?? sec.panes[0], seq = [], stack = [first];
+    while (stack.length) { const i = stack.pop(); if (seq.includes(i)) continue; seq.push(i); sec.lines.filter(l => l.includes(i)).map(l => (l[0] === i ? l[1] : l[0])).reverse().forEach(j => stack.push(j)); }
+    sec.seq = seq; seq.forEach((i, o) => { stars[i].ord = o; });
+  }
+  if (twist === 'nova') {
+    let best = -1, bn = -1;
+    stars.forEach((q, i) => { if (q.sec >= 0 || q.aim) return; const m = stars.filter(o => Math.hypot(o.x - q.x, o.y - q.y) < NOVA_R).length; if (m > bn) { bn = m; best = i; } });
+    if (best >= 0) Object.assign(stars[best], { nova: true, big: true });
+  }
   return {
-    n: k, v: 2, kind, title: K.title, grand, shape, backdrop: BACKDROP[kind], palette: pal, col: pal.col,
+    n: k, v: 2, kind, title: K.title, grand, shape, twist, backdrop: BACKDROP[kind], palette: pal, col: pal.col,
     panes: stars, sections,
     near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { const rr = q.big ? r * 1.5 : r; if (Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr && Math.hypot(q.x - x, q.y - y) < rr) out.push(i); }); return out; },
   };
@@ -324,7 +357,7 @@ const LANE_X = 0.9225, LANE_Y = 1.965 - R;
 export function newGame(seed = 1, windowN = 1) {
   const S = {
     seed: seed | 0, r: seed | 0, t: 0, score: 0, ball: 1, over: false,
-    win: windowN, lit: {}, done: [], windows: 0,
+    win: windowN, lit: {}, half: {}, done: [], windows: 0, extra: 0,
     balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5,
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
@@ -632,8 +665,11 @@ function light(S, b, out) {
   if (S.tilt) return;
   const C = chartOf(S.win);
   const gold = S.align === 'on';
-  for (const i of C.near(b.x, b.y, reach(S, b) * (gold ? 1.5 : 1))) {
-    if (S.lit[i] != null) continue;
+  // On a turning sky, the ball is turned back to find where it is among the stars.
+  let bx = b.x, by = b.y;
+  const ang = chartAngle(C, S.t);
+  if (ang) { const dx = b.x - SUN.x, dy = b.y - SUN.y, c = Math.cos(-ang), sn = Math.sin(-ang); bx = SUN.x + dx * c - dy * sn; by = SUN.y + dx * sn + dy * c; }
+  const one = i => {
     const q = C.panes[i];
     S.lit[i] = gold ? 0 : b.charge > 0.4 ? b.col : q.sec >= 0 ? C.sections[q.sec].col : C.col;
     S.score += POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1);
@@ -644,12 +680,30 @@ function light(S, b, out) {
       S.score += POINTS.figure;
       out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length });
     }
-    if (!S.charted && Object.keys(S.lit).length >= C.panes.length) {
-      S.charted = true;
-      S.score += POINTS.picture * S.win;
-      S.windows++;
-      out.push({ type: 'chart', n: S.win });
+  };
+  for (const i of C.near(bx, by, reach(S, b) * (gold ? 1.5 : 1))) {
+    if (S.lit[i] != null) continue;
+    const q = C.panes[i];
+    if (!gold) {
+      if (q.vary && !varOn(q, S.t)) continue;
+      if (q.dbl) {
+        if (S.half[i] == null) { S.half[i] = S.t; out.push({ type: 'half', i }); continue; }
+        if (S.t - S.half[i] < 0.6) continue;           // the same pass doesn't count twice
+      }
+      if (q.ord != null && C.sections[q.sec].seq.find(j => S.lit[j] == null) !== i) continue;
     }
+    one(i);
+    if (q.nova) {
+      C.panes.forEach((o, j) => { if (S.lit[j] == null && Math.hypot(o.x - q.x, o.y - q.y) < NOVA_R) one(j); });
+      out.push({ type: 'nova', i });
+    }
+  }
+  if (!S.charted && Object.keys(S.lit).length >= C.panes.length) {
+    S.charted = true;
+    S.score += POINTS.picture * S.win;
+    S.windows++;
+    if ((S.extra || 0) < EXTRA_MAX) { S.extra = (S.extra || 0) + 1; out.push({ type: 'extra', balls: ballsOf(S) - S.ball + 1 }); }
+    out.push({ type: 'chart', n: S.win });
   }
 }
 
@@ -680,7 +734,7 @@ function drains(S, out) {
   }
   if (S.multi === 'on') S.multi = 'done';
   out.push({ type: 'drain', ball: S.ball });
-  if (S.ball >= BALLS) { S.over = true; out.push({ type: 'over' }); return; }
+  if (S.ball >= ballsOf(S)) { S.over = true; out.push({ type: 'over' }); return; }
   S.ball++;
   newBall(S);
 }
@@ -689,6 +743,7 @@ function drains(S, out) {
 export function nextWindow(S) {
   S.win++;
   S.charted = false;
+  S.half = {};
   S.lit = {};
   S.done = [];
   S.path.push(null);

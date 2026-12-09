@@ -8,7 +8,7 @@
 // times k, the pixels a unit takes.
 
 import {
-  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf,
+  R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R,
 } from './pinballrules.js';
 
 // The light of the sky by the hour, and a touch of the season in the far stars.
@@ -216,8 +216,26 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
   // An unlit star: a clear point with a faint ring as wide as a ball must pass to light it.
   // Near the end of a chart the ring grows (so does the reach) and the last few brighten.
   const nLit = Object.keys(lit).length, ringR = Math.max(0.012, starReach(nLit / C.panes.length, false)), last = C.panes.length - nLit <= 5;
+  const half = opts.half || {};
+  const seqSec = C.sections.find(S2 => S2.seq), next = seqSec ? seqSec.seq.find(j => lit[j] == null) : null;
   C.panes.forEach((q, i) => {
     const x = q.x * k, y = q.y * k, on = lit[i] != null, gr = q.big ? 1.5 : 1;
+    if (!on && (q.vary || q.nova) && !opts.still) return;      // drawn each frame (drawTwists)
+    if (!on && q.ord != null) {
+      // join the dots: tiny engraved numbers, the next one ringed in gold
+      g.font = `700 ${Math.round(k * 0.03)}px 'Libre Caslon Text', Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillStyle = i === next ? 'rgba(255,226,150,1)' : 'rgba(224,190,120,.8)';
+      g.fillText(String(q.ord + 1), x + k * 0.014, y - k * 0.014);
+      if (i === next) { g.strokeStyle = 'rgba(255,214,120,.9)'; g.lineWidth = Math.max(1.2, k / 260); g.beginPath(); g.arc(x, y, k * 0.02, 0, 7); g.stroke(); }
+    }
+    if (!on && q.dbl) {
+      // a double star: two points; the first pass lights one of them
+      const d = k * 0.007, col = half[i] != null ? STAR_COLORS[q.sec >= 0 ? C.sections[q.sec].col : C.col] : 'rgba(236,240,255,.85)';
+      g.strokeStyle = 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / 500); g.beginPath(); g.arc(x, y, k * ringR, 0, 7); g.stroke();
+      g.fillStyle = 'rgba(236,240,255,.85)'; g.beginPath(); g.arc(x - d, y, Math.max(1.2, k * 0.004), 0, 7); g.fill();
+      g.fillStyle = col; g.beginPath(); g.arc(x + d, y, Math.max(1.2, k * (half[i] != null ? 0.006 : 0.004)), 0, 7); g.fill();
+      return;
+    }
     if (!on) {
       g.strokeStyle = last ? 'rgba(243,220,154,.6)' : 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / (last ? 300 : 500));
       g.beginPath(); g.arc(x, y, k * ringR * gr, 0, 7); g.stroke();
@@ -227,6 +245,52 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
     }
     star(g, x, y, k * 0.011 * (0.8 + q.mag * 0.4) * (q.big ? 1.4 : 1), STAR_COLORS[lit[i]] || STAR_COLORS[3]);
   });
+  g.restore();
+}
+
+// What moves on a chart each frame: pulsing stars, and the nova waiting to burst.
+export function drawTwists(g, k, S, t, still) {
+  const C = chartOf(S.win);
+  if (C.twist !== 'variable' && C.twist !== 'nova') return;
+  C.panes.forEach((q, i) => {
+    if (S.lit[i] != null) return;
+    const x = q.x * k, y = q.y * k;
+    if (q.vary) {
+      const b = still ? 1 : 0.5 + 0.5 * Math.sin(t * 2 * Math.PI / q.vary[0] + q.vary[1]), on = still || varOn(q, t);
+      const gl = g.createRadialGradient(x, y, 0, x, y, k * 0.03); gl.addColorStop(0, `rgba(200,220,255,${0.35 * b})`); gl.addColorStop(1, 'rgba(200,220,255,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(x, y, k * 0.03, 0, 7); g.fill();
+      g.fillStyle = `rgba(236,240,255,${0.25 + 0.7 * b})`; g.beginPath(); g.arc(x, y, Math.max(1, k * (0.003 + 0.004 * b)), 0, 7); g.fill();
+      if (on) { g.strokeStyle = `rgba(214,224,255,${0.15 + 0.25 * b})`; g.lineWidth = Math.max(0.8, k / 500); g.beginPath(); g.arc(x, y, k * 0.026, 0, 7); g.stroke(); }
+    } else if (q.nova) {
+      const p = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 2.4), r = k * (0.022 + 0.005 * p);
+      g.strokeStyle = `rgba(255,214,140,${0.25 + 0.15 * p})`; g.lineWidth = Math.max(1, k / 400); g.setLineDash([k / 120, k / 90]);
+      g.beginPath(); g.arc(x, y, NOVA_R * k, 0, 7); g.stroke(); g.setLineDash([]);
+      const gl = g.createRadialGradient(x, y, 0, x, y, r * 4); gl.addColorStop(0, `rgba(255,220,150,${0.45 + 0.2 * p})`); gl.addColorStop(1, 'rgba(255,220,150,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 4, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,240,200,.8)'; g.lineWidth = Math.max(1, k / 300);
+      for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4 + t * 0.2, l = r * (a % 2 ? 1.6 : 2.6); g.beginPath(); g.moveTo(x + Math.cos(an) * r * 0.6, y + Math.sin(an) * r * 0.6); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
+      g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(x, y, r * 0.6, 0, 7); g.fill();
+    }
+  });
+}
+
+// A chart's finish, in its own way: e runs 0 to 1 over the finish.
+export function drawFinish(g, k, C, e) {
+  const sh = C.shape || {}, glow = (C.palette && C.palette.glow) || '#ffe2a0', fade = Math.min(1, e * 4, (1 - e) * 3);
+  g.save(); tablePath(g, k); g.clip();
+  // every figure's lines flare gold, one after another
+  C.sections.forEach((S2, i) => {
+    const w = Math.max(0, 1 - Math.abs(e * (C.sections.length + 1) - i - 0.5));
+    if (!w) return;
+    g.strokeStyle = `rgba(255,226,150,${0.8 * w})`; g.lineWidth = Math.max(2, k / 80 * w); g.lineCap = 'round';
+    g.beginPath(); for (const [a, b] of S2.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
+  });
+  const blob = (x, y, r, a, col = glow) => { const gl = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * k); gl.addColorStop(0, hexA(col, a)); gl.addColorStop(1, hexA(col, 0)); g.fillStyle = gl; g.beginPath(); g.arc(x * k, y * k, r * k, 0, 7); g.fill(); };
+  if (sh.kind === 'band') { const f = e * 1.3 - 0.15; blob(sh.a[0] + (sh.b[0] - sh.a[0]) * f, sh.a[1] + (sh.b[1] - sh.a[1]) * f, 0.3, 0.45 * fade); }
+  else if (sh.kind === 'spiral') { for (let j = 0; j < 2; j++) for (let i = 0; i < 24; i++) { const f = i / 24, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * (f * 4.2 + e * 3); blob(SUN.x + Math.cos(a) * r * 0.85, SUN.y + Math.sin(a) * r * 1.35, 0.07, 0.25 * fade * (1 - f * 0.5)); } }
+  else if (sh.kind === 'clusters') { sh.at.forEach(([x, y], i) => { const r = 0.05 + e * 0.35; g.strokeStyle = hexA(STAR_COLORS[(i + 2) % 6], 0.6 * (1 - e)); g.lineWidth = Math.max(1, k / 200); g.beginPath(); g.ellipse(x * k, y * k, r * k, r * 1.2 * k, 0, 0, 7); g.stroke(); blob(x, y, 0.15, 0.3 * fade); }); }
+  else if (sh.kind === 'giants') { const [x, y] = sh.moon; blob(x, y, 0.5, 0.35 * fade, '#fff4d6'); g.fillStyle = `rgba(255,248,230,${0.35 * fade})`; g.beginPath(); g.arc(x * k, y * k, 0.16 * k, 0, 7); g.fill(); }
+  else { for (let i = 0; i <= 40; i++) { const x = 0.06 + i / 40 * 0.82, w = Math.max(0, 1 - Math.abs(i / 40 - e * 1.2 + 0.1) * 4); blob(x, 0.32 + Math.sin(i * 0.4) * 0.05, 0.12, 0.3 * w * fade, i % 2 ? glow : STAR_COLORS[5]); } }
   g.restore();
 }
 
@@ -365,8 +429,8 @@ export function drawHud(g, k, S, lit, all, t, still) {
   eng(`\u2726 ${lit}/${all}`, 0.03, 0.055, 0.036);
   eng(`Chart ${S.win}`, 0.03, 0.105, 0.026);
   // balls left: filled for each still to play
-  const left = S.over ? 0 : BALLS - S.ball + 1;
-  for (let i = 0; i < BALLS; i++) {
+  const nb = ballsOf(S), left = S.over ? 0 : nb - S.ball + 1;
+  for (let i = 0; i < Math.max(BALLS, left); i++) {
     const x = (0.94 - i * 0.045) * k, y = 0.058 * k, r = 0.014 * k;
     g.strokeStyle = '#c9a35a'; g.lineWidth = Math.max(1, k / 400); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
     if (i < left) { g.fillStyle = brass(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r * 0.75, 0, 7); g.fill(); }
@@ -478,7 +542,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
 // A finished picture, small or large: the sky, the chart and the path, with no moving parts.
 export function drawPicture(g, k, pic, sky = { time: 'night', season: 'winter' }) {
   drawTable(g, k, sky, undefined, pic.v === 2 ? chartOf(pic.n) : null);
-  drawChart(g, k, pic.n, pic.lit, pic.done, { noNames: k < 200, v: pic.v || 1 });
+  drawChart(g, k, pic.n, pic.lit, pic.done, { noNames: k < 200, v: pic.v || 1, still: true });
   drawPath(g, k, pic.path, 1, 0.7);
 }
 

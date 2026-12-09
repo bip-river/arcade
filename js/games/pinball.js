@@ -16,12 +16,14 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, skyNow } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, tablePath, skyNow } from './pinballart.js';
+import { TWIST_TEXT } from './pinballsky.js';
 
 export const NAME = 'Orrery';
 const KEY = 'pinball';
 const PULL_FULL = 900;            // ms of holding the plunger for a full pull
-const SPEED = P.FEEL.speed;       // the game runs at this share of real time
+const SPEED = P.FEEL.speed;
+const FINISH_MS = 2600;          // a chart's own finish plays before its banner       // the game runs at this share of real time
 
 // ---------- the sky that carries on between games, and the kept pictures ----------
 
@@ -114,7 +116,7 @@ export default class Pinball {
   }
 
   get rules() {
-    return 'Goal: Light the stars. Every star the ball rolls over lights and stays lit. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit glows for a moment and lights stars a little farther away. Each constellation is a figure, faintly drawn from the start. Light all its stars and it’s drawn in. Light every star to finish the chart. Each chart is a different sky. Its biggest stars are worth three times as much. The chart carries on from game to game.\n' +
+    return 'Goal: Light the stars. Every star the ball rolls over lights and stays lit. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit glows for a moment and lights stars a little farther away. Each constellation is a figure, faintly drawn from the start. Light all its stars and it’s drawn in. Light every star to finish the chart. Each chart is a different sky. Its biggest stars are worth three times as much. Finishing a chart earns a ball, up to two a game. The chart carries on from game to game.\n' +
       'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
       'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
@@ -168,11 +170,12 @@ export default class Pinball {
     this.S.done = [...sky.done];
     this.reveal = 0;
     this.picture = null;
+    this.finishing = null; this.nova = null; this.gotBall = false;
     if (!first) sound.play('deal');
     sound.progress(P.progress(this.S));
     this.fit();
     const C = P.chartOf(this.S.win);
-    this.say(C.title, `Chart ${this.S.win}: ${this.litCount()} of ${C.panes.length} stars lit. Hold the lane at the bottom right, then let go.`, 'Tap to start');
+    this.say(C.title, `Chart ${this.S.win}: ${this.litCount()} of ${C.panes.length} stars lit.${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''} Hold the lane at the bottom right, then let go.`, 'Tap to start');
     this.refresh();
   }
 
@@ -190,7 +193,7 @@ export default class Pinball {
     if (this.dead || this.going) return;
     const S = this.S;
     if (S.over) { this.newGame(); return; }
-    if (this.finished) { this.finished = false; P.nextWindow(S); saveSky(S); this.paintBase(); this.paintChart(); this.refresh(); this.shell.toast(`Chart ${S.win}: ${P.chartOf(S.win).title}`); }
+    if (this.finished) { this.finished = false; P.nextWindow(S); saveSky(S); this.paintBase(); this.paintChart(); this.refresh(); const C = P.chartOf(S.win); this.shell.toast(`Chart ${S.win}: ${C.title}.${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`); }
     this.going = true;
     try {
       if (!this.asked) {
@@ -242,7 +245,7 @@ export default class Pinball {
     if (!this.u || !this.S) return;
     const g = this.chart.getContext('2d');
     g.clearRect(0, 0, this.chart.width, this.chart.height);
-    drawChart(g, this.u, this.S.win, this.S.lit, this.S.done);
+    drawChart(g, this.u, this.S.win, this.S.lit, this.S.done, { half: this.S.half });
   }
 
   draw() {
@@ -252,7 +255,20 @@ export default class Pinball {
     // the table's shadows follow the tilt, redrawn only when it has moved enough to see
     if (this.input.mode === 'tilt' && Math.hypot(this.lean.x - this.baseLean.x, this.lean.y - this.baseLean.y) > 0.12) this.paintBase();
     g.drawImage(this.base, 0, 0);
+    // The chart, turned round the sun on a turning sky, and what moves on it.
+    const C = P.chartOf(S.win), ang = P.chartAngle(C, S.t), still = reducedMotion();
+    g.save();
+    if (ang) { tablePath(g, u); g.clip(); g.translate(P.SUN.x * u, P.SUN.y * u); g.rotate(ang); g.translate(-P.SUN.x * u, -P.SUN.y * u); }
     g.drawImage(this.chart, 0, 0);
+    drawTwists(g, u, S, S.t, still);
+    if (this.nova) {
+      const e = (performance.now() - this.nova.t0) / 1100;
+      if (e >= 1) this.nova = null;
+      else { const q = C.panes[this.nova.i]; g.strokeStyle = `rgba(255,230,170,${0.8 * (1 - e)})`; g.lineWidth = Math.max(2, u / 120 * (1 - e)); g.beginPath(); g.arc(q.x * u, q.y * u, P.NOVA_R * u * (0.3 + e), 0, 7); g.stroke(); }
+    }
+    g.restore();
+    const fin = this.finishing ? (performance.now() - this.finishing.t0) / FINISH_MS : 1;
+    if (fin < 1) drawFinish(g, u, C, fin);
     if (this.reveal > 0) drawPath(g, u, S.path, Math.min(1, this.reveal));
     else {
       // a short fading tail behind the ball while playing
@@ -275,7 +291,7 @@ export default class Pinball {
       g.font = `700 ${Math.round(u * 0.07)}px Georgia, serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,170,150,.85)';
       g.fillText('Tilt', 0.46 * u, 1.2 * u);
     }
-    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt)) {
+    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt || fin < 1)) {
       if (!this.still) this.still = requestAnimationFrame(() => { this.still = 0; this.redrawHeld(); });
     }
   }
@@ -323,12 +339,15 @@ export default class Pinball {
         case 'star': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col }); break;
         case 'constellation': chart = true; sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
         case 'chart': chart = true; this.chartDone(e.n); break;
+        case 'half': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col || 3 }); break;
+        case 'nova': chart = true; this.nova = { i: e.i, t0: performance.now() }; sound.play('constellation', { n: 4 }); this.shell.toast('Nova!'); break;
+        case 'extra': this.gotBall = true; break;   // told on the chart's banner
         case 'saved': sound.play('saved'); this.shell.toast('Ball saved'); break;
         case 'kickback': sound.play('saved'); break;
         case 'kicklit': this.shell.toast('Kickback lit'); break;
         case 'tilt': sound.play('tilt'); break;
         case 'nudge': if (e.warn) this.shell.toast('Careful: one more bump tilts it.'); break;
-        case 'drain': sound.play('drain'); if (!S.over) this.shell.toast(`Score ${fmtNum(S.score)}. Ball ${S.ball} of ${P.BALLS}`); break;
+        case 'drain': sound.play('drain'); if (!S.over) this.shell.toast(`Score ${fmtNum(S.score)}. Ball ${S.ball} of ${P.ballsOf(S)}`); break;
         case 'mstart': sound.play('loop'); this.shell.toast(`${P.MISSIONS[e.i].name}: ${P.MISSIONS[e.i].task.toLowerCase()} ${e.need === 1 ? 'once' : e.need === 2 ? 'twice' : e.need + ' times'}!`); break;
         case 'mstep': if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: 0 }); break;
         case 'mdone': sound.play('constellation', { n: 3 }); this.shell.toast(`${P.MISSIONS[e.i].name} done!`); break;
@@ -354,7 +373,10 @@ export default class Pinball {
     this.loop.hold('done');
     const keep = el('button', { class: 'pb-keep', type: 'button', text: 'Keep this chart' });
     keep.addEventListener('click', e => { e.stopPropagation(); this.keep(); keep.disabled = true; keep.textContent = 'Kept'; });
-    this.say(`Chart ${n} finished!`, 'Every star is lit. The next chart is waiting.', 'Tap to go on', keep);
+    const got = this.gotBall; this.gotBall = false;
+    const show = () => { if (this.dead || this.S !== S) return; this.say(`Chart ${n} finished!`, `Every star is lit.${got ? ' You’ve earned a ball.' : ''} The next chart is waiting.`, 'Tap to go on', keep); };
+    if (reducedMotion()) show();
+    else { this.finishing = { t0: performance.now() }; this.draw(); setTimeout(show, FINISH_MS); }
   }
 
   over() {
@@ -470,7 +492,7 @@ export default class Pinball {
     // The stars, balls and mission are engraved on the table itself (drawHud); the line
     // above stays empty, and the canvas says the same for a screen reader.
     this.shell.status([]);
-    const label = `Chart ${S.win}: ${this.litCount()} of ${all} stars lit. Ball ${Math.min(S.ball, P.BALLS)} of ${P.BALLS}. Score ${fmtNum(S.score)}.`;
+    const label = `Chart ${S.win}: ${this.litCount()} of ${all} stars lit. Ball ${Math.min(S.ball, P.ballsOf(S))} of ${P.ballsOf(S)}. Score ${fmtNum(S.score)}.`;
     if (this.canvas.getAttribute('aria-label') !== label) this.canvas.setAttribute('aria-label', label);
     this.shell.tool('pause', { disabled: S.over || this.loop.held });
   }

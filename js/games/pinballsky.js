@@ -53,3 +53,14 @@ export const PALETTES = [
 ];
 // The backdrop each kind paints, dim enough that the ball always reads over it.
 export const BACKDROP = { scatter: 'aurora', band: 'band', spiral: 'spiral', clusters: 'nebula', giants: 'moon' };
+
+// Twists: one rule change a chart, each taught by itself before the next arrives. Chart 1
+// has none; charts 2 to 6 bring one new twist each; after that charts mix them.
+export const TWISTS = ['variable', 'double', 'order', 'nova', 'turn'];
+export const TWIST_TEXT = {
+  variable: 'Pulsing stars light only while they’re bright.',
+  double: 'Double stars need two passes.',
+  order: 'Join the dots: one figure lights only in order.',
+  nova: 'Light the nova and it bursts, lighting the stars around it.',
+  turn: 'The sky turns slowly, bringing its stars to you.',
+};

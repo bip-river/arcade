@@ -207,6 +207,8 @@ test('lighting every star finishes the chart once, loose stars included', () => 
   const b = S.balls[0]; Object.assign(b, { x: C.panes[0].x, y: C.panes[0].y, vx: 0.01, vy: 0, on: 'table' });
   const ev = run(S, 1);
   assert.equal(ev.filter(e => e.type === 'chart').length, 1);
+  assert.ok(ev.some(e => e.type === 'extra'), 'a finished chart earns a ball');
+  assert.equal(P.ballsOf(S), P.BALLS + 1);
   assert.equal(run(S, 2).filter(e => e.type === 'chart').length, 0);
   P.nextWindow(S);
   assert.equal(S.charted, false);
@@ -216,4 +218,79 @@ test('old charts stay as they were, for pictures kept before', () => {
   const C = P.chartOf(3, 1);
   assert.equal(C.panes.length, P.STARS);
   assert.notEqual(C.v, 2);
+});
+
+test('an earned ball is played before the game ends, up to the most a game allows', () => {
+  const S = P.newGame(22); S.extra = 1; S.ball = 3;
+  P.launch(S, 0.5); S.saveUntil = 0; Object.assign(S.balls[0], { x: 0.46, y: 2.09, vx: 0, vy: 1 });
+  run(S, 1);
+  assert.ok(!S.over); assert.equal(S.ball, 4);
+  S.extra = P.EXTRA_MAX;
+  const C = P.chartOf(S.win); C.panes.forEach((q, i) => { if (i) S.lit[i] = 3; });
+  Object.assign(S.balls[0], { x: C.panes[0].x, y: C.panes[0].y, vx: 0.01, vy: 0, on: 'table' }); S.wait = false;
+  assert.ok(!run(S, 1).some(e => e.type === 'extra'));
+});
+
+// A ball placed on star i, at rest, for one tick of lighting.
+const onStar = (S, i) => { const C = P.chartOf(S.win), q = C.panes[i]; S.wait = false; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0, on: 'table', charge: 0 }); };
+const chartWith = (tw, from = 2) => { for (let n = from; n < 60; n++) if (P.chartOf(n).twist === tw) return n; };
+
+test('twists arrive one at a time: none on chart 1, a new one on each of charts 2 to 6', () => {
+  assert.equal(P.twistOf(1), null);
+  assert.deepEqual([2, 3, 4, 5, 6].map(P.twistOf), ['variable', 'double', 'order', 'nova', 'turn']);
+  for (let n = 8; n < 40; n++) assert.notEqual(P.twistOf(n), P.twistOf(n - 1));
+});
+
+test('a pulsing star lights only while it is bright', () => {
+  const S = P.newGame(31, chartWith('variable')), C = P.chartOf(S.win);
+  const i = C.panes.findIndex(q => q.vary);
+  onStar(S, i);
+  const q = C.panes[i];
+  // find a dim moment, then a bright one
+  let t = 0; while (P.varOn(q, t)) t += 0.05;
+  S.t = t; S.balls[0].y = q.y; P.tick(S, 0.0001); // tiny step keeps the ball in place
+  assert.equal(S.lit[i], undefined, 'dim: not lit');
+  while (!P.varOn(q, t)) t += 0.05;
+  S.t = t + 0.05; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0 }); P.tick(S, 0.0001);
+  assert.notEqual(S.lit[i], undefined, 'bright: lit');
+});
+
+test('a double star needs two passes', () => {
+  const S = P.newGame(32, chartWith('double')), C = P.chartOf(S.win);
+  const i = C.panes.findIndex(q => q.dbl);
+  onStar(S, i); P.tick(S, 0.0001);
+  assert.equal(S.lit[i], undefined); assert.ok(S.half[i] != null);
+  S.t += 1; onStar(S, i); P.tick(S, 0.0001);
+  assert.notEqual(S.lit[i], undefined);
+});
+
+test('join the dots: a figure lights only in order', () => {
+  const S = P.newGame(33, chartWith('order')), C = P.chartOf(S.win);
+  const sec = C.sections.find(x => x.seq);
+  onStar(S, sec.seq[1]); P.tick(S, 0.0001);
+  assert.equal(S.lit[sec.seq[1]], undefined, 'second before first does nothing');
+  onStar(S, sec.seq[0]); P.tick(S, 0.0001);
+  assert.notEqual(S.lit[sec.seq[0]], undefined);
+});
+
+test('the nova lights the stars around it', () => {
+  const S = P.newGame(34, chartWith('nova')), C = P.chartOf(S.win);
+  const i = C.panes.findIndex(q => q.nova);
+  onStar(S, i);
+  const ev = P.tick(S, 0.0001);
+  assert.ok(ev.some(e => e.type === 'nova'));
+  assert.ok(ev.filter(e => e.type === 'star').length >= 3, 'neighbors lit');
+});
+
+test('on a turning sky, a star is found where it has turned to', () => {
+  const S = P.newGame(35, chartWith('turn')), C = P.chartOf(S.win);
+  let t = 0; while (Math.abs(P.chartAngle(C, t)) < 0.25) t += 0.1;
+  const a = P.chartAngle(C, t), i = C.panes.findIndex(q => Math.hypot(q.x - P.SUN.x, q.y - P.SUN.y) > 0.3 && !q.aim), q = C.panes[i];
+  S.t = t;
+  onStar(S, i); P.tick(S, 0.0001);
+  assert.equal(S.lit[i], undefined, 'not where it was');
+  const dx = q.x - P.SUN.x, dy = q.y - P.SUN.y, c = Math.cos(a), s = Math.sin(a);
+  S.t = t; Object.assign(S.balls[0], { x: P.SUN.x + dx * c - dy * s, y: P.SUN.y + dx * s + dy * c, vx: 0.001, vy: 0 });
+  P.tick(S, 0.0001);
+  assert.notEqual(S.lit[i], undefined, 'lit where it turned to');
 });
