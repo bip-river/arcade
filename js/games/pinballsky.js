@@ -80,7 +80,7 @@ export const LEGS = [
     { name: 'Mercury', look: 'mercury', task: 'Light stars', kind: 'star', need: 8 }] },
   { name: 'The Far North', planets: [
     { name: 'Uranus', look: 'uranus', task: 'Ride the ramp', kind: 'climb', need: 2 },
-    { name: 'Earth', look: 'earth', task: 'Draw in a figure', kind: 'figure', need: 1 },
+    { name: 'Vesta', look: 'vesta', task: 'Draw in a figure', kind: 'figure', need: 1 },
     { name: 'Pluto', look: 'pluto', task: 'Strike Pluto', kind: 'bumper', need: 5 }] },
   { name: 'The Coral Reach', planets: [
     { name: 'Ceres', look: 'ceres', task: 'Hit the slingshots', kind: 'sling', need: 8 },
@@ -88,7 +88,15 @@ export const LEGS = [
     { name: 'Titan', look: 'titan', task: 'Strike Titan', kind: 'bumper', need: 6 }] },
 ];
 export const legOf = n => Math.floor((Math.max(1, n | 0) - 1) / LEG);
-export const legInfo = n => { const L = legOf(n), lap = Math.floor(L / LEGS.length); return { index: L, lap, ...LEGS[L % LEGS.length], name: LEGS[L % LEGS.length].name + (lap ? ' ' + 'I'.repeat(lap + 1).replace('IIII', 'IV') : ''), first: L * LEG + 1, last: L * LEG + LEG }; };
+// Tonight's sky: one chart a day, the same for everyone on that date, numbered from DAILY up.
+// It stands outside the voyage: its planets come from the legs in turn, at their first lap.
+export const DAILY = 1000000;
+export const isDaily = n => n >= DAILY;
+export const tonightN = (d = new Date()) => DAILY + Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 864e5);
+export const chartName = n => isDaily(n) ? 'Tonight’s sky' : 'Chart ' + n;
+export const legInfo = n => { if (isDaily(n)) { const i = (n - DAILY) % LEGS.length; return { index: i, lap: 0, ...LEGS[i], name: 'Tonight’s sky', first: n, last: n, daily: true }; }
+  return legInfoV(n); };
+const legInfoV = n => { const L = legOf(n), lap = Math.floor(L / LEGS.length); return { index: L, lap, ...LEGS[L % LEGS.length], name: LEGS[L % LEGS.length].name + (lap ? ' ' + 'I'.repeat(lap + 1).replace('IIII', 'IV') : ''), first: L * LEG + 1, last: L * LEG + LEG }; };
 
 // Goals: most charts ask for every star. The third chart of each leg asks something else.
 export const GOAL_TEXT = {

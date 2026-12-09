@@ -11,7 +11,7 @@
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
-import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo } from './pinballsky.js';
+import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo, isDaily } from './pinballsky.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
@@ -34,6 +34,22 @@ export const FEEL = { slope: 6.5, speed: 0.72, snap: 28, bounce: 0.45, kick: 1 }
 export const gravity = (f = FEEL) => 9.81 * Math.sin(f.slope * Math.PI / 180) / 0.535;
 
 // Points: the score is a record; the window is the goal.
+// Things to chase. The multiplier: each orbit raises everything scored by one step, up to
+// ×5, and it falls back to ×1 after `secs` without an orbit or when the ball drains.
+// Jackpots: lit on the ramp whenever two or more balls are in play; planets struck meanwhile
+// add to the value. Two collected light a super jackpot on the orbit for a while.
+// Hurry-ups: drawing a figure lights one shot (orbit and ramp by turns) with a value that
+// counts down; reach it in time to collect. Star chains: stars lit close together run into a
+// chain; every fifth link pays a growing bonus. Stars lit by a comet, a
+// falling star or a nova's burst don't count: a chain is the ball's own sweep.
+export const MULT = { max: 5, secs: 30 };
+export const JACKPOT = { base: 5000, step: 2500, planet: 250, superAfter: 2, superSecs: 20, superX: 3 };
+export const HURRY = { start: 5000, end: 1000, secs: 20, add: 2500, max: 12500 };
+export const CHAIN = { gap: 0.6, every: 5, bonus: 250 };
+export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
+export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
+// Everything scored goes through here, so the multiplier counts for all of it.
+function pay(S, base) { const p = Math.round(base * multOf(S)); S.score += p; return p; }
 export const POINTS = { spin: 40, combo: 750, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000 };
 
 // ---------- the table ----------
@@ -230,6 +246,7 @@ export function makeChart1(n) {
 export function kindOf(n) {
   const k = Math.max(1, n | 0);
   if (k <= KIND_ORDER.length) return KIND_ORDER[k - 1];
+  if (isDaily(k)) return KIND_ORDER[Math.floor(mulberry32(k * 131 + 7)() * KIND_ORDER.length)];
   // After the first meeting, a mix that never repeats the chart before.
   const rnd = mulberry32(k * 131 + 7), prev = kindOf(k - 1);
   const pool = KIND_ORDER.filter(x => x !== prev);
@@ -239,6 +256,7 @@ export function twistOf(n) {
   const k = Math.max(1, n | 0);
   if (k === 1) return null;
   if (k <= TWISTS.length + 1) return TWISTS[k - 2];
+  if (isDaily(k)) return TWISTS[Math.floor(mulberry32(k * 977 + 1)() * TWISTS.length)];
   const rnd = mulberry32(k * 977 + 1), prev = twistOf(k - 1), pool = TWISTS.filter(x => x !== prev);
   return pool[Math.floor(rnd() * pool.length)];
 }
@@ -378,7 +396,7 @@ export function newGame(seed = 1, windowN = 1) {
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
     nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
-    spin: { a: 0, w: 0, n: 0 }, locked: 0, combo: { n: 0, t: -99 }, gentle: false, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
+    spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, chain: { n: 0, t: -99, best: 0 }, combo: { n: 0, t: -99 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
   };
   newBall(S);
   return S;
@@ -399,6 +417,7 @@ export function newBall(S) {
   S.wait = true;
   S.tilt = 0;
   S.kick = true;                          // the kickback in the left outlane, lit for each new ball
+  if (S.mult) S.mult = { x: 1, until: 0 }; // a new ball starts at ×1
   S.nudges = [];
   S.skill = 0.3 + rand(S) * 0.5;
   S.path.push(null);
@@ -413,12 +432,12 @@ export function launch(S, p, f = FEEL) {
   const v = (2.5 + 1.5 * Math.max(0, Math.min(1, p))) * Math.sqrt(gravity(f) / 2.07);
   b.vy = -v; b.vx = 0;
   S.wait = false;
-  S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS);
+  S.launchedAt = S.t;
+  S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS) + (S.help ? S.help.save : 0);
   b.charge = 1; b.col = 5;                 // the launch lights the ball for its trip over the top
   const out = [{ type: 'plunge', p }];
   if (Math.abs(p - S.skill) <= SKILL_BAND / 2) {
-    S.score += POINTS.skill;
-    out.push({ type: 'skill' });
+    out.push({ type: 'skill', pts: pay(S, POINTS.skill) });
   }
   return out;
 }
@@ -469,6 +488,9 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : 1)) % (2 * Math.PI);
   if (S.ms.on && S.t > S.ms.on.until) { out.push({ type: 'mfail', i: S.ms.on.i }); S.ms.on = null; }
   if (S.align === 'on' && (S.t > S.alignUntil || (S.balls.length < 2 && S.t > S.alignUntil - ALIGN_SECS + 4))) endAlign(S, out);
+  if (S.mult.x > 1 && S.t >= S.mult.until) { S.mult = { x: 1, until: 0 }; out.push({ type: 'multend' }); }
+  if (S.hurry && S.t - S.hurry.t0 > HURRY.secs) { S.hurry = null; out.push({ type: 'hurryend' }); }
+  if (S.jack && S.balls.length < 2 && !S.wait) endJack(S, out);
   // targets come back up a while after the bank is cleared
   if (S.bankAt && S.t > S.bankAt) { S.targets = [true, true, true]; S.bankAt = 0; out.push({ type: 'reset' }); }
   for (const b of S.balls) {
@@ -488,9 +510,11 @@ function rampStep(S, b, h, g, out) {
   if (b.s >= RAMP.total) {
     const end = onRamp(RAMP.total - 1e-6);
     b.on = 'table'; b.x = end.x; b.y = end.y; b.vx = end.tx * b.v; b.vy = end.ty * b.v;
-    S.climbs++; S.hits.climb++; S.score += POINTS.climb;
+    S.climbs++; S.hits.climb++;
     charge(b, COLORS.climb);
-    out.push({ type: 'climb', n: S.climbs });
+    out.push({ type: 'climb', n: S.climbs, pts: pay(S, POINTS.climb) });
+    jackpot(S, out);
+    hurryShot(S, 'ramp', out);
     mission(S, 'climb', -1, out);
     combo(S, out);
     if (S.align === 'lit') startAlign(S, out);
@@ -519,8 +543,8 @@ function mission(S, kind, i, out) {
   if (M.on.have < M.on.need) return;
   const done = M.on.i;
   M.done[done] = true; M.on = null;
-  S.score += POINTS.mission * (M.round + 1); S.hits.mission++;
-  out.push({ type: 'mdone', i: done });
+  S.hits.mission++;
+  out.push({ type: 'mdone', i: done, pts: pay(S, POINTS.mission * (M.round + 1)) });
   const next = [1, 2, 3].map(d => (done + d) % 3).find(j => !M.done[j]);
   if (next == null) { S.align = 'lit'; out.push({ type: 'alignlit' }); }
   else M.offer = next;
@@ -532,14 +556,15 @@ function startAlign(S, out) {
   S.align = 'on';
   S.alignUntil = S.t + ALIGN_SECS;
   S.hits.align++;
-  S.score += POINTS.align * (S.ms.round + 1);
+  const pts = pay(S, POINTS.align * (S.ms.round + 1));
   for (let k = 0; S.balls.length < 3; k++) {
     const nb = makeBall(LANE_X, LANE_Y - k * 0.05);
     nb.vy = -(3.3 + k * 0.25); nb.id = S.balls.length + 10;
     S.balls.push(nb);
   }
   S.saveUntil = S.t + 15;
-  out.push({ type: 'align' });
+  out.push({ type: 'align', pts });
+  lightJack(S, out);
 }
 function endAlign(S, out) {
   S.align = 'off';
@@ -551,7 +576,7 @@ function endAlign(S, out) {
 // the lane. Two held, and the next climb lets them both go: multiball.
 function lock(S, b, out) {
   S.locked++;
-  S.score += POINTS.lock;
+  pay(S, POINTS.lock);
   S.balls = [makeBall(LANE_X, LANE_Y)];
   S.wait = true;
   S.skill = 0.3 + rand(S) * 0.5;
@@ -564,7 +589,7 @@ function lock(S, b, out) {
 function combo(S, out) {
   const c = S.combo;
   c.n = S.t - c.t < COMBO_SECS ? c.n + 1 : 1; c.t = S.t;
-  if (c.n >= 2) { S.score += POINTS.combo * (c.n - 1); out.push({ type: 'combo', n: c.n }); }
+  if (c.n >= 2) out.push({ type: 'combo', n: c.n, pts: pay(S, POINTS.combo * (c.n - 1)) });
 }
 
 // The spinner: a ball through the orbit lane sets it turning, faster for a faster ball; each
@@ -579,7 +604,7 @@ function spinTurn(S, dt, out) {
   const before = Math.floor(sp.a * 2);
   sp.a += sp.w * dt; sp.w *= Math.exp(-1.4 * dt);
   const halves = Math.floor(sp.a * 2) - before;
-  if (halves > 0) { S.score += POINTS.spin * halves; sp.n += halves; out.push({ type: 'spin', n: halves }); }
+  if (halves > 0) { sp.n += halves; out.push({ type: 'spin', n: halves, pts: pay(S, POINTS.spin * halves) }); }
 }
 
 function startMulti(S, out) {
@@ -592,6 +617,57 @@ function startMulti(S, out) {
   }
   S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS);
   out.push({ type: 'multi' });
+  lightJack(S, out);
+}
+
+// Jackpots, lit whenever two or more balls are in play (multiball, the Grand Alignment).
+function lightJack(S, out) {
+  if (S.jack) return;
+  S.jack = { value: JACKPOT.base, n: 0, superUntil: 0 };
+  out.push({ type: 'jacklit', value: S.jack.value });
+}
+function jackpot(S, out) {
+  const J = S.jack;
+  if (!J || S.balls.length < 2 || S.tilt) return;
+  const pts = pay(S, J.value);
+  J.n++; S.hits.jackpot = (S.hits.jackpot || 0) + 1;
+  J.value = JACKPOT.base + JACKPOT.step * J.n;
+  out.push({ type: 'jackpot', n: J.n, pts });
+  if (J.n === JACKPOT.superAfter) { J.superUntil = S.t + JACKPOT.superSecs; J.superPts = Math.round(pts / multOf(S)) * JACKPOT.superX; out.push({ type: 'superlit', value: J.superPts }); }
+}
+function superJackpot(S, out) {
+  const J = S.jack;
+  if (!J || !J.superUntil || S.t > J.superUntil || S.tilt) return;
+  J.superUntil = 0; S.hits.superjack = (S.hits.superjack || 0) + 1;
+  out.push({ type: 'superjack', pts: pay(S, J.superPts) });
+}
+function endJack(S, out) {
+  if (!S.jack) return;
+  S.jack = null; out.push({ type: 'jackend' });
+}
+
+// The multiplier, raised by each orbit.
+function raiseMult(S, out) {
+  const x = Math.min(MULT.max, multOf(S) + 1);
+  S.mult = { x, until: S.t + MULT.secs };
+  out.push({ type: 'mult', x });
+}
+
+// A hurry-up: a figure drawn lights a shot with a value counting down.
+function startHurry(S, out) {
+  if (S.hurry) {
+    S.hurry = { ...S.hurry, value: Math.min(HURRY.max, hurryValue(S.hurry, S.t) + HURRY.add), t0: S.t };
+  } else {
+    S.hurry = { at: S.hurries % 2 ? 'ramp' : 'orbit', value: HURRY.start, t0: S.t };
+    S.hurries++;
+  }
+  out.push({ type: 'hurry', at: S.hurry.at, value: S.hurry.value });
+}
+function hurryShot(S, at, out) {
+  const h = S.hurry;
+  if (!h || h.at !== at || S.tilt) return;
+  S.hurry = null; S.hits.hurry = (S.hits.hurry || 0) + 1;
+  out.push({ type: 'hurrygot', at, pts: pay(S, hurryValue(h, S.t)) });
 }
 
 // Closest point on a segment, and the ball pushed out of it. Returns the normal and the
@@ -622,8 +698,8 @@ function collide(S, b, e, g, f, out) {
       const k = 1.1 * kickScale;
       b.vx += c.nx * k; b.vy += c.ny * k;
       charge(b, COLORS.sling);
-      S.score += POINTS.sling; S.hits.sling++; mission(S, 'sling', -1, out);
-      out.push({ type: 'sling', i: s.sling });
+      S.hits.sling++; mission(S, 'sling', -1, out);
+      out.push({ type: 'sling', i: s.sling, pts: pay(S, POINTS.sling) });
     }
   }
   TARGETS.forEach((T, i) => {
@@ -635,9 +711,8 @@ function collide(S, b, e, g, f, out) {
     if (vn < -0.25 && !S.tilt) {
       S.targets[i] = false;
       charge(b, COLORS.target);
-      S.score += POINTS.target;
-      out.push({ type: 'target', i });
-      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank' }); combo(S, out); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
+      out.push({ type: 'target', i, pts: pay(S, POINTS.target) });
+      if (S.targets.every(x => !x)) { S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank', pts: pay(S, POINTS.bank) }); combo(S, out); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
   BUMPERS.forEach((B0, i) => {
@@ -650,8 +725,9 @@ function collide(S, b, e, g, f, out) {
     const k = 1.5 * kickScale;
     b.vx += nx * k; b.vy += ny * k;
     charge(b, COLORS.bumper[i]);
-    S.score += POINTS.bumper; S.hits.bumper++;
-    out.push({ type: 'bumper', i });
+    S.hits.bumper++;
+    out.push({ type: 'bumper', i, pts: pay(S, POINTS.bumper) });
+    if (S.jack && S.balls.length > 1) S.jack.value += JACKPOT.planet;
     mission(S, 'bumper', i, out);
   });
   FLIPPERS.forEach((F, i) => {
@@ -692,9 +768,12 @@ function ballsMeet(balls, e) {
 function sense(S, b, out) {
   if (b.x < ORBIT_X && b.y < 0.62 && b.y > 0.45 && b.vy < 0) { if (!b.orb) charge(b, COLORS.lane); b.orb = S.t; }
   if (b.orb && b.y < 0.14 && b.x > 0.62 && S.t - b.orb < 2.5) {
-    b.orb = 0; S.score += POINTS.loop; S.hits.loop++;
+    b.orb = 0; S.hits.loop++;
     charge(b, COLORS.loop);
-    out.push({ type: 'loop' });
+    out.push({ type: 'loop', pts: pay(S, POINTS.loop) });
+    raiseMult(S, out);
+    superJackpot(S, out);
+    hurryShot(S, 'orbit', out);
     mission(S, 'loop', -1, out);
     combo(S, out);
   }
@@ -718,7 +797,7 @@ export const starReach = (f, charged) => NEAR * (charged ? 1.6 : 1) * (1 + 1.8 *
 export function reach(S, b) {
   const C = chartOf(S.win);
   const g = goalOf(S);
-  return starReach(g.all ? g.lit / g.all : 0, b.charge > 0.4);
+  return starReach(g.all ? g.lit / g.all : 0, b.charge > 0.4) * (S.help ? S.help.reach : 1);
 }
 function light(S, b, out) {
   if (S.tilt) return;
@@ -741,6 +820,7 @@ function light(S, b, out) {
       if (q.ord != null && C.sections[q.sec].seq.find(j => S.lit[j] == null) !== i) continue;
     }
     one(i);
+    chainStar(S, out);                      // only stars the ball itself lights make a chain
     if (q.nova) {
       C.panes.forEach((o, j) => { if (S.lit[j] == null && Math.hypot(o.x - q.x, o.y - q.y) < NOVA_R) one(j); });
       out.push({ type: 'nova', i });
@@ -753,29 +833,52 @@ function light(S, b, out) {
 function lightOne(S, C, i, col, out) {
   const q = C.panes[i], gold = S.align === 'on';
   S.lit[i] = gold ? 0 : col != null ? col : q.sec >= 0 ? C.sections[q.sec].col : C.col;
-  S.score += POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1) * (S.shower && S.t < S.shower.until ? 2 : 1);
-  out.push({ type: 'star', i, col: col != null ? col : 3 });
+  const pts = pay(S, POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1) * (S.shower && S.t < S.shower.until ? 2 : 1));
+  out.push({ type: 'star', i, col: col != null ? col : 3, pts });
   mission(S, 'star', -1, out);
   const all = q.sec >= 0 && C.sections[q.sec];
   if (all && !S.done.includes(q.sec) && all.panes.every(j => S.lit[j] != null)) {
     S.done.push(q.sec);
-    S.score += POINTS.figure;
     S.figs = (S.figs || 0) + 1;
-    out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length });
+    out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length, pts: pay(S, POINTS.figure) });
+    startHurry(S, out);
     mission(S, 'figure', -1, out);
     // every fourth figure drawn in a game brings a meteor shower
     if (S.figs % SHOWER.figs === 0 && !(S.shower && S.t < S.shower.until)) startShower(S, out);
   }
 }
 
+// A star chain: each star lit within CHAIN.gap seconds of the last adds a link.
+function chainStar(S, out) {
+  const c = S.chain;
+  c.n = S.t - c.t <= CHAIN.gap ? c.n + 1 : 1; c.t = S.t;
+  if (c.n > c.best) c.best = c.n;
+  if (c.n % CHAIN.every === 0) { const step = c.n / CHAIN.every; out.push({ type: 'chain', n: c.n, pts: pay(S, CHAIN.bonus * step * step) }); }
+}
+
 function charted(S, C, out) {
   if (!S.charted && C.goalStars.every(i => S.lit[i] != null)) {
     S.charted = true;
-    S.score += POINTS.picture * S.win;
+    const pts = pay(S, POINTS.picture * S.win);
     S.windows++;
     if ((S.extra || 0) < EXTRA_MAX) { S.extra = (S.extra || 0) + 1; out.push({ type: 'extra', balls: ballsOf(S) - S.ball + 1 }); }
-    out.push({ type: 'chart', n: S.win });
+    out.push({ type: 'chart', n: S.win, pts });
   }
+}
+
+// ---------- quiet help ----------
+// Help that adjusts itself and says nothing. From the player's recent games: balls that
+// drain fast get a longer ball save; a chart that has stalled for several games lets the
+// ball light stars from a little farther away. `recent` is the last few games, newest last,
+// each { lives: seconds each ball lasted, gained: stars lit on the chart that game }.
+export const HELP = { quick: 30, quicker: 18, stall: 3, stallGames: 3 };
+export function helpFor(recent = []) {
+  const lives = recent.slice(-3).flatMap(r => r.lives || []).sort((a, b) => a - b);
+  const mid = lives.length >= 4 ? lives[Math.floor(lives.length / 2)] : Infinity;
+  const save = mid < HELP.quicker ? 10 : mid < HELP.quick ? 5 : 0;
+  const last = recent.slice(-HELP.stallGames);
+  const stalled = last.length === HELP.stallGames && last.every(r => !r.daily && (r.gained || 0) < HELP.stall);
+  return { save, reach: stalled ? 1.2 : 1 };
 }
 
 // ---------- sky events ----------
@@ -820,9 +923,9 @@ function skyEvents(S, out) {
         const [cx, cy] = toChart(S, C, st.x + (h.x - st.x) * k / 10, st.y + (h.y - st.y) * k / 10);
         for (const i of C.near(cx, cy, COMET.tail)) if (S.lit[i] == null) lightOne(S, C, i, 3, out);
       }
-      S.score += COMET.points;
+      const pts = pay(S, COMET.points);
       combo(S, out);
-      out.push({ type: 'comet', x: h.x, y: h.y, n: Object.keys(S.lit).length - n0 });
+      out.push({ type: 'comet', x: h.x, y: h.y, n: Object.keys(S.lit).length - n0, pts });
       S.comet = null; S.nextComet = S.t + COMET.every[0] + rand(S) * (COMET.every[1] - COMET.every[0]);
       charted(S, C, out);
     }
@@ -869,6 +972,7 @@ function drains(S, out) {
     return;
   }
   if (S.multi === 'on') S.multi = 'done';
+  S.lives.push(Math.round(S.t - S.launchedAt));
   out.push({ type: 'drain', ball: S.ball });
   if (S.ball >= ballsOf(S)) { S.over = true; out.push({ type: 'over' }); return; }
   S.ball++;
@@ -917,4 +1021,4 @@ export function autoKeys(S) {
 }
 
 // For the tests only.
-export const _inner = { mission, startAlign, endAlign };
+export const _inner = { mission, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };

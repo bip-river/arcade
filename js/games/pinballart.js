@@ -1,36 +1,51 @@
-// Orrery's picture: a brass model of the sky at night, drawn on canvas. Jack chose the
-// Orrery world (2026-12-09): planets for bumpers, an orbit for the ramp, stars lit into
-// constellations, and a finished game is a star chart.
+// Orrery's picture: a hand-colored star atlas, drawn on canvas. Jack chose the Orrery world
+// (planets for bumpers, an orbit for the ramp, stars lit into constellations, a finished
+// game is a star chart), and then its look (2026-12-09): an engraved atlas in iron-gall ink
+// and gold leaf on parchment, with soft watercolor washes laid in for the night, the sun's
+// warmth and each figure once it is drawn in.
 //
-// Three layers: the table (sky, engraved orbits, brass rails; redrawn on a resize or when
-// the hour changes), the chart (stars and constellation lines; redrawn when a star is lit),
-// and the moving parts, drawn every frame. Everything is in table units (1 wide, 2 tall)
-// times k, the pixels a unit takes.
+// Three layers: the table (parchment, washes, graticule, inked rails; the page itself is
+// cached, so a tilt only redraws the rails' shadows), the chart (stars and figures; redrawn
+// when a star is lit), and the moving parts, drawn every frame. Everything is in table units
+// (1 wide, 2 tall) times k, the pixels a unit takes.
+//
+// Washes are painted small and scaled up, which softens their edges the way wet paper does
+// (no canvas blur filter, which older iPhones lack). Effects are ink and gold drawn over the
+// paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, BUMPERS, SUN, planetAt, MISSIONS, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, goalOf,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT,
 } from './pinballrules.js';
-import { LEGS, LEG, legInfo } from './pinballsky.js';
+import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
-// The light of the sky by the hour, and a touch of the season in the far stars.
+// The light of the sky by the hour, and a touch of the season.
 export function skyNow(d = new Date()) {
   const h = d.getHours() + d.getMinutes() / 60, m = d.getMonth();
   const time = h >= 21 || h < 5 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : 'dusk';
   const season = [11, 0, 1].includes(m) ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn';
   return { time, season };
 }
-const SKIES = {
-  night: ['#060a17', '#0c1530', '#111d3d'],
-  dawn: ['#0b1430', '#1d2a4f', '#4a3a5c'],
-  day: ['#15264a', '#1f3765', '#2d4b7c'],
-  dusk: ['#0d0f2a', '#24204a', '#4b2f52'],
-};
-const SEASON_TINT = { winter: '#a9c8ff', spring: '#c9f0c0', summer: '#ffe3a8', autumn: '#ffc29a' };
-// The light a ball carries, by what it last struck: gold, pale blue, rose, white, amber, violet.
+// The light a ball carries, by what it last struck (sounds and stars are keyed to these).
 export const STAR_COLORS = ['#ffd27a', '#9fd0ff', '#ff9fb2', '#f4f1ff', '#ffb35c', '#c7a6ff'];
-const BRASS = ['#f3dc9a', '#c9a35a', '#7c5a24'];
+// The same six as a colorist's washes on paper: ochre, ultramarine, madder, slate, sienna, violet.
+export const INKS = ['#c08a24', '#3f6fa8', '#b04a62', '#6d6a80', '#c46a26', '#7a58ad'];
+
+export const INK = '#2b1d10', PAPER = '#efe2c2', VERM = '#9c2f1c';
+const sep = a => `rgba(70,45,20,${a})`;
+export const FELL = `'IM Fell English', 'Libre Caslon Text', Georgia, serif`;
+export const font = (style, px) => `${style} ${Math.max(6, Math.round(px))}px ${FELL}`;
+
+// How the atlas is drawn: the polish dials. These are Jack's picks from "Orrery: polishing
+// the atlas" (2026-12-09). BUILD11 is the look before them. setStyle() changes the dials
+// and forgets every cached drawing.
+export const BUILD11 = { wash: 0, grain: 0, edge: 0, swell: 0, hatch: 'rows', ramp: 0, lower: 0, spread: 0, names: 0, ornament: 0, paper: 0, ball: 'steel' };
+export const STYLE = { wash: 1, grain: 0.45, edge: 0.5, swell: 0.7, hatch: 'contour', ramp: 0.8, lower: 0.55, spread: 0.7, names: 0.5, ornament: 0.7, paper: 0.7, ball: 'earth' };
+export function setStyle(o) { Object.assign(STYLE, o); PAGES.clear(); SPRITES.clear(); BALL_SPRITES.clear(); }
 
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+export const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
 
 export function tablePath(g, k) {
   g.beginPath();
@@ -41,288 +56,540 @@ export function tablePath(g, k) {
   g.closePath();
 }
 
-const brass = (g, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, BRASS[0]); gr.addColorStop(0.45, BRASS[1]); gr.addColorStop(1, BRASS[2]); return gr; };
+// Gold leaf: bright where it catches the light, deep in the fold.
+export const gold = (g, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, '#f6dd8c'); gr.addColorStop(0.5, '#c8962a'); gr.addColorStop(1, '#8a5f16'); return gr; };
+export const brass = gold;
 
-// Each kind of chart paints its own backdrop, dim enough that the ball reads over it:
-// the river of stars, the whirlpool's arms, nebulae round the sisters, a great moon over
-// the giants, an aurora over the open sky.
-function backdrop(g, k, C, pal) {
-  const sh = C.shape, glow = pal.glow, rnd = mulberry(C.n * 31 + 5);
-  const dust = (x, y, a) => { g.fillStyle = hexA(glow, a); g.beginPath(); g.arc(x * k, y * k, Math.max(0.5, (0.5 + rnd() * 0.9) * k / 420), 0, 7); g.fill(); };
-  const gaussR = () => { let a = 0; for (let i = 0; i < 4; i++) a += rnd(); return (a - 2) / 0.577; };
-  if (sh.kind === 'band') {
-    const [ax, ay] = sh.a, [bx, by] = sh.b, L = Math.hypot(bx - ax, by - ay), ang = Math.atan2(by - ay, bx - ax);
-    g.save(); g.translate((ax + bx) / 2 * k, (ay + by) / 2 * k); g.rotate(ang);
-    for (const [w, a] of [[0.24, 0.10], [0.12, 0.12], [0.05, 0.10]]) {
-      const gr = g.createLinearGradient(0, -w * k, 0, w * k);
-      gr.addColorStop(0, hexA(glow, 0)); gr.addColorStop(0.5, hexA(glow, a)); gr.addColorStop(1, hexA(glow, 0));
-      g.fillStyle = gr; g.fillRect(-L * 0.7 * k, -w * k, L * 1.4 * k, 2 * w * k);
+// A sphere shaded by engraved hatching: short strokes across it, heavier where it turns from the light.
+function hatchSphere(g, x, y, r, tint, opts = {}) {
+  const L = [-0.6, -0.7], nl = Math.hypot(...L);
+  g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+  g.fillStyle = PAPER; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  g.globalAlpha = opts.alpha == null ? 0.6 : opts.alpha; g.fillStyle = tint; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1;
+  const step = Math.max(1.6, r / 16), ang = opts.ang || -0.35, ca = Math.cos(ang), sa = Math.sin(ang);
+  g.strokeStyle = INK; g.lineCap = 'round';
+  if ((opts.hatch || STYLE.hatch) === 'contour') contourHatch(g, x, y, r, step, ca, sa, L, nl);
+  else for (let s = -r; s <= r; s += step) {
+    for (let t = -r; t <= r; t += step * 0.6) {
+      const px = ca * t - sa * s, py = sa * t + ca * s, d2 = (px * px + py * py) / (r * r);
+      if (d2 > 1) continue;
+      const nz = Math.sqrt(1 - d2), lum = (px / r * L[0] + py / r * L[1] + nz * 0.5) / (nl + 0.2), dark = Math.max(0, 0.55 - lum) * 1.6;
+      if (dark < 0.05) continue;
+      g.lineWidth = Math.min(step * 0.85, dark * step * 0.9);
+      g.beginPath(); g.moveTo(x + px, y + py); g.lineTo(x + px + ca * step * 0.6, y + py + sa * step * 0.6); g.stroke();
     }
-    // a dark lane of dust down the middle, as the real Milky Way has
-    const dl = g.createLinearGradient(0, -0.03 * k, 0, 0.03 * k);
-    dl.addColorStop(0, 'rgba(0,0,0,0)'); dl.addColorStop(0.5, 'rgba(0,0,0,.16)'); dl.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = dl; g.fillRect(-L * 0.7 * k, -0.03 * k + 0.012 * k, L * 1.4 * k, 0.06 * k);
-    g.restore();
-    for (let i = 0; i < 700; i++) { const f = rnd() * 1.4 - 0.2, o = gaussR() * 0.06; dust(ax + (bx - ax) * f - (by - ay) / L * o, ay + (by - ay) * f + (bx - ax) / L * o, 0.1 + rnd() * 0.35); }
-  } else if (sh.kind === 'spiral') {
-    const core = g.createRadialGradient(SUN.x * k, SUN.y * k, 0, SUN.x * k, SUN.y * k, 0.32 * k);
-    core.addColorStop(0, hexA(glow, 0.22)); core.addColorStop(1, hexA(glow, 0));
-    g.fillStyle = core; g.beginPath(); g.ellipse(SUN.x * k, SUN.y * k, 0.36 * k, 0.5 * k, 0, 0, 7); g.fill();
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 90; i++) {
-      const f = i / 90, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * f * 4.2;
-      const x = SUN.x + Math.cos(a) * r * 0.85, y = SUN.y + Math.sin(a) * r * 1.35, R0 = (0.05 + f * 0.05) * k;
-      const gl = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, R0); gl.addColorStop(0, hexA(glow, 0.05 * (1 - f * 0.6))); gl.addColorStop(1, hexA(glow, 0));
-      g.fillStyle = gl; g.beginPath(); g.arc(x * k, y * k, R0, 0, 7); g.fill();
-      for (let d = 0; d < 4; d++) dust(x + gaussR() * 0.02, y + gaussR() * 0.025, 0.15 + rnd() * 0.3);
+  }
+  if (opts.bands) { g.strokeStyle = sep(0.45); g.lineWidth = Math.max(1, r / 30); for (const b of opts.bands) { g.beginPath(); g.ellipse(x, y + b * r, r * Math.sqrt(1 - b * b), r * 0.12, 0, 0, Math.PI); g.stroke(); } }
+  if (opts.extra) opts.extra(g);
+  g.restore();
+  g.strokeStyle = INK; g.lineWidth = Math.max(1.2, r / 26); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+}
+// Engraver's hatching that follows the sphere: lines of latitude, evenly spaced on the
+// page, swelling where the surface turns from the light; meridians cross them in deep shade.
+function contourHatch(g, x, y, r, step, ct, st, L, nl) {
+  const n = Math.max(6, Math.round(r / step / 1.15)), dk = (nx, ny, nz) => Math.max(0, 0.6 - (nx * L[0] + ny * L[1] + nz * 0.5) / (nl + 0.2)) * 1.6;
+  const line = (pt, steps, cut, wmul) => {
+    let prev = null;
+    for (let i = 0; i <= steps; i++) {
+      const [nx, ny, nz] = pt(i / steps), px = (nx * ct - ny * st) * r, py = (nx * st + ny * ct) * r, d = dk(px / r, py / r, nz) - cut;
+      if (prev && (d + prev[2]) / 2 > 0.03) { g.lineWidth = Math.min(step * 0.8, (d + prev[2]) / 2 * step * wmul); g.beginPath(); g.moveTo(x + prev[0], y + prev[1]); g.lineTo(x + px, y + py); g.stroke(); }
+      prev = [px, py, d];
     }
-  } else if (sh.kind === 'clusters') {
-    sh.at.forEach(([x, y], i) => {
-      for (let p = 0; p < 4; p++) {
-        const px = x + gaussR() * 0.05, py = y + gaussR() * 0.06, R0 = (0.1 + rnd() * 0.1) * k, hue = p % 2 ? glow : STAR_COLORS[(i + 2) % 6];
-        const gl = g.createRadialGradient(px * k, py * k, 0, px * k, py * k, R0); gl.addColorStop(0, hexA(hue, 0.13)); gl.addColorStop(1, hexA(hue, 0));
-        g.fillStyle = gl; g.beginPath(); g.arc(px * k, py * k, R0, 0, 7); g.fill();
-      }
-      for (let d = 0; d < 60; d++) dust(x + gaussR() * 0.06, y + gaussR() * 0.08, 0.15 + rnd() * 0.4);
-    });
-  } else if (sh.kind === 'giants') {
-    const [mx, my] = sh.moon, r = 0.16 * k, x = mx * k, y = my * k;
-    const halo = g.createRadialGradient(x, y, r * 0.8, x, y, r * 3); halo.addColorStop(0, hexA(glow, 0.14)); halo.addColorStop(1, hexA(glow, 0));
-    g.fillStyle = halo; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
-    // a waxing moon, its dark side faintly lit by the earth
-    g.fillStyle = 'rgba(230,226,210,.07)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
-    const lit = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r * 1.2); lit.addColorStop(0, 'rgba(250,244,225,.30)'); lit.addColorStop(1, 'rgba(210,200,175,.16)');
-    g.fillStyle = lit; g.beginPath(); g.arc(x, y, r, -Math.PI / 2, Math.PI / 2); g.ellipse(x, y, r * 0.45, r, 0, Math.PI / 2, -Math.PI / 2, true); g.fill();
-    for (let m = 0; m < 7; m++) { g.fillStyle = 'rgba(120,110,90,.08)'; g.beginPath(); g.arc(x + (0.2 + rnd() * 0.7) * r, y + (rnd() - 0.5) * 1.4 * r, (0.06 + rnd() * 0.12) * r, 0, 7); g.fill(); }
-    g.restore();
-  } else {
-    // aurora curtains under the arch
-    for (let c = 0; c < 3; c++) {
-      const base = 0.2 + c * 0.13, hue = c === 1 ? STAR_COLORS[5] : glow;
-      for (let i = 0; i <= 60; i++) {
-        const x = 0.06 + i / 60 * 0.82, y = base + Math.sin(i * 0.21 + c * 2 + C.n) * 0.05 + Math.sin(i * 0.07 + c) * 0.04, h = (0.12 + 0.1 * Math.sin(i * 0.33 + c)) * k;
-        const gr = g.createLinearGradient(0, y * k - h, 0, y * k + 0.02 * k);
-        gr.addColorStop(0, hexA(hue, 0)); gr.addColorStop(0.8, hexA(hue, 0.1)); gr.addColorStop(1, hexA(hue, 0));
-        g.fillStyle = gr; g.fillRect(x * k, y * k - h, 0.82 / 60 * k + 1, h + 0.02 * k);
-      }
-    }
+  };
+  for (let j = 1; j < 2 * n; j++) {
+    const sy = -1 + j / n, c = Math.sqrt(1 - sy * sy);
+    line(f => { const th = -Math.PI / 2 + f * Math.PI; return [c * Math.sin(th), sy, c * Math.cos(th)]; }, Math.max(8, Math.round(c * r / 2)), 0, 0.9);
+  }
+  for (let j = 1; j < 2 * n; j++) {
+    const sx = -1 + j / n, c = Math.sqrt(1 - sx * sx);
+    line(f => { const ph = -Math.PI / 2 + f * Math.PI; return [sx, c * Math.sin(ph), c * Math.cos(ph)]; }, Math.max(8, Math.round(c * r / 2)), 0.45, 0.8);
+  }
+}
+export function engravedStar(g, x, y, r, pts = 6) {
+  g.beginPath();
+  for (let i = 0; i < pts * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / pts, rr = i % 2 ? r * 0.42 : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath();
+}
+export function goldStar(g, x, y, r, pts = 6, lw = 1) {
+  engravedStar(g, x, y, r, pts); g.fillStyle = gold(g, x - r, y - r, x + r, y + r); g.fill();
+  g.strokeStyle = INK; g.lineWidth = lw; g.stroke();
+}
+// An inked rail: a heavy ink line, parchment inside it, a thread of gold down the middle.
+function rail(g, draw, w, shade) {
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  if (shade) { g.save(); g.translate(shade[0], shade[1]); draw(); g.strokeStyle = sep(0.2); g.lineWidth = w * 1.1; g.stroke(); g.restore(); }
+  if (STYLE.swell > 0) {
+    // an engraved double rule: a fine outer line, a sliver of paper, then the heavy rail
+    draw(); g.strokeStyle = INK; g.lineWidth = w * (1 + 0.9 * STYLE.swell); g.stroke();
+    draw(); g.strokeStyle = '#ece0bf'; g.lineWidth = w * (1 + 0.55 * STYLE.swell); g.stroke();
+  }
+  draw(); g.strokeStyle = INK; g.lineWidth = w; g.stroke();
+  draw(); g.strokeStyle = '#e7d3a1'; g.lineWidth = w * 0.52; g.stroke();
+  draw(); g.strokeStyle = 'rgba(200,150,42,.6)'; g.lineWidth = w * 0.2; g.stroke();
+}
+const poly = (g, p, k) => { g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); };
+function rampPath(g, k, off = 0) {
+  const pts = RAMP.pts; g.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+    const x = (pts[i][0] - dy / d * off) * k, y = (pts[i][1] + dx / d * off) * k;
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
   }
 }
 
-// The table: sky, far stars, engraved orbits, the rails and the fixed parts with shadows.
-// `lean` moves the shadows a little (the phone's tilt), so the parts stand up off the sky.
-export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
-  const Wd = k, Hd = 2 * k;
-  g.save();
-  g.fillStyle = '#05070d';
-  g.fillRect(0, 0, Wd, Hd);
-  tablePath(g, k);
-  g.clip();
-  // The chart's own painted sky; the hour lifts or warms it.
-  const C = chart || null, pal = C && C.palette ? C.palette : null;
-  const c = pal ? pal.sky : (SKIES[sky.time] || SKIES.night), gr = g.createLinearGradient(0, 0, 0, Hd);
-  gr.addColorStop(0, c[0]); gr.addColorStop(0.55, c[1]); gr.addColorStop(1, c[2]);
-  g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd);
-  if (pal && sky.time !== 'night') {
-    const veil = g.createLinearGradient(0, 0, 0, Hd), warm = sky.time === 'day' ? 'rgba(120,160,220,' : 'rgba(255,170,130,';
-    veil.addColorStop(0, warm + (sky.time === 'day' ? '.10)' : '0)')); veil.addColorStop(1, warm + (sky.time === 'day' ? '.14)' : '.16)'));
-    g.fillStyle = veil; g.fillRect(0, 0, Wd, Hd);
+// ---------- watercolor ----------
+
+// Each chart's night wash, by its palette: a colorist's blue for midnight, violet, a sea
+// green, madder rose, a warm sienna, a deep ultramarine.
+const WASH = { Midnight: '110,135,200', Violet: '150,118,190', Teal: '80,150,150', Rose: '200,118,140', Amber: '205,145,80', 'Deep blue': '78,108,180' };
+const washOf = C => (C && C.palette && WASH[C.palette.name]) || WASH.Midnight;
+
+// A wet blot: a few overlapping irregular shapes, with pigment pooled a little at the edge.
+function blot(g, x, y, r, col, a, R, n = 3, rim = 0.35) {
+  for (let j = 0; j < n; j++) {
+    const rr = r * (0.7 + R() * 0.35), ox = (R() - 0.5) * r * 0.4, oy = (R() - 0.5) * r * 0.4, ph = R() * 7;
+    g.beginPath();
+    for (let i = 0; i <= 28; i++) { const t = i / 28 * Math.PI * 2, w = rr * (0.86 + 0.14 * Math.sin(t * 3 + ph) + R() * 0.12); g[i ? 'lineTo' : 'moveTo'](x + ox + Math.cos(t) * w, y + oy + Math.sin(t) * w); }
+    g.closePath(); g.fillStyle = `rgba(${col},${a})`; g.fill();
+    const rr2 = rim + STYLE.edge * 1.6;
+    if (rr2) { g.strokeStyle = `rgba(${col},${Math.min(1, a * rr2)})`; g.lineWidth = Math.max(1, r * 0.05 * (1 + STYLE.edge * 1.5)); g.stroke(); }
   }
-  if (C && C.shape) backdrop(g, k, C, pal);
+}
+// Paint washes small, then lay them on the page scaled up (in two steps, so the soft edges
+// stay smooth). `mode` 'multiply' tints the paper; 'source-over' sits on a clear layer.
+function lay(g, k, scale, paint, mode = 'multiply', alpha = 1) {
+  const w = k / scale, h = 2.1 * k / scale, small = canvas(w, h), s = small.getContext('2d');
+  s.scale(1 / scale, 1 / scale); paint(s);
+  let src = small;
+  if (scale > 4) { const mid = canvas(small.width * 3, small.height * 3), m = mid.getContext('2d'); m.imageSmoothingQuality = 'high'; m.drawImage(small, 0, 0, mid.width, mid.height); src = mid; }
+  g.save(); g.globalCompositeOperation = mode; g.globalAlpha = alpha; g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, small.width * scale, small.height * scale);
+  g.restore();
+  // granulation: pigment settling into the paper's tooth, as speckle inside the wash
+  if (STYLE.grain > 0 && mode === 'multiply') {
+    const W = Math.ceil(k), H = Math.ceil(2.1 * k), gc = canvas(W, H), gg = gc.getContext('2d');
+    gg.drawImage(src, 0, 0, small.width * scale, small.height * scale);
+    gg.globalCompositeOperation = 'destination-in'; gg.drawImage(noise(W, H), 0, 0);
+    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = Math.min(1, STYLE.grain * 0.9); g.drawImage(gc, 0, 0); g.restore();
+  }
+}
+let NOISE = null;
+function noise(W, H) {
+  if (NOISE && NOISE.width === W && NOISE.height === H) return NOISE;
+  const w = W, h = H, c = canvas(w, h), d = c.getContext('2d').createImageData(w, h), R = mulberry(77);
+  for (let i = 0; i < w * h; i++) { const v = R(); d.data[i * 4 + 3] = v < 0.16 ? 255 * (0.3 + v * 3) : 0; }
+  c.getContext('2d').putImageData(d, 0, 0);
+  NOISE = canvas(W, H); NOISE.getContext('2d').drawImage(c, 0, 0, W, H);
+  return NOISE;
+}
+
+// Each kind of chart is washed in its own way: a river of color for the band, two arms for
+// the whirlpool, soft clouds round the clusters, a great engraved moon over the giants, and
+// curtains of an aurora over the open sky. All pale enough that the ink reads over them.
+function washes(g, k, C, sky, R) {
+  const col = washOf(C), sh = (C && C.shape) || { kind: 'scatter' }, day = (sky.time === 'day' ? 0.65 : 1) * (1 - 0.5 * STYLE.wash), lum = 1 + 0.7 * STYLE.wash;
+  const gauss = () => { let a = 0; for (let i = 0; i < 4; i++) a += R(); return (a - 2) / 0.577; };
+  lay(g, k, 10, s => {
+    // the night, deepest under the arch and fading down the table
+    for (let i = 0; i < 46; i++) { const y = Math.pow(R(), 1.6) * 1.5 * k; blot(s, R() * k, y, (0.12 + R() * 0.2) * k, i % 3 ? col : '150,130,190', 0.075 * day * (1.25 - y / (1.5 * k)), R, 2, 0.6 * STYLE.edge); }
+    // the sun's warmth
+    blot(s, SUN.x * k, SUN.y * k, 0.17 * k, '240,190,110', 0.2, R, 4, 0);
+    // the lower table: the grey-green of a sea chart's margin
+    for (let i = 0; i < 14; i++) blot(s, R() * k, (1.6 + R() * 0.45) * k, (0.1 + R() * 0.15) * k, '150,170,160', 0.08, R, 2, 0);
+    if (sky.time === 'dusk') for (let i = 0; i < 8; i++) blot(s, R() * k, (1.3 + R() * 0.7) * k, 0.2 * k, '220,140,120', 0.07, R, 2, 0);
+    if (sky.time === 'dawn') for (let i = 0; i < 8; i++) blot(s, R() * k * 0.6, R() * 0.6 * k, 0.2 * k, '235,200,130', 0.07, R, 2, 0);
+  });
+  lay(g, k, 4, s => {
+    if (sh.kind === 'band') {
+      const [ax, ay] = sh.a, [bx, by] = sh.b;
+      for (let i = 0; i < 26; i++) { const f = i / 25 * 1.3 - 0.15, o = gauss() * 0.03; blot(s, (ax + (bx - ax) * f + o) * k, (ay + (by - ay) * f - o) * k, (0.07 + R() * 0.05) * k, col, 0.09 * lum, R, 2); }
+    } else if (sh.kind === 'spiral') {
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 26; i++) { const f = i / 26, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * f * 4.2; blot(s, (SUN.x + Math.cos(a) * r * 0.85) * k, (SUN.y + Math.sin(a) * r * 1.35) * k, (0.04 + f * 0.04) * k, col, 0.1 * lum * (1 - f * 0.5), R, 2); }
+    } else if (sh.kind === 'clusters') {
+      sh.at.forEach(([x, y], i) => { for (let p = 0; p < 4; p++) blot(s, (x + gauss() * 0.04) * k, (y + gauss() * 0.05) * k, (0.07 + R() * 0.06) * k, p % 2 ? col : rgbOf(INKS[(i + 2) % 6]), 0.1 * lum, R, 2); });
+    } else if (sh.kind === 'giants') {
+      const [mx, my] = sh.moon; blot(s, mx * k, my * k, 0.3 * k, col, 0.09 * lum, R, 3, 0);
+    } else {
+      // aurora curtains: soft upright strokes of green and violet
+      if (STYLE.wash > 0.3) for (let c = 0; c < 3; c++) {
+        // luminous: tall soft folds fading up into the night above a brighter hem
+        const hue = c === 1 ? '150,118,190' : '96,170,130', yb = x => 0.27 + c * 0.13 + Math.sin(x * 7 + c * 2 + (C ? C.n : 0)) * 0.04 + Math.sin(x * 3 + c) * 0.03;
+        for (let i = 0; i <= 40; i++) {
+          const x = 0.06 + i / 40 * 0.82, h = 0.1 + 0.06 * Math.sin(i * 0.37 + c * 1.7), y = yb(x);
+          s.fillStyle = `rgba(${hue},${0.05 * lum})`; s.beginPath(); s.ellipse(x * k, (y - h * 0.45) * k, 0.02 * k, h * 0.55 * k, 0, 0, 7); s.fill();
+        }
+        s.strokeStyle = `rgba(${hue},${0.14 * lum})`; s.lineWidth = 0.014 * k; s.beginPath();
+        for (let i = 0; i <= 40; i++) { const x = 0.06 + i / 40 * 0.82; s[i ? 'lineTo' : 'moveTo'](x * k, yb(x) * k); } s.stroke();
+      }
+      else for (let c = 0; c < 3; c++) for (let i = 0; i <= 28; i++) {
+        const x = 0.06 + i / 28 * 0.82, y = 0.22 + c * 0.13 + Math.sin(i * 0.45 + c * 2 + (C ? C.n : 0)) * 0.05, h = 0.1 + 0.07 * Math.sin(i * 0.7 + c);
+        s.fillStyle = `rgba(${c === 1 ? '150,118,190' : '110,170,140'},0.065)`; s.beginPath(); s.ellipse(x * k, (y - h / 2) * k, 0.032 * k, h * k, 0, 0, 7); s.fill();
+      }
+    }
+  });
+  // lifts: where the colorist blotted the wet wash, bare paper shows through
+  if (STYLE.wash > 0) for (let i = 0; i < 26 * STYLE.wash; i++) {
+    const x = R() * k, y = R() * 1.7 * k, r = (0.03 + R() * 0.07) * k, f = g.createRadialGradient(x, y, 0, x, y, r);
+    f.addColorStop(0, `rgba(246,238,214,${0.45 * STYLE.wash})`); f.addColorStop(1, 'rgba(246,238,214,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  // engraved stipple along the chart's shape, as an engraver dots in a nebula
+  g.fillStyle = sep(0.4);
+  const dot = (x, y) => { g.beginPath(); g.arc(x * k, y * k, Math.max(0.5, k / 1100) * (0.6 + R()), 0, 7); g.fill(); };
+  if (sh.kind === 'band') { const [ax, ay] = sh.a, [bx, by] = sh.b, L = Math.hypot(bx - ax, by - ay); for (let i = 0; i < 520; i++) { const f = R() * 1.4 - 0.2, o = gauss() * 0.05; dot(ax + (bx - ax) * f - (by - ay) / L * o, ay + (by - ay) * f + (bx - ax) / L * o); } }
+  else if (sh.kind === 'spiral') { for (let j = 0; j < 2; j++) for (let i = 0; i < 90; i++) { const f = i / 90, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * f * 4.2; for (let d = 0; d < 4; d++) dot(SUN.x + Math.cos(a) * r * 0.85 + gauss() * 0.018, SUN.y + Math.sin(a) * r * 1.35 + gauss() * 0.022); } }
+  else if (sh.kind === 'clusters') { sh.at.forEach(([x, y]) => { for (let d = 0; d < 70; d++) dot(x + gauss() * 0.05, y + gauss() * 0.065); }); }
+  else if (sh.kind === 'giants') {
+    const [mx, my] = sh.moon, r = 0.16 * k;
+    g.save(); g.globalAlpha = 0.4;
+    hatchSphere(g, mx * k, my * k, r, '#d8d2c0', { alpha: 0.4, ang: -0.6, extra: m => { m.fillStyle = sep(0.18); for (let i = 0; i < 7; i++) { m.beginPath(); m.arc(mx * k + (R() - 0.3) * r, my * k + (R() - 0.5) * 1.3 * r, (0.06 + R() * 0.1) * r, 0, 7); m.fill(); } } });
+    g.restore();
+  }
+}
+
+// The page itself, cached: binding, parchment, washes, graticule and everything inked that
+// never moves or leans. Up to three pages are kept (the game, and a picture or two).
+const PAGES = new Map();
+function page(k, sky, C) {
+  const key = `${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}|${JSON.stringify(STYLE)}`;
+  if (PAGES.has(key)) return PAGES.get(key);
+  const cv = canvas(k, 2 * k), g = cv.getContext('2d'), R = mulberry(C ? C.n * 31 + 5 : 5), hair = Math.max(0.8, k / 1100);
+  // the binding round the page: dark leather, faintly grained
+  g.fillStyle = '#2a1a0e'; g.fillRect(0, 0, k, 2 * k);
+  g.fillStyle = 'rgba(255,220,170,.035)';
+  for (let i = 0; i < 400 * (k / 1000) ** 2; i++) g.fillRect(R() * k, R() * 0.45 * k, 1 + R() * 2, 1);
+  g.save(); tablePath(g, k); g.clip();
+  // parchment, a little darker toward its edges, with fibers and foxing
+  // painted ahead (tools/orrery/paper.mjs) once loaded; drawn live until then
+  if (SHEET.ok) { g.drawImage(SHEET.img, 0, 0, k, 2.1 * k); if (STYLE.paper > 0) tonedMargin(g, k, STYLE.paper); }
   else {
-    // A faint band of the galaxy, in the season's tint.
-    const band = g.createLinearGradient(0, 0.2 * k, Wd, 1.6 * k);
-    band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, hexA(SEASON_TINT[sky.season], 0.07)); band.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = band; g.fillRect(0, 0, Wd, Hd);
+    const pg = g.createRadialGradient(0.5 * k, 0.9 * k, 0.1 * k, 0.5 * k, k, 1.25 * k);
+    pg.addColorStop(0, '#f3e8cc'); pg.addColorStop(0.7, '#e7d5ac'); pg.addColorStop(1, '#c9ad78');
+    g.fillStyle = pg; g.fillRect(0, 0, k, 2.1 * k);
+    const fl = Math.max(1, k / 1000) * 6;
+    for (let i = 0, n = Math.min(5000, 2600 * (k / 1000) ** 2); i < n; i++) { g.strokeStyle = `rgba(120,90,50,${0.03 + R() * 0.05})`; g.lineWidth = hair * 0.7; const x = R() * k, y = R() * 2.1 * k, a = R() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * fl, y + Math.sin(a) * fl); g.stroke(); }
+    for (let i = 0; i < 14; i++) { const x = R() * k, y = R() * 2.1 * k, r = (6 + R() * 26) * Math.max(0.3, k / 1000); const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, 'rgba(150,100,40,.12)'); f.addColorStop(1, 'rgba(150,100,40,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    if (STYLE.paper > 0) paperDetail(g, k, R, STYLE.paper);
   }
-  // Far stars, too faint to light.
-  const rnd = mulberry(91);
-  for (let i = 0; i < 260; i++) {
-    const x = rnd() * Wd, y = rnd() * Hd, r = (0.6 + rnd() * 0.9) * k / 400;
-    g.fillStyle = i % 9 ? `rgba(220,230,255,${0.12 + rnd() * 0.25})` : hexA(SEASON_TINT[sky.season], 0.4);
-    g.beginPath(); g.arc(x, y, Math.max(0.5, r), 0, 7); g.fill();
+  washes(g, k, C, sky, mulberry(C ? C.n * 31 + 1006 : 1006));
+  // the graticule: orbits round the sun, hour lines, a degree scale under the arch
+  const sx = SUN.x * k, sy = SUN.y * k, sw = STYLE.swell;
+  g.strokeStyle = sep(0.3); g.lineWidth = hair * (1 - 0.35 * sw);
+  for (const rr of [0.16, 0.24, 0.34, 0.46, 0.6, 0.76, 0.94, 1.14]) { g.beginPath(); g.arc(sx, sy, rr * k, 0, 7); g.stroke(); }
+  g.strokeStyle = sep(0.14);
+  for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; g.beginPath(); g.moveTo(sx + Math.cos(a) * 0.16 * k, sy + Math.sin(a) * 0.16 * k); g.lineTo(sx + Math.cos(a) * 1.5 * k, sy + Math.sin(a) * 1.5 * k); g.stroke(); }
+  const A = ARCH;
+  g.strokeStyle = INK;
+  for (const [dr, w] of [[-0.012, 1.6 * (1 + 1.2 * sw)], [-0.024, 0.7]]) { g.lineWidth = w * hair; g.beginPath(); g.ellipse(A.cx * k, A.cy * k, (A.rx + dr) * k, (A.ry + dr) * k, 0, Math.PI, 2 * Math.PI); g.stroke(); }
+  for (let i = 0; i <= 90; i++) {
+    const t = Math.PI + Math.PI * i / 90, l = i % 10 ? 0.006 : 0.012, ax = A.rx - 0.012, ay = A.ry - 0.012;
+    g.lineWidth = (i % 10 ? 0.6 : 1) * hair; g.beginPath();
+    g.moveTo(A.cx * k + Math.cos(t) * ax * k, A.cy * k + Math.sin(t) * ay * k); g.lineTo(A.cx * k + Math.cos(t) * (ax - l) * k, A.cy * k + Math.sin(t) * (ay - l) * k); g.stroke();
   }
-  // Engraved orbits around the planets, and the sun's mark between them.
-  const ox = 0.47 * k, oy = 0.66 * k;
-  g.strokeStyle = 'rgba(201,163,90,.22)'; g.lineWidth = Math.max(1, k / 360);
-  for (const r of [0.13, 0.24, 0.36, 0.5, 0.66]) { g.beginPath(); g.ellipse(ox, oy, r * k, r * 0.86 * k, -0.12, 0, 7); g.stroke(); }
-  g.setLineDash([k / 120, k / 80]);
-  for (const r of [0.3, 0.58]) { g.beginPath(); g.ellipse(ox, oy, r * k, r * 0.86 * k, -0.12, 0, 7); g.stroke(); }
-  g.setLineDash([]);
-  sun(g, ox, oy, 0.034 * k);
-  // The plunger lane's ladder of strengths.
-  g.fillStyle = 'rgba(201,163,90,.35)';
-  for (let i = 0; i <= 10; i++) g.fillRect((LANE + 0.018) * k, (1.92 - i * 0.03) * k, (0.96 - LANE - 0.036) * k, Math.max(1, k / 500));
-  // Shadows of the rails and fixed parts, then the parts.
-  const sx = (0.006 + lean.x * 0.005) * k, sy = (0.009 + lean.y * 0.005) * k;
-  g.save(); g.translate(sx, sy); railPaths(g, k, 'rgba(0,0,0,.45)', 0.011 * k); g.restore();
-  railPaths(g, k, brass(g, 0, 0, Wd, Hd), 0.009 * k);
-  railPaths(g, k, 'rgba(255,240,200,.35)', 0.0025 * k, -0.002 * k);
+  // the sun's rays round the hub, straight and wavy by turns, as engravers drew it
+  g.lineWidth = 1.2 * hair;
+  for (let i = 0; i < 32; i++) {
+    const a = i * Math.PI / 16, r0 = 0.034 * k, r1 = (i % 2 ? 0.062 : 0.078) * k;
+    g.beginPath();
+    if (i % 2) { g.moveTo(sx + Math.cos(a) * r0, sy + Math.sin(a) * r0); g.lineTo(sx + Math.cos(a) * r1, sy + Math.sin(a) * r1); }
+    else for (let j = 0; j <= 12; j++) { const rr = r0 + (r1 - r0) * j / 12, w = Math.sin(j * 0.8) * 0.003 * k; g[j ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * rr - Math.sin(a) * w, sy + Math.sin(a) * rr + Math.cos(a) * w); }
+    g.stroke();
+  }
+  // the plunger lane: a ruled scale of strengths
+  const x0 = (LANE + 0.016) * k, x1 = (0.96 - 0.016) * k;
+  g.strokeStyle = INK; g.lineWidth = hair;
+  g.beginPath(); g.moveTo(x0, 1.62 * k); g.lineTo(x0, 1.93 * k); g.moveTo(x1, 1.62 * k); g.lineTo(x1, 1.93 * k); g.stroke();
+  for (let i = 0; i <= 10; i++) { const y = (1.92 - i * 0.03) * k; g.lineWidth = (i % 5 ? 0.6 : 1.2) * hair; g.beginPath(); g.moveTo(x0, y); g.lineTo(i % 5 ? x0 + (x1 - x0) * 0.5 : x1, y); g.stroke(); }
+  if (STYLE.lower > 0) lowerOrnament(g, k, STYLE.lower);
+  if (STYLE.ornament > 0) arcOrnament(g, k, C, STYLE.ornament);
+  // the apron's cartouche, where the mission is written
+  cartouche(g, k, 0.458, 1.93);
+  g.restore();
+  if (STYLE.ornament > 0) bindingOrnament(g, k, STYLE.ornament);
+  // a gilt rule round the page
+  tablePath(g, k); g.strokeStyle = '#b8862a'; g.lineWidth = k * 0.008; g.stroke(); g.strokeStyle = INK; g.lineWidth = 1.5 * hair; g.stroke();
+  if (k >= 200) { if (PAGES.size >= 3) PAGES.delete(PAGES.keys().next().value); PAGES.set(key, cv); }
+  return cv;
+}
+// Laid paper: the fine lines and wider chain lines of a paper mould, more fibers, foxing
+// and a darker margin, as an old sheet has.
+function paperDetail(g, k, R, p) {
+  const hair = Math.max(0.6, k / 1400);
+  g.strokeStyle = `rgba(120,90,50,${0.05 * p})`; g.lineWidth = hair;
+  g.beginPath(); for (let y = 0; y < 2.1 * k; y += 0.0045 * k) { g.moveTo(0, y); g.lineTo(k, y + (R() - 0.5) * 2); } g.stroke();
+  g.strokeStyle = `rgba(120,90,50,${0.07 * p})`; g.lineWidth = hair * 2;
+  g.beginPath(); for (let x = 0.07; x < 1; x += 0.105) { g.moveTo(x * k, 0); g.lineTo(x * k + (R() - 0.5) * 3, 2.1 * k); } g.stroke();
+  for (let i = 0; i < 30 * p; i++) { const x = R() * k, y = R() * 2.1 * k, r = (3 + R() * 14) * Math.max(0.3, k / 1000); const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(140,90,35,${0.18 * p})`); f.addColorStop(0.6, `rgba(140,90,35,${0.06 * p})`); f.addColorStop(1, 'rgba(140,90,35,0)'); g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  tonedMargin(g, k, p);
+}
+// a darker margin where hands and years have toned the sheet
+function tonedMargin(g, k, p) {
+  g.save(); tablePath(g, k); g.strokeStyle = `rgba(150,105,50,${0.14 * p})`; for (const w of [0.06, 0.035, 0.015]) { g.lineWidth = w * k; g.stroke(); } g.restore();
+}
+// The parchment painted ahead. The URL is the page's own folder, so it holds in the app and
+// in a bundled preview alike. whenPaper(fn) runs fn once it has loaded (to repaint).
+const SHEET = { ok: false, img: null, wait: [] };
+if (typeof Image !== 'undefined') {
+  SHEET.img = new Image();
+  SHEET.img.onload = () => { SHEET.ok = true; PAGES.clear(); SHEET.wait.splice(0).forEach(f => f()); };
+  SHEET.img.src = 'assets/img/orrery/paper.webp';
+}
+export function whenPaper(fn) { if (SHEET.ok) fn(); else SHEET.wait.push(fn); }
+// The lower table: a compass rose engraved between the slingshots, the way a sea chart fills
+// open water, and medallions on the slingshots, a crescent and a sun.
+function lowerOrnament(g, k, a) {
+  const cx = 0.458 * k, cy = 1.48 * k, r = 0.12 * k, hair = Math.max(0.8, k / 1100);
+  g.save(); g.globalAlpha = 0.35 + 0.45 * a;
+  g.strokeStyle = INK; g.lineWidth = hair;
+  for (const rr of [1, 0.93, 0.42]) { g.beginPath(); g.arc(cx, cy, r * rr, 0, 7); g.stroke(); }
+  for (let i = 0; i < 64; i++) { const t = i * Math.PI / 32, l = i % 4 ? 0.035 : 0.07; g.beginPath(); g.moveTo(cx + Math.cos(t) * r * 0.93, cy + Math.sin(t) * r * 0.93); g.lineTo(cx + Math.cos(t) * r * (0.93 - l), cy + Math.sin(t) * r * (0.93 - l)); g.stroke(); }
+  for (let i = 0; i < 16; i++) {
+    const t = -Math.PI / 2 + i * Math.PI / 8, L = r * (i % 4 === 0 ? 0.86 : i % 2 ? 0.42 : 0.62), w = r * (i % 4 === 0 ? 0.1 : 0.07);
+    for (const side of [-1, 1]) {
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t + side * Math.PI / 2) * w, cy + Math.sin(t + side * Math.PI / 2) * w); g.lineTo(cx + Math.cos(t) * L, cy + Math.sin(t) * L); g.closePath();
+      if (side < 0 && i % 2 === 0) { g.fillStyle = gold(g, cx - r, cy - r, cx + r, cy + r); g.fill(); } else if (side < 0) { g.fillStyle = sep(0.5); g.fill(); }
+      g.stroke();
+    }
+  }
+  g.font = font('', k * 0.026); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', cx, cy - r * 1.12);
+  g.restore();
+  // the slingshots' medallions
+  SLINGS.forEach((t, i) => {
+    const mx = (t[0][0] + t[1][0] + t[2][0]) / 3 * k + (i ? 0.004 : -0.004) * k, my = (t[0][1] + t[1][1] + t[2][1]) / 3 * k, mr = 0.016 * k;
+    g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = hair * 1.2; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill(); g.stroke();
+    if (i === 0) { g.beginPath(); g.arc(mx, my, mr * 0.6, 0, 7); g.moveTo(mx + mr * 0.85, my - mr * 0.1); g.arc(mx + mr * 0.25, my - mr * 0.1, mr * 0.55, 0, 7, true); g.fillStyle = gold(g, mx - mr, my - mr, mx + mr, my + mr); g.fill('evenodd'); g.stroke(); }
+    else { for (let j = 0; j < 12; j++) { const an = j * Math.PI / 6; g.beginPath(); g.moveTo(mx + Math.cos(an) * mr * 0.4, my + Math.sin(an) * mr * 0.4); g.lineTo(mx + Math.cos(an) * mr * 0.8, my + Math.sin(an) * mr * 0.8); g.stroke(); } g.beginPath(); g.arc(mx, my, mr * 0.36, 0, 7); g.fillStyle = gold(g, mx - mr, my - mr, mx + mr, my + mr); g.fill(); g.stroke(); }
+  });
+}
+// Under the arch: degree numerals on the scale and the chart's title set along the curve.
+function arcOrnament(g, k, C, a) {
+  const A = ARCH, hair = Math.max(0.8, k / 1100);
+  g.save(); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = font('', k * 0.016);
+  for (let d = 0; d <= 180; d += 30) { const t = Math.PI + d / 180 * Math.PI, rx = A.rx - 0.044, ry = A.ry - 0.044; g.save(); g.translate((A.cx + Math.cos(t) * rx) * k, (A.cy + Math.sin(t) * ry) * k); g.rotate(t + Math.PI / 2); g.fillText(String(d), 0, 0); g.restore(); }
+  const title = ((C && C.title) || 'Orrery').toUpperCase().split('').join(' ');
+  g.font = font('', k * 0.022 * (0.8 + 0.2 * a)); g.globalAlpha = Math.min(1, 0.4 + a);
+  const rx = A.rx - 0.075, ry = A.ry - 0.075, span = Math.min(0.75, title.length * 0.022 / rx);
+  [...title].forEach((ch, i) => { const t = Math.PI * 1.5 + (i / Math.max(1, title.length - 1) - 0.5) * span * 2 * 0.5; g.save(); g.translate((A.cx + Math.cos(t) * rx) * k, (A.cy + Math.sin(t) * ry) * k); g.rotate(t + Math.PI / 2); g.fillText(ch, 0, 0); g.restore(); });
+  g.restore();
+  // a gilt hairline doubling the gilt rule round the page
+  g.save(); g.strokeStyle = `rgba(160,114,28,${0.6 * a})`; g.lineWidth = hair; g.beginPath(); g.ellipse(A.cx * k, A.cy * k, (A.rx - 0.03) * k, (A.ry - 0.03) * k, 0, Math.PI, 2 * Math.PI); g.stroke(); g.restore();
+}
+// On the binding: gold tooling, a fillet following the arch, fleurons in the corners and a
+// scale of declination down each side.
+function bindingOrnament(g, k, a) {
+  const A = ARCH, hair = Math.max(0.8, k / 1100), gl = `rgba(200,150,60,${0.55 + 0.35 * a})`;
+  g.save(); g.strokeStyle = gl; g.fillStyle = gl; g.lineWidth = hair * 1.2;
+  g.beginPath(); g.ellipse(A.cx * k, A.cy * k, (A.rx + 0.018) * k, (A.ry + 0.018) * k, 0, Math.PI * 1.06, Math.PI * 1.94); g.stroke();
+  for (const sx of [1, -1]) {
+    const x = (0.5 + sx * 0.43) * k, y = 0.2 * k, r = 0.018 * k;
+    goldStar(g, x, y, r * 0.7, 8, hair * 0.6);
+    g.strokeStyle = gl; g.beginPath(); g.moveTo(x, y + r); g.bezierCurveTo(x - sx * r * 1.5, y + r * 2.5, x + sx * r * 0.5, y + r * 3.5, x - sx * r * 0.3, y + r * 4.5); g.stroke();
+    g.beginPath(); g.moveTo(x - sx * r, y); g.bezierCurveTo(x - sx * r * 2.5, y - r * 0.6, x - sx * r * 2.2, y + r * 1.4, x - sx * r * 3.2, y + r * 0.9); g.stroke();
+  }
+  // a declination scale down each side
+  g.font = font('', k * 0.013); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const xs of [0.02, 0.98]) for (let i = 0; i <= 80; i++) {
+    const y = (A.cy + 0.02 + i * 0.02) * k; if (y > 2.04 * k) break;
+    const l = i % 5 ? 0.006 : 0.012; g.beginPath(); g.moveTo((xs + (xs < 0.5 ? 0.012 : -0.012)) * k, y); g.lineTo((xs + (xs < 0.5 ? 0.012 - l : -0.012 + l)) * k, y); g.stroke();
+    if (i % 10 === 5 && xs < 0.5) g.fillText(String(i * 2), 0.012 * k, y);
+  }
+  g.restore();
+}
+function cartouche(g, k, cx, cy) {
+  const x = cx * k, y = cy * k, w = 0.44 * k, h = 0.14 * k, hair = Math.max(0.8, k / 1100);
+  g.save(); g.strokeStyle = INK; g.fillStyle = 'rgba(243,232,204,.92)'; g.lineWidth = 1.6 * hair;
+  g.beginPath(); g.ellipse(x, y, w / 2, h / 2, 0, 0, 7); g.fill(); g.stroke();
+  g.lineWidth = 0.8 * hair; g.beginPath(); g.ellipse(x, y, w / 2 - 0.007 * k, h / 2 - 0.007 * k, 0, 0, 7); g.stroke();
+  // scrolls at either end
+  for (const s of [-1, 1]) {
+    g.lineWidth = 1.2 * hair; g.beginPath(); g.moveTo(x + s * w / 2, y);
+    g.bezierCurveTo(x + s * (w / 2 + 0.03 * k), y - 0.03 * k, x + s * (w / 2 + 0.01 * k), y - 0.05 * k, x + s * (w / 2 - 0.01 * k), y - h / 2 - 0.006 * k); g.stroke();
+    g.beginPath(); g.arc(x + s * (w / 2 + 0.012 * k), y - 0.022 * k, 0.006 * k, 0, 7); g.stroke();
+  }
+  g.restore();
+}
+
+// The table: the cached page, then the rails and slingshots, their soft shadows following
+// the phone's tilt (`lean`), so the inked parts stand a little off the paper.
+export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
+  g.drawImage(page(k, sky, chart), 0, 0);
+  g.save(); tablePath(g, k); g.clip();
+  const sh = [(0.004 + lean.x * 0.004) * k, (0.006 + lean.y * 0.004) * k];
+  rail(g, () => { g.beginPath(); for (const s of WALLS) { if (s.sling != null) continue; g.moveTo(s.x1 * k, s.y1 * k); g.lineTo(s.x2 * k, s.y2 * k); } }, k * 0.011, sh);
+  // slingshots: hatched blocks with a heavy red-brown rubber edge
   SLINGS.forEach(t => {
-    g.save(); g.translate(sx, sy); poly(g, t, k); g.fillStyle = 'rgba(0,0,0,.45)'; g.fill(); g.restore();
-    poly(g, t, k); g.fillStyle = brass(g, t[0][0] * k, t[0][1] * k, t[2][0] * k, t[2][1] * k); g.fill();
-    const m = inset(t, 0.012); poly(g, m, k); g.fillStyle = '#18264a'; g.fill();
+    g.save(); g.translate(sh[0], sh[1]); poly(g, t, k); g.fillStyle = sep(0.2); g.fill(); g.restore();
+    poly(g, t, k); g.fillStyle = '#eadbb4'; g.fill();
+    g.save(); poly(g, t, k); g.clip();
+    g.strokeStyle = sep(0.55); g.lineWidth = Math.max(0.8, k / 1100);
+    for (let d = -1; d < 3; d += 0.008) { g.beginPath(); g.moveTo(0, d * k); g.lineTo(k, (d - 1) * k); g.stroke(); }
+    g.restore();
+    poly(g, t, k); g.strokeStyle = INK; g.lineWidth = Math.max(1.5, k / 500) * (1 + STYLE.swell * 0.8); g.lineJoin = 'round'; g.stroke();
+    g.lineWidth = k * 0.008; g.strokeStyle = '#7d2a1a'; g.lineCap = 'round'; g.beginPath(); g.moveTo(t[0][0] * k, t[0][1] * k); g.lineTo(t[2][0] * k, t[2][1] * k); g.stroke();
   });
   g.restore();
 }
 
-function railPaths(g, k, style, width, dy = 0) {
-  g.strokeStyle = style; g.lineWidth = width; g.lineCap = 'round';
-  g.beginPath();
-  for (const s of WALLS) { if (s.sling != null) continue; g.moveTo(s.x1 * k, s.y1 * k + dy); g.lineTo(s.x2 * k, s.y2 * k + dy); }
-  g.stroke();
-}
-const poly = (g, p, k) => { g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); };
-const inset = (p, d) => { const cx = p.reduce((a, q) => a + q[0], 0) / p.length, cy = p.reduce((a, q) => a + q[1], 0) / p.length; return p.map(([x, y]) => { const dx = cx - x, dy = cy - y, l = Math.hypot(dx, dy); return [x + dx / l * d * 1.6, y + dy / l * d * 1.6]; }); };
-const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+// ---------- the chart ----------
 
-function sun(g, x, y, r) {
-  const gl = g.createRadialGradient(x, y, 0, x, y, r * 3);
-  gl.addColorStop(0, 'rgba(255,214,130,.35)'); gl.addColorStop(1, 'rgba(255,214,130,0)');
-  g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(243,220,154,.55)'; g.lineWidth = Math.max(1, r / 10);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 1.15, y + Math.sin(a) * r * 1.15); g.lineTo(x + Math.cos(a) * r * 1.6, y + Math.sin(a) * r * 1.6); g.stroke(); }
-  g.fillStyle = brass(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-}
-
-// The chart: every star (lit ones bright, with a glint), and the lines of each
-// constellation drawn in, with its name engraved beside it.
+// The chart: every star engraved (lit ones in gold leaf over a dab of their color), each
+// figure's lines dotted while it waits and inked in once drawn, with its name and a wash.
 export function drawChart(g, k, n, lit, done, opts = {}) {
-  const C = chartOf(n, opts.v || 2);
+  const C = chartOf(n, opts.v || 2), hair = Math.max(0.8, k / 1100), thick = Math.max(1, k / 900);
   g.save();
   tablePath(g, k); g.clip();
   g.lineCap = 'round'; g.lineJoin = 'round';
-  // Each figure's lines are faintly engraved from the start, so you can see the heron
-  // waiting to be lit; a finished one is drawn in bright brass and named.
+  const R = mulberry(n * 7 + 3), path = S => { g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } };
+  // washes first: a figure drawn in is tinted, as a colorist tinted the figures in an atlas;
+  // a lit star sits on a dab of its own color
+  const fins = C.sections.map((_, s) => s).filter(s => done.includes(s)), litKeys = Object.keys(lit);
+  if (fins.length || litKeys.length) lay(g, k, 4, s => {
+    for (const sec of fins) for (const i of C.sections[sec].panes) blot(s, C.panes[i].x * k, C.panes[i].y * k, 0.05 * k, rgbOf(INKS[(C.sections[sec].col || 0) % 6]), 0.16, R, 2);
+    for (const i of litKeys) { const q = C.panes[i]; if (q) blot(s, q.x * k, q.y * k, 0.022 * k, rgbOf(INKS[lit[i]] || INKS[3]), 0.22, R, 1); }
+  }, 'source-over');
   C.sections.forEach((S, sec) => {
-    const fin = done.includes(sec);
-    if (fin) {
-      g.strokeStyle = 'rgba(255,214,120,.18)'; g.lineWidth = Math.max(2, k / 90);
-      g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
-    }
-    const asked = C.goal && C.goal.type === 'figures' && C.goal.secs.includes(sec);
-    g.strokeStyle = fin ? 'rgba(243,220,154,.85)' : asked ? 'rgba(255,214,120,.7)' : C.v === 2 ? 'rgba(214,178,106,.3)' : 'rgba(0,0,0,0)';
-    g.lineWidth = Math.max(1, k / (fin ? 260 : asked ? 200 : 420));
-    if (!fin && !asked && C.v === 2) g.setLineDash([k / 160, k / 110]);
-    g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
+    const fin = done.includes(sec), asked = C.goal && C.goal.type === 'figures' && C.goal.secs.includes(sec);
+    if (!fin && !asked && C.v !== 2) return;
+    g.strokeStyle = fin ? INK : asked ? hexA(VERM, 0.75) : sep(0.45);
+    g.lineWidth = (fin ? 1.8 : asked ? 1.3 : 1) * hair * thick;
+    if (!fin) g.setLineDash([hair, (asked ? 4 : 5) * hair * thick]);
+    if (fin && STYLE.swell > 0) {
+      // a burin line: fine at each star, swelling between
+      g.fillStyle = INK;
+      for (const [a, b] of S.lines) taper(g, C.panes[a].x * k, C.panes[a].y * k, C.panes[b].x * k, C.panes[b].y * k, hair * 0.6, hair * thick * (1.6 + 2.6 * STYLE.swell));
+    } else { path(S); g.stroke(); }
     g.setLineDash([]);
     if (fin && !opts.noNames) {
       const xs = S.panes.map(i => C.panes[i].x), ys = S.panes.map(i => C.panes[i].y);
-      const x = xs.reduce((a, v) => a + v, 0) / xs.length, y = Math.max(...ys) + 0.04;
-      g.font = `italic ${Math.round(k * 0.03)}px 'Libre Caslon Text', Georgia, serif`;
-      g.textAlign = 'center';
-      g.fillStyle = 'rgba(243,220,154,.85)';
-      g.fillText(S.name, Math.max(0.12, Math.min(0.8, x)) * k, Math.min(1.6, y) * k);
+      const x = Math.max(0.14, Math.min(0.78, xs.reduce((a, v) => a + v, 0) / xs.length)) * k, y = Math.min(1.6, Math.max(...ys) + 0.045) * k;
+      g.font = font('italic', k * 0.034); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.lineWidth = k * 0.008; g.strokeStyle = 'rgba(239,226,194,.85)'; g.strokeText(S.name, x, y);
+      g.fillStyle = INK; g.fillText(S.name, x, y);
     }
   });
-  // An unlit star: a clear point with a faint ring as wide as a ball must pass to light it.
-  // Near the end of a chart the ring grows (so does the reach) and the last few brighten.
+  // How near a ball must pass to light a star; near the end of a chart the reach grows and
+  // the last few are ringed more firmly.
   const G = C.goalStars || C.panes.map((_, i) => i), nLit = G.filter(i => lit[i] != null).length, ringR = Math.max(0.012, starReach(nLit / G.length, false)), last = G.length - nLit <= 5;
   const half = opts.half || {};
   const seqSec = C.sections.find(S2 => S2.seq), next = seqSec ? seqSec.seq.find(j => lit[j] == null) : null;
   C.panes.forEach((q, i) => {
-    const x = q.x * k, y = q.y * k, on = lit[i] != null, gr = q.big ? 1.5 : 1;
+    const x = q.x * k, y = q.y * k, on = lit[i] != null, r = starSize(q) * k;
     if (!on && (q.vary || q.nova) && !opts.still) return;      // drawn each frame (drawTwists)
-    if (!on && q.ord != null) {
-      // join the dots: tiny engraved numbers, the next one ringed in gold
-      g.font = `700 ${Math.round(k * 0.03)}px 'Libre Caslon Text', Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.fillStyle = i === next ? 'rgba(255,226,150,1)' : 'rgba(224,190,120,.8)';
-      g.fillText(String(q.ord + 1), x + k * 0.014, y - k * 0.014);
-      if (i === next) { g.strokeStyle = 'rgba(255,214,120,.9)'; g.lineWidth = Math.max(1.2, k / 260); g.beginPath(); g.arc(x, y, k * 0.02, 0, 7); g.stroke(); }
+    if (STYLE.spread > 0.4 && (q.big || q.mag > 0.88)) { g.strokeStyle = sep(0.6); g.lineWidth = hair * 0.8; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.stroke(); }
+    if (on) { goldStar(g, x, y, r * 1.35, q.big || (STYLE.spread > 0.4 && q.mag > 0.88) ? 8 : 6, hair); return; }
+    if (q.ord != null) {
+      // join the dots: small numbers, the next one ringed in red
+      g.font = font('', k * 0.03); g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillStyle = i === next ? VERM : INK; g.fillText(String(q.ord + 1), x + k * 0.014, y - k * 0.014);
+      if (i === next) { g.strokeStyle = VERM; g.lineWidth = 1.4 * hair; g.beginPath(); g.arc(x, y, k * 0.02, 0, 7); g.stroke(); }
     }
-    if (!on && q.dbl) {
+    g.strokeStyle = last ? sep(0.55) : sep(0.16); g.lineWidth = hair; g.setLineDash(last ? [] : [hair, 3 * hair]);
+    g.beginPath(); g.arc(x, y, k * ringR * (q.big ? 1.5 : 1), 0, 7); g.stroke(); g.setLineDash([]);
+    if (q.dbl) {
       // a double star: two points; the first pass lights one of them
-      const d = k * 0.007, col = half[i] != null ? STAR_COLORS[q.sec >= 0 ? C.sections[q.sec].col : C.col] : 'rgba(236,240,255,.85)';
-      g.strokeStyle = 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / 500); g.beginPath(); g.arc(x, y, k * ringR, 0, 7); g.stroke();
-      g.fillStyle = 'rgba(236,240,255,.85)'; g.beginPath(); g.arc(x - d, y, Math.max(1.2, k * 0.004), 0, 7); g.fill();
-      g.fillStyle = col; g.beginPath(); g.arc(x + d, y, Math.max(1.2, k * (half[i] != null ? 0.006 : 0.004)), 0, 7); g.fill();
+      const d = k * 0.008;
+      engravedStar(g, x - d, y, r * 0.8); g.strokeStyle = sep(0.8); g.lineWidth = hair; g.stroke();
+      if (half[i] != null) goldStar(g, x + d, y, r, 6, hair); else { engravedStar(g, x + d, y, r * 0.8); g.stroke(); }
       return;
     }
-    if (!on && q.gold) { g.strokeStyle = 'rgba(255,210,110,.95)'; g.lineWidth = Math.max(1.2, k / 260); g.beginPath(); g.arc(x, y, k * 0.016 * gr, 0, 7); g.stroke(); }
-    if (!on) {
-      g.strokeStyle = last ? 'rgba(243,220,154,.6)' : 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / (last ? 300 : 500));
-      g.beginPath(); g.arc(x, y, k * ringR * gr, 0, 7); g.stroke();
-      g.fillStyle = q.sec >= 0 || C.v !== 2 ? 'rgba(236,240,255,.85)' : 'rgba(220,228,255,.6)';
-      g.beginPath(); g.arc(x, y, Math.max(1.2, k * 0.0045 * (0.7 + q.mag * 0.5) * (q.big ? 1.6 : 1)), 0, 7); g.fill();
-      return;
-    }
-    star(g, x, y, k * 0.011 * (0.8 + q.mag * 0.4) * (q.big ? 1.4 : 1), STAR_COLORS[lit[i]] || STAR_COLORS[3]);
+    if (q.gold) { g.strokeStyle = '#a0721c'; g.lineWidth = 1.6 * hair; g.beginPath(); g.arc(x, y, k * 0.017 * (q.big ? 1.5 : 1), 0, 7); g.stroke(); }
+    engravedStar(g, x, y, r, q.big ? 8 : 6);
+    g.fillStyle = 'rgba(243,232,204,.7)'; g.fill();
+    g.strokeStyle = q.sec >= 0 || C.v !== 2 ? sep(0.85) : sep(0.55); g.lineWidth = hair; g.stroke();
   });
+  // the brightest stars named, small, as an atlas does
+  if (STYLE.names > 0 && !opts.noNames) {
+    const bright = C.panes.map((q, i) => [q, i]).filter(([q]) => q.mag > 0.86 || q.big).sort((a, b) => b[0].mag - a[0].mag).slice(0, Math.round(3 + 5 * STYLE.names));
+    g.font = font('italic', k * 0.019); g.textAlign = 'left'; g.textBaseline = 'middle';
+    for (const [q, i] of bright) {
+      const nm = STAR_NAMES[(C.n * 7 + i * 13) % STAR_NAMES.length], x = q.x * k + starSize(q) * k * 2.1, y = q.y * k + k * 0.012;
+      g.lineWidth = k * 0.005; g.strokeStyle = 'rgba(239,226,194,.85)'; g.strokeText(nm, x, y); g.fillStyle = sep(0.9); g.fillText(nm, x, y);
+    }
+  }
   g.restore();
 }
+// A star's engraved size: brighter stars much larger when the spread is wide, as atlases show magnitude.
+const starSize = q => { const m = Math.max(0, Math.min(1, (q.mag - 0.55) / 0.4)); return q.big ? 0.016 + 0.006 * STYLE.spread : (0.0085 + q.mag * 0.004) * (1 - STYLE.spread) + (0.0045 + m * m * 0.013) * STYLE.spread; };
+// Invented star names (none borrowed from a real catalog), for the brightest on each chart.
+const STAR_NAMES = ['Alder', 'Brennan', 'Caldra', 'Dovemere', 'Elsin', 'Farrow', 'Galen', 'Hollis', 'Isolde', 'Jessamy', 'Kestrel', 'Lanthe', 'Merrow', 'Nell', 'Orrin', 'Pell', 'Quill', 'Rowan', 'Sabra', 'Tamsin', 'Ulla', 'Vesper', 'Wren', 'Yarrow'];
+// A tapered stroke from (ax,ay) to (bx,by): w0 at the ends, w1 at the middle.
+function taper(g, ax, ay, bx, by, w0, w1) {
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, mx = (ax + bx) / 2, my = (ay + by) / 2;
+  g.beginPath(); g.moveTo(ax + nx * w0 / 2, ay + ny * w0 / 2);
+  g.quadraticCurveTo(mx + nx * w1, my + ny * w1, bx + nx * w0 / 2, by + ny * w0 / 2);
+  g.lineTo(bx - nx * w0 / 2, by - ny * w0 / 2);
+  g.quadraticCurveTo(mx - nx * w1, my - ny * w1, ax - nx * w0 / 2, ay - ny * w0 / 2); g.closePath(); g.fill();
+}
 
-// What moves on a chart each frame: pulsing stars, and the nova waiting to burst.
+// What moves on a chart each frame: variable stars breathing, and the nova waiting to burst.
 export function drawTwists(g, k, S, t, still) {
   const C = chartOf(S.win);
   if (C.twist !== 'variable' && C.twist !== 'nova') return;
+  const hair = Math.max(0.8, k / 1100);
   C.panes.forEach((q, i) => {
     if (S.lit[i] != null) return;
     const x = q.x * k, y = q.y * k;
     if (q.vary) {
       const b = still ? 1 : 0.5 + 0.5 * Math.sin(t * 2 * Math.PI / q.vary[0] + q.vary[1]), on = still || varOn(q, t);
-      const gl = g.createRadialGradient(x, y, 0, x, y, k * 0.03); gl.addColorStop(0, `rgba(200,220,255,${0.35 * b})`); gl.addColorStop(1, 'rgba(200,220,255,0)');
-      g.fillStyle = gl; g.beginPath(); g.arc(x, y, k * 0.03, 0, 7); g.fill();
-      g.fillStyle = `rgba(236,240,255,${0.25 + 0.7 * b})`; g.beginPath(); g.arc(x, y, Math.max(1, k * (0.003 + 0.004 * b)), 0, 7); g.fill();
-      if (on) { g.strokeStyle = `rgba(214,224,255,${0.15 + 0.25 * b})`; g.lineWidth = Math.max(0.8, k / 500); g.beginPath(); g.arc(x, y, k * 0.026, 0, 7); g.stroke(); }
+      const r = k * (0.006 + 0.008 * b);
+      g.strokeStyle = sep(0.3 + 0.5 * b); g.lineWidth = hair;
+      for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4, l = r * (a % 2 ? 1.7 : 2.4); g.beginPath(); g.moveTo(x + Math.cos(an) * r * 1.1, y + Math.sin(an) * r * 1.1); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
+      engravedStar(g, x, y, r); g.fillStyle = on ? gold(g, x - r, y - r, x + r, y + r) : 'rgba(243,232,204,.8)'; g.fill(); g.strokeStyle = INK; g.stroke();
+      if (on) { g.strokeStyle = sep(0.3 + 0.3 * b); g.beginPath(); g.arc(x, y, k * 0.026, 0, 7); g.stroke(); }
     } else if (q.nova) {
-      const p = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 2.4), r = k * (0.022 + 0.005 * p);
-      g.strokeStyle = `rgba(255,214,140,${0.25 + 0.15 * p})`; g.lineWidth = Math.max(1, k / 400); g.setLineDash([k / 120, k / 90]);
+      const p = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 2.4), r = k * (0.02 + 0.005 * p);
+      g.strokeStyle = hexA(VERM, 0.35 + 0.25 * p); g.lineWidth = 1.2 * hair; g.setLineDash([k / 120, k / 90]);
       g.beginPath(); g.arc(x, y, NOVA_R * k, 0, 7); g.stroke(); g.setLineDash([]);
-      const gl = g.createRadialGradient(x, y, 0, x, y, r * 4); gl.addColorStop(0, `rgba(255,220,150,${0.45 + 0.2 * p})`); gl.addColorStop(1, 'rgba(255,220,150,0)');
-      g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 4, 0, 7); g.fill();
-      g.strokeStyle = 'rgba(255,240,200,.8)'; g.lineWidth = Math.max(1, k / 300);
-      for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4 + t * 0.2, l = r * (a % 2 ? 1.6 : 2.6); g.beginPath(); g.moveTo(x + Math.cos(an) * r * 0.6, y + Math.sin(an) * r * 0.6); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
-      g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(x, y, r * 0.6, 0, 7); g.fill();
+      g.strokeStyle = INK; g.lineWidth = hair;
+      for (let a = 0; a < 16; a++) {
+        const an = a * Math.PI / 8 + (still ? 0 : t * 0.2), l = r * (a % 2 ? 1.7 : 2.6);
+        g.beginPath();
+        if (a % 2) { g.moveTo(x + Math.cos(an) * r * 0.7, y + Math.sin(an) * r * 0.7); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); }
+        else for (let j = 0; j <= 8; j++) { const rr = r * 0.7 + (l - r * 0.7) * j / 8, w = Math.sin(j * 1.1) * r * 0.08; g[j ? 'lineTo' : 'moveTo'](x + Math.cos(an) * rr - Math.sin(an) * w, y + Math.sin(an) * rr + Math.cos(an) * w); }
+        g.stroke();
+      }
+      goldStar(g, x, y, r * 0.8, 8, hair);
     }
   });
 }
 
-// A chart's finish, in its own way: e runs 0 to 1 over the finish.
+// A chart's finish, in its own way: e runs 0 to 1 over the finish. The chart's own shape
+// blooms in a wash, and each figure is laid in gold leaf in turn.
 export function drawFinish(g, k, C, e) {
-  const sh = C.shape || {}, glow = (C.palette && C.palette.glow) || '#ffe2a0', fade = Math.min(1, e * 4, (1 - e) * 3);
+  const sh = C.shape || {}, col = washOf(C), fade = Math.min(1, e * 4, (1 - e) * 3);
   g.save(); tablePath(g, k); g.clip();
-  // every figure's lines flare gold, one after another
+  const blob = (x, y, r, a, c = col) => { const gl = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * k); gl.addColorStop(0, `rgba(${c},${a})`); gl.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gl; g.beginPath(); g.arc(x * k, y * k, r * k, 0, 7); g.fill(); };
+  if (sh.kind === 'band') { const f = e * 1.3 - 0.15; blob(sh.a[0] + (sh.b[0] - sh.a[0]) * f, sh.a[1] + (sh.b[1] - sh.a[1]) * f, 0.3, 0.3 * fade); }
+  else if (sh.kind === 'spiral') { for (let j = 0; j < 2; j++) for (let i = 0; i < 24; i++) { const f = i / 24, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * (f * 4.2 + e * 3); blob(SUN.x + Math.cos(a) * r * 0.85, SUN.y + Math.sin(a) * r * 1.35, 0.07, 0.18 * fade * (1 - f * 0.5)); } }
+  else if (sh.kind === 'clusters') { sh.at.forEach(([x, y], i) => { const r = 0.05 + e * 0.35; g.strokeStyle = hexA(INK, 0.6 * (1 - e)); g.lineWidth = Math.max(1, k / 500); g.beginPath(); g.ellipse(x * k, y * k, r * k, r * 1.2 * k, 0, 0, 7); g.stroke(); blob(x, y, 0.15, 0.22 * fade, rgbOf(INKS[(i + 2) % 6])); }); }
+  else if (sh.kind === 'giants') { const [x, y] = sh.moon; blob(x, y, 0.45, 0.25 * fade, '230,190,110'); }
+  else { for (let i = 0; i <= 40; i++) { const x = 0.06 + i / 40 * 0.82, w = Math.max(0, 1 - Math.abs(i / 40 - e * 1.2 + 0.1) * 4); blob(x, 0.32 + Math.sin(i * 0.4) * 0.05, 0.12, 0.2 * w * fade, i % 2 ? col : '110,170,140'); } }
+  g.lineCap = 'round'; g.lineJoin = 'round';
   C.sections.forEach((S2, i) => {
     const w = Math.max(0, 1 - Math.abs(e * (C.sections.length + 1) - i - 0.5));
     if (!w) return;
-    g.strokeStyle = `rgba(255,226,150,${0.8 * w})`; g.lineWidth = Math.max(2, k / 80 * w); g.lineCap = 'round';
-    g.beginPath(); for (const [a, b] of S2.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
+    const path = () => { g.beginPath(); for (const [a, b] of S2.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } };
+    g.globalAlpha = Math.min(1, w * 1.5);
+    path(); g.strokeStyle = INK; g.lineWidth = k * 0.011 * w + 1; g.stroke();
+    path(); g.strokeStyle = gold(g, 0, 0, k, 2 * k); g.lineWidth = k * 0.007 * w; g.stroke();
+    g.globalAlpha = 1;
   });
-  const blob = (x, y, r, a, col = glow) => { const gl = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * k); gl.addColorStop(0, hexA(col, a)); gl.addColorStop(1, hexA(col, 0)); g.fillStyle = gl; g.beginPath(); g.arc(x * k, y * k, r * k, 0, 7); g.fill(); };
-  if (sh.kind === 'band') { const f = e * 1.3 - 0.15; blob(sh.a[0] + (sh.b[0] - sh.a[0]) * f, sh.a[1] + (sh.b[1] - sh.a[1]) * f, 0.3, 0.45 * fade); }
-  else if (sh.kind === 'spiral') { for (let j = 0; j < 2; j++) for (let i = 0; i < 24; i++) { const f = i / 24, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * (f * 4.2 + e * 3); blob(SUN.x + Math.cos(a) * r * 0.85, SUN.y + Math.sin(a) * r * 1.35, 0.07, 0.25 * fade * (1 - f * 0.5)); } }
-  else if (sh.kind === 'clusters') { sh.at.forEach(([x, y], i) => { const r = 0.05 + e * 0.35; g.strokeStyle = hexA(STAR_COLORS[(i + 2) % 6], 0.6 * (1 - e)); g.lineWidth = Math.max(1, k / 200); g.beginPath(); g.ellipse(x * k, y * k, r * k, r * 1.2 * k, 0, 0, 7); g.stroke(); blob(x, y, 0.15, 0.3 * fade); }); }
-  else if (sh.kind === 'giants') { const [x, y] = sh.moon; blob(x, y, 0.5, 0.35 * fade, '#fff4d6'); g.fillStyle = `rgba(255,248,230,${0.35 * fade})`; g.beginPath(); g.arc(x * k, y * k, 0.16 * k, 0, 7); g.fill(); }
-  else { for (let i = 0; i <= 40; i++) { const x = 0.06 + i / 40 * 0.82, w = Math.max(0, 1 - Math.abs(i / 40 - e * 1.2 + 0.1) * 4); blob(x, 0.32 + Math.sin(i * 0.4) * 0.05, 0.12, 0.3 * w * fade, i % 2 ? glow : STAR_COLORS[5]); } }
   g.restore();
 }
 
-// The kickback: a crescent moon at the foot of the left outlane, bright while it is lit.
-function kickback(g, k, on, t) {
-  const x = (0.04 + OUT_L) / 2 * k, y = 1.8 * k, r = (OUT_L - 0.04) * 0.36 * k;
+// The kickback: a crescent moon at the foot of the left outlane, in gold leaf while it is lit.
+function kickback(g, k, on, t, still) {
+  const x = (0.04 + OUT_L) / 2 * k, y = 1.8 * k, r = (OUT_L - 0.04) * 0.36 * k, hair = Math.max(0.8, k / 1100);
+  const shape = () => { g.beginPath(); g.arc(x, y, r, 0, 7); g.moveTo(x + r * 1.3, y - r * 0.2); g.arc(x + r * 0.45, y - r * 0.2, r * 0.85, 0, 7, true); };
   if (on) {
-    const gl = g.createRadialGradient(x, y, 0, x, y, r * 3);
-    gl.addColorStop(0, `rgba(255,214,120,${0.4 + 0.15 * Math.sin(t * 3)})`); gl.addColorStop(1, 'rgba(255,214,120,0)');
-    g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
+    const p = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 3);
+    g.strokeStyle = hexA(VERM, 0.3 + 0.4 * p); g.lineWidth = 1.4 * hair; g.beginPath(); g.arc(x, y, r * (1.5 + 0.2 * p), 0, 7); g.stroke();
+    shape(); g.fillStyle = gold(g, x - r, y - r, x + r, y + r); g.fill('evenodd');
   }
-  g.fillStyle = on ? '#f3dc9a' : 'rgba(201,163,90,.28)';
-  g.beginPath(); g.arc(x, y, r, 0, 7); g.moveTo(x + r * 1.3, y - r * 0.2); g.arc(x + r * 0.45, y - r * 0.2, r * 0.85, 0, 7, true); g.fill('evenodd');
+  shape(); g.strokeStyle = on ? INK : sep(0.45); g.lineWidth = 1.2 * hair; g.stroke();
 }
 
-function star(g, x, y, r, col) {
-  const gl = g.createRadialGradient(x, y, 0, x, y, r * 3.2);
-  gl.addColorStop(0, hexA(col, 0.55)); gl.addColorStop(1, hexA(col, 0));
-  g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3.2, 0, 7); g.fill();
-  // a four-point glint: a lit star reads by its shape as well as its color
-  g.fillStyle = '#fffaf0';
-  g.beginPath();
-  g.moveTo(x, y - r * 1.9); g.quadraticCurveTo(x, y, x + r * 1.9, y); g.quadraticCurveTo(x, y, x, y + r * 1.9); g.quadraticCurveTo(x, y, x - r * 1.9, y); g.quadraticCurveTo(x, y, x, y - r * 1.9);
-  g.fill();
-  g.fillStyle = col; g.beginPath(); g.arc(x, y, r * 0.55, 0, 7); g.fill();
-}
-
-// The ball's path over the finished chart, as fine lines of light, drawn up to `upTo`
-// (0 to 1) so it can be revealed as if traced.
+// The ball's path over a finished chart: fine ink where it rolled, its color where it shone.
 export function drawPath(g, k, path, upTo = 1, alpha = 0.75) {
   const end = Math.floor(path.length * upTo);
   g.save(); tablePath(g, k); g.clip();
@@ -333,8 +600,8 @@ export function drawPath(g, k, path, upTo = 1, alpha = 0.75) {
     if (!p) { prev = null; continue; }
     if (prev) {
       const lit = p[2] >= 0;
-      g.strokeStyle = lit ? hexA(STAR_COLORS[p[2]], alpha) : `rgba(200,210,235,${alpha * 0.28})`;
-      g.lineWidth = Math.max(0.6, k * (lit ? 0.0032 : 0.0018));
+      g.strokeStyle = lit ? hexA(INKS[p[2]] || INKS[0], alpha * 0.8) : sep(alpha * 0.3);
+      g.lineWidth = Math.max(0.6, k * (lit ? 0.0028 : 0.0014));
       g.beginPath(); g.moveTo(prev[0] * k, prev[1] * k); g.lineTo(p[0] * k, p[1] * k); g.stroke();
     }
     prev = p;
@@ -342,157 +609,213 @@ export function drawPath(g, k, path, upTo = 1, alpha = 0.75) {
   g.restore();
 }
 
-// Planets: three of them, each its own: a ringed gold one, a banded blue one, a small rose
-// one with a moon. A struck planet flashes (not under reduced motion).
-// The planets, by look: Saturn, Neptune and Mars sail the first leg; others the later ones.
+// ---------- the orrery ----------
+
+// The planets, by look, hatched and hand-tinted. Saturn, Neptune and Mars sail the first leg.
 const LOOKS = {
-  saturn: ['#f6dc9c', '#c48a3a', '#5e3b12'], neptune: ['#bfe0ff', '#4f7fc0', '#1b2b55'], mars: ['#ffd0d8', '#c46a84', '#4d1f33'],
-  jupiter: ['#fbe6c8', '#c9925e', '#5a3418'], venus: ['#fff4d0', '#e8c27a', '#6e5022'], mercury: ['#e6e2dc', '#9a948c', '#3c3934'],
-  uranus: ['#d8fbf6', '#6cc4c0', '#1d4a52'], earth: ['#d6f0ff', '#3d7fc4', '#123058'], pluto: ['#f6e6dc', '#b89a88', '#4a382e'],
-  ceres: ['#ece6dc', '#8e8478', '#353029'], io: ['#fff6b0', '#e0b440', '#6a4a10'], titan: ['#ffe2b8', '#d08a40', '#5a3410'],
+  saturn: '#d9a050', neptune: '#6f98cc', mars: '#cc7a72', jupiter: '#cf9a66', venus: '#e6c27a', mercury: '#a8a296',
+  uranus: '#7cc4bc', earth: '#5f92c8', pluto: '#c4a490', ceres: '#a09484', io: '#dcb448', titan: '#d4924a', vesta: '#b4aa9a',
 };
+const BANDS = { saturn: [-0.4, -0.1, 0.25], neptune: [-0.5, 0, 0.45], jupiter: [-0.55, -0.25, 0.1, 0.45], uranus: [-0.3, 0.3] };
+// Each planet is engraved once at its size and kept, so a frame only stamps it.
+const SPRITES = new Map();
+function planetSprite(look, r) {
+  const key = look + '|' + Math.round(r);
+  if (SPRITES.has(key)) return SPRITES.get(key);
+  const W = r * 4, H = r * 3, cv = canvas(W, H), g = cv.getContext('2d'), x = cv.width / 2, y = cv.height / 2;
+  const ring = look === 'saturn' ? -0.35 : look === 'uranus' ? 1.25 : null, lw = Math.max(1.2, r / 30);
+  if (ring != null) { g.strokeStyle = INK; g.lineWidth = lw; g.beginPath(); g.ellipse(x, y, r * 1.75, r * 0.42, ring, Math.PI, 2 * Math.PI); g.stroke(); }
+  hatchSphere(g, x, y, r, LOOKS[look] || LOOKS.saturn, {
+    bands: BANDS[look], alpha: 0.55,
+    extra: m => {
+      if (look === 'jupiter') { m.fillStyle = 'rgba(176,74,50,.5)'; m.beginPath(); m.ellipse(x + r * 0.3, y + r * 0.3, r * 0.22, r * 0.13, 0, 0, 7); m.fill(); m.strokeStyle = INK; m.lineWidth = lw * 0.6; m.stroke(); }
+      if (look === 'earth') { m.fillStyle = 'rgba(100,150,90,.55)'; for (const [dx, dy, rr] of [[-0.3, -0.2, 0.35], [0.35, 0.3, 0.28], [0.1, -0.55, 0.2]]) { m.beginPath(); m.arc(x + dx * r, y + dy * r, rr * r, 0, 7); m.fill(); m.strokeStyle = sep(0.6); m.lineWidth = lw * 0.5; m.stroke(); } }
+      if (look === 'mercury' || look === 'ceres' || look === 'pluto') { m.strokeStyle = INK; m.lineWidth = lw * 0.6; for (const [dx, dy, rr] of [[-0.35, 0.1, 0.18], [0.3, -0.3, 0.14], [0.2, 0.45, 0.12], [-0.1, -0.5, 0.1]]) { m.beginPath(); m.arc(x + dx * r, y + dy * r, rr * r, 0, 7); m.stroke(); } }
+      if (look === 'vesta') {
+        // Vesta: a grey world with one great crater near its south pole, ringed by a scarp
+        m.fillStyle = sep(0.25); m.beginPath(); m.ellipse(x + r * 0.1, y + r * 0.45, r * 0.5, r * 0.3, 0.2, 0, 7); m.fill();
+        m.strokeStyle = INK; m.lineWidth = lw * 0.8; m.stroke(); m.beginPath(); m.arc(x + r * 0.1, y + r * 0.45, r * 0.1, 0, 7); m.stroke();
+        for (const [dx, dy, rr] of [[-0.4, -0.2, 0.12], [0.35, -0.35, 0.1], [-0.1, -0.55, 0.08]]) { m.beginPath(); m.arc(x + dx * r, y + dy * r, rr * r, 0, 7); m.stroke(); }
+      }
+      if (look === 'pluto') { m.fillStyle = 'rgba(250,244,230,.7)'; m.beginPath(); m.ellipse(x + r * 0.15, y + r * 0.25, r * 0.4, r * 0.32, 0.3, 0, 7); m.fill(); }
+      if (look === 'io') { m.fillStyle = 'rgba(170,70,20,.55)'; for (const [dx, dy] of [[-0.3, -0.1], [0.25, 0.3], [0.35, -0.4], [-0.1, 0.5]]) { m.beginPath(); m.arc(x + dx * r, y + dy * r, r * 0.1, 0, 7); m.fill(); } }
+      if (look === 'venus' || look === 'titan') { m.strokeStyle = sep(0.5); m.lineWidth = lw * 0.7; for (const d of [-0.4, 0.1, 0.5]) { m.beginPath(); m.moveTo(x - r, y + d * r); m.bezierCurveTo(x - r * 0.3, y + (d - 0.3) * r, x + r * 0.3, y + (d + 0.3) * r, x + r, y + d * r); m.stroke(); } }
+    },
+  });
+  if (ring != null) { g.strokeStyle = INK; g.lineWidth = lw * 1.2; g.beginPath(); g.ellipse(x, y, r * 1.75, r * 0.42, ring, 0, Math.PI); g.stroke(); g.lineWidth = lw * 0.6; g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.33, ring, 0, Math.PI); g.stroke(); }
+  SPRITES.set(key, cv);
+  return cv;
+}
 function planet(g, look, x, y, r, flash, t) {
-  const c = LOOKS[look] || LOOKS.saturn;
-  const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-  gr.addColorStop(0, c[0]); gr.addColorStop(0.55, c[1]); gr.addColorStop(1, c[2]);
-  const ring = look === 'saturn' ? [-0.35, 'rgba(243,220,154,.85)'] : look === 'uranus' ? [1.25, 'rgba(200,250,245,.7)'] : null;
-  if (ring) { g.strokeStyle = ring[1]; g.lineWidth = r * 0.12; g.beginPath(); g.ellipse(x, y, r * 1.65, r * 0.5, ring[0], Math.PI * 1.02, Math.PI * 1.98); g.stroke(); }
-  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-  g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
-  if (look === 'neptune' || look === 'jupiter') {
-    g.strokeStyle = look === 'jupiter' ? 'rgba(120,60,20,.28)' : 'rgba(255,255,255,.16)'; g.lineWidth = r * 0.14;
-    for (const d of (look === 'jupiter' ? [-0.55, -0.2, 0.15, 0.5] : [-0.45, 0, 0.4])) { g.beginPath(); g.moveTo(x - r, y + d * r); g.quadraticCurveTo(x, y + d * r + r * 0.12, x + r, y + d * r); g.stroke(); }
-    if (look === 'jupiter') { g.fillStyle = 'rgba(190,80,50,.55)'; g.beginPath(); g.ellipse(x + r * 0.3, y + r * 0.3, r * 0.22, r * 0.13, 0, 0, 7); g.fill(); }
-  }
-  if (look === 'earth') { g.fillStyle = 'rgba(90,160,90,.7)'; for (const [dx, dy, rr] of [[-0.3, -0.2, 0.35], [0.35, 0.3, 0.28], [0.1, -0.55, 0.2]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, rr * r, 0, 7); g.fill(); } g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x - r, y - r * 0.05, r * 2, r * 0.08); }
-  if (look === 'mercury' || look === 'ceres' || look === 'pluto') { g.fillStyle = 'rgba(0,0,0,.18)'; for (const [dx, dy, rr] of [[-0.35, 0.1, 0.18], [0.3, -0.3, 0.14], [0.2, 0.45, 0.12], [-0.1, -0.5, 0.1]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, rr * r, 0, 7); g.fill(); } }
-  if (look === 'pluto') { g.fillStyle = 'rgba(255,250,240,.45)'; g.beginPath(); g.ellipse(x + r * 0.15, y + r * 0.25, r * 0.4, r * 0.32, 0.3, 0, 7); g.fill(); }
-  if (look === 'io') { g.fillStyle = 'rgba(200,80,20,.45)'; for (const [dx, dy] of [[-0.3, -0.1], [0.25, 0.3], [0.35, -0.4], [-0.1, 0.5]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, r * 0.1, 0, 7); g.fill(); } }
-  if (look === 'venus' || look === 'titan') { g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = r * 0.2; for (const d of [-0.4, 0.1]) { g.beginPath(); g.moveTo(x - r, y + d * r); g.bezierCurveTo(x - r * 0.3, y + (d - 0.3) * r, x + r * 0.3, y + (d + 0.3) * r, x + r, y + d * r); g.stroke(); } }
-  g.restore();
-  if (ring) { g.strokeStyle = ring[1]; g.lineWidth = r * 0.12; g.beginPath(); g.ellipse(x, y, r * 1.65, r * 0.5, ring[0], -0.02 * Math.PI, Math.PI * 1.02); g.stroke(); }
+  const sp = planetSprite(look, r);
+  g.drawImage(sp, x - sp.width / 2, y - sp.height / 2);
   if (look === 'mars' || look === 'earth') {
-    const a = t * 0.9, mx = x + Math.cos(a) * r * 1.5, my = y + Math.sin(a) * r * 0.6;
-    g.fillStyle = '#e8e4da'; g.beginPath(); g.arc(mx, my, r * 0.22, 0, 7); g.fill();
+    const a = t * 0.9, mx = x + Math.cos(a) * r * 1.5, my = y + Math.sin(a) * r * 0.6, mr = r * 0.22;
+    g.fillStyle = PAPER; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill();
+    g.fillStyle = sep(0.5); g.beginPath(); g.arc(mx, my, mr, Math.PI * 0.3, Math.PI * 1.3); g.fill();
+    g.strokeStyle = INK; g.lineWidth = Math.max(1, r / 40); g.beginPath(); g.arc(mx, my, mr, 0, 7); g.stroke();
   }
-  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, r * 0.05); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-  if (flash > 0) { g.fillStyle = `rgba(255,248,220,${flash * 0.5})`; g.beginPath(); g.arc(x, y, r * (1 + flash * 0.15), 0, 7); g.fill(); }
+  if (flash > 0) {
+    // struck: the paper shows through bright, and short ink rays stand out round it
+    g.fillStyle = `rgba(250,244,226,${flash * 0.55})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = hexA(INK, Math.min(1, flash)); g.lineWidth = Math.max(1, r / 30);
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r0 = r * 1.12, r1 = r * (1.2 + flash * (i % 2 ? 0.2 : 0.38)); g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.stroke(); }
+  }
 }
 
-// The working orrery: brass arms from the sun carry the planets round; a hub of gears at
-// the sun. The planet offering a mission glows; one on a mission shows its time as a ring;
-// a finished one wears a gold ring. In the Grand Alignment the moon covers the sun.
+// The working orrery: inked arms from the sun carry the planets round; a gilt wheel at the
+// hub. The planet offering a mission has a gilt ring turning round it; one on a mission
+// shows its time as a red arc; a finished one wears a solid gold ring. In the Grand
+// Alignment the arms are gilded and the moon covers the sun.
 function orrery(g, k, S, fx, lean, t, still) {
-  const sx = SUN.x * k, sy = SUN.y * k, Ps = [0, 1, 2].map(i => planetAt(S, i)), M = S.ms || { done: [], offer: -1 };
-  const align = S.align === 'on';
+  const sx = SUN.x * k, sy = SUN.y * k, Ps = [0, 1, 2].map(i => planetAt(S, i)), M = S.ms || { done: [], offer: -1 }, hair = Math.max(0.8, k / 1100);
+  const align = S.align === 'on', sh = [(0.005 + lean.x * 0.004) * k, (0.008 + lean.y * 0.004) * k];
+  const arms = () => { g.beginPath(); for (const P of Ps) { g.moveTo(sx, sy); g.lineTo(P.x * k, P.y * k); } };
   g.lineCap = 'round';
-  for (const [dx, dy, style, w] of [[(0.006 + lean.x * 0.004) * k, (0.009 + lean.y * 0.004) * k, 'rgba(0,0,0,.4)', 0.011], [0, 0, align ? '#ffe08a' : brass(g, sx - 0.2 * k, sy - 0.2 * k, sx + 0.2 * k, sy + 0.2 * k), 0.008], [0, -0.0015 * k, 'rgba(255,240,200,.35)', 0.0022]]) {
-    g.strokeStyle = style; g.lineWidth = w * k; g.beginPath();
-    for (const P of Ps) { g.moveTo(sx + dx, sy + dy); g.lineTo(P.x * k + dx, P.y * k + dy); }
-    g.stroke();
-  }
-  // the hub: a toothed brass wheel turning with the arms
+  g.save(); g.translate(sh[0], sh[1]); arms(); g.strokeStyle = sep(0.2); g.lineWidth = 0.009 * k; g.stroke(); g.restore();
+  arms(); g.strokeStyle = INK; g.lineWidth = 0.0065 * k; g.stroke();
+  arms(); g.strokeStyle = align ? '#e0b44c' : '#e7d3a1'; g.lineWidth = 0.003 * k; g.stroke();
+  // the hub: a gilt toothed wheel turning with the arms
   const teeth = 14, r0 = 0.026 * k, r1 = 0.032 * k, a0 = S.turn || 0;
-  g.fillStyle = brass(g, sx - r1, sy - r1, sx + r1, sy + r1); g.beginPath();
+  g.beginPath();
   for (let i = 0; i < teeth * 2; i++) { const a = a0 + i * Math.PI / teeth, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
-  g.closePath(); g.fill();
-  sunDisc(g, sx, sy, 0.022 * k, align, t);
+  g.closePath(); g.fillStyle = gold(g, sx - r1, sy - r1, sx + r1, sy + r1); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.lineJoin = 'round'; g.stroke();
+  sunDisc(g, sx, sy, 0.02 * k, align, hair);
   const looks = missionsOf(S).map(m => m.look);
   Ps.forEach((P, i) => {
     const x = P.x * k, y = P.y * k, r = P.r * k;
-    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x + (0.009 + lean.x * 0.005) * k, y + (0.013 + lean.y * 0.005) * k, r, 0, 7); g.fill();
+    g.fillStyle = sep(0.18); g.beginPath(); g.arc(x + (0.007 + lean.x * 0.005) * k, y + (0.011 + lean.y * 0.005) * k, r, 0, 7); g.fill();
     const on = M.on && M.on.i === i, offer = !M.on && !align && S.align !== 'lit' && M.offer === i && !M.done[i];
-    if (offer || on || align) {
-      const pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4);
-      const gl = g.createRadialGradient(x, y, r, x, y, r * 1.9);
-      gl.addColorStop(0, `rgba(255,214,120,${0.25 + 0.3 * pulse})`); gl.addColorStop(1, 'rgba(255,214,120,0)');
-      g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.fill();
-    }
     planet(g, looks[i], x, y, r, still ? 0 : fx.flash[i] || 0, t);
-    if (M.done[i]) { g.strokeStyle = '#ffd27a'; g.lineWidth = Math.max(1.5, k * 0.005); g.beginPath(); g.arc(x, y, r * 1.18, 0, 7); g.stroke(); }
+    if (offer || align) {
+      const turn = still ? 0 : t * 0.8, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4);
+      g.save(); g.translate(x, y); g.rotate(turn);
+      g.setLineDash([0.012 * k, 0.008 * k]); g.lineCap = 'butt';
+      g.strokeStyle = INK; g.lineWidth = 0.008 * k; g.beginPath(); g.arc(0, 0, r * 1.32, 0, 7); g.stroke();
+      g.strokeStyle = gold(g, -r, -r, r, r); g.lineWidth = 0.005 * k; g.stroke();
+      g.restore(); g.setLineDash([]); g.lineCap = 'round';
+      g.strokeStyle = hexA(INK, 0.25 + 0.35 * pulse); g.lineWidth = hair; g.beginPath(); g.arc(x, y, r * (1.48 + 0.06 * pulse), 0, 7); g.stroke();
+    }
+    if (M.done[i]) { g.strokeStyle = INK; g.lineWidth = 0.007 * k; g.beginPath(); g.arc(x, y, r * 1.2, 0, 7); g.stroke(); g.strokeStyle = gold(g, x - r, y - r, x + r, y + r); g.lineWidth = 0.004 * k; g.stroke(); }
     if (on) {
       const left = Math.max(0, (M.on.until - S.t) / MISSION_SECS);
-      g.strokeStyle = '#ffe9b0'; g.lineWidth = Math.max(2, k * 0.007);
-      g.beginPath(); g.arc(x, y, r * 1.25, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI); g.stroke();
+      g.strokeStyle = sep(0.4); g.lineWidth = hair; g.beginPath(); g.arc(x, y, r * 1.3, 0, 7); g.stroke();
+      g.strokeStyle = VERM; g.lineWidth = Math.max(2, k * 0.007);
+      g.beginPath(); g.arc(x, y, r * 1.3, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI); g.stroke();
     }
   });
-  // the ramp's mouth glows while the Grand Alignment waits for a shot
+  // the ramp's mouth is marked in red while the Grand Alignment waits for a shot
   if (S.align === 'lit') {
     const m = RAMP.mouth, pulse = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 5), cx = (m.x1 + m.x2) / 2 * k, cy = (m.y + 0.03) * k;
-    g.fillStyle = `rgba(255,214,120,${0.35 + 0.4 * pulse})`;
-    g.beginPath(); g.moveTo(cx, cy - 0.05 * k); g.lineTo(cx - 0.03 * k, cy); g.lineTo(cx + 0.03 * k, cy); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(cx, cy - 0.05 * k); g.lineTo(cx - 0.03 * k, cy); g.lineTo(cx + 0.03 * k, cy); g.closePath();
+    g.fillStyle = hexA(VERM, 0.45 + 0.45 * pulse); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.stroke();
   }
 }
-function sunDisc(g, x, y, r, eclipse, t) {
+function sunDisc(g, x, y, r, eclipse, hair) {
   if (!eclipse) {
-    const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
-    gr.addColorStop(0, '#fff1c4'); gr.addColorStop(0.6, '#e8b44e'); gr.addColorStop(1, '#9a6a1e');
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.fillStyle = gold(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = INK; g.lineWidth = 1.4 * hair; g.stroke();
+    g.lineWidth = 0.7 * hair; g.beginPath(); g.arc(x, y, r * 0.62, 0, 7); g.stroke();
     return;
   }
-  const co = g.createRadialGradient(x, y, r * 0.9, x, y, r * 3.2);
-  co.addColorStop(0, 'rgba(255,240,200,.9)'); co.addColorStop(0.3, 'rgba(255,214,120,.35)'); co.addColorStop(1, 'rgba(255,214,120,0)');
-  g.fillStyle = co; g.beginPath(); g.arc(x, y, r * 3.2, 0, 7); g.fill();
-  g.fillStyle = '#0b0f1c'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.fillStyle = '#e8c260'; g.beginPath(); g.arc(x, y, r * 1.35, 0, 7); g.fill();
+  g.fillStyle = INK; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
 }
 
-// The engraved display on the cabinet: stars and balls in the top corners, the mission on
-// the apron below the flippers. The score shows at each drain and at the end.
+// ---------- the score, the corners and the apron ----------
+
+// The banner at the top of the page, where the score is written; red while it rolls up.
+export function scoreBanner(g, k, text, rolling) {
+  const w = 0.38 * k, h = 0.058 * k, x = 0.5 * k, y = 0.058 * k, hair = Math.max(0.8, k / 1100);
+  g.save(); g.lineJoin = 'round';
+  g.fillStyle = '#e4d3a8'; g.strokeStyle = INK; g.lineWidth = 1.5 * hair;
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + s * w * 0.42, y - h * 0.22); g.lineTo(x + s * w * 0.62, y - h * 0.22); g.lineTo(x + s * w * 0.55, y + h * 0.17); g.lineTo(x + s * w * 0.62, y + h * 0.58); g.lineTo(x + s * w * 0.42, y + h * 0.58); g.closePath(); g.fill(); g.stroke(); }
+  g.fillStyle = '#f0e4c4';
+  g.beginPath(); g.moveTo(x - w / 2, y - h / 2); g.quadraticCurveTo(x, y - h * 0.78, x + w / 2, y - h / 2); g.lineTo(x + w / 2, y + h / 2); g.quadraticCurveTo(x, y + h * 0.22, x - w / 2, y + h / 2); g.closePath(); g.fill(); g.stroke();
+  g.font = font('', k * 0.046); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = rolling ? VERM : INK;
+  g.fillText(text, x, y - h * 0.1);
+  g.restore();
+}
+
+// The corners of the binding carry the stars and the balls left; the cartouche on the apron
+// carries the mission. The score is in its banner (pinballfx).
 export function drawHud(g, k, S, lit, all, t, still) {
-  const eng = (text, x, y, size, align = 'left', glow = 0) => {
-    g.font = `${size > 0.03 ? 700 : 400} ${Math.round(size * k)}px Georgia, 'Times New Roman', serif`; g.textAlign = align; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText(text, x * k + 1, y * k + 1);
-    g.fillStyle = glow ? `rgba(255,226,150,${0.75 + 0.25 * glow})` : brass(g, 0, (y - size) * k, 0, (y + size) * k); g.fillText(text, x * k, y * k);
-  };
-  eng(`\u2726 ${lit}/${all}`, 0.03, 0.055, 0.036);
-  eng(`Chart ${S.win}`, 0.03, 0.105, 0.026);
-  // balls left: filled for each still to play
+  const hair = Math.max(0.8, k / 1100);
+  g.textBaseline = 'middle';
+  g.fillStyle = '#e9d6a6'; g.textAlign = 'left';
+  g.font = font('', k * 0.034); g.fillText(`✦ ${lit} of ${all}`, 0.03 * k, 0.05 * k);
+  g.font = font('italic', k * 0.026); g.fillStyle = 'rgba(233,214,166,.8)'; g.fillText(chartName(S.win), 0.03 * k, 0.1 * k);
+  // balls left: a gilt ball for each still to play
   const nb = ballsOf(S), left = S.over ? 0 : nb - S.ball + 1;
   for (let i = 0; i < Math.max(BALLS, left); i++) {
-    const x = (0.94 - i * 0.045) * k, y = 0.058 * k, r = 0.014 * k;
-    g.strokeStyle = '#c9a35a'; g.lineWidth = Math.max(1, k / 400); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-    if (i < left) { g.fillStyle = brass(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r * 0.75, 0, 7); g.fill(); }
+    const x = (0.945 - i * 0.042) * k, y = 0.05 * k, r = 0.013 * k;
+    g.strokeStyle = 'rgba(233,214,166,.6)'; g.lineWidth = hair; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+    if (i < left) { g.fillStyle = gold(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r * 0.78, 0, 7); g.fill(); }
+  }
+  // the multiplier, under the balls: gilt numerals and a rule that shortens as it runs out
+  const mx = multOf(S);
+  if (mx > 1) {
+    const x = 0.958 * k, y = 0.1 * k, f = Math.max(0, Math.min(1, (S.mult.until - S.t) / MULT.secs)), w = 0.07 * k;
+    g.textAlign = 'right'; g.font = font('italic', k * 0.036);
+    g.fillStyle = gold(g, x - w, y - 0.02 * k, x, y + 0.02 * k); g.fillText(`×${mx}`, x, y);
+    g.strokeStyle = 'rgba(233,214,166,.35)'; g.lineWidth = hair; g.beginPath(); g.moveTo(x - w, y + 0.026 * k); g.lineTo(x, y + 0.026 * k); g.stroke();
+    g.strokeStyle = f < 0.25 && !still && Math.sin(t * 10) > 0 ? '#c0503a' : '#d6a944'; g.lineWidth = hair * 2;
+    g.beginPath(); g.moveTo(x - w * f, y + 0.026 * k); g.lineTo(x, y + 0.026 * k); g.stroke();
   }
   // the apron
-  const M = S.ms, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4), cx = 0.458;
-  let line = '', sub = '', frac = -1;
-  if (S.align === 'on') { line = 'Grand Alignment!'; sub = `${Math.max(0, Math.ceil(S.alignUntil - S.t))}`; frac = Math.max(0, (S.alignUntil - S.t) / ALIGN_SECS); }
-  else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; }
-  else if (M && M.on) { const m = missionsOf(S)[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); }
+  const M = S.ms, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4), cx = 0.458 * k;
+  let line = '', sub = '', frac = -1, urgent = false;
+  if (S.align === 'on') { line = 'Grand Alignment!'; sub = `${Math.max(0, Math.ceil(S.alignUntil - S.t))}`; frac = Math.max(0, (S.alignUntil - S.t) / ALIGN_SECS); urgent = true; }
+  else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; urgent = true; }
+  else if (M && M.on) { const m = missionsOf(S)[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); urgent = true; }
   else if (M) { line = `Strike ${missionsOf(S)[M.offer].name}`; sub = 'for a mission'; }
-  if (line) {
-    eng(line, cx, 1.905, 0.034, 'center', S.align !== 'off' || (M && M.on) ? pulse : 0);
-    if (sub) eng(sub, cx, 1.955, 0.025, 'center');
-    if (frac >= 0) {
-      const w = 0.3 * k, x0 = cx * k - w / 2, y = 1.99 * k;
-      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x0, y, w, Math.max(2, k / 200));
-      g.fillStyle = '#ffd27a'; g.fillRect(x0, y, w * frac, Math.max(2, k / 200));
-    }
+  if (!line) return;
+  g.textAlign = 'center';
+  g.font = font('', k * 0.032); g.fillStyle = urgent ? hexA(VERM, 0.75 + 0.25 * pulse) : INK; g.fillText(line, cx, 1.902 * k);
+  if (sub) { g.font = font('italic', k * 0.025); g.fillStyle = INK; g.fillText(sub, cx, 1.947 * k); }
+  if (frac >= 0) {
+    const w = 0.26 * k, x0 = cx - w / 2, y = 1.973 * k, h = Math.max(2, k / 260);
+    g.strokeStyle = INK; g.lineWidth = hair; g.strokeRect(x0, y, w, h);
+    g.fillStyle = VERM; g.fillRect(x0, y, w * frac, h);
   }
 }
 
-// Moon phases on the three drop targets.
+// ---------- the parts ----------
+
+// The three moon targets: small cartouches with the moon's phases; a target down leaves only its outline.
 function target(g, k, T, up, i) {
-  const x = T.x * k, y1 = T.y1 * k, y2 = T.y2 * k, w = 0.018 * k;
-  if (!up) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, y1, w * 0.6, y2 - y1); return; }
-  g.fillStyle = brass(g, x - w, y1, x, y2); g.fillRect(x - w * 0.2, y1, w, y2 - y1);
-  const cy = (y1 + y2) / 2, r = w * 0.32;
-  g.fillStyle = '#18264a'; g.beginPath(); g.arc(x + w * 0.3, cy, r, 0, 7); g.fill();
-  g.fillStyle = '#f4ecd2'; g.beginPath(); g.arc(x + w * 0.3, cy, r, -Math.PI / 2, Math.PI / 2, i !== 1); g.ellipse(x + w * 0.3, cy, r * [0.6, 0.01, 0.6][i], r, 0, Math.PI / 2, -Math.PI / 2, i === 0); g.fill();
+  const x = (T.x - 0.016) * k, y = T.y1 * k + 2, w = 0.03 * k, h = (T.y2 - T.y1) * k - 4, hair = Math.max(0.8, k / 1100);
+  if (!up) { g.setLineDash([hair * 2, hair * 3]); g.strokeStyle = sep(0.45); g.lineWidth = hair; g.strokeRect(x, y, w, h); g.setLineDash([]); return; }
+  g.fillStyle = sep(0.18); g.fillRect(x + 0.004 * k, y + 0.005 * k, w, h);
+  g.fillStyle = PAPER; g.fillRect(x, y, w, h); g.strokeStyle = INK; g.lineWidth = 1.5 * hair; g.strokeRect(x, y, w, h);
+  g.lineWidth = 0.6 * hair; g.strokeRect(x + 0.004 * k, y + 0.004 * k, w - 0.008 * k, h - 0.008 * k);
+  const cx = x + w / 2, cy = y + h / 2, r = w * 0.3;
+  g.fillStyle = INK; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip();
+  g.fillStyle = gold(g, cx - r, cy - r, cx + r, cy + r); g.beginPath(); g.arc(cx + r * (0.9 - i * 0.6) * 1.1, cy, r, 0, 7); g.fill();
+  g.restore();
 }
 
-// The ramp: a brass wireform track standing over the table.
+// The ramp: a band of paper with ties across it and two inked rails, standing off the page.
 function ramp(g, k, lift) {
-  const pts = RAMP.pts;
-  const line = (dx, dy, style, w) => { g.strokeStyle = style; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k + dx, y * k + dy)); g.stroke(); };
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  line(lift * 2.2, lift * 3, 'rgba(0,0,0,.2)', 0.045 * k);
-  line(0, 0, 'rgba(20,30,60,.22)', 0.05 * k);
-  line(-0.02 * k, 0, brass(g, 0, 0, k, k), 0.006 * k);
-  line(0.02 * k, 0, brass(g, 0, 0, k, k), 0.006 * k);
-  line(0, 0, 'rgba(243,220,154,.18)', 0.002 * k);
+  const hair = Math.max(0.8, k / 1100);
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  const up = STYLE.ramp;
+  g.save(); g.translate(lift * (0.5 + 1.4 * up), lift * (0.8 + 1.6 * up)); rampPath(g, k); g.strokeStyle = sep(0.16 + 0.08 * up); g.lineWidth = k * 0.05; g.stroke(); g.restore();
+  if (up > 0) {
+    // the ramp's side wall, hatched where it turns from the light
+    rampPath(g, k, 0.03); g.strokeStyle = sep(0.5); g.lineWidth = k * 0.009 * up; g.setLineDash([hair, hair * 1.6]); g.stroke(); g.setLineDash([]);
+  }
+  rampPath(g, k); g.strokeStyle = 'rgba(236,222,186,.9)'; g.lineWidth = k * 0.048; g.stroke();
+  if (up > 0) { rampPath(g, k, -0.006); g.strokeStyle = `rgba(252,246,228,${0.6 * up})`; g.lineWidth = k * 0.014; g.stroke(); }
+  g.strokeStyle = sep(0.55); g.lineWidth = hair; g.beginPath();
+  for (let s = 0.02; s < RAMP.total; s += 0.018) { const p = onRamp(s); g.moveTo((p.x - p.ty * 0.022) * k, (p.y + p.tx * 0.022) * k); g.lineTo((p.x + p.ty * 0.022) * k, (p.y - p.tx * 0.022) * k); }
+  g.stroke();
+  for (const o of [-0.023, 0.023]) rail(g, () => rampPath(g, k, o), k * 0.008 * (1 + 0.4 * up));
+  g.restore();
 }
 
+// A flipper: gold leaf, inked round, pinned with an ink dot.
 function flipper(g, k, F, a, lean) {
   const ex = Math.cos(a), ey = Math.sin(a), nx = -ey, ny = ex, r0 = FLIP_R * k, r1 = FLIP_R * 0.55 * k;
   const px = F.x * k, py = F.y * k, tx = px + ex * FLIP_LEN * k, ty = py + ey * FLIP_LEN * k;
@@ -505,59 +828,116 @@ function flipper(g, k, F, a, lean) {
     g.arc(px + ox, py + oy, r0, Math.atan2(-ny, -nx), Math.atan2(ny, nx));
     g.closePath();
   };
-  shape((0.006 + lean.x * 0.004) * k, (0.009 + lean.y * 0.004) * k); g.fillStyle = 'rgba(0,0,0,.45)'; g.fill();
-  shape(0, 0); g.fillStyle = brass(g, px, py - r0, tx, ty + r0); g.fill();
-  g.strokeStyle = '#5b4119'; g.lineWidth = Math.max(1, k / 400); g.stroke();
-  g.fillStyle = '#18264a'; g.beginPath(); g.arc(px, py, r0 * 0.45, 0, 7); g.fill();
+  shape((0.005 + lean.x * 0.004) * k, (0.008 + lean.y * 0.004) * k); g.fillStyle = sep(0.2); g.fill();
+  shape(0, 0); g.fillStyle = gold(g, px, py - r0, tx, ty + r0); g.fill();
+  g.strokeStyle = INK; g.lineWidth = Math.max(1.5, k / 500); g.lineJoin = 'round'; g.stroke();
+  g.fillStyle = INK; g.beginPath(); g.arc(px, py, r0 * 0.35, 0, 7); g.fill();
 }
 
+// The ball: polished steel, engraved once at its size and kept.
+const BALL_SPRITES = new Map();
+function ballSprite(r, turn = 0) {
+  const kind = STYLE.ball, fr = kind === 'earth' ? ((Math.round(turn * 32 / (2 * Math.PI)) % 32) + 32) % 32 : 0, key = kind + '|' + Math.round(r * 4) / 4 + '|' + fr;
+  if (BALL_SPRITES.has(key)) return BALL_SPRITES.get(key);
+  const W = Math.ceil(r * 2 + 6), cv = canvas(W, W), g = cv.getContext('2d'), c = W / 2;
+  if (kind === 'earth') earthMarble(g, c, c, r, fr / 32 * 2 * Math.PI);
+  else if (kind === 'globe') {
+    hatchSphere(g, c, c, r, '#8fb0b4', { alpha: 0.55, hatch: 'contour', extra: m => {
+      // the globe's graticule: parallels and meridians, as an engraved terrestrial globe
+      m.strokeStyle = INK; m.lineWidth = Math.max(0.6, r / 22); const ct = Math.cos(0.41), st = Math.sin(0.41);
+      for (const la of [-0.5, 0, 0.5]) { m.save(); m.translate(c, c); m.rotate(0.41); m.beginPath(); m.ellipse(0, Math.sin(la) * r, Math.cos(la) * r, Math.cos(la) * r * 0.28, 0, 0, Math.PI); m.stroke(); m.restore(); }
+      for (const lo of [-1, -0.35, 0.35, 1]) { m.save(); m.translate(c, c); m.rotate(0.41); m.beginPath(); m.ellipse(0, 0, Math.abs(Math.sin(lo)) * r, r, 0, lo < 0 ? Math.PI / 2 : -Math.PI / 2, lo < 0 ? Math.PI * 1.5 : Math.PI / 2); m.stroke(); m.restore(); }
+      void ct; void st;
+    } });
+    g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(c - r * 0.3, c - r * 0.34, r * 0.2, 0, 7); g.fill();
+  } else {
+    hatchSphere(g, c, c, r, '#bdb8ae', { alpha: 0.7 });
+    g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(c - r * 0.3, c - r * 0.34, r * 0.26, 0, 7); g.fill();
+  }
+  BALL_SPRITES.set(key, cv);
+  return cv;
+}
+// The Earth as a glass marble: oceans, land and cloud seen through clear glass, turned to
+// `turn`, with the glass's own bright rim and window highlight.
+let EARTH = null;
+function earthMap() {
+  if (EARTH) return EARTH;
+  const W = 256, H = 128, cv = canvas(W, H), g = cv.getContext('2d'), R = mulberry(2026);
+  const sea = g.createLinearGradient(0, 0, 0, H); sea.addColorStop(0, '#2c5f8a'); sea.addColorStop(0.5, '#1f6fa0'); sea.addColorStop(1, '#2c5f8a');
+  g.fillStyle = sea; g.fillRect(0, 0, W, H);
+  // land: clusters of blobs, greener near the middle, sandier toward the tropics, white at the poles
+  const lands = [[40, 45, 26], [70, 80, 18], [120, 40, 22], [140, 70, 20], [190, 50, 30], [215, 88, 14], [95, 100, 10]];
+  for (const [lx, ly, ls] of lands) for (let i = 0; i < 26; i++) {
+    const x = lx + (R() - 0.5) * ls * 1.6, y = ly + (R() - 0.5) * ls, rr = ls * (0.2 + R() * 0.35);
+    g.fillStyle = R() < 0.5 ? '#5d8a4a' : R() < 0.5 ? '#8b9a5a' : '#b59a62';
+    for (const dx of [-W, 0, W]) { g.beginPath(); g.ellipse(x + dx, y, rr, rr * 0.7, R(), 0, 7); g.fill(); }
+  }
+  g.fillStyle = '#eef2f2'; g.fillRect(0, 0, W, 7); g.fillRect(0, H - 8, W, 8);
+  const clouds = canvas(W, H), cg = clouds.getContext('2d');
+  cg.strokeStyle = 'rgba(255,255,255,.75)'; cg.lineCap = 'round';
+  for (let i = 0; i < 40; i++) { const x = R() * W, y = 10 + R() * (H - 20), l = 10 + R() * 30; cg.lineWidth = 1.5 + R() * 3; for (const dx of [-W, 0, W]) { cg.beginPath(); cg.moveTo(x + dx, y); cg.quadraticCurveTo(x + dx + l / 2, y + (R() - 0.5) * 8, x + dx + l, y + (R() - 0.5) * 6); cg.stroke(); } }
+  EARTH = { map: g.getImageData(0, 0, W, H).data, clouds: cg.getImageData(0, 0, W, H).data, W, H };
+  return EARTH;
+}
+function earthMarble(g, cx, cy, r, turn) {
+  const E = earthMap(), x0 = Math.floor(cx - r), y0 = Math.floor(cy - r), S = Math.ceil(2 * r) + 1, img = g.createImageData(S, S), tilt = 0.41, ct = Math.cos(tilt), st = Math.sin(tilt);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const px = (x0 + i + 0.5 - cx) / r, py = (y0 + j + 0.5 - cy) / r, d2 = px * px + py * py;
+    if (d2 > 1) continue;
+    const pz = Math.sqrt(1 - d2), ny = py * ct - px * st, nx = px * ct + py * st;
+    // seen a little magnified through the glass
+    const m = 0.86, lat = Math.asin(Math.max(-1, Math.min(1, ny * m))), lon = Math.atan2(nx * m, pz) + turn;
+    const u = (((lon / (2 * Math.PI)) % 1) + 1) % 1, v = lat / Math.PI + 0.5, ix = Math.floor(u * E.W) % E.W, iy = Math.min(E.H - 1, Math.floor(v * E.H)), o = (iy * E.W + ix) * 4;
+    const ul = ((((lon + 0.5) / (2 * Math.PI)) % 1) + 1) % 1, oc = (iy * E.W + Math.floor(ul * E.W) % E.W) * 4, cl = E.clouds[oc + 3] / 255 * 0.8;
+    const lam = Math.max(0.25, -px * 0.55 - py * 0.6 + pz * 0.6) * 1.1, rim = Math.pow(d2, 3);
+    const q = (j * S + i) * 4;
+    for (let c = 0; c < 3; c++) { const base = E.map[o + c] * (1 - cl) + 255 * cl; img.data[q + c] = Math.min(255, base * lam * (1 - 0.35 * rim) + 60 * rim); }
+    img.data[q + 3] = d2 > 0.97 ? 255 * (1 - (d2 - 0.97) / 0.03) : 255;
+  }
+  const tmp = canvas(S, S); tmp.getContext('2d').putImageData(img, 0, 0); g.drawImage(tmp, x0, y0);
+  // the glass: a bright window highlight, a soft crescent of light on the far edge, an ink rim
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(cx - r * 0.35, cy - r * 0.42, r * 0.24, r * 0.15, -0.6, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = r * 0.12; g.beginPath(); g.arc(cx, cy, r * 0.86, 0.2, 1.4); g.stroke();
+}
 function ball(g, k, b, lean, lift, outline) {
   const s = lift ? 1.16 : 1, r = R * k * s, x = b.x * k, y = b.y * k;
-  g.fillStyle = 'rgba(0,0,0,.45)';
-  g.beginPath(); g.arc(x + (0.006 + lean.x * 0.004 + lift * 0.01) * k, y + (0.009 + lean.y * 0.004 + lift * 0.014) * k, r, 0, 7); g.fill();
+  g.fillStyle = sep(0.25);
+  g.beginPath(); g.arc(x + (0.005 + lean.x * 0.004 + lift * 0.01) * k, y + (0.008 + lean.y * 0.004 + lift * 0.014) * k, r, 0, 7); g.fill();
   if (b.charge > 0.05) {
-    const col = STAR_COLORS[b.col] || STAR_COLORS[3], gl = g.createRadialGradient(x, y, r, x, y, r * 3.4);
-    gl.addColorStop(0, hexA(col, 0.55 * b.charge)); gl.addColorStop(1, hexA(col, 0));
-    g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3.4, 0, 7); g.fill();
-    // its light falls on the brass and glass nearby
-    const far = g.createRadialGradient(x, y, r, x, y, r * 9);
-    far.addColorStop(0, hexA(col, 0.22 * b.charge)); far.addColorStop(1, hexA(col, 0));
-    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = far; g.beginPath(); g.arc(x, y, r * 9, 0, 7); g.fill(); g.restore();
-  } else {
-    // a little starlight caught by the steel ball
-    const soft = g.createRadialGradient(x, y, r, x, y, r * 4);
-    soft.addColorStop(0, 'rgba(220,230,255,.10)'); soft.addColorStop(1, 'rgba(220,230,255,0)');
-    g.fillStyle = soft; g.beginPath(); g.arc(x, y, r * 4, 0, 7); g.fill();
+    // a ball lit by a star carries a wash of its color, ringed in gold
+    const col = rgbOf(INKS[b.col] || INKS[3]), gl = g.createRadialGradient(x, y, r, x, y, r * 3);
+    gl.addColorStop(0, `rgba(${col},${0.4 * b.charge})`); gl.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
   }
-  const gr = g.createRadialGradient(x - r * 0.35 - lean.x * r * 0.2, y - r * 0.4 - lean.y * r * 0.2, r * 0.08, x, y, r);
-  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#dfe4ea'); gr.addColorStop(1, '#5c646e');
-  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-  if (outline) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(1.2, k / 260); g.stroke(); }
+  const sp = ballSprite(r, (b.x * 1.3 + b.y * 0.4) / R);
+  g.drawImage(sp, x - sp.width / 2, y - sp.height / 2);
+  if (b.charge > 0.05) { g.strokeStyle = gold(g, x - r, y - r, x + r, y + r); g.lineWidth = Math.max(1.5, r * 0.18); g.beginPath(); g.arc(x, y, r * 1.18, 0, 7); g.stroke(); }
+  if (outline) { g.strokeStyle = INK; g.lineWidth = Math.max(1.4, r * 0.1); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }
 }
 
-// The spinner across the left orbit lane: a brass plate on a wire, turning as a ball goes by.
+// One ball drawn alone at (x, y) with radius r in pixels (the options page's marbles).
+export function drawBall(g, x, y, r, turn = 0) {
+  const sp = ballSprite(r, turn); g.drawImage(sp, x - sp.width / 2, y - sp.height / 2);
+  g.strokeStyle = INK; g.lineWidth = Math.max(1.4, r * 0.08); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+}
+
+// The spinner across the left orbit lane: a gilt plate on a wire, turning as a ball goes by.
 function spinner(g, k, a, lean) {
-  const x = SPINNER.x * k, y = SPINNER.y * k, w = SPINNER.w * k, c = Math.cos(a * 2 * Math.PI), d = 0.028 * k * c;
-  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - w / 2 + (0.004 + lean.x * 0.003) * k, y - Math.abs(d) / 2 + (0.006 + lean.y * 0.003) * k, w, Math.max(1, Math.abs(d)));
-  const gr = g.createLinearGradient(0, y - Math.abs(d) / 2, 0, y + Math.abs(d) / 2);
-  if (c > 0) { gr.addColorStop(0, '#ffe7a8'); gr.addColorStop(1, '#a8782c'); } else { gr.addColorStop(0, '#6b4c1c'); gr.addColorStop(1, '#3a2a10'); }
-  g.fillStyle = gr; g.fillRect(x - w / 2, y - Math.abs(d) / 2, w, Math.max(1, Math.abs(d)));
-  if (c > 0.3) {   // a star engraved on the plate's face
-    g.fillStyle = 'rgba(80,50,10,.7)'; g.beginPath();
-    for (let i = 0; i < 10; i++) { const r = (i % 2 ? 0.004 : 0.01) * k, t = i * Math.PI / 5 - Math.PI / 2; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * r * 1.4, y + Math.sin(t) * r * c); }
-    g.fill();
-  }
-  g.strokeStyle = brass(g, x - w, y, x + w, y); g.lineWidth = Math.max(1, k / 300);
-  g.beginPath(); g.moveTo(x - w / 2 - 0.006 * k, y); g.lineTo(x + w / 2 + 0.006 * k, y); g.stroke();
+  const x = SPINNER.x * k, y = SPINNER.y * k, w = SPINNER.w * k, c = Math.cos(a * 2 * Math.PI), d = Math.max(1, Math.abs(0.028 * k * c)), hair = Math.max(0.8, k / 1100);
+  g.fillStyle = sep(0.18); g.fillRect(x - w / 2 + (0.004 + lean.x * 0.003) * k, y - d / 2 + (0.006 + lean.y * 0.003) * k, w, d);
+  g.fillStyle = c > 0 ? gold(g, 0, y - d / 2, 0, y + d / 2) : '#5a4020'; g.fillRect(x - w / 2, y - d / 2, w, d);
+  g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.strokeRect(x - w / 2, y - d / 2, w, d);
+  if (c > 0.3) { engravedStar(g, x, y, 0.009 * k * c); g.lineWidth = hair; g.stroke(); }
+  g.lineWidth = 1.4 * hair; g.beginPath(); g.moveTo(x - w / 2 - 0.006 * k, y); g.lineTo(x + w / 2 + 0.006 * k, y); g.stroke();
 }
 
 // The cradle at the foot of the ramp, holding the locked balls.
 function cradle(g, k, n, lean) {
   for (let i = 0; i < 2; i++) {
     const p = onRamp(RAMP.total - 0.07 - i * 0.055), x = p.x * k, y = p.y * k, r = R * k;
-    g.strokeStyle = 'rgba(214,178,106,.55)'; g.lineWidth = Math.max(1, k / 400);
-    g.beginPath(); g.arc(x, y, r * 1.35, 0, 7); g.stroke();
-    if (i < n) ball(g, k, { x: p.x, y: p.y, charge: 0.3, col: 0 }, lean, 1, true);
+    g.strokeStyle = sep(0.6); g.lineWidth = Math.max(0.8, k / 1100); g.setLineDash([k / 400, k / 300]);
+    g.beginPath(); g.arc(x, y, r * 1.35, 0, 7); g.stroke(); g.setLineDash([]);
+    if (i < n) ball(g, k, { x: p.x, y: p.y, charge: 0, col: 0 }, lean, 1, true);
   }
 }
 
@@ -575,71 +955,77 @@ export function drawParts(g, k, S, fx, opts = {}) {
   spinner(g, k, S.spin ? S.spin.a : 0, lean);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
-  kickback(g, k, S.kick, t);
-  // the plunger, drawn back as it is pulled, and the skill band on the ladder
-  const pull = opts.pull || 0;
+  kickback(g, k, S.kick, t, opts.still);
+  // the plunger, drawn back as it is pulled, and the skill band washed in red on the scale
+  const pull = opts.pull || 0, x0 = (LANE + 0.016) * k, w = (0.96 - LANE - 0.032) * k;
   if (S.wait) {
-    const y = (1.92 - S.skill * 0.3) * k, h = 0.1 * 0.3 * k;
-    g.fillStyle = 'rgba(255,210,122,.35)'; g.fillRect((LANE + 0.012) * k, y - h / 2, (0.96 - LANE - 0.024) * k, h);
-    if (pull) { g.fillStyle = 'rgba(255,240,200,.85)'; g.fillRect((LANE + 0.02) * k, (1.92 - pull * 0.3) * k, (0.96 - LANE - 0.04) * k, Math.max(2, k / 200)); }
+    const y = (1.92 - S.skill * 0.3) * k, h = 0.03 * k;
+    g.fillStyle = hexA(VERM, 0.28); g.fillRect(x0, y - h / 2, w, h);
+    if (pull) { g.fillStyle = INK; g.fillRect(x0, (1.92 - pull * 0.3) * k - 1, w, Math.max(2, k / 300)); }
   }
-  g.fillStyle = brass(g, LANE * k, 1.97 * k, 0.96 * k, 2.05 * k);
-  g.fillRect((LANE + 0.012) * k, (1.968 + pull * 0.03) * k, (0.96 - LANE - 0.024) * k, 0.032 * k);
-  // a soft sheen on the glass, moving as the phone tilts
-  if (!opts.still) {
-    const sx = (0.5 + lean.x * 0.25) * k, sy = (0.7 + lean.y * 0.35) * k, sh = g.createLinearGradient(sx - 0.3 * k, sy - 0.6 * k, sx + 0.3 * k, sy + 0.6 * k);
-    sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.045)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = sh; g.fillRect(0, 0, k, 2 * k);
-  }
+  const py = (1.968 + pull * 0.03) * k, ph = 0.032 * k;
+  g.fillStyle = gold(g, x0, py, x0 + w, py + ph); g.fillRect(x0 + 0.004 * k, py, w - 0.008 * k, ph);
+  g.strokeStyle = INK; g.lineWidth = Math.max(1, k / 700); g.strokeRect(x0 + 0.004 * k, py, w - 0.008 * k, ph);
   g.restore();
 }
 
-// A finished picture, small or large: the sky, the chart and the path, with no moving parts.
+// A finished picture, small or large: the page, the chart and the path, with no moving parts.
 export function drawPicture(g, k, pic, sky = { time: 'night', season: 'winter' }) {
   drawTable(g, k, sky, undefined, pic.v === 2 ? chartOf(pic.n) : null);
   drawChart(g, k, pic.n, pic.lit, pic.done, { noNames: k < 200, v: pic.v || 1, still: true });
   drawPath(g, k, pic.path, 1, 0.7);
 }
 
-// The emblem on the launcher: a ringed planet on its orbit, and a star.
-export const EMBLEM = (INK) =>
-  `<rect x="6" y="6" width="48" height="48" rx="6" fill="#111d3d" stroke="none"/>` +
-  `<ellipse cx="30" cy="31" rx="21" ry="15" stroke="#c9a35a" stroke-width="1.2" fill="none" transform="rotate(-12 30 31)"/>` +
-  `<circle cx="22" cy="27" r="7" fill="#e3b866" stroke="none"/><path d="M11 30Q22 21 33 24" stroke="#f3dc9a" stroke-width="1.6" fill="none"/>` +
-  `<circle cx="44" cy="40" r="3.4" fill="#dfe4ea" stroke="${INK}" stroke-width="1"/>` +
-  `<path d="M42 13l1.2 3.300 3.300 1.200-3.300 1.200L42 22l-1.2-3.300-3.300-1.200 3.300-1.200Z" fill="#fff4d6" stroke="none"/>`;
+// The emblem on the launcher: a gilt ringed planet on an inked orbit, on parchment.
+export const EMBLEM = () =>
+  `<rect x="6" y="6" width="48" height="48" rx="6" fill="#efe2c2" stroke="#2b1d10" stroke-width="1.4"/>` +
+  `<ellipse cx="30" cy="31" rx="21" ry="15" stroke="#2b1d10" stroke-width="0.8" stroke-dasharray="1 2.4" fill="none" transform="rotate(-12 30 31)"/>` +
+  `<circle cx="22" cy="27" r="7" fill="#d9a050" stroke="#2b1d10" stroke-width="1.2"/><path d="M11 30Q22 21 33 24" stroke="#2b1d10" stroke-width="1.4" fill="none"/>` +
+  `<circle cx="44" cy="40" r="3.4" fill="#d8d2c0" stroke="#2b1d10" stroke-width="1"/>` +
+  `<path d="M42 12l1.4 4.1 4.3.1-3.4 2.6 1.2 4.2-3.5-2.5-3.5 2.5 1.2-4.2-3.4-2.6 4.3-.1Z" fill="#c8962a" stroke="#2b1d10" stroke-width=".8"/>`;
 
-// The voyage map: a dotted route down the page through each leg's island, a star for each
-// chart (lit once passed), the chart you're on glowing, and the legs ahead faint.
+// The voyage map: a sea chart on parchment. A dotted route runs down the page past each
+// leg's island, a star for each chart (gilt once passed), the chart you're on ringed in red.
 export function drawVoyage(g, w, h, n) {
-  const cur = legInfo(n), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7);
-  g.fillStyle = '#0b1222'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(220,230,255,${0.1 + rnd() * 0.3})`; g.fillRect(rnd() * w, rnd() * h, 1.2, 1.2); }
+  const cur = legInfo(n), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7), hair = Math.max(0.8, w / 400);
+  const pg = g.createRadialGradient(w / 2, h * 0.45, w * 0.1, w / 2, h / 2, Math.max(w, h) * 0.75);
+  pg.addColorStop(0, '#f3e8cc'); pg.addColorStop(0.7, '#e7d5ac'); pg.addColorStop(1, '#c9ad78');
+  g.fillStyle = pg; g.fillRect(0, 0, w, h);
+  // the sea, washed in
+  g.fillStyle = 'rgba(110,150,170,.08)';
+  for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(rnd() * w, rnd() * h, w * (0.1 + rnd() * 0.2), h * (0.03 + rnd() * 0.05), 0, 0, 7); g.fill(); }
+  // rhumb lines from a compass point, as on a sea chart
+  const rx = w * 0.5, ry = h * 0.5;
+  g.strokeStyle = 'rgba(70,45,20,.12)'; g.lineWidth = hair * 0.7;
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + Math.cos(a) * h, ry + Math.sin(a) * h); g.stroke(); }
   const pts = [], isle = L => [w * (L % 2 ? 0.66 : 0.34), h * (0.1 + 0.8 * L / Math.max(1, legs - 1))];
   for (let L = 0; L < legs; L++) for (let c = 0; c < LEG; c++) {
     const [cx, cy] = isle(L), a = Math.PI * (L % 2 ? 1.25 - c * 0.5 / (LEG - 1) * 1.5 : -0.25 + c * 0.5 / (LEG - 1) * 1.5);
     pts.push([cx + Math.cos(a) * w * 0.12, cy + Math.sin(a) * h * 0.05, L, L * LEG + c + 1]);
   }
-  g.setLineDash([w / 80, w / 60]); g.strokeStyle = 'rgba(214,178,106,.5)'; g.lineWidth = Math.max(1, w / 220);
-  g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); g.setLineDash([]);
   for (let L = 0; L < legs; L++) {
-    const [cx, cy] = isle(L);
-    const info = legInfo(L * LEG + 1), here = L === cur.index, ahead = L > cur.index;
-    g.fillStyle = here ? 'rgba(214,178,106,.14)' : 'rgba(214,178,106,.05)'; g.beginPath(); g.ellipse(cx, cy, w * 0.17, h * 0.075, 0, 0, 7); g.fill();
-    g.font = `${here ? 700 : 400} ${Math.round(w * 0.05)}px 'Libre Caslon Text', Georgia, serif`; g.textBaseline = 'middle';
-    g.textAlign = cx > w / 2 ? 'right' : 'left'; g.fillStyle = ahead ? 'rgba(214,178,106,.45)' : '#f3dc9a';
+    const [cx, cy] = isle(L), info = legInfo(L * LEG + 1), here = L === cur.index, ahead = L > cur.index;
+    // an island: an inked coast with lines of water round it
+    const coast = s => { g.beginPath(); for (let i = 0; i <= 30; i++) { const t = i / 30 * Math.PI * 2, f = 1 + 0.18 * Math.sin(t * 3 + L) + 0.08 * Math.sin(t * 7 + L * 2); g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(t) * w * 0.07 * f * s, cy + Math.sin(t) * h * 0.028 * f * s); } g.closePath(); };
+    coast(1); g.fillStyle = ahead ? 'rgba(200,180,130,.25)' : 'rgba(170,190,120,.35)'; g.fill(); g.strokeStyle = ahead ? 'rgba(43,29,16,.4)' : INK; g.lineWidth = hair * 1.2; g.stroke();
+    for (const s of [1.25, 1.5]) { coast(s); g.strokeStyle = `rgba(70,45,20,${ahead ? 0.12 : 0.25})`; g.lineWidth = hair * 0.6; g.stroke(); }
+    g.font = font(here ? '' : 'italic', w * 0.05); g.textBaseline = 'middle';
+    g.textAlign = cx > w / 2 ? 'right' : 'left'; g.fillStyle = ahead ? 'rgba(43,29,16,.45)' : INK;
     g.fillText(info.name, cx > w / 2 ? cx - w * 0.22 : cx + w * 0.22, cy);
   }
-  pts.forEach(([x, y, L, m]) => {
-    const done = m < n, here = m === n, r = w * (here ? 0.03 : 0.018);
-    if (here) { const gl = g.createRadialGradient(x, y, 0, x, y, r * 3); gl.addColorStop(0, 'rgba(255,214,120,.6)'); gl.addColorStop(1, 'rgba(255,214,120,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill(); }
-    g.fillStyle = done || here ? '#ffd27a' : 'rgba(214,224,255,.35)';
-    g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill();
+  g.setLineDash([hair, w / 60]); g.strokeStyle = INK; g.lineWidth = hair * 1.4; g.lineCap = 'round';
+  g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); g.setLineDash([]);
+  pts.forEach(([x, y, , m]) => {
+    const done = m < n, here = m === n, r = w * (here ? 0.028 : 0.018);
+    if (done || here) goldStar(g, x, y, r, 6, hair);
+    else { engravedStar(g, x, y, r * 0.8); g.fillStyle = 'rgba(243,232,204,.8)'; g.fill(); g.strokeStyle = 'rgba(70,45,20,.6)'; g.lineWidth = hair; g.stroke(); }
+    if (here) { g.strokeStyle = VERM; g.lineWidth = hair * 1.6; g.beginPath(); g.arc(x, y, r * 1.6, 0, 7); g.stroke(); }
   });
 }
 
 // A constellation comes alive for a moment when it is drawn in: a bird flaps, a fox hops,
 // a boat sways, a windmill turns, a lantern glows. `e` runs 0 to 1; it ends where it began.
+// It moves as gold leaf over its inked lines.
 export function drawAlive(g, k, C, si, e) {
   const sec = C.sections[si];
   if (!sec || e >= 1) return;
@@ -652,7 +1038,6 @@ export function drawAlive(g, k, C, si, e) {
     const tp = q.tp || [0, 0];
     let x = q.x, y = q.y;
     if (mv === 'fly') {
-      // wings beat (stars far from the middle of the figure), and the bird lifts a little
       const w = Math.min(1, Math.abs(tp[0])), beat = Math.sin(e * Math.PI * 6) * 0.035 * w * env;
       x += sin * beat; y += -cos * beat - 0.025 * env;
     } else if (mv === 'hop') {
@@ -669,133 +1054,134 @@ export function drawAlive(g, k, C, si, e) {
     }
     return [x * k, y * k];
   });
-  const col = STAR_COLORS[sec.col] || '#fff0c8', a = Math.min(1, e * 8) * (1 - e ** 3);
+  const col = rgbOf(INKS[(sec.col || 0) % 6]), a = Math.min(1, e * 8) * (1 - e ** 3);
   g.save();
-  g.globalCompositeOperation = 'lighter';
   if (mv === 'glow') {
     const R0 = 0.22 * k * (0.6 + env), gl = g.createRadialGradient(cx * k, cy * k, 0, cx * k, cy * k, R0);
-    gl.addColorStop(0, hexA(col, 0.35 * a)); gl.addColorStop(1, hexA(col, 0));
+    gl.addColorStop(0, `rgba(${col},${0.25 * a})`); gl.addColorStop(1, `rgba(${col},0)`);
     g.fillStyle = gl; g.beginPath(); g.arc(cx * k, cy * k, R0, 0, 7); g.fill();
   }
-  g.lineCap = 'round';
-  for (const [w, al] of [[k / 70, 0.18], [k / 260, 0.8]]) {
-    g.strokeStyle = hexA(col, al * a); g.lineWidth = Math.max(1, w);
-    g.beginPath();
-    for (const [i, j] of sec.lines) { const p = at[sec.panes.indexOf(i)], q = at[sec.panes.indexOf(j)]; if (p && q) { g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); } }
-    g.stroke();
-  }
-  g.fillStyle = `rgba(255,250,235,${0.9 * a})`;
-  for (const [x, y] of at) { g.beginPath(); g.arc(x, y, Math.max(1.5, k / 170), 0, 7); g.fill(); }
+  g.lineCap = 'round'; g.globalAlpha = a;
+  const lines = () => { g.beginPath(); for (const [i, j] of sec.lines) { const p = at[sec.panes.indexOf(i)], q = at[sec.panes.indexOf(j)]; if (p && q) { g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); } } };
+  lines(); g.strokeStyle = INK; g.lineWidth = Math.max(2, k / 150); g.stroke();
+  lines(); g.strokeStyle = gold(g, 0, 0, k, 2 * k); g.lineWidth = Math.max(1, k / 300); g.stroke();
+  for (const [x, y] of at) goldStar(g, x, y, Math.max(3, k / 90), 6, Math.max(0.8, k / 1100));
   g.restore();
 }
 
-// Stardust shed by a glowing ball: each mote is { x, y, vx, vy, life, col } (life 1 to 0).
+// Gold dust shed by a lit ball: each mote is { x, y, vx, vy, life, col } (life 1 to 0).
 export function drawDust(g, k, dust) {
   if (!dust.length) return;
-  g.save(); g.globalCompositeOperation = 'lighter';
+  g.save();
   for (const d of dust) {
-    const col = STAR_COLORS[d.col] || STAR_COLORS[3];
-    g.fillStyle = hexA(col, 0.7 * d.life);
-    g.beginPath(); g.arc(d.x * k, d.y * k, Math.max(0.8, k / 320) * (0.5 + d.life), 0, 7); g.fill();
+    g.fillStyle = d.col % 2 ? `rgba(168,120,36,${0.85 * d.life})` : hexA(INKS[d.col] || INKS[0], 0.7 * d.life);
+    const r = Math.max(0.8, k / 400) * (0.5 + d.life), x = d.x * k, y = d.y * k;
+    g.beginPath(); g.moveTo(x, y - r * 1.4); g.lineTo(x + r, y); g.lineTo(x, y + r * 1.4); g.lineTo(x - r, y); g.closePath(); g.fill();
   }
   g.restore();
 }
 
-// The opening: the table is dark, and the sky spreads out from the sun, a ring of light at its edge.
+// The opening: the page is blank, and the engraving spreads out from the sun, an inked ring at its edge.
 export function drawOpening(g, k, e) {
   if (e >= 1) return;
   const s = e * e * (3 - 2 * e), R1 = 0.03 * k + s * 1.9 * k, x = SUN.x * k, y = SUN.y * k;
   g.save(); tablePath(g, k); g.clip();
-  const gr = g.createRadialGradient(x, y, Math.max(0, R1 - 0.22 * k), x, y, R1);
-  gr.addColorStop(0, 'rgba(4,6,14,0)'); gr.addColorStop(0.75, 'rgba(255,224,150,' + 0.22 * (1 - e) + ')'); gr.addColorStop(0.86, 'rgba(4,6,14,.6)'); gr.addColorStop(1, 'rgba(4,6,14,.97)');
-  g.fillStyle = gr; g.fillRect(0, 0, k, 2.1 * k);
+  g.beginPath(); g.rect(0, 0, k, 2.1 * k); g.arc(x, y, R1, 0, 7, true);
+  g.fillStyle = `rgba(239,226,194,${0.97 * Math.min(1, (1 - e) * 4)})`; g.fill();
+  g.strokeStyle = hexA(INK, 0.7 * (1 - e)); g.lineWidth = Math.max(1.5, k / 400);
+  g.beginPath(); g.arc(x, y, R1, 0, 7); g.stroke();
+  g.lineWidth = Math.max(0.8, k / 1100); g.beginPath(); g.arc(x, y, R1 * 0.96, 0, 7); g.stroke();
   g.restore();
 }
 
 // ---------- sky events ----------
 
-// The comet: a bright head and a long tail streaming away from the sun, fading in and out
-// at the edges of the table. Catch its head with the ball.
+// The comet, as old woodcuts drew one: a gilt head with rays, and a tail of fine ink
+// strokes streaming away from the sun over a pale wash. Catch its head with the ball.
 export function drawComet(g, k, S, still) {
   if (!S.comet) return;
   const h = cometAt(S.comet, S.t);
   if (h.f < 0 || h.f >= 1) return;
-  const a = Math.min(1, h.f * 10, (1 - h.f) * 10), x = h.x * k, y = h.y * k;
-  // the tail points away from the sun, swept back a little by the comet's own motion
+  const a = Math.min(1, h.f * 10, (1 - h.f) * 10), x = h.x * k, y = h.y * k, hair = Math.max(0.8, k / 1100);
   const mx = S.comet.x1 - S.comet.x0, my = S.comet.y1 - S.comet.y0, ml = Math.hypot(mx, my) || 1;
   let tx = h.x - SUN.x - mx / ml * 0.6, ty = h.y - SUN.y - my / ml * 0.6; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-  const L = 0.34 * k, W = 0.045 * k, nx = -ty, ny = tx;
-  g.save(); tablePath(g, k); g.clip(); g.globalCompositeOperation = 'lighter';
-  for (const [len, wid, al, col] of [[1, 1, 0.32, '190,220,255'], [0.7, 0.45, 0.5, '255,246,220']]) {
-    const ex = x + tx * L * len, ey = y + ty * L * len, gr = g.createLinearGradient(x, y, ex, ey);
-    gr.addColorStop(0, `rgba(${col},${al * a})`); gr.addColorStop(1, `rgba(${col},0)`);
-    g.fillStyle = gr; g.beginPath();
-    g.moveTo(x + nx * W * 0.25 * wid, y + ny * W * 0.25 * wid);
-    g.quadraticCurveTo(x + tx * L * len * 0.5 + nx * W * wid, y + ty * L * len * 0.5 + ny * W * wid, ex + nx * W * 0.6 * wid, ey + ny * W * 0.6 * wid);
-    g.lineTo(ex - nx * W * 0.6 * wid, ey - ny * W * 0.6 * wid);
-    g.quadraticCurveTo(x + tx * L * len * 0.5 - nx * W * wid, y + ty * L * len * 0.5 - ny * W * wid, x - nx * W * 0.25 * wid, y - ny * W * 0.25 * wid);
-    g.fill();
+  const L = 0.34 * k, W = 0.05 * k, nx = -ty, ny = tx;
+  g.save(); tablePath(g, k); g.clip(); g.globalAlpha = a;
+  // the wash under the tail
+  const gr = g.createLinearGradient(x, y, x + tx * L, y + ty * L);
+  gr.addColorStop(0, 'rgba(90,120,180,.22)'); gr.addColorStop(1, 'rgba(90,120,180,0)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(x + nx * W * 0.2, y + ny * W * 0.2);
+  g.quadraticCurveTo(x + tx * L * 0.5 + nx * W, y + ty * L * 0.5 + ny * W, x + tx * L + nx * W * 0.7, y + ty * L + ny * W * 0.7);
+  g.lineTo(x + tx * L - nx * W * 0.7, y + ty * L - ny * W * 0.7);
+  g.quadraticCurveTo(x + tx * L * 0.5 - nx * W, y + ty * L * 0.5 - ny * W, x - nx * W * 0.2, y - ny * W * 0.2); g.fill();
+  // the tail's ink strokes, fanning and thinning, waving a little as it goes
+  g.lineCap = 'round';
+  for (let i = -6; i <= 6; i++) {
+    const f = i / 6, len = L * (1 - Math.abs(f) * 0.35), wob = still ? 0 : Math.sin(S.t * 3 + i) * 0.006 * k;
+    g.strokeStyle = hexA(INK, 0.55 * (1 - Math.abs(f) * 0.5)); g.lineWidth = hair * (1.2 - Math.abs(f) * 0.5);
+    g.beginPath(); g.moveTo(x + nx * f * W * 0.15, y + ny * f * W * 0.15);
+    g.quadraticCurveTo(x + tx * len * 0.5 + nx * (f * W * 0.6 + wob), y + ty * len * 0.5 + ny * (f * W * 0.6 + wob), x + tx * len + nx * f * W * 0.8, y + ty * len + ny * f * W * 0.8); g.stroke();
   }
-  if (!still) for (let i = 0; i < 7; i++) {          // sparks shed along the tail
-    const f = ((S.t * 0.9 + i / 7) % 1), off = Math.sin(i * 12.9 + S.t * 3) * W * 0.5 * f;
-    g.fillStyle = `rgba(230,240,255,${0.7 * a * (1 - f)})`;
-    g.beginPath(); g.arc(x + tx * L * f * 0.8 + nx * off, y + ty * L * f * 0.8 + ny * off, Math.max(1, k / 300), 0, 7); g.fill();
-  }
-  const R0 = COMET.catchR * k, gl = g.createRadialGradient(x, y, 0, x, y, R0);
-  gl.addColorStop(0, `rgba(255,255,255,${a})`); gl.addColorStop(0.18, `rgba(220,236,255,${0.85 * a})`); gl.addColorStop(1, 'rgba(160,200,255,0)');
-  g.fillStyle = gl; g.beginPath(); g.arc(x, y, R0, 0, 7); g.fill();
+  // where it can be caught
+  g.strokeStyle = sep(0.35); g.lineWidth = hair; g.setLineDash([hair * 2, hair * 4]);
+  g.beginPath(); g.arc(x, y, COMET.catchR * k, 0, 7); g.stroke(); g.setLineDash([]);
+  // the head: rays, then a gilt star
+  const r = 0.022 * k;
+  g.strokeStyle = INK; g.lineWidth = hair;
+  for (let i = 0; i < 12; i++) { const an = i * Math.PI / 6 + (still ? 0 : S.t), l = r * (i % 2 ? 1.5 : 2.1); g.beginPath(); g.moveTo(x + Math.cos(an) * r * 0.7, y + Math.sin(an) * r * 0.7); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
+  goldStar(g, x, y, r, 8, hair * 1.2);
   g.restore();
 }
 
-// A falling star in the shower, drawn among the stars (inside the chart's turn): a streak that
-// lands on the star it lights. `e` runs 0 to 1 as it falls.
+// A falling star in the shower, drawn among the stars (inside the chart's turn): an inked
+// streak with a gilt head, landing on the star it lights. `e` runs 0 to 1 as it falls.
 export function drawMeteor(g, k, q, e) {
   const sx = q.x + 0.22, sy = q.y - 0.5, f = e * e, x = (sx + (q.x - sx) * f) * k, y = (sy + (q.y - sy) * f) * k;
   const bx = (sx + (q.x - sx) * Math.max(0, f - 0.25)) * k, by = (sy + (q.y - sy) * Math.max(0, f - 0.25)) * k;
-  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  g.save(); g.lineCap = 'round';
   const gr = g.createLinearGradient(bx, by, x, y);
-  gr.addColorStop(0, 'rgba(255,240,210,0)'); gr.addColorStop(1, 'rgba(255,244,220,.95)');
-  g.strokeStyle = gr; g.lineWidth = Math.max(1.5, k / 220); g.beginPath(); g.moveTo(bx, by); g.lineTo(x, y); g.stroke();
-  g.fillStyle = 'rgba(255,255,240,.95)'; g.beginPath(); g.arc(x, y, Math.max(1.5, k / 200), 0, 7); g.fill();
+  gr.addColorStop(0, hexA(INK, 0)); gr.addColorStop(1, hexA(INK, 0.85));
+  g.strokeStyle = gr; g.lineWidth = Math.max(1.5, k / 300); g.beginPath(); g.moveTo(bx, by); g.lineTo(x, y); g.stroke();
+  goldStar(g, x, y, Math.max(3, k / 110), 6, Math.max(0.8, k / 1100));
   g.restore();
 }
-// where a falling star landed: a ring of light spreading out (`e` 0 to 1)
+// where a falling star landed: an inked ring spreading out (`e` 0 to 1)
 export function drawLanding(g, k, q, e) {
-  g.save(); g.globalCompositeOperation = 'lighter';
-  g.strokeStyle = `rgba(255,236,190,${0.75 * (1 - e)})`; g.lineWidth = Math.max(1, k / 260 * (1 - e) * 2);
+  g.save();
+  g.strokeStyle = hexA(INK, 0.6 * (1 - e)); g.lineWidth = Math.max(0.8, k / 500 * (1 - e) * 2);
   g.beginPath(); g.arc(q.x * k, q.y * k, (0.015 + 0.06 * e) * k, 0, 7); g.stroke();
   g.restore();
 }
-// The shower itself: faint streaks crossing the whole sky while it lasts.
+// The shower itself: fine inked streaks crossing the whole page while it lasts.
 export function drawShowerSky(g, k, t, a) {
-  g.save(); tablePath(g, k); g.clip(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  g.save(); tablePath(g, k); g.clip(); g.lineCap = 'round';
   for (let i = 0; i < 6; i++) {
     const p = (t * 0.55 + i * 0.37) % 1.6, seed = Math.floor(t * 0.55 + i * 0.37 - p + 0.0001) * 7 + i * 13;
     if (p > 1) continue;
     const x0 = (((Math.sin(seed * 91.7) + 1) / 2) * 1.1 - 0.05) * k, y0 = (((Math.sin(seed * 37.3) + 1) / 2) * 0.8) * k;
-    const x = x0 - p * 0.35 * k, y = y0 + p * 0.7 * k, al = 0.6 * a * Math.sin(Math.PI * p);
+    const x = x0 - p * 0.35 * k, y = y0 + p * 0.7 * k, al = 0.5 * a * Math.sin(Math.PI * p);
     const gr = g.createLinearGradient(x + 0.08 * k, y - 0.16 * k, x, y);
-    gr.addColorStop(0, 'rgba(255,240,210,0)'); gr.addColorStop(1, `rgba(255,240,210,${al})`);
-    g.strokeStyle = gr; g.lineWidth = Math.max(1, k / 380); g.beginPath(); g.moveTo(x + 0.08 * k, y - 0.16 * k); g.lineTo(x, y); g.stroke();
+    gr.addColorStop(0, hexA(INK, 0)); gr.addColorStop(1, hexA(INK, al));
+    g.strokeStyle = gr; g.lineWidth = Math.max(1, k / 600); g.beginPath(); g.moveTo(x + 0.08 * k, y - 0.16 * k); g.lineTo(x, y); g.stroke();
   }
   g.restore();
 }
-// The Grand Alignment as an eclipse: the sky dims, and the sun's corona streams out round the moon.
+// The Grand Alignment as an eclipse: an indigo dusk washes over the page, and the sun's
+// corona streams out round the moon in engraved rays, straight and wavy.
 export function drawEclipse(g, k, t, a, still) {
-  const x = SUN.x * k, y = SUN.y * k;
+  const x = SUN.x * k, y = SUN.y * k, hair = Math.max(0.8, k / 1100);
   g.save(); tablePath(g, k); g.clip();
   const v = g.createRadialGradient(x, y, 0.12 * k, x, y, 1.4 * k);
-  v.addColorStop(0, 'rgba(3,5,12,0)'); v.addColorStop(1, `rgba(3,5,12,${0.38 * a})`);
+  v.addColorStop(0, 'rgba(40,44,90,0)'); v.addColorStop(1, `rgba(40,44,90,${0.3 * a})`);
   g.fillStyle = v; g.fillRect(0, 0, k, 2.1 * k);
-  g.globalCompositeOperation = 'lighter';
   const turn = still ? 0 : t * 0.15;
-  for (let i = 0; i < 12; i++) {
-    const ang = turn + i * Math.PI / 6 + Math.sin(i * 7.3) * 0.2, len = (0.11 + 0.07 * ((Math.sin(i * 3.1) + 1) / 2) + (still ? 0 : 0.015 * Math.sin(t * 1.3 + i))) * k;
-    const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len, gr = g.createLinearGradient(x, y, ex, ey);
-    gr.addColorStop(0, `rgba(255,236,190,${0.4 * a})`); gr.addColorStop(1, 'rgba(255,236,190,0)');
-    g.fillStyle = gr; g.beginPath();
-    const w = 0.012 * k, nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w;
-    g.moveTo(x + nx, y + ny); g.lineTo(ex, ey); g.lineTo(x - nx, y - ny); g.fill();
+  g.lineCap = 'round';
+  for (let i = 0; i < 24; i++) {
+    const ang = turn + i * Math.PI / 12 + Math.sin(i * 7.3) * 0.08, len = (0.09 + 0.06 * ((Math.sin(i * 3.1) + 1) / 2) + (still ? 0 : 0.012 * Math.sin(t * 1.3 + i))) * k, r0 = 0.04 * k;
+    g.strokeStyle = i % 2 ? hexA(INK, 0.6 * a) : `rgba(176,126,36,${0.8 * a})`; g.lineWidth = (i % 2 ? 1 : 1.6) * hair;
+    g.beginPath();
+    for (let j = 0; j <= 10; j++) { const rr = r0 + (len - r0) * j / 10, w = i % 2 ? 0 : Math.sin(j * 0.9) * 0.004 * k; g[j ? 'lineTo' : 'moveTo'](x + Math.cos(ang) * rr - Math.sin(ang) * w, y + Math.sin(ang) * rr + Math.cos(ang) * w); }
+    g.stroke();
   }
   g.restore();
 }
