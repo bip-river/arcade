@@ -64,6 +64,7 @@ const FILES = [
   'js/scores/endings.js',
   'js/scores/shared.js',
   'js/scores/suggested.js',
+  'js/scores/fits.js',
   'js/scores/quiet.js',
   'js/scores/hall.js',
   'js/scores/chamber.js',

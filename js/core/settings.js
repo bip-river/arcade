@@ -7,6 +7,7 @@ import { el } from './util.js';
 import * as S from './sound.js';
 import { ICONS, EMBLEMS, svg } from './soundart.js';
 import { PLAY_SUGGESTED } from '../scores/suggested.js';
+import { fitsOf, tierOf } from '../scores/fits.js';
 import { haptics } from './haptics.js';
 
 const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
@@ -160,19 +161,35 @@ export function openSettings(ctx, page = 'home') {
         b.addEventListener('click', hear(() => sound.setScore(Sc.id)));
         return b;
       };
+      // In a game (Jack, 2026-12-09): its keepers first, the rest behind a "More" row, and the
+      // Scores that work against the game (scores/fits.js) not offered at all. On the
+      // launcher, every Score, shelved by collection.
+      const where = ctx.game ? sound.game : '';
+      const keepers = where ? fitsOf(where).keep.filter(id => id !== tip && SCORES[id] && S.playsIn(id, where)) : [];
       const shelves = new Map();
       for (const Sc of Object.values(SCORES)) {
         if (Sc.id === tip || (Sc.game && Sc.game !== sound.game)) continue;      // a game's own Score is offered only in its game
+        if (where && tierOf(Sc.id, where) !== 'more') continue;
         const k = Sc.collection || 'Scores';
         if (!shelves.has(k)) shelves.set(k, []);
         shelves.get(k).push(score(Sc));
+      }
+      const shelved = [...shelves].flatMap(([name, rows]) => group(name, ...rows));
+      let more = shelved;
+      if (where && shelved.length) {
+        const count = [...shelves.values()].reduce((a, r) => a + r.length, 0);
+        const box2 = el('div', { class: 'set-more' }, shelved);
+        box2.hidden = !(sound.score && tierOf(sound.score, where) === 'more');   // open when what plays is in it
+        const b = row('More Scores', () => (box2.hidden ? String(count) : 'Show less'), () => { box2.hidden = !box2.hidden; b.setAttribute('aria-expanded', String(!box2.hidden)); redraw(); });
+        b.setAttribute('aria-expanded', String(!box2.hidden));
+        more = [...group('', b), box2];
       }
       const one = el('div', { class: 'set-picks set-grid', role: 'radiogroup', 'aria-label': 'One instrument' }, strip().map(k => pick(
         svg(ICONS[k], 30), INSTRUMENTS[k].name, () => !sound.score && sound.instrument === k, hear(() => { sound.setScore(''); sound.setInstrument(k); }))));
       return ['Music', [
         ctx.game ? null : note(PLAY_SUGGESTED === 'all' ? 'Music for this screen. Each game keeps its own.' : 'Music for every game you haven’t set.'),
-        ...(tip ? group(`For ${ctx.game.name}`, score(SCORES[tip], 'Suggested')) : []),
-        ...[...shelves].flatMap(([name, rows]) => group(name, ...rows)),
+        ...(tip ? group(`For ${ctx.game.name}`, score(SCORES[tip], 'Suggested'), ...keepers.map(id => score(SCORES[id]))) : keepers.length ? group(`For ${ctx.game.name}`, ...keepers.map(id => score(SCORES[id]))) : []),
+        ...more,
         ...group('One instrument', el('div', { class: 'set-row set-tall' }, one)),
         note('Tap any one to hear it.'),
       ]];
