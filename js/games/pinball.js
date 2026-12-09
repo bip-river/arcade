@@ -1,0 +1,526 @@
+// Orrery: pinball on a brass model of the night sky. The ball lights the stars it passes
+// just after striking something; light all of a constellation's stars and it is drawn in
+// and named; draw in every constellation and the chart is finished, and the next opens.
+// The chart carries on from game to game. A game ends as a picture: the chart as it
+// stands, with the ball's whole path traced over it, which can be kept.
+//
+// Rules and physics: pinballrules.js (no screen, tested in Node). Drawing: pinballart.js.
+// Clock: core/realtime.js. The tilt of the phone, when allowed, only moves the light and
+// the shadows (core/motion.js); it never steers the ball.
+
+import { el, fmtNum, clamp, reducedMotion } from '../core/util.js';
+import { store, stats } from '../core/store.js';
+import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
+import { steer, keepAwake } from '../core/motion.js';
+import { realtime } from '../core/realtime.js';
+import { guideHint } from '../guides/index.js';
+import * as P from './pinballrules.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, skyNow } from './pinballart.js';
+
+export const NAME = 'Orrery';
+const KEY = 'pinball';
+const PULL_FULL = 900;            // ms of holding the plunger for a full pull
+const SPEED = P.FEEL.speed;       // the game runs at this share of real time
+
+// ---------- the sky that carries on between games, and the kept pictures ----------
+
+const skyStore = () => { const s = store.get('pinball:sky'); return s && s.n ? s : { n: 1, lit: {}, done: [] }; };
+const saveSky = S => store.set('pinball:sky', { n: S.win, lit: S.lit, done: S.done });
+
+// A path packed small for keeping: points at least `gap` apart, 2 base-36 digits for x
+// (thousandths) and for y (six-hundredths), a digit for the light ('x' for none), '|'
+// between runs.
+export function packPath(path, gap = 0.02) {
+  let out = '', last = null;
+  for (const p of path) {
+    if (!p) { if (!out.endsWith('|')) out += '|'; last = null; continue; }
+    if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < gap) continue;
+    const x = clamp(Math.round(p[0] * 1000), 0, 1295), y = clamp(Math.round(p[1] * 600), 0, 1295);
+    out += x.toString(36).padStart(2, '0') + y.toString(36).padStart(2, '0') + (p[2] >= 0 ? p[2] : 'x');
+    last = p;
+  }
+  return out;
+}
+export function unpackPath(s) {
+  const out = [];
+  for (const run of s.split('|')) {
+    for (let i = 0; i + 5 <= run.length; i += 5) {
+      const c = run[i + 4];
+      out.push([parseInt(run.slice(i, i + 2), 36) / 1000, parseInt(run.slice(i + 2, i + 4), 36) / 600, c === 'x' ? -1 : +c]);
+    }
+    out.push(null);
+  }
+  return out;
+}
+const kept = () => store.get('pinball:kept', []) || [];
+const KEEP_MAX = 40;
+
+// ---------- screen ----------
+
+export default class Pinball {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.shell = ctx.shell;
+    this.stage = ctx.stage;
+    this.dead = false;
+    this.keys = [false, false];
+    this.held = { l: false, r: false };
+    this.ptrs = new Map();
+    this.pull = 0;
+    this.pullAt = 0;
+    this.fx = { flash: [0, 0, 0] };
+    this.lean = { x: 0, y: 0 };
+    this.oneThumb = store.get('opt:pinball:thumb', false);
+    this.sky = skyNow();
+    this.lastNote = {};          // when each kind of note last played (see ready)
+    this.asked = false;
+
+    this.wrap = el('div', { class: 'pb-wrap' });
+    this.board = el('div', { class: 'pb-board' });
+    this.canvas = el('canvas', { class: 'pb-field' });
+    this.board.append(this.canvas);
+    this.banner = el('button', { class: 'rt-banner pb-banner', type: 'button', hidden: true });
+    this.wrap.append(this.board, this.banner);
+    this.stage.append(this.wrap);
+    this.base = document.createElement('canvas');
+    this.chart = document.createElement('canvas');
+
+    this.banner.addEventListener('click', () => this.go());
+    const cv = this.canvas;
+    cv.addEventListener('pointerdown', e => this.down(e));
+    cv.addEventListener('pointermove', e => this.move(e));
+    cv.addEventListener('pointerup', e => this.up(e));
+    cv.addEventListener('pointercancel', e => this.up(e, true));
+    // A stopped touch makes no click, and the one tick an iPhone allows needs the click
+    // (haptics.js), so only edge touches are stopped while ticks are on.
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
+    this.wrap.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+    // The phone's tilt moves the light and shadows only; a finger never feeds it.
+    this.input = steer({ target: el('div'), fullAt: 25 });
+    this.loop = realtime({
+      tick: dt => this.tick(dt),
+      draw: () => this.draw(),
+      onHold: why => this.onHold(why),
+    });
+    this.ro = new ResizeObserver(() => this.fit());
+    this.ro.observe(this.stage);
+    // Keys held for the flippers need their release too (the app passes on only presses).
+    this.keyUp = e => { if (!this.dead) this.onKey(e); };
+    window.addEventListener('keyup', this.keyUp);
+  }
+
+  get rules() {
+    return 'Goal: Light the stars. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit carries light for a moment, and every star it passes near stays lit. Light all of a constellation’s stars and it’s drawn in. Draw in every constellation to finish the chart. The chart carries on from game to game.\n' +
+      'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
+      'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
+      'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
+      'Balls: Three a game. A ball lost in its first 10 seconds comes back. Three trips up the ramp light it for multiball, once a game.\n\n' +
+      'When a game ends, the ball’s whole path is drawn over the chart. Keep the ones you like.';
+  }
+
+  start() {
+    this.shell.tools([
+      { id: 'new', label: 'New', onTap: () => this.askNew() },
+      { id: 'pause', label: 'Pause', onTap: () => this.pauseNow() },
+      { id: 'kept', label: 'Kept', onTap: () => this.gallery() },
+    ]);
+    this.newGame(true);
+  }
+
+  destroy() {
+    this.dead = true;
+    window.removeEventListener('keyup', this.keyUp);
+    this.loop.stop();
+    this.input.stop();
+    this.sleep();
+    this.ro.disconnect();
+    this.wrap.remove();
+    if (this.S && !this.S.over && this.S.t > 2) this.record(this.S);
+  }
+
+  pause() { this.loop.hold('away'); }
+  resume() { this.sky = skyNow(); this.paintBase(); this.draw(); }
+
+  askNew() {
+    const S = this.S;
+    if (S && !S.over && S.t > 10) {
+      this.loop.hold('menu');
+      this.shell.dialog({
+        title: 'Start a new game?',
+        text: `You’ll lose this game and its score of ${fmtNum(S.score)}. The stars you’ve lit stay lit.`,
+        center: true,
+        actions: [{ label: 'Keep playing' }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
+      });
+    } else this.newGame();
+  }
+
+  newGame(first) {
+    const old = this.S;
+    if (old && !old.over && old.t > 2) this.record(old);
+    this.loop.hold('new');
+    const sky = skyStore();
+    this.S = P.newGame((Math.random() * 2147483646) | 0, sky.n);
+    this.S.lit = { ...sky.lit };
+    this.S.done = [...sky.done];
+    this.reveal = 0;
+    this.picture = null;
+    if (!first) sound.play('deal');
+    sound.progress(P.progress(this.S));
+    this.fit();
+    this.say('Orrery', `Chart ${this.S.win}: ${this.litCount()} of ${P.chartOf(this.S.win).panes.length} stars lit. Hold the lane at the bottom right, then let go.`, 'Tap to start');
+    this.refresh();
+  }
+
+  litCount() { return Object.keys(this.S.lit).length; }
+
+  say(title, line, tap, extra) {
+    const kids = [el('b', { text: title }), el('span', { text: line }), el('i', { text: tap })];
+    if (extra) kids.push(extra);
+    this.banner.replaceChildren(...kids);
+    this.banner.hidden = false;
+  }
+
+  // A tap on the banner: asks for motion the first time (for the light only), then plays.
+  async go() {
+    if (this.dead || this.going) return;
+    const S = this.S;
+    if (S.over) { this.newGame(); return; }
+    if (this.finished) { this.finished = false; P.nextWindow(S); saveSky(S); this.paintChart(); this.refresh(); }
+    this.going = true;
+    try {
+      if (!this.asked) {
+        // Asked first thing in the tap (an iPhone allows it only then), but not waited
+        // for: the tilt only moves the light, so play starts at once.
+        this.asked = true;
+        try { this.input.ask().then(() => { if (this.input.mode === 'tilt') this.input.setLevel(); }, () => {}); } catch { /* the light just stays still */ }
+      }
+      if (this.dead) return;
+      this.banner.hidden = true;
+      this.wake();
+      this.loop.go();
+      this.refresh();
+    } finally { this.going = false; }
+  }
+
+  onHold(why) {
+    this.ptrs.clear();
+    this.keys = [false, false];
+    this.pull = 0;
+    this.sleep();
+    if (this.dead || !this.S) return;
+    if (why !== 'new' && why !== 'done' && !this.S.over && !this.finished) this.say('Paused', 'The ball is waiting.', 'Tap to go on');
+    this.refresh();
+    this.draw();
+  }
+
+  pauseNow() { if (this.S && !this.S.over && !this.loop.held) { sound.play('tap'); this.loop.hold('asked'); } }
+  wake() { if (!this.awake) this.awake = keepAwake(); }
+  sleep() { const a = this.awake; this.awake = null; if (a) a.then(r => r && r.release && r.release()); }
+
+  // ----- size and layers -----
+
+  fit() {
+    const W = this.stage.clientWidth, H = this.stage.clientHeight;
+    if (!W || !H) return;
+    const k = Math.floor(Math.min((W - 8), (H - 8) / 2));
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.k = k; this.u = k * dpr; this.dpr = dpr;
+    for (const cv of [this.canvas, this.base, this.chart]) { cv.width = Math.round(this.u); cv.height = Math.round(2 * this.u); }
+    this.canvas.style.width = k + 'px';
+    this.canvas.style.height = 2 * k + 'px';
+    this.paintBase();
+    this.paintChart();
+    this.draw();
+  }
+  paintBase() { if (this.u) drawTable(this.base.getContext('2d'), this.u, this.sky, this.lean); this.baseLean = { ...this.lean }; }
+  paintChart() {
+    if (!this.u || !this.S) return;
+    const g = this.chart.getContext('2d');
+    g.clearRect(0, 0, this.chart.width, this.chart.height);
+    drawChart(g, this.u, this.S.win, this.S.lit, this.S.done);
+  }
+
+  draw() {
+    const S = this.S, u = this.u;
+    if (!S || !u || this.dead) return;
+    const g = this.canvas.getContext('2d');
+    // the table's shadows follow the tilt, redrawn only when it has moved enough to see
+    if (this.input.mode === 'tilt' && Math.hypot(this.lean.x - this.baseLean.x, this.lean.y - this.baseLean.y) > 0.12) this.paintBase();
+    g.drawImage(this.base, 0, 0);
+    g.drawImage(this.chart, 0, 0);
+    if (this.reveal > 0) drawPath(g, u, S.path, Math.min(1, this.reveal));
+    else {
+      // a short fading tail behind the ball while playing
+      const P0 = S.path, n = P0.length;
+      g.save(); g.lineCap = 'round';
+      for (let i = Math.max(1, n - 10); i < n; i++) {
+        const a = P0[i - 1], b = P0[i];
+        if (!a || !b) continue;
+        g.strokeStyle = `rgba(230,236,255,${0.03 * (i - n + 10)})`;
+        g.lineWidth = P.R * u * 1.4 * (i - n + 10) / 10;
+        g.beginPath(); g.moveTo(a[0] * u, a[1] * u); g.lineTo(b[0] * u, b[1] * u); g.stroke();
+      }
+      g.restore();
+    }
+    const now = performance.now();
+    const pull = this.pullAt ? Math.min(1, (now - this.pullAt) / PULL_FULL) : 0;
+    drawParts(g, u, S, this.fx, { lean: this.lean, t: S.t, pull, still: reducedMotion() });
+    if (S.tilt) {
+      g.font = `700 ${Math.round(u * 0.07)}px Georgia, serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,170,150,.85)';
+      g.fillText('Tilt', 0.46 * u, 1.2 * u);
+    }
+    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt)) {
+      if (!this.still) this.still = requestAnimationFrame(() => { this.still = 0; this.redrawHeld(); });
+    }
+  }
+  redrawHeld() { if (this.reveal > 0 && this.reveal < 1) this.reveal = Math.min(1, this.reveal + 1 / 150); this.draw(); }
+
+  // ----- play -----
+
+  tick(dt) {
+    const S = this.S;
+    if (S.over) return;
+    if (this.input.mode === 'tilt') { const l = this.input.read(dt); this.lean = { x: l.x, y: l.y }; }
+    this.keys = this.oneThumb ? [this.anyHeld(), this.anyHeld()] : [this.sideHeld(0), this.sideHeld(1)];
+    const events = P.tick(S, dt * SPEED, this.keys);
+    for (let i = 0; i < 3; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
+    if (events.length) this.happened(events);
+    if (S.t - (this.shownAt || 0) > 0.5) { this.shownAt = S.t; this.refresh(); }
+  }
+
+  sideHeld(i) { if (i ? this.held.r : this.held.l) return true; for (const p of this.ptrs.values()) if (p.side === i) return true; return false; }
+  anyHeld() { if (this.held.l || this.held.r) return true; for (const p of this.ptrs.values()) if (p.side === 0 || p.side === 1) return true; return false; }
+
+  // A note, but not two of the same kind closer than `gap` seconds: fast bumper rattles
+  // stay music, not a buzz.
+  ready(name, gap = 0.09) {
+    const t = this.S.t;
+    if (t - (this.lastNote[name] || -9) < gap) return false;
+    this.lastNote[name] = t;
+    return true;
+  }
+
+  happened(events) {
+    const S = this.S;
+    let chart = false;
+    for (const e of events) {
+      switch (e.type) {
+        case 'bumper': this.fx.flash[e.i] = 1; if (this.ready('bumper')) sound.play('bumper', { i: e.i }); break;
+        case 'sling': if (this.ready('sling', 0.15)) sound.play('sling'); break;
+        case 'target': if (this.ready('target')) sound.play('target', { i: e.i }); break;
+        case 'bank': sound.play('bank'); this.shell.toast('Three moons down!'); break;
+        case 'climb': sound.play('climb', { n: e.n }); break;
+        case 'lit': this.shell.toast('Multiball is lit. Take the ramp again!'); break;
+        case 'multi': sound.play('climb', { n: 6 }); this.shell.toast('Multiball!'); break;
+        case 'loop': sound.play('loop'); break;
+        case 'skill': sound.play('loop'); this.shell.toast('Skill shot!'); break;
+        case 'star': chart = true; if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: e.col }); break;
+        case 'constellation': chart = true; sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
+        case 'chart': chart = true; this.chartDone(e.n); break;
+        case 'saved': sound.play('saved'); this.shell.toast('Ball saved'); break;
+        case 'tilt': sound.play('tilt'); break;
+        case 'nudge': if (e.warn) this.shell.toast('Careful: one more bump tilts it.'); break;
+        case 'drain': sound.play('drain'); if (!S.over) this.shell.toast(`Ball ${S.ball} of ${P.BALLS}`); break;
+        case 'over': this.over(); break;
+        default: break;
+      }
+    }
+    if (chart) { this.paintChart(); saveSky(S); }
+  }
+
+  chartDone(n) {
+    const S = this.S;
+    this.finished = true;
+    sound.play('chart');
+    sound.progress(1);
+    const s = stats.get(KEY);
+    s.charts = Math.max(s.charts || 0, n);
+    stats.put(KEY, s);
+    this.loop.hold('done');
+    const keep = el('button', { class: 'pb-keep', type: 'button', text: 'Keep this chart' });
+    keep.addEventListener('click', e => { e.stopPropagation(); this.keep(); keep.disabled = true; keep.textContent = 'Kept'; });
+    this.say(`Chart ${n} finished!`, 'Every constellation is drawn in. The next chart is waiting.', 'Tap to go on', keep);
+  }
+
+  over() {
+    const S = this.S;
+    this.loop.hold('done');
+    this.banner.hidden = true;
+    saveSky(S);
+    const rec = this.record(S);
+    sound.play(rec.best ? 'win' : 'over', { delay: 0.3 });
+    // The path is traced over the chart, then the score.
+    this.reveal = reducedMotion() ? 1 : 0.001;
+    this.draw();
+    const lit = this.litCount(), all = P.chartOf(S.win).panes.length;
+    setTimeout(() => {
+      if (this.dead || this.S !== S) return;
+      this.shell.dialog({
+        title: rec.best ? 'New best!' : 'Game over',
+        text: 'The ball’s path, traced over your chart.',
+        rows: [
+          ['Score', fmtNum(S.score)],
+          ['Stars lit', `${lit} of ${all}`],
+          ['Constellations', `${S.done.length} of ${P.chartOf(S.win).sections.length}`],
+          ['Best score', fmtNum(rec.stats.bestScore || 0)],
+        ],
+        actions: [{ label: 'Keep this picture', onTap: () => this.keep() }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
+      });
+    }, reducedMotion() ? 300 : 2800);
+  }
+
+  record(S) {
+    if (S.recorded) return { best: false, stats: stats.get(KEY) };
+    S.recorded = true;
+    const s = stats.get(KEY);
+    s.played++;
+    s.stars = (s.stars || 0);
+    const better = S.score > 0 && stats.better(S.score, s.bestScore, false);
+    if (better) s.bestScore = S.score;
+    stats.put(KEY, s);
+    return { best: better && s.played > 1, stats: s };
+  }
+
+  keep() {
+    const S = this.S, list = kept();
+    list.unshift({ n: S.win, lit: { ...S.lit }, done: [...S.done], path: packPath(S.path), score: S.score, at: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) });
+    store.set('pinball:kept', list.slice(0, KEEP_MAX));
+    this.shell.toast(list.length > KEEP_MAX ? `Kept. Only the latest ${KEEP_MAX} are kept.` : 'Kept. Find it under Kept.');
+  }
+
+  // ----- touch -----
+
+  where(e) {
+    const box = this.canvas.getBoundingClientRect();
+    return { x: (e.clientX - box.left) / this.k, y: (e.clientY - box.top) / this.k, half: e.clientX < box.left + box.width / 2 ? 0 : 1 };
+  }
+
+  down(e) {
+    const S = this.S;
+    if (this.dead || !S || S.over || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    try { this.canvas.setPointerCapture(e.pointerId); } catch { /* fine */ }
+    if (this.loop.held) return;
+    const w = this.where(e);
+    if (S.wait && w.x > P.LANE - 0.08 && w.y > 1.2) {
+      this.ptrs.set(e.pointerId, { side: 'p', y0: e.clientY, t0: performance.now() });
+      this.pullAt = performance.now();
+      return;
+    }
+    this.ptrs.set(e.pointerId, { side: this.oneThumb ? 0 : w.half, y0: e.clientY, t0: performance.now() });
+  }
+
+  // A quick flick up the screen nudges the table, once per touch.
+  move(e) {
+    const p = this.ptrs.get(e.pointerId);
+    if (!p || p.side === 'p' || p.flicked || this.loop.held) return;
+    if (p.y0 - e.clientY > Math.max(36, this.k * 0.12) && performance.now() - p.t0 < 220) {
+      p.flicked = true;
+      this.happened(P.nudge(this.S));
+    }
+  }
+
+  up(e, cancel) {
+    const p = this.ptrs.get(e.pointerId);
+    this.ptrs.delete(e.pointerId);
+    if (!p || this.dead) return;
+    if (p.side === 'p' && this.pullAt) {
+      const power = Math.min(1, (performance.now() - this.pullAt) / PULL_FULL);
+      this.pullAt = 0;
+      if (cancel || this.loop.held) return;
+      const ev = P.launch(this.S, power);
+      // 'plunge' is the one sound felt on an iPhone: the launch is a finger lifting.
+      sound.play('plunge', { p: power });
+      this.happened(ev.filter(x => x.type !== 'plunge'));
+    }
+  }
+
+  onKey(e) {
+    const k = e.key.toLowerCase(), down = e.type !== 'keyup';
+    if (k === 'z' || k === 'arrowleft') { this.held.l = down; e.preventDefault(); }
+    else if (k === '/' || k === 'arrowright') { this.held.r = down; e.preventDefault(); }
+    else if (k === ' ' || k === 'enter') {
+      e.preventDefault();
+      if (this.loop.held) { if (down) this.go(); return; }
+      if (down && this.S.wait && !this.pullAt) this.pullAt = performance.now();
+      if (!down && this.pullAt) { const power = Math.min(1, (performance.now() - this.pullAt) / PULL_FULL); this.pullAt = 0; sound.play('plunge', { p: power }); this.happened(P.launch(this.S, power).filter(x => x.type !== 'plunge')); }
+    } else if (k === 'x' && down) this.happened(P.nudge(this.S));
+  }
+
+  // ----- status, menu, kept pictures -----
+
+  refresh() {
+    const S = this.S;
+    if (!S) return;
+    const all = P.chartOf(S.win).panes.length;
+    this.shell.status([['Chart', S.win], ['Stars', `${this.litCount()}/${all}`], ['Ball', `${Math.min(S.ball, P.BALLS)}/${P.BALLS}`], ['Score', fmtNum(S.score)]]);
+    this.shell.tool('pause', { disabled: S.over || this.loop.held });
+  }
+
+  setThumb(on) { this.oneThumb = on; store.set('opt:pinball:thumb', on); }
+
+  menu() {
+    this.loop.hold('menu');
+    return [
+      { label: 'Both flippers with any tap', hint: 'One-thumb play', checked: this.oneThumb, onTap: () => this.setThumb(!this.oneThumb) },
+      { label: 'Kept pictures', hint: kept().length ? `${kept().length} kept` : 'None yet', onTap: () => this.gallery() },
+      { label: 'Statistics', onTap: () => this.showStats() },
+      { label: 'How to play', onTap: () => this.shell.howto('pinball', NAME, this.rules) },
+      { label: 'Strategy', hint: guideHint('pinball'), onTap: () => this.shell.guide('pinball') },
+    ];
+  }
+
+  showStats() {
+    const s = stats.get(KEY), sky = skyStore();
+    this.shell.dialog({
+      title: 'Statistics',
+      rows: [
+        ['Games played', fmtNum(s.played)],
+        ['Best score', fmtNum(s.bestScore || 0)],
+        ['Charts finished', fmtNum(Math.max(0, sky.n - 1))],
+        ['Stars lit on this chart', `${Object.keys(sky.lit).length} of ${P.chartOf(sky.n).panes.length}`],
+      ],
+      actions: [{ label: 'Close', primary: true }],
+    });
+  }
+
+  // The kept pictures: small ones in a grid; tap one to see it large.
+  gallery() {
+    this.loop.hold('menu');
+    const list = kept();
+    const scrim = el('div', { class: 'scrim pb-gallery' });
+    const sheet = el('div', { class: 'pb-sheet' });
+    const close = () => { scrim.remove(); this.draw(); };
+    const head = el('div', { class: 'pb-head' }, el('b', { text: 'Kept pictures' }), el('button', { type: 'button', class: 'pb-close', text: 'Close', onclick: close }));
+    sheet.append(head);
+    if (!list.length) sheet.append(el('p', { class: 'pb-empty', text: 'When a game ends, tap “Keep this picture” to keep its chart and the path your ball drew.' }));
+    const grid = el('div', { class: 'pb-grid' });
+    list.forEach((pic, i) => {
+      const cv = el('canvas', { class: 'pb-thumb' }), dpr = Math.min(2, window.devicePixelRatio || 1), k = 96 * dpr;
+      cv.width = k; cv.height = 2 * k;
+      try { drawPicture(cv.getContext('2d'), k, { ...pic, path: unpackPath(pic.path || '') }); } catch { /* an old or damaged picture draws blank */ }
+      const b = el('button', { type: 'button', class: 'pb-pic' }, cv, el('span', { text: `Chart ${pic.n} · ${pic.at || ''}` }));
+      b.addEventListener('click', () => this.viewPicture(pic, i, scrim));
+      grid.append(b);
+    });
+    sheet.append(grid);
+    scrim.append(sheet);
+    scrim.addEventListener('click', e => { if (e.target === scrim) close(); });
+    document.body.append(scrim);
+  }
+
+  viewPicture(pic, i, scrim) {
+    const big = el('div', { class: 'pb-big' });
+    const cv = el('canvas', { class: 'pb-bigpic' }), dpr = Math.min(3, window.devicePixelRatio || 1);
+    const k = Math.floor(Math.min(window.innerWidth - 32, (window.innerHeight - 150) / 2));
+    cv.width = k * dpr; cv.height = 2 * k * dpr; cv.style.width = k + 'px'; cv.style.height = 2 * k + 'px';
+    drawPicture(cv.getContext('2d'), k * dpr, { ...pic, path: unpackPath(pic.path || '') });
+    const del = el('button', { type: 'button', class: 'pb-close', text: 'Remove' });
+    del.addEventListener('click', () => { const list = kept(); list.splice(i, 1); store.set('pinball:kept', list); scrim.remove(); this.gallery(); });
+    const back = el('button', { type: 'button', class: 'pb-close', text: 'Back' });
+    back.addEventListener('click', () => big.remove());
+    big.append(cv, el('span', { class: 'pb-bigline', text: `Chart ${pic.n} · ${fmtNum(pic.score)} points · ${pic.at || ''}` }), el('div', { class: 'pb-bigbar' }, del, back));
+    scrim.append(big);
+  }
+}

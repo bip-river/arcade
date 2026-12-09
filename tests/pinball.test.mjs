@@ -1,0 +1,96 @@
+// Orrery's rules: the table, the charts, launching, flippers, lighting stars, ball save,
+// draining, tilt, and that a robot on the flippers can finish a chart.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as P from '../js/games/pinballrules.js';
+
+const DT = 1 / 60 * P.FEEL.speed;
+const run = (S, steps, keys = () => [false, false]) => { const out = []; for (let i = 0; i < steps && !S.over; i++) out.push(...P.tick(S, DT, keys(S))); return out; };
+
+test('a chart is the same every time, with stars clear of the parts', () => {
+  const a = P.makeChart(3), b = P.makeChart(3);
+  assert.deepEqual(a.panes.map(q => [q.x, q.y]), b.panes.map(q => [q.x, q.y]));
+  assert.ok(a.panes.length >= 45, 'enough stars: ' + a.panes.length);
+  for (const q of a.panes) { assert.ok(P.inField(q.x, q.y)); assert.ok(!P.blocked(q.x, q.y)); }
+  assert.equal(new Set(a.sections.map(s => s.name)).size, a.sections.length, 'names differ');
+  for (const s of a.sections) assert.equal(s.lines.length, s.panes.length - 1, 'a constellation is joined by one line fewer than its stars');
+});
+
+test('a new game waits in the lane, and letting go launches', () => {
+  const S = P.newGame(7);
+  assert.ok(S.wait);
+  run(S, 30);
+  assert.ok(S.balls[0].x > P.LANE && S.balls[0].y > 1.9, 'the ball rests in the lane');
+  const ev = P.launch(S, 0.6);
+  assert.ok(ev.some(e => e.type === 'plunge'));
+  assert.ok(!S.wait && S.balls[0].vy < 0);
+  run(S, 90);
+  assert.ok(S.balls[0].x < P.LANE, 'the ball comes round onto the table');
+});
+
+test('a skill shot needs the gold band', () => {
+  const S = P.newGame(8);
+  const hit = P.launch(S, S.skill);
+  assert.ok(hit.some(e => e.type === 'skill'));
+  const T = P.newGame(8);
+  assert.ok(!P.launch(T, T.skill > 0.5 ? 0 : 1).some(e => e.type === 'skill'));
+});
+
+test('a flipper sends a ball coming down back up the table', () => {
+  const S = P.newGame(5); S.wait = false;
+  const b = S.balls[0]; b.x = 0.42; b.y = 1.5;
+  let top = 9, flipAt = -1;
+  for (let i = 0; i < 300 && S.balls.includes(b); i++) {
+    if (flipAt < 0 && b.y > 1.66) flipAt = i;
+    P.tick(S, DT, [flipAt >= 0 && i - flipAt < 25, false]);
+    if (flipAt >= 0) top = Math.min(top, b.y);
+  }
+  assert.ok(top < 0.6, 'reached ' + top);
+});
+
+test('a ball lost early is saved; a late one costs a ball; the third ends the game', () => {
+  const S = P.newGame(9);
+  P.launch(S, 0.5);
+  Object.assign(S.balls[0], { x: 0.46, y: 2.09, vx: 0, vy: 1, on: "table" });
+  assert.ok(run(S, 1).some(e => e.type === 'saved'));
+  assert.equal(S.ball, 1);
+  P.launch(S, 0.5); S.saveUntil = 0;
+  Object.assign(S.balls[0], { x: 0.46, y: 2.09, vx: 0, vy: 1 });
+  assert.ok(run(S, 1).some(e => e.type === 'drain'));
+  assert.equal(S.ball, 2);
+  S.ball = 3; P.launch(S, 0.5); S.saveUntil = 0; Object.assign(S.balls[0], { x: 0.46, y: 2.09, vx: 0, vy: 1 });
+  assert.ok(run(S, 1).some(e => e.type === 'over'));
+  assert.ok(S.over);
+});
+
+test('a lit ball lights stars; an unlit one does not', () => {
+  const S = P.newGame(11); S.wait = false;
+  const C = P.chartOf(S.win), q = C.panes[10], b = S.balls[0];
+  Object.assign(b, { x: q.x, y: q.y, vx: 0, vy: 0, charge: 0 });
+  run(S, 1);
+  assert.equal(S.lit[10], undefined);
+  Object.assign(b, { x: q.x, y: q.y, vx: 0, vy: 0, charge: 1, col: 2 });
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'star' && e.i === 10));
+  assert.equal(S.lit[10], 2);
+});
+
+test('three nudges in five seconds tilt the table', () => {
+  const S = P.newGame(12); P.launch(S, 0.5);
+  run(S, 20);
+  P.nudge(S); run(S, 5);
+  assert.ok(P.nudge(S).some(e => e.warn));
+  run(S, 5);
+  assert.ok(P.nudge(S).some(e => e.type === 'tilt'));
+  assert.ok(S.tilt);
+});
+
+test('a robot on the flippers lights most of a chart', () => {
+  let lit = 0;
+  for (const seed of [3, 4]) {
+    const S = P.newGame(seed * 101, seed);
+    for (let i = 0; i < 60 * 60 * 4 && !S.over; i++) { if (S.wait) P.launch(S, 0.3 + P.rand(S) * 0.6); P.tick(S, DT, P.autoKeys(S)); }
+    lit += P.progress(S);
+  }
+  assert.ok(lit / 2 > 0.5, 'lit ' + (lit / 2).toFixed(2));
+});

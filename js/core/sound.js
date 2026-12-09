@@ -32,7 +32,9 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
-  stone: 'place', move: 'place', bear: 'home', dice: 'flip' };
+  stone: 'place', move: 'place', bear: 'home', dice: 'flip',
+  bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
+  plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -71,6 +73,11 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Chess     every move is the tune; a capture adds a bell, higher for a bigger piece;
 //             castling moves the harmony; check and a pawn made into a piece are landmarks
 //   Go        every stone is the tune; a capture adds a bell, higher the more stones it takes
+//   Orrery    every planet struck is the tune (no closer than a tenth of a second); a lit star
+//             is a soft ornament; a moon target adds a bell, and all three down a landmark;
+//             the ramp rings higher each time up; the orbit and a skill shot are a landmark;
+//             a constellation drawn in is a peal, and a finished chart a long one; the
+//             launch moves the harmony
 const WAYS = {
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
@@ -102,6 +109,12 @@ const WAYS = {
   scurry: o => ['place', o],
   push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
   pen: o => ['home', { ...o, rank: 2 + (o.n || 1) * 2 }],
+  target: o => ['place', { ...o, ring: 1 + (o.i || 0) }],
+  bank: o => ['home', { ...o, rank: 5 }],
+  climb: o => ['home', { ...o, rank: Math.min(8, 2 + (o.n || 1)) }],
+  loop: o => ['home', { ...o, rank: 4 }],
+  constellation: o => ['home', { ...o, peal: Math.min(8, 2 + (o.n || 1)) }],
+  chart: o => ['home', { ...o, peal: 8 }],
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
 export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
@@ -238,6 +251,24 @@ export const SOUNDS = {
   ring: o => [[0, step(4 + (o.i || 1)), 0.36, 2.4, -0.1], [0.09, step(6 + (o.i || 1)), 0.38, 2.6, 0.1]],
   bump: o => [[0, o.hard ? 1 : 0, o.hard ? 0.2 : 0.13, 1.0, 0]],
 
+  // Orrery: a planet struck walks the tune, left to right as the planets stand; a slingshot
+  // is low and soft; a moon target a bright note; three moons down, a planet's ramp, the
+  // orbit, climb in two or three notes; a star lit, the faintest high note; a constellation
+  // drawn in, a rising run; the launch, two low notes; a drain, two falling.
+  bumper: (o, m) => [[0, m.walk('bumper', 3, 9), 0.3, 1.8, ((o.i || 0) - 1) * 0.3]],
+  sling: () => [[0, 1, 0.14, 1.0, 0]],
+  target: o => [[0, step(7 + (o.i || 0)), 0.3, 1.6, 0.3]],
+  bank: () => [[0, 7, 0.34, 2.2, 0.2], [0.08, 9, 0.34, 2.4, 0.2], [0.16, 12, 0.36, 2.8, 0.2]],
+  climb: o => [[0, step(3 + Math.min(4, o.n || 1)), 0.32, 2.0, -0.2], [0.09, step(6 + Math.min(4, o.n || 1)), 0.34, 2.4, 0.2]],
+  loop: () => [[0, 5, 0.3, 1.8, -0.3], [0.1, 9, 0.32, 2.2, 0.3]],
+  twinkle: (o, m) => [[0, m.walk('twinkle', 9, 12), 0.12, 1.4, m.side(0.3)]],
+  constellation: o => [5, 7, 9, 12].map((i, k) => [k * 0.07, i, 0.32, 2.6, -0.2 + k * 0.13]),
+  chart: () => [2, 5, 7, 9, 12].map((i, k) => [k * 0.12, i, 0.36, 3.4, -0.3 + k * 0.15]),
+  plunge: o => [[0, 1, 0.2 + 0.12 * (o.p || 0.5), 1.4, 0.4], [0.07, 4, 0.22, 1.6, 0.4]],
+  saved: () => [[0, 5, 0.26, 1.6, 0], [0.08, 7, 0.26, 1.8, 0]],
+  tilt: () => [[0, 1, 0.3, 1.6, 0], [0.12, 0, 0.3, 2.0, 0]],
+  drain: () => [[0, 4, 0.28, 2.0, 0], [0.16, 1, 0.28, 2.6, 0]],
+
   // Checkers: a piece moved; a jump, a step higher for each piece taken in a run; a king made.
   step: (o, m) => [[0, m.walk('step', 2, 6), 0.34, 2.0, m.side(0.15)]],
   jump: o => [[0, step(3 + (o.n || 1)), 0.36, 2.2, -0.1], [0.08, step(5 + (o.n || 1)), 0.36, 2.4, 0.1]],
@@ -324,6 +355,19 @@ export const CATALOG = [
   ['Backgammon: checker moved', 'move'],
   ['Backgammon: checker taken off', 'bear'],
   ['Backgammon: dice', 'dice'],
+  ['Orrery: planet struck', 'bumper'],
+  ['Orrery: slingshot', 'sling'],
+  ['Orrery: moon target', 'target'],
+  ['Orrery: all three moons down', 'bank'],
+  ['Orrery: up the ramp', 'climb'],
+  ['Orrery: round the orbit', 'loop'],
+  ['Orrery: star lit', 'twinkle'],
+  ['Orrery: constellation drawn in', 'constellation'],
+  ['Orrery: chart finished', 'chart'],
+  ['Orrery: launch', 'plunge'],
+  ['Orrery: ball lost', 'drain'],
+  ['Orrery: ball saved', 'saved'],
+  ['Orrery: tilt', 'tilt'],
   ['Menu button', 'tap'],
 ];
 

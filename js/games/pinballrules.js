@@ -1,0 +1,494 @@
+// Pinball: the rules and the physics, with nothing in them that touches the screen, so Node
+// can test them. The table is 1 unit wide and 2 tall (a real playfield is about 1 to 2, and
+// so is an iPhone held upright), with y running down the table. One unit is about 0.535 m.
+//
+// The game is a window to finish as much as a score to beat: a ball that has just struck
+// something carries that part's light for a moment, and every pane it crosses while lit
+// stays lit. Light every pane in a section and the section is finished; finish every
+// section and the window is done, and the next window on the ladder opens. Three balls.
+//
+// Everything is in fixed steps (tick), with a seeded generator inside the state, so the
+// same state stepped the same way always gives the same game.
+
+import { mulberry32 } from '../core/util.js';
+
+export const W = 1, H = 2;
+export const R = 0.022;                 // the ball
+export const LANE = 0.885;              // the plunger lane runs from here to the right wall
+export const BALLS = 3;
+export const SAVE_SECS = 10;            // ball save after each launch
+export const SUB = 8;                   // physics steps to each tick
+
+// How it plays. Jack's picks on the options page (2026-12-09): a 6.5 degree slope at 80%
+// speed, flipper snap 28 rad/s, bounce 45%, bumper kick 100%.
+export const FEEL = { slope: 6.5, speed: 0.8, snap: 28, bounce: 0.45, kick: 1 };
+export const gravity = (f = FEEL) => 9.81 * Math.sin(f.slope * Math.PI / 180) / 0.535;
+
+// Points: the score is a record; the window is the goal.
+export const POINTS = { bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000 };
+
+// ---------- the table ----------
+
+const seg = (x1, y1, x2, y2, o = {}) => ({ x1, y1, x2, y2, ...o });
+
+// The arch over the top, as short straight pieces.
+export const ARCH = { cx: 0.5, cy: 0.36, rx: 0.46, ry: 0.32 };
+function arch(n = 32) {
+  const out = [];
+  let px, py;
+  for (let i = 0; i <= n; i++) {
+    const t = Math.PI + Math.PI * i / n, x = ARCH.cx + ARCH.rx * Math.cos(t), y = ARCH.cy + ARCH.ry * Math.sin(t);
+    if (i) out.push(seg(px, py, x, y));
+    px = x; py = y;
+  }
+  return out;
+}
+
+// The ramp: a raised track from its mouth on the left, up and over the top, down the right
+// side to the right inlane. A ball goes up only if it is going fast enough.
+const RAMP_PTS = [[0.22, 0.99], [0.215, 0.74], [0.215, 0.5], [0.29, 0.33], [0.44, 0.25], [0.6, 0.27], [0.73, 0.37], [0.81, 0.56], [0.835, 0.8], [0.84, 1.08], [0.835, 1.34], [0.82, 1.47]];
+function smooth(pts, per = 10) {
+  const out = [];
+  const P = i => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    for (let k = 0; k < per; k++) {
+      const t = k / per, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+export const RAMP = (() => {
+  const pts = smooth(RAMP_PTS), len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, len, total: len[len.length - 1], mouth: { x1: 0.175, x2: 0.265, y: 0.955 } };
+})();
+export function onRamp(s) {
+  const { pts, len } = RAMP;
+  let i = 1;
+  while (i < len.length - 1 && len[i] < s) i++;
+  const a = pts[i - 1], b = pts[i], f = (s - len[i - 1]) / (len[i] - len[i - 1] || 1);
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+  return { x: a[0] + dx * f, y: a[1] + dy * f, tx: dx / d, ty: dy / d };
+}
+
+export const BUMPERS = [{ x: 0.33, y: 0.6, r: 0.056 }, { x: 0.6, y: 0.57, r: 0.056 }, { x: 0.47, y: 0.8, r: 0.056 }];
+export const SLINGS = [[[0.12, 1.4], [0.12, 1.57], [0.235, 1.645]], [[0.8, 1.4], [0.8, 1.57], [0.685, 1.645]]];
+export const TARGETS = [0, 1, 2].map(i => ({ x: 0.79, y1: 0.985 + i * 0.077, y2: 1.052 + i * 0.077 }));
+export const FLIPPERS = [
+  { x: 0.29, y: 1.735, rest: 0.52, up: -0.5 },
+  { x: 0.625, y: 1.735, rest: Math.PI - 0.52, up: Math.PI + 0.5 },
+];
+export const FLIP_LEN = 0.145, FLIP_R = 0.017;
+export const ORBIT_X = 0.115;            // the left orbit lane is between the wall and this guide
+
+export const WALLS = [
+  ...arch(),
+  seg(0.04, 0.36, 0.04, 1.62), seg(0.04, 1.62, 0.27, 1.71),
+  seg(0.96, 0.36, 0.96, 2.05), seg(LANE, 0.5, LANE, 2.0), seg(LANE, 1.62, 0.655, 1.71),
+  seg(LANE, 1.965, 0.96, 1.965),
+  // the one-way gate at the top of the lane: a ball coming down the arch goes onto the table
+  seg(0.96, 0.4, LANE, 0.5, { oneway: [-0.8, -0.6] }),
+  // the left orbit lane's guide
+  seg(ORBIT_X, 0.56, ORBIT_X, 1.03),
+  // the ramp's mouth: its two sides
+  seg(0.175, 0.9, 0.175, 1.0), seg(0.265, 0.9, 0.265, 1.0),
+  // the block behind the drop targets
+  seg(0.79, 0.975, LANE, 0.9), seg(0.79, 1.22, LANE, 1.3), seg(0.805, 0.975, 0.805, 1.22),
+  ...SLINGS.flatMap((t, i) => [seg(...t[0], ...t[2], { sling: i }), seg(...t[0], ...t[1]), seg(...t[1], ...t[2])]),
+];
+
+// Inside the table (for panes and for drawing): under the arch and between the walls.
+export function inTable(x, y) {
+  if (x < 0.04 || x > 0.96 || y > 2.05) return false;
+  if (y >= ARCH.cy) return true;
+  const dx = (x - ARCH.cx) / ARCH.rx, dy = (y - ARCH.cy) / ARCH.ry;
+  return dx * dx + dy * dy <= 1;
+}
+// Where panes can be lit: the playfield, not the plunger lane or the drain.
+export const inField = (x, y) => inTable(x, y) && x < LANE - 0.01 && y < 1.64;
+
+// ---------- skies ----------
+
+// Chart n: its stars, grouped into constellations, each with a name and the lines that
+// join it. The same n always gives the same sky. A lit ball lights every star it passes
+// near; light all of a constellation's stars and it is drawn in; draw in every
+// constellation and the chart is finished, and the next opens.
+export const NEAR = 0.042;               // how near a lit ball must pass to light a star
+const OBJECTS = ['Lantern', 'Heron', 'Kettle', 'Anchor', 'Fox', 'Bell', 'Key', 'Sailboat', 'Willow', 'Hare', 'Comb', 'Kite',
+  'Ladder', 'Fiddle', 'Owl', 'Teapot', 'Thimble', 'Pear', 'Swan', 'Compass', 'Spindle', 'Acorn', 'Lighthouse', 'Wren',
+  'Shell', 'Mitten', 'Snail', 'Harp', 'Oar', 'Feather', 'Beehive', 'Tortoise', 'Moth', 'Hourglass', 'Pinecone', 'Otter',
+  'Locket', 'Windmill', 'Sparrow', 'Candle', 'Trowel', 'Gull', 'Clover', 'Spoon', 'Stag', 'Bellows', 'Quill', 'Fern'];
+// Where a star would sit under a part, or where no ball can pass.
+export function blocked(x, y) {
+  if (BUMPERS.some(B => Math.hypot(B.x - x, B.y - y) < B.r + 0.035)) return true;
+  if (x > 0.77 && y > 0.86 && y < 1.34) return true;             // the drop-target block
+  if (x > 0.15 && x < 0.29 && y > 0.86 && y < 1.03) return true;  // the ramp's mouth
+  if (Math.abs(x - ORBIT_X) < 0.03 && y > 0.53 && y < 1.06) return true;
+  if (x > LANE - 0.04) return true;
+  return false;
+}
+export function makeChart(n) {
+  const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3);
+  // Stars spread over the field, none too close together.
+  const stars = [], gap = 0.105;
+  for (let tries = 0; tries < 4000 && stars.length < 56; tries++) {
+    const x = 0.07 + rnd() * (LANE - 0.1), y = 0.08 + rnd() * 1.5;
+    if (!inField(x, y) || y > 1.58 || blocked(x, y)) continue;
+    if (stars.some(q => Math.hypot(q.x - x, q.y - y) < gap)) continue;
+    stars.push({ x, y, sec: -1, c: Math.floor(rnd() * 6), mag: 0.6 + rnd() * 0.4 });
+  }
+  // Constellations: seeds far apart, each star to its nearest seed.
+  const m = 8, seeds = [stars[Math.floor(rnd() * stars.length)]];
+  while (seeds.length < m) {
+    let best = null, bd = -1;
+    for (const q of stars) { const d = Math.min(...seeds.map(s => Math.hypot(s.x - q.x, s.y - q.y))); if (d > bd) { bd = d; best = q; } }
+    seeds.push(best);
+  }
+  stars.forEach(q => { let bi = 0, bd = 9; seeds.forEach((s, i) => { const d = Math.hypot(s.x - q.x, s.y - q.y); if (d < bd) { bd = d; bi = i; } }); q.sec = bi; });
+  const pool = OBJECTS.slice();
+  const sections = seeds.map((s, i) => {
+    const idx = stars.map((q, j) => (q.sec === i ? j : -1)).filter(j => j >= 0);
+    // Joined by the shortest lines that link them all (a minimum spanning tree).
+    const lines = [], tree = [idx[0]];
+    while (tree.length < idx.length) {
+      let best = null, bd = 9;
+      for (const a of tree) for (const b of idx) if (!tree.includes(b)) { const d = Math.hypot(stars[a].x - stars[b].x, stars[a].y - stars[b].y); if (d < bd) { bd = d; best = [a, b]; } }
+      lines.push(best); tree.push(best[1]);
+    }
+    return { name: 'The ' + pool.splice(Math.floor(rnd() * pool.length), 1)[0], panes: idx, lines };
+  });
+  return { n: k, panes: stars, sections, near: (x, y) => { const out = []; stars.forEach((q, i) => { if (Math.abs(q.x - x) < NEAR && Math.abs(q.y - y) < NEAR && Math.hypot(q.x - x, q.y - y) < NEAR) out.push(i); }); return out; } };
+}
+const charts = new Map();
+export const chartOf = n => { if (!charts.has(n)) { charts.set(n, makeChart(n)); if (charts.size > 6) charts.delete(charts.keys().next().value); } return charts.get(n); };
+export const windowOf = chartOf;
+
+// ---------- a game ----------
+
+const LANE_X = 0.9225, LANE_Y = 1.965 - R;
+
+export function newGame(seed = 1, windowN = 1) {
+  const S = {
+    seed: seed | 0, r: seed | 0, t: 0, score: 0, ball: 1, over: false,
+    win: windowN, lit: {}, done: [], windows: 0,
+    balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5,
+    flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
+    targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
+    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0 },
+  };
+  newBall(S);
+  return S;
+}
+
+export function rand(S) {
+  let t = (S.r = (S.r + 0x6D2B79F5) | 0);
+  t = Math.imul(t ^ (t >>> 15), 1 | t);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+const makeBall = (x, y) => ({ x, y, vx: 0, vy: 0, on: 'table', s: 0, v: 0, charge: 0, col: 0, orb: 0, id: 0 });
+
+// A fresh ball in the lane, waiting for the plunger; the skill-shot band moves each time.
+export function newBall(S) {
+  S.balls = [makeBall(LANE_X, LANE_Y)];
+  S.wait = true;
+  S.tilt = 0;
+  S.nudges = [];
+  S.skill = 0.3 + rand(S) * 0.5;
+  S.path.push(null);
+}
+
+export const SKILL_BAND = 0.1;
+// Lets the plunger go with power p (0 to 1). Returns the events.
+export function launch(S, p, f = FEEL) {
+  if (!S.wait || S.over) return [];
+  const b = S.balls.find(q => q.x > LANE && q.y > 1.8);
+  if (!b) { S.wait = false; return []; }
+  const v = (2.5 + 1.5 * Math.max(0, Math.min(1, p))) * Math.sqrt(gravity(f) / 2.07);
+  b.vy = -v; b.vx = 0;
+  S.wait = false;
+  S.saveUntil = S.t + SAVE_SECS;
+  b.charge = 1; b.col = 5;                 // the launch lights the ball for its trip over the top
+  const out = [{ type: 'plunge', p }];
+  if (Math.abs(p - S.skill) <= SKILL_BAND / 2) {
+    S.score += POINTS.skill;
+    out.push({ type: 'skill' });
+  }
+  return out;
+}
+
+// A bump of the table from below. Three inside five seconds tilt it: the flippers go dead
+// until this ball drains.
+export function nudge(S) {
+  if (S.wait || S.over || S.tilt) return [];
+  S.nudges = S.nudges.filter(t => S.t - t < 5);
+  S.nudges.push(S.t);
+  for (const b of S.balls) if (b.on === 'table') { b.vy -= 0.45; b.vx += (b.x < 0.46 ? 0.12 : -0.12); }
+  if (S.nudges.length >= 3) { S.tilt = 1; return [{ type: 'tilt' }]; }
+  return [{ type: 'nudge', warn: S.nudges.length === 2 }];
+}
+
+const COLORS = { bumper: [0, 2, 4], sling: 3, target: 1, climb: 4, loop: 5, lane: 5 };
+
+function charge(b, col) { b.charge = 1; b.col = col; }
+
+// One fixed step of play. `keys` is [left held, right held]. Returns what happened.
+export function tick(S, dt, keys = [false, false], f = FEEL) {
+  const out = [];
+  if (S.over) return out;
+  const g = gravity(f), h = dt / SUB, e = f.bounce;
+  S.t += dt;
+  for (let n = 0; n < SUB; n++) {
+    // flippers
+    FLIPPERS.forEach((F, i) => {
+      const st = S.flip[i], on = keys[i] && !S.tilt, target = on ? F.up : F.rest, sp = f.snap * (on ? 1 : 0.6);
+      const d = target - st.a;
+      if (Math.abs(d) <= sp * h) { st.a = target; st.w = 0; } else { st.w = Math.sign(d) * sp; st.a += st.w * h; }
+    });
+    for (const b of S.balls) {
+      if (b.on === 'ramp') { rampStep(S, b, h, g, out); continue; }
+      b.vy += g * h;
+      b.x += b.vx * h; b.y += b.vy * h;
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > 7) { b.vx *= 7 / sp; b.vy *= 7 / sp; }
+      collide(S, b, e, g, f, out);
+      b.charge = Math.max(0, b.charge - h * 1.2);
+      // A ball come to rest anywhere but a flipper or the lane is shaken loose.
+      if (Math.hypot(b.vx, b.vy) < 0.03 && b.y < 1.6 && b.x < LANE) { b.still = (b.still || 0) + h; if (b.still > 3) { b.still = 0; b.vy = -0.6; b.vx = b.x < 0.46 ? 0.4 : -0.4; } } else b.still = 0;
+    }
+    if (n % 2) for (const b of S.balls) light(S, b, out);
+    if (S.balls.length > 1) ballsMeet(S.balls, e);
+  }
+  // targets come back up a while after the bank is cleared
+  if (S.bankAt && S.t > S.bankAt) { S.targets = [true, true, true]; S.bankAt = 0; out.push({ type: 'reset' }); }
+  for (const b of S.balls) {
+    if (b.on === 'table') sense(S, b, out);
+    trace(S, b);
+  }
+  drains(S, out);
+  return out;
+}
+
+function rampStep(S, b, h, g, out) {
+  const p = onRamp(b.s);
+  b.v += g * p.ty * h - 0.12 * b.v * h;
+  b.s += b.v * h;
+  if (b.s >= RAMP.total) {
+    const end = onRamp(RAMP.total - 1e-6);
+    b.on = 'table'; b.x = end.x; b.y = end.y; b.vx = end.tx * b.v; b.vy = end.ty * b.v;
+    S.climbs++; S.hits.climb++; S.score += POINTS.climb;
+    charge(b, COLORS.climb);
+    out.push({ type: 'climb', n: S.climbs });
+    if (S.multi === 'off' && S.climbs >= 3) { S.multi = 'lit'; out.push({ type: 'lit' }); }
+    else if (S.multi === 'lit') startMulti(S, out);
+  } else if (b.s <= 0) {
+    b.on = 'table'; b.x = 0.22; b.y = RAMP.mouth.y + 0.01; b.vx = 0; b.vy = Math.max(0.3, -b.v);
+  } else { b.x = p.x; b.y = p.y; }
+}
+
+function startMulti(S, out) {
+  S.multi = 'on';
+  for (let k = 0; k < 2; k++) {
+    const nb = makeBall(LANE_X, LANE_Y - k * 0.05);
+    nb.vy = -(3.3 + k * 0.25); nb.id = S.balls.length + k;
+    S.balls.push(nb);
+  }
+  S.saveUntil = S.t + SAVE_SECS;
+  out.push({ type: 'multi' });
+}
+
+// Closest point on a segment, and the ball pushed out of it. Returns the normal and the
+// speed toward it, or null.
+function contact(b, x1, y1, x2, y2, rad) {
+  const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
+  let t = ((b.x - x1) * dx + (b.y - y1) * dy) / L2;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const qx = x1 + t * dx, qy = y1 + t * dy, nx0 = b.x - qx, ny0 = b.y - qy, d = Math.hypot(nx0, ny0);
+  if (d >= rad || d < 1e-9) return null;
+  return { nx: nx0 / d, ny: ny0 / d, qx, qy, t, d };
+}
+function bounce(b, nx, ny, e) {
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn < 0) { b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny; }
+  return vn;
+}
+
+function collide(S, b, e, g, f, out) {
+  const kickScale = Math.sqrt(g / 2.07) * f.kick;
+  for (const s of WALLS) {
+    const c = contact(b, s.x1, s.y1, s.x2, s.y2, R);
+    if (!c) continue;
+    if (s.oneway && c.nx * s.oneway[0] + c.ny * s.oneway[1] <= 0) continue;
+    b.x = c.qx + c.nx * R; b.y = c.qy + c.ny * R;
+    const vn = bounce(b, c.nx, c.ny, e);
+    if (s.sling != null && vn < -0.15 && !S.tilt) {
+      const k = 1.1 * kickScale;
+      b.vx += c.nx * k; b.vy += c.ny * k;
+      charge(b, COLORS.sling);
+      S.score += POINTS.sling; S.hits.sling++;
+      out.push({ type: 'sling', i: s.sling });
+    }
+  }
+  TARGETS.forEach((T, i) => {
+    if (!S.targets[i]) return;
+    const c = contact(b, T.x, T.y1, T.x, T.y2, R);
+    if (!c || c.nx > 0) return;
+    b.x = c.qx + c.nx * R; b.y = c.qy + c.ny * R;
+    const vn = bounce(b, c.nx, c.ny, e);
+    if (vn < -0.25 && !S.tilt) {
+      S.targets[i] = false;
+      charge(b, COLORS.target);
+      S.score += POINTS.target;
+      out.push({ type: 'target', i });
+      if (S.targets.every(x => !x)) { S.score += POINTS.bank; S.hits.bank++; S.bankAt = S.t + 3; out.push({ type: 'bank' }); }
+    }
+  });
+  BUMPERS.forEach((B, i) => {
+    const nx0 = b.x - B.x, ny0 = b.y - B.y, d = Math.hypot(nx0, ny0);
+    if (d >= R + B.r || d < 1e-9) return;
+    const nx = nx0 / d, ny = ny0 / d;
+    b.x = B.x + nx * (R + B.r); b.y = B.y + ny * (R + B.r);
+    bounce(b, nx, ny, e);
+    if (S.tilt) return;
+    const k = 1.5 * kickScale;
+    b.vx += nx * k; b.vy += ny * k;
+    charge(b, COLORS.bumper[i]);
+    S.score += POINTS.bumper; S.hits.bumper++;
+    out.push({ type: 'bumper', i });
+  });
+  FLIPPERS.forEach((F, i) => {
+    const st = S.flip[i], ex = Math.cos(st.a) * FLIP_LEN, ey = Math.sin(st.a) * FLIP_LEN;
+    const dx = ex, dy = ey, L2 = dx * dx + dy * dy;
+    let t = ((b.x - F.x) * dx + (b.y - F.y) * dy) / L2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const qx = F.x + t * dx, qy = F.y + t * dy, rr = FLIP_R * (1 - 0.45 * t), nx0 = b.x - qx, ny0 = b.y - qy, d = Math.hypot(nx0, ny0);
+    if (d >= R + rr || d < 1e-9) return;
+    const nx = nx0 / d, ny = ny0 / d;
+    b.x = qx + nx * (R + rr); b.y = qy + ny * (R + rr);
+    const rx = qx - F.x, ry = qy - F.y, sx = -st.w * ry, sy = st.w * rx;
+    let ux = b.vx - sx, uy = b.vy - sy;
+    const vn = ux * nx + uy * ny, ee = Math.min(e, 0.4);
+    if (vn < 0) { ux -= (1 + ee) * vn * nx; uy -= (1 + ee) * vn * ny; b.vx = ux + sx; b.vy = uy + sy; }
+  });
+  // into the ramp's mouth, going up
+  const m = RAMP.mouth;
+  if (b.x > m.x1 && b.x < m.x2 && b.y < m.y && b.y > m.y - 0.05 && b.vy < 0) {
+    b.on = 'ramp'; b.s = 0.001; b.v = Math.hypot(b.vx, b.vy) * 0.92;
+  }
+}
+
+function ballsMeet(balls, e) {
+  for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+    const a = balls[i], b = balls[j];
+    if (a.on !== 'table' || b.on !== 'table') continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d >= 2 * R || d < 1e-9) continue;
+    const nx = dx / d, ny = dy / d, push = (2 * R - d) / 2;
+    a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+    const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (vn < 0) { const j2 = -(1 + e) * vn / 2; a.vx -= j2 * nx; a.vy -= j2 * ny; b.vx += j2 * nx; b.vy += j2 * ny; }
+  }
+}
+
+// The orbit: up the left lane and over the top. The lane itself lights the ball.
+function sense(S, b, out) {
+  if (b.x < ORBIT_X && b.y < 0.62 && b.y > 0.45 && b.vy < 0) { if (!b.orb) charge(b, COLORS.lane); b.orb = S.t; }
+  if (b.orb && b.y < 0.14 && b.x > 0.62 && S.t - b.orb < 2.5) {
+    b.orb = 0; S.score += POINTS.loop; S.hits.loop++;
+    charge(b, COLORS.loop);
+    out.push({ type: 'loop' });
+  }
+  if (b.orb && (b.y > 0.75 || S.t - b.orb > 2.5)) b.orb = 0;
+  if (S.wait && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.05) { b.vx = 0; b.vy = 0; }
+  if (!S.wait && S.balls.length === 1 && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.03) S.wait = true;   // fell back down the lane
+}
+
+// A lit ball lights the stars it passes near.
+function light(S, b, out) {
+  if (b.charge < 0.4 || S.tilt) return;
+  const C = chartOf(S.win);
+  for (const i of C.near(b.x, b.y)) {
+    if (S.lit[i] != null) continue;
+    S.lit[i] = b.col;
+    S.score += POINTS.pane;
+    out.push({ type: 'star', i, col: b.col });
+    const sec = C.panes[i].sec, all = C.sections[sec];
+    if (all && !S.done.includes(sec) && all.panes.every(j => S.lit[j] != null)) {
+      S.done.push(sec);
+      S.score += POINTS.figure;
+      out.push({ type: 'constellation', sec, name: all.name, n: S.done.length, of: C.sections.length });
+      if (S.done.length >= C.sections.length) {
+        S.score += POINTS.picture * S.win;
+        S.windows++;
+        out.push({ type: 'chart', n: S.win });
+      }
+    }
+  }
+}
+
+// The ball's path, kept for the picture: a point each time it has moved a little.
+const PATH_MAX = 6000;
+function trace(S, b) {
+  const P = S.path, last = P[P.length - 1];
+  if (last && Math.hypot(last[0] - b.x, last[1] - b.y) < 0.012) return;
+  if (last && Math.hypot(last[0] - b.x, last[1] - b.y) > 0.2) P.push(null);
+  P.push([Math.round(b.x * 1000) / 1000, Math.round(b.y * 1000) / 1000, b.charge > 0.4 ? b.col : -1]);
+  if (P.length > PATH_MAX) P.splice(0, P.length - PATH_MAX);
+}
+
+function drains(S, out) {
+  const gone = S.balls.filter(b => b.on === 'table' && (b.y > 2.08 || b.x < 0 || b.x > 1));
+  if (!gone.length) return;
+  S.balls = S.balls.filter(b => !gone.includes(b));
+  if (S.balls.length) {
+    if (S.balls.length === 1 && S.multi === 'on') { S.multi = 'done'; out.push({ type: 'single' }); }
+    return;
+  }
+  if (S.t < S.saveUntil && !S.tilt) {
+    S.saves++;
+    S.balls = [makeBall(LANE_X, LANE_Y)];
+    S.wait = true;
+    out.push({ type: 'saved' });
+    return;
+  }
+  if (S.multi === 'on') S.multi = 'done';
+  out.push({ type: 'drain', ball: S.ball });
+  if (S.ball >= BALLS) { S.over = true; out.push({ type: 'over' }); return; }
+  S.ball++;
+  newBall(S);
+}
+
+// Moves on to the next window (after one is finished). The lit panes start again.
+export function nextWindow(S) {
+  S.win++;
+  S.lit = {};
+  S.done = [];
+  S.path.push(null);
+}
+
+// How much of the window is lit, 0 to 1, for the music and the status line.
+export function progress(S) {
+  const Wn = windowOf(S.win);
+  return Wn.panes.length ? Object.keys(S.lit).length / Wn.panes.length : 0;
+}
+
+// A simple player for the tests and the browser check: flips a flipper when a ball is
+// coming down onto it.
+export function autoKeys(S) {
+  const keys = [false, false];
+  for (const b of S.balls) {
+    if (b.on !== 'table' || b.vy < -0.3 || Math.hypot(b.vx, b.vy) < 0.08) continue;
+    FLIPPERS.forEach((F, i) => {
+      const st = S.flip[i], ex = Math.cos(st.a) * FLIP_LEN, ey = Math.sin(st.a) * FLIP_LEN;
+      let t = ((b.x - F.x) * ex + (b.y - F.y) * ey) / (FLIP_LEN * FLIP_LEN);
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(b.x - F.x - t * ex, b.y - F.y - t * ey);
+      if (d < 0.065 && t > 0.15) keys[i] = true;
+    });
+  }
+  return keys;
+}

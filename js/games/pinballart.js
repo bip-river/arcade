@@ -1,0 +1,306 @@
+// Orrery's picture: a brass model of the sky at night, drawn on canvas. Jack chose the
+// Orrery world (2026-12-09): planets for bumpers, an orbit for the ramp, stars lit into
+// constellations, and a finished game is a star chart.
+//
+// Three layers: the table (sky, engraved orbits, brass rails; redrawn on a resize or when
+// the hour changes), the chart (stars and constellation lines; redrawn when a star is lit),
+// and the moving parts, drawn every frame. Everything is in table units (1 wide, 2 tall)
+// times k, the pixels a unit takes.
+
+import {
+  R, LANE, WALLS, BUMPERS, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf,
+} from './pinballrules.js';
+
+// The light of the sky by the hour, and a touch of the season in the far stars.
+export function skyNow(d = new Date()) {
+  const h = d.getHours() + d.getMinutes() / 60, m = d.getMonth();
+  const time = h >= 21 || h < 5 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : 'dusk';
+  const season = [11, 0, 1].includes(m) ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn';
+  return { time, season };
+}
+const SKIES = {
+  night: ['#060a17', '#0c1530', '#111d3d'],
+  dawn: ['#0b1430', '#1d2a4f', '#4a3a5c'],
+  day: ['#15264a', '#1f3765', '#2d4b7c'],
+  dusk: ['#0d0f2a', '#24204a', '#4b2f52'],
+};
+const SEASON_TINT = { winter: '#a9c8ff', spring: '#c9f0c0', summer: '#ffe3a8', autumn: '#ffc29a' };
+// The light a ball carries, by what it last struck: gold, pale blue, rose, white, amber, violet.
+export const STAR_COLORS = ['#ffd27a', '#9fd0ff', '#ff9fb2', '#f4f1ff', '#ffb35c', '#c7a6ff'];
+const BRASS = ['#f3dc9a', '#c9a35a', '#7c5a24'];
+
+const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+export function tablePath(g, k) {
+  g.beginPath();
+  g.moveTo(0.04 * k, 2.06 * k);
+  g.lineTo(0.04 * k, ARCH.cy * k);
+  g.ellipse(ARCH.cx * k, ARCH.cy * k, ARCH.rx * k, ARCH.ry * k, 0, Math.PI, 2 * Math.PI);
+  g.lineTo(0.96 * k, 2.06 * k);
+  g.closePath();
+}
+
+const brass = (g, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, BRASS[0]); gr.addColorStop(0.45, BRASS[1]); gr.addColorStop(1, BRASS[2]); return gr; };
+
+// The table: sky, far stars, engraved orbits, the rails and the fixed parts with shadows.
+// `lean` moves the shadows a little (the phone's tilt), so the parts stand up off the sky.
+export function drawTable(g, k, sky, lean = { x: 0, y: 0 }) {
+  const Wd = k, Hd = 2 * k;
+  g.save();
+  g.fillStyle = '#05070d';
+  g.fillRect(0, 0, Wd, Hd);
+  tablePath(g, k);
+  g.clip();
+  const c = SKIES[sky.time] || SKIES.night, gr = g.createLinearGradient(0, 0, 0, Hd);
+  gr.addColorStop(0, c[0]); gr.addColorStop(0.55, c[1]); gr.addColorStop(1, c[2]);
+  g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd);
+  // A faint band of the galaxy, in the season's tint.
+  const band = g.createLinearGradient(0, 0.2 * k, Wd, 1.6 * k);
+  band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, hexA(SEASON_TINT[sky.season], 0.07)); band.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = band; g.fillRect(0, 0, Wd, Hd);
+  // Far stars, too faint to light.
+  const rnd = mulberry(91);
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * Wd, y = rnd() * Hd, r = (0.6 + rnd() * 0.9) * k / 400;
+    g.fillStyle = i % 9 ? `rgba(220,230,255,${0.12 + rnd() * 0.25})` : hexA(SEASON_TINT[sky.season], 0.4);
+    g.beginPath(); g.arc(x, y, Math.max(0.5, r), 0, 7); g.fill();
+  }
+  // Engraved orbits around the planets, and the sun's mark between them.
+  const ox = 0.47 * k, oy = 0.66 * k;
+  g.strokeStyle = 'rgba(201,163,90,.22)'; g.lineWidth = Math.max(1, k / 360);
+  for (const r of [0.13, 0.24, 0.36, 0.5, 0.66]) { g.beginPath(); g.ellipse(ox, oy, r * k, r * 0.86 * k, -0.12, 0, 7); g.stroke(); }
+  g.setLineDash([k / 120, k / 80]);
+  for (const r of [0.3, 0.58]) { g.beginPath(); g.ellipse(ox, oy, r * k, r * 0.86 * k, -0.12, 0, 7); g.stroke(); }
+  g.setLineDash([]);
+  sun(g, ox, oy, 0.034 * k);
+  // The plunger lane's ladder of strengths.
+  g.fillStyle = 'rgba(201,163,90,.35)';
+  for (let i = 0; i <= 10; i++) g.fillRect((LANE + 0.018) * k, (1.92 - i * 0.03) * k, (0.96 - LANE - 0.036) * k, Math.max(1, k / 500));
+  // Shadows of the rails and fixed parts, then the parts.
+  const sx = (0.006 + lean.x * 0.005) * k, sy = (0.009 + lean.y * 0.005) * k;
+  g.save(); g.translate(sx, sy); railPaths(g, k, 'rgba(0,0,0,.45)', 0.011 * k); g.restore();
+  railPaths(g, k, brass(g, 0, 0, Wd, Hd), 0.009 * k);
+  railPaths(g, k, 'rgba(255,240,200,.35)', 0.0025 * k, -0.002 * k);
+  SLINGS.forEach(t => {
+    g.save(); g.translate(sx, sy); poly(g, t, k); g.fillStyle = 'rgba(0,0,0,.45)'; g.fill(); g.restore();
+    poly(g, t, k); g.fillStyle = brass(g, t[0][0] * k, t[0][1] * k, t[2][0] * k, t[2][1] * k); g.fill();
+    const m = inset(t, 0.012); poly(g, m, k); g.fillStyle = '#18264a'; g.fill();
+  });
+  g.restore();
+}
+
+function railPaths(g, k, style, width, dy = 0) {
+  g.strokeStyle = style; g.lineWidth = width; g.lineCap = 'round';
+  g.beginPath();
+  for (const s of WALLS) { if (s.sling != null) continue; g.moveTo(s.x1 * k, s.y1 * k + dy); g.lineTo(s.x2 * k, s.y2 * k + dy); }
+  g.stroke();
+}
+const poly = (g, p, k) => { g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); };
+const inset = (p, d) => { const cx = p.reduce((a, q) => a + q[0], 0) / p.length, cy = p.reduce((a, q) => a + q[1], 0) / p.length; return p.map(([x, y]) => { const dx = cx - x, dy = cy - y, l = Math.hypot(dx, dy); return [x + dx / l * d * 1.6, y + dy / l * d * 1.6]; }); };
+const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+
+function sun(g, x, y, r) {
+  const gl = g.createRadialGradient(x, y, 0, x, y, r * 3);
+  gl.addColorStop(0, 'rgba(255,214,130,.35)'); gl.addColorStop(1, 'rgba(255,214,130,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(243,220,154,.55)'; g.lineWidth = Math.max(1, r / 10);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 1.15, y + Math.sin(a) * r * 1.15); g.lineTo(x + Math.cos(a) * r * 1.6, y + Math.sin(a) * r * 1.6); g.stroke(); }
+  g.fillStyle = brass(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+
+// The chart: every star (lit ones bright, with a glint), and the lines of each
+// constellation drawn in, with its name engraved beside it.
+export function drawChart(g, k, n, lit, done, opts = {}) {
+  const C = chartOf(n);
+  g.save();
+  tablePath(g, k); g.clip();
+  g.lineCap = 'round';
+  for (const sec of done) {
+    const S = C.sections[sec];
+    if (!S) continue;
+    g.strokeStyle = 'rgba(243,220,154,.7)'; g.lineWidth = Math.max(1, k / 300);
+    g.beginPath();
+    for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); }
+    g.stroke();
+    if (!opts.noNames) {
+      const xs = S.panes.map(i => C.panes[i].x), ys = S.panes.map(i => C.panes[i].y);
+      const x = xs.reduce((a, v) => a + v, 0) / xs.length, y = Math.max(...ys) + 0.045;
+      g.font = `italic ${Math.round(k * 0.03)}px Georgia, 'Times New Roman', serif`;
+      g.textAlign = 'center';
+      g.fillStyle = 'rgba(243,220,154,.8)';
+      g.fillText(S.name, Math.max(0.12, Math.min(0.8, x)) * k, Math.min(1.6, y) * k);
+    }
+  }
+  C.panes.forEach((q, i) => {
+    const x = q.x * k, y = q.y * k, on = lit[i] != null;
+    if (!on) {
+      // an unlit star: a clear point with a faint ring, so it reads as one to light
+      g.strokeStyle = 'rgba(214,224,255,.22)'; g.lineWidth = Math.max(0.8, k / 500);
+      g.beginPath(); g.arc(x, y, k * 0.012, 0, 7); g.stroke();
+      g.fillStyle = 'rgba(230,236,255,.8)';
+      g.beginPath(); g.arc(x, y, Math.max(1.2, k * 0.0045 * (0.7 + q.mag * 0.5)), 0, 7); g.fill();
+      return;
+    }
+    star(g, x, y, k * 0.011 * (0.8 + q.mag * 0.4), STAR_COLORS[lit[i]] || STAR_COLORS[3]);
+  });
+  g.restore();
+}
+
+function star(g, x, y, r, col) {
+  const gl = g.createRadialGradient(x, y, 0, x, y, r * 3.2);
+  gl.addColorStop(0, hexA(col, 0.55)); gl.addColorStop(1, hexA(col, 0));
+  g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3.2, 0, 7); g.fill();
+  // a four-point glint: a lit star reads by its shape as well as its color
+  g.fillStyle = '#fffaf0';
+  g.beginPath();
+  g.moveTo(x, y - r * 1.9); g.quadraticCurveTo(x, y, x + r * 1.9, y); g.quadraticCurveTo(x, y, x, y + r * 1.9); g.quadraticCurveTo(x, y, x - r * 1.9, y); g.quadraticCurveTo(x, y, x, y - r * 1.9);
+  g.fill();
+  g.fillStyle = col; g.beginPath(); g.arc(x, y, r * 0.55, 0, 7); g.fill();
+}
+
+// The ball's path over the finished chart, as fine lines of light, drawn up to `upTo`
+// (0 to 1) so it can be revealed as if traced.
+export function drawPath(g, k, path, upTo = 1, alpha = 0.75) {
+  const end = Math.floor(path.length * upTo);
+  g.save(); tablePath(g, k); g.clip();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  let prev = null;
+  for (let i = 0; i < end; i++) {
+    const p = path[i];
+    if (!p) { prev = null; continue; }
+    if (prev) {
+      const lit = p[2] >= 0;
+      g.strokeStyle = lit ? hexA(STAR_COLORS[p[2]], alpha) : `rgba(200,210,235,${alpha * 0.28})`;
+      g.lineWidth = Math.max(0.6, k * (lit ? 0.0032 : 0.0018));
+      g.beginPath(); g.moveTo(prev[0] * k, prev[1] * k); g.lineTo(p[0] * k, p[1] * k); g.stroke();
+    }
+    prev = p;
+  }
+  g.restore();
+}
+
+// Planets: three of them, each its own: a ringed gold one, a banded blue one, a small rose
+// one with a moon. A struck planet flashes (not under reduced motion).
+function planet(g, i, x, y, r, flash, t) {
+  const looks = [['#f6dc9c', '#c48a3a', '#5e3b12'], ['#bfe0ff', '#4f7fc0', '#1b2b55'], ['#ffd0d8', '#c46a84', '#4d1f33']][i];
+  const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  gr.addColorStop(0, looks[0]); gr.addColorStop(0.55, looks[1]); gr.addColorStop(1, looks[2]);
+  if (i === 0) { g.strokeStyle = 'rgba(243,220,154,.85)'; g.lineWidth = r * 0.12; g.beginPath(); g.ellipse(x, y, r * 1.65, r * 0.5, -0.35, Math.PI * 1.02, Math.PI * 1.98); g.stroke(); }
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  if (i === 1) {
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = r * 0.14;
+    for (const d of [-0.45, 0, 0.4]) { g.beginPath(); g.moveTo(x - r, y + d * r); g.quadraticCurveTo(x, y + d * r + r * 0.12, x + r, y + d * r); g.stroke(); }
+    g.restore();
+  }
+  if (i === 0) { g.strokeStyle = 'rgba(243,220,154,.85)'; g.lineWidth = r * 0.12; g.beginPath(); g.ellipse(x, y, r * 1.65, r * 0.5, -0.35, -0.02 * Math.PI, Math.PI * 1.02); g.stroke(); }
+  if (i === 2) {
+    const a = t * 0.9, mx = x + Math.cos(a) * r * 1.5, my = y + Math.sin(a) * r * 0.6;
+    g.fillStyle = '#e8e4da'; g.beginPath(); g.arc(mx, my, r * 0.22, 0, 7); g.fill();
+  }
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, r * 0.05); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+  if (flash > 0) { g.fillStyle = `rgba(255,248,220,${flash * 0.5})`; g.beginPath(); g.arc(x, y, r * (1 + flash * 0.15), 0, 7); g.fill(); }
+}
+
+// Moon phases on the three drop targets.
+function target(g, k, T, up, i) {
+  const x = T.x * k, y1 = T.y1 * k, y2 = T.y2 * k, w = 0.018 * k;
+  if (!up) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, y1, w * 0.6, y2 - y1); return; }
+  g.fillStyle = brass(g, x - w, y1, x, y2); g.fillRect(x - w * 0.2, y1, w, y2 - y1);
+  const cy = (y1 + y2) / 2, r = w * 0.32;
+  g.fillStyle = '#18264a'; g.beginPath(); g.arc(x + w * 0.3, cy, r, 0, 7); g.fill();
+  g.fillStyle = '#f4ecd2'; g.beginPath(); g.arc(x + w * 0.3, cy, r, -Math.PI / 2, Math.PI / 2, i !== 1); g.ellipse(x + w * 0.3, cy, r * [0.6, 0.01, 0.6][i], r, 0, Math.PI / 2, -Math.PI / 2, i === 0); g.fill();
+}
+
+// The ramp: a brass wireform track standing over the table.
+function ramp(g, k, lift) {
+  const pts = RAMP.pts;
+  const line = (dx, dy, style, w) => { g.strokeStyle = style; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k + dx, y * k + dy)); g.stroke(); };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  line(lift * 2.2, lift * 3, 'rgba(0,0,0,.2)', 0.045 * k);
+  line(0, 0, 'rgba(20,30,60,.22)', 0.05 * k);
+  line(-0.02 * k, 0, brass(g, 0, 0, k, k), 0.006 * k);
+  line(0.02 * k, 0, brass(g, 0, 0, k, k), 0.006 * k);
+  line(0, 0, 'rgba(243,220,154,.18)', 0.002 * k);
+}
+
+function flipper(g, k, F, a, lean) {
+  const ex = Math.cos(a), ey = Math.sin(a), nx = -ey, ny = ex, r0 = FLIP_R * k, r1 = FLIP_R * 0.55 * k;
+  const px = F.x * k, py = F.y * k, tx = px + ex * FLIP_LEN * k, ty = py + ey * FLIP_LEN * k;
+  const shape = (ox, oy) => {
+    g.beginPath();
+    g.moveTo(px + nx * r0 + ox, py + ny * r0 + oy);
+    g.lineTo(tx + nx * r1 + ox, ty + ny * r1 + oy);
+    g.arc(tx + ox, ty + oy, r1, Math.atan2(ny, nx), Math.atan2(-ny, -nx));
+    g.lineTo(px - nx * r0 + ox, py - ny * r0 + oy);
+    g.arc(px + ox, py + oy, r0, Math.atan2(-ny, -nx), Math.atan2(ny, nx));
+    g.closePath();
+  };
+  shape((0.006 + lean.x * 0.004) * k, (0.009 + lean.y * 0.004) * k); g.fillStyle = 'rgba(0,0,0,.45)'; g.fill();
+  shape(0, 0); g.fillStyle = brass(g, px, py - r0, tx, ty + r0); g.fill();
+  g.strokeStyle = '#5b4119'; g.lineWidth = Math.max(1, k / 400); g.stroke();
+  g.fillStyle = '#18264a'; g.beginPath(); g.arc(px, py, r0 * 0.45, 0, 7); g.fill();
+}
+
+function ball(g, k, b, lean, lift, outline) {
+  const s = lift ? 1.16 : 1, r = R * k * s, x = b.x * k, y = b.y * k;
+  g.fillStyle = 'rgba(0,0,0,.45)';
+  g.beginPath(); g.arc(x + (0.006 + lean.x * 0.004 + lift * 0.01) * k, y + (0.009 + lean.y * 0.004 + lift * 0.014) * k, r, 0, 7); g.fill();
+  if (b.charge > 0.05) {
+    const col = STAR_COLORS[b.col] || STAR_COLORS[3], gl = g.createRadialGradient(x, y, r, x, y, r * 3.4);
+    gl.addColorStop(0, hexA(col, 0.55 * b.charge)); gl.addColorStop(1, hexA(col, 0));
+    g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3.4, 0, 7); g.fill();
+  }
+  const gr = g.createRadialGradient(x - r * 0.35 - lean.x * r * 0.2, y - r * 0.4 - lean.y * r * 0.2, r * 0.08, x, y, r);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#dfe4ea'); gr.addColorStop(1, '#5c646e');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  if (outline) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(1.2, k / 260); g.stroke(); }
+}
+
+// Everything that moves, over the table and chart layers.
+export function drawParts(g, k, S, fx, opts = {}) {
+  const lean = opts.lean || { x: 0, y: 0 }, t = opts.t || 0;
+  g.save();
+  tablePath(g, k); g.clip();
+  TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
+  BUMPERS.forEach((B, i) => {
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc((B.x + 0.009 + lean.x * 0.005) * k, (B.y + 0.013 + lean.y * 0.005) * k, B.r * k, 0, 7); g.fill();
+    planet(g, i, B.x * k, B.y * k, B.r * k, opts.still ? 0 : fx.flash[i] || 0, t);
+  });
+  // balls under the ramp first, then the ramp, then balls riding it
+  for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
+  ramp(g, k, 0.012 * k);
+  for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
+  FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
+  // the plunger, drawn back as it is pulled, and the skill band on the ladder
+  const pull = opts.pull || 0;
+  if (S.wait) {
+    const y = (1.92 - S.skill * 0.3) * k, h = 0.1 * 0.3 * k;
+    g.fillStyle = 'rgba(255,210,122,.35)'; g.fillRect((LANE + 0.012) * k, y - h / 2, (0.96 - LANE - 0.024) * k, h);
+    if (pull) { g.fillStyle = 'rgba(255,240,200,.85)'; g.fillRect((LANE + 0.02) * k, (1.92 - pull * 0.3) * k, (0.96 - LANE - 0.04) * k, Math.max(2, k / 200)); }
+  }
+  g.fillStyle = brass(g, LANE * k, 1.97 * k, 0.96 * k, 2.05 * k);
+  g.fillRect((LANE + 0.012) * k, (1.968 + pull * 0.03) * k, (0.96 - LANE - 0.024) * k, 0.032 * k);
+  // a soft sheen on the glass, moving as the phone tilts
+  if (!opts.still) {
+    const sx = (0.5 + lean.x * 0.25) * k, sy = (0.7 + lean.y * 0.35) * k, sh = g.createLinearGradient(sx - 0.3 * k, sy - 0.6 * k, sx + 0.3 * k, sy + 0.6 * k);
+    sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.045)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sh; g.fillRect(0, 0, k, 2 * k);
+  }
+  g.restore();
+}
+
+// A finished picture, small or large: the sky, the chart and the path, with no moving parts.
+export function drawPicture(g, k, pic, sky = { time: 'night', season: 'winter' }) {
+  drawTable(g, k, sky);
+  drawChart(g, k, pic.n, pic.lit, pic.done, { noNames: k < 200 });
+  drawPath(g, k, pic.path, 1, 0.7);
+}
+
+// The emblem on the launcher: a ringed planet on its orbit, and a star.
+export const EMBLEM = (INK) =>
+  `<rect x="6" y="6" width="48" height="48" rx="6" fill="#111d3d" stroke="none"/>` +
+  `<ellipse cx="30" cy="31" rx="21" ry="15" stroke="#c9a35a" stroke-width="1.2" fill="none" transform="rotate(-12 30 31)"/>` +
+  `<circle cx="22" cy="27" r="7" fill="#e3b866" stroke="none"/><path d="M11 30Q22 21 33 24" stroke="#f3dc9a" stroke-width="1.6" fill="none"/>` +
+  `<circle cx="44" cy="40" r="3.4" fill="#dfe4ea" stroke="${INK}" stroke-width="1"/>` +
+  `<path d="M42 13l1.2 3.300 3.300 1.200-3.300 1.200L42 22l-1.2-3.300-3.300-1.200 3.300-1.200Z" fill="#fff4d6" stroke="none"/>`;

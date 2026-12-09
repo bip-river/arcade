@@ -46,6 +46,9 @@ export const FELT = {
   go: ['stone'],
   backgammon: ['move', 'bear'],
   liarsdice: ['deal', 'draw'],
+  // Orrery: only the launch. It is the one move that ends in a finger lifting; a flipper's
+  // tick would come when it drops, which is the wrong moment.
+  pinball: ['plunge'],
   // Swiped, dragged or tilted, so a web page cannot tick for them:
   // 2048, Sliding blocks, Walls, Slalom, Labyrinth, Marble run, Powder, Escape.
 };
