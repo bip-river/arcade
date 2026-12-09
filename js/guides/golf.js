@@ -9,6 +9,8 @@
 // The solver that checks them knows the order of the stock and a player does not, so a
 // position whose answer depends on the stock would teach hindsight; none is used.
 
+import { withPuzzles } from './puzzlerun.js';
+
 // How to play, in pictures. `o.wrap` is the easier game, where kings and aces connect.
 const cols = (...bottoms) => bottoms.map((c, x) => ({ cards: c, x, y: 0 }));
 export const howto = (o = {}) => ({
@@ -58,33 +60,8 @@ export const howto = (o = {}) => ({
     'Your score is the number of cards left. Lower is better.\nDeals are random, so many can’t be cleared. Hint knows the order of the stock and shows a winning move when there is one.',
 });
 
-export const guide = {
-  game: 'golf',
-  title: 'Playing Golf well',
-  tips: [
-    { head: 'Don’t play every card you can.', text: 'Each card at the bottom of a column is a place for a future stock card to land. It’s often right to turn the stock even when you have a play.' },
-    { head: 'Follow each run to its end before you tap.', text: 'A run upward that reaches a king stops dead, because nothing plays on a king.', lesson: 0 , fig: {
-      kind: 'cards', mode: 'play', span: 5, alt: 'A run of cards climbing from an eight to a king',
-      piles: [
-        { cards: '4c 9s', x: 0, y: 0 }, { cards: '6d Ts', x: 1, y: 0 }, { cards: '3h Jd', x: 2, y: 0 },
-        { cards: '5s Qc', x: 3, y: 0 }, { cards: '7c Kh', x: 4, y: 0 }, { cards: '8h', x: 2, y: 1.75, fan: 'none' },
-      ],
-      start: 'The 8 of hearts is showing. Each card at the bottom of a column plays on the next rank up.',
-      steps: [
-        { say: 'The 9 plays on the 8,', move: [['9s', 5]] },
-        { say: 'the 10,', move: [['Ts', 5]] },
-        { say: 'the jack,', move: [['Jd', 5]] },
-        { say: 'the queen,', move: [['Qc', 5]] },
-        { say: 'and the king. <b>Nothing plays on a king</b>, so the run ends here.', move: [['Kh', 5]], bad: ['Kh'] },
-      ],
-    } },
-    { head: 'Take kings last in a run.', text: 'A king needs a queen showing, and it ends any run it’s in. Play one only when nothing else will.', lesson: 1 },
-    { head: 'Look at what each card uncovers.', text: 'When two cards of the same rank can play, take the one with a useful card under it.', lesson: 2 },
-    { head: 'Keep a spread of ranks showing,', text: 'so that most stock cards have somewhere to go.' },
-    { head: 'When a deal can’t be cleared, keep playing.', text: 'Your score is the number of cards left, so every card still counts.' },
-  ],
-  fine: 'Lessons use the classic rules and don’t count in your statistics. Deals are random. A deal the app can prove hopeless from the start is skipped. Lessons and hints use the same search to check whether a deal can still be cleared.',
-  lessons: [
+// The lessons, played on real positions; each level lists its own.
+const LESSONS = [
     {
       title: 'Follow each run',
       cols: ['4h Ad Ks Kh Jd', 'Kc 9c Ah Qs 8h', '2h Kd Td 5d 3h', 'Js Qc 6h 4c Qd', '4s As 7h 2c 7d', '3d 3c 5s Jc 9s', '6d 6c 7s 6s Th'],
@@ -124,5 +101,39 @@ export const guide = {
         stock: 'Now the deal can’t be cleared. Turning gave up both jacks. Undo and choose between them.',
       },
     },
-  ],
+  ];
+
+// Three levels (Jack, 2026-12-09); the three lessons are the puzzles.
+export const guide = {
+  game: 'golf',
+  title: 'Playing Golf well',
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Follow each run to its end before you tap.', text: 'A run upward that reaches a king stops dead, because nothing plays on a king.', fig: {
+      kind: 'cards', mode: 'play', span: 5, alt: 'A run of cards climbing from an eight to a king',
+      piles: [
+        { cards: '4c 9s', x: 0, y: 0 }, { cards: '6d Ts', x: 1, y: 0 }, { cards: '3h Jd', x: 2, y: 0 },
+        { cards: '5s Qc', x: 3, y: 0 }, { cards: '7c Kh', x: 4, y: 0 }, { cards: '8h', x: 2, y: 1.75, fan: 'none' },
+      ],
+      start: 'The 8 of hearts is showing. Each card at the bottom of a column plays on the next rank up.',
+      steps: [
+        { say: 'The 9 plays on the 8,', move: [['9s', 5]] },
+        { say: 'the 10,', move: [['Ts', 5]] },
+        { say: 'the jack,', move: [['Jd', 5]] },
+        { say: 'the queen,', move: [['Qc', 5]] },
+        { say: 'and the king. <b>Nothing plays on a king</b>, so the run ends here.', move: [['Kh', 5]], bad: ['Kh'] },
+      ],
+    } },
+    { head: 'Keep a spread of ranks showing,', text: 'so that most stock cards have somewhere to go.' },
+    { head: 'When a deal can’t be cleared, keep playing.', text: 'Your score is the number of cards left, so every card still counts.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Take kings last in a run.', text: 'Nothing plays on a king, so it ends any run it’s in.'},
+    ], puzzles: [LESSONS[0], LESSONS[1]] },
+    { name: 'Advanced', tips: [
+    { head: 'Look at what each card uncovers.', text: 'When two cards of the same rank can play, take the one with a useful card under it.'},
+    { head: 'Don’t play every card you can.', text: 'Each card at the bottom of a column is a place for a future stock card to land. It’s often right to turn the stock even when you have a play.' },
+    ], puzzles: [LESSONS[2]] },
+  ]),
+  fine: 'Lessons use the classic rules and don’t count in your statistics. Deals are random. A deal the app can prove hopeless from the start is skipped. Lessons and hints use the same search to check whether a deal can still be cleared.',
 };

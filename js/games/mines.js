@@ -7,6 +7,7 @@ import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
 import { layMines, safeSquare, workOut } from '../solve/mines.js';
+import { puzzleTitle } from '../guides/puzzlerun.js';
 
 export const LEVELS = {
   beginner: { name: 'Beginner', cols: 9, rows: 9, mines: 10 },
@@ -210,7 +211,8 @@ export default class Mines {
 
   lessonSay(text, extra = {}) {
     const { guide, n } = this.lesson;
-    this.shell.lesson({ title: `Lesson ${n + 1} of ${guide.lessons.length}: ${guide.lessons[n].title}`, text, ...extra });
+    const title = guide.levels ? puzzleTitle(guide, n, 'lesson') : `Lesson ${n + 1} of ${guide.lessons.length}: ${guide.lessons[n].title}`;
+    this.shell.lesson({ title, text, ...extra });
   }
 
   // A dig in a lesson: right if the square can be proved safe from what is showing.

@@ -7,6 +7,8 @@
 // can be proved safe from what is showing, and `how` the kind of reasoning that proves
 // it; tests/guides.test.mjs checks both with the app's own reasoning (js/solve/mines.js).
 
+import { withPuzzles } from './puzzlerun.js';
+
 // How to play, in pictures. One small board, its numbers worked out from where the mines
 // are, so every picture shows what the game would.
 const COLS = 5, ROWS = 4, MINES = [4, 15, 19];
@@ -77,36 +79,8 @@ export const howto = {
   fine: 'You can also switch the toolbar to Flag and tap. With a mouse, right-click to flag.\nTap a number whose mines are all flagged to open the squares around it.\nYour first dig is always safe, and you never need to guess. Hint rings a square you can work out.',
 };
 
-export const guide = {
-  game: 'mines',
-  title: 'Playing Mines well',
-  tips: [
-    { head: 'Never guess.', text: 'After your first dig, every board here can be finished by reasoning alone. If you feel forced to guess, there’s a square somewhere you can work out. Hint rings one and says why.' },
-    { head: 'Start with the numbers that have no room.', text: 'If a number touches exactly that many closed squares, every one of them is a mine.', fig: {
-      kind: 'mines', mode: 'still', alt: 'A 1 with only one closed square beside it. That square is marked as a mine.',
-      board: shown([6]),
-      steps: [{ say: 'This 1 touches just one closed square. That’s its mine.', why: [10], must: [15] }] } },
-    { head: 'Then the numbers that are full.', text: 'If a number already touches that many mines, every other square around it is safe.', lesson: 0, fig: {
-      kind: 'mines', mode: 'still', alt: 'A 1 with a flag beside it. Its other closed square is marked safe.',
-      board: shown([6]),
-      steps: [{ say: 'This 1 already has its flag. Its other square is safe.', why: [18], flag: [19], safe: [14] }] } },
-    { head: 'Compare two numbers side by side.', text: 'What one number says about the squares they share limits what the other can have in the squares it doesn’t share.', lesson: 1 , fig: {
-      kind: 'mines', mode: 'steps', alt: 'A row of numbers 1, 2, 2, 1 below four closed squares',
-      board: ['####', '1221', '....'],
-      start: 'Four closed squares above a row of numbers. Tap Next.',
-      steps: [
-        { say: 'Look at the <b>1</b> and the <b>2</b> beside it.', why: [4, 5] },
-        { say: 'The 2 has two mines in three squares, and the 1 takes one of the first two. So the square only the 2 can see is a mine.', why: [4, 5], must: [2] },
-        { say: 'The 1 on the right has found its mine, so the square beside it is safe.', why: [7], flag: [2], safe: [3] },
-        { say: 'That 2 now has its mines: the square left of the first one is a mine too.', why: [6], flag: [1, 2], safe: [3] },
-        { say: 'And the 1 on the left has its mine, so its other square is safe as well.', why: [4], flag: [1, 2], safe: [0, 3] },
-      ],
-    } },
-    { head: 'Flag only what you’ve proved.', text: 'A flag on a guess will mislead you later, and tapping a number opens squares based on its flags.' },
-    { head: 'Near the end, count.', text: 'The status line shows how many mines are left. When the numbers account for all of them, every other closed square is safe.', lesson: 2 },
-  ],
-  fine: 'Lessons don’t count in your statistics. Lessons and hints use the same reasoning to check each answer.',
-  lessons: [
+// The lessons, played on real positions; each level lists its own.
+const LESSONS = [
     {
       title: 'No room, then full',
       mines: ['*.....', '..*...', '...*..', '*.....', '......', '*.....'],
@@ -140,5 +114,46 @@ export const guide = {
       right: 'Right! The 1s at the top need their one closed square. The 2s on the left need both squares beside them, and the lower 2 needs the one below as well. That’s all four mines, so the corner, which touches no number, must be clear.',
       mine: 'That square hides a mine. Try again: place the mines the numbers demand, count them, and see which closed square is left.',
     },
-  ],
+  ];
+
+// Three levels (Jack, 2026-12-09); the three lessons are the puzzles.
+export const guide = {
+  game: 'mines',
+  title: 'Playing Mines well',
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Start with the numbers that have no room.', text: 'If a number touches exactly that many closed squares, every one of them is a mine.', fig: {
+      kind: 'mines', mode: 'still', alt: 'A 1 with only one closed square beside it. That square is marked as a mine.',
+      board: shown([6]),
+      steps: [{ say: 'This 1 touches just one closed square. That’s its mine.', why: [10], must: [15] }] } },
+    { head: 'Then the numbers that are full.', text: 'If a number already touches that many mines, every other square around it is safe.', fig: {
+      kind: 'mines', mode: 'still', alt: 'A 1 with a flag beside it. Its other closed square is marked safe.',
+      board: shown([6]),
+      steps: [{ say: 'This 1 already has its flag. Its other square is safe.', why: [18], flag: [19], safe: [14] }] } },
+    { head: 'Flag only what you’ve proved.', text: 'A flag on a guess will mislead you later, and tapping a number opens squares based on its flags.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Never guess.', text: 'Every board here can be finished by reasoning, and Hint rings a square you can work out.' },
+    { head: 'Compare two numbers side by side.', text: 'What one number says about the squares they share limits what the other can have in the squares it doesn’t share.', fig: {
+      kind: 'mines', mode: 'steps', alt: 'A row of numbers 1, 2, 2, 1 below four closed squares',
+      board: ['####', '1221', '....'],
+      start: 'Four closed squares above a row of numbers. Tap Next.',
+      steps: [
+        { say: 'Look at the <b>1</b> and the <b>2</b> beside it.', why: [4, 5] },
+        { say: 'The 2 has two mines in three squares, and the 1 takes one of the first two. So the square only the 2 can see is a mine.', why: [4, 5], must: [2] },
+        { say: 'The 1 on the right has found its mine, so the square beside it is safe.', why: [7], flag: [2], safe: [3] },
+        { say: 'That 2 now has its mines: the square left of the first one is a mine too.', why: [6], flag: [1, 2], safe: [3] },
+        { say: 'And the 1 on the left has its mine, so its other square is safe as well.', why: [4], flag: [1, 2], safe: [0, 3] },
+      ],
+    } },
+    ], puzzles: [LESSONS[0], LESSONS[1]] },
+    { name: 'Advanced', tips: [
+    { head: 'Learn the 1-2-1.', text: 'Numbers 1, 2, 1 in a row along closed squares: the mines are right next to the 1s. The square next to the 2 is safe.', fig: {
+      kind: 'mines', mode: 'still', alt: 'Numbers 1, 2, 1 under three closed squares. The outer two are mines, the middle one is safe.',
+      board: ['###', '121', '...'],
+      steps: [{ say: 'Mines by both 1s. By the 2 is safe.', why: [3, 4, 5], must: [0, 2], safe: [1] }] } },
+    { head: 'Near the end, count.', text: 'The status line shows how many mines are left. When the numbers account for all of them, every other closed square is safe.'},
+    ], puzzles: [LESSONS[2]] },
+  ]),
+  fine: 'Lessons don’t count in your statistics. Lessons and hints use the same reasoning to check each answer.',
 };

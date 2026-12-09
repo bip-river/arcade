@@ -8,6 +8,8 @@
 // A move is named by the card that moves and where it goes: "5c>home", "5c>cell",
 // "5c>6d" (onto that card) or "5c>empty".
 
+import { withPuzzles } from './puzzlerun.js';
+
 // How to play, in pictures.
 // Four cells on the left and one foundation on the right (the game has four).
 const TOP = [0, 1, 2, 3].map(x => ({ cards: '', x, y: 0, fan: 'none', slot: true }));
@@ -52,34 +54,8 @@ export const howto = {
   fine: 'You can drag cards too. Cards you no longer need go up on their own.\nEvery game here can be won. Hint shows a winning move, and tells you if the game can no longer be won.',
 };
 
-export const guide = {
-  game: 'freecell',
-  title: 'Playing FreeCell well',
-  tips: [
-    { head: 'Look before the first move.', text: 'Every card is face up. Find the aces and 2s, see what’s on top of them, and plan how to dig them out.' },
-    { head: 'Keep the cells empty.', text: 'With no empty column, you can move a run one card longer than your number of empty cells. Every card you park shortens it. When a card can leave a cell, that’s usually the move.', lesson: 0 , fig: {
-      kind: 'cards', mode: 'steps', span: 4, alt: 'Moving three cards onto a column with two free cells',
-      piles: [
-        { cards: '', x: 0, y: 0, slot: 1, fan: 'none' }, { cards: '', x: 1, y: 0, slot: 1, fan: 'none' },
-        { cards: '', x: 2, y: 0, slot: 1, fan: 'none' }, { cards: '', x: 3, y: 0, slot: 1, fan: 'none' },
-        { cards: '7s 6h 5c', x: 0.5, y: 1.25 }, { cards: '8h', x: 2.5, y: 1.25 },
-      ],
-      start: 'Two cells are empty, so three cards can move at once. Tap Next.',
-      steps: [
-        { say: 'Park the 5 in a cell,', move: [['5c', 0]] },
-        { say: 'and the 6 in another.', move: [['6h', 1]] },
-        { say: 'The 7 now moves onto the 8,', move: [['7s', 5]] },
-        { say: 'then the 6,', move: [['6h', 5]] },
-        { say: 'then the 5. Three cards moved. <b>With one cell full, it would have been two.</b>', move: [['5c', 5]] },
-      ],
-    } },
-    { head: 'Before you park a card, know how it gets out.', text: 'A card in a cell should have somewhere to go within a few moves. If you can’t see where, look for another way.' },
-    { head: 'Look at what a move uncovers.', text: 'When two cards could make the same move, take the one with something useful beneath it.', lesson: 1 },
-    { head: 'Don’t rush cards home.', text: 'A card on the table can hold a lower card of the other color. Once it goes home, that lower card has one less place to go. Tapping a card sends it home when it can go, so drag it when you want it somewhere else.', lesson: 2 },
-    { head: 'An empty column is worth more than a cell.', text: 'It doubles the run you can move. Don’t fill one with a single low card unless it gains you something right away.' },
-  ],
-  fine: 'Lessons don’t count in your statistics. Of the first million numbered games, eight can’t be won, so they’re never dealt. Lessons and hints use the same search to check whether a game can still be won.',
-  lessons: [
+// The lessons, played on real positions; each level lists its own.
+const LESSONS = [
     {
       title: 'A cell first',
       game: 158,
@@ -119,5 +95,41 @@ export const guide = {
         '5c>home': 'Now the game can’t be won. The 4 of diamonds needed the 5 of clubs to sit on. With that 5 gone home, all four cells stay full and no card fits on another. Undo, and keep the 5 on the table.',
       },
     },
-  ],
+  ];
+
+// Three levels (Jack, 2026-12-09); the three lessons are the puzzles.
+export const guide = {
+  game: 'freecell',
+  title: 'Playing FreeCell well',
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Look before the first move.', text: 'Find the aces and 2s, and see what’s on top of them.' },
+    { head: 'Keep the cells empty.', text: 'Every card you park makes the run you can move shorter.', fig: {
+      kind: 'cards', mode: 'steps', span: 4, alt: 'Moving three cards onto a column with two free cells',
+      piles: [
+        { cards: '', x: 0, y: 0, slot: 1, fan: 'none' }, { cards: '', x: 1, y: 0, slot: 1, fan: 'none' },
+        { cards: '', x: 2, y: 0, slot: 1, fan: 'none' }, { cards: '', x: 3, y: 0, slot: 1, fan: 'none' },
+        { cards: '7s 6h 5c', x: 0.5, y: 1.25 }, { cards: '8h', x: 2.5, y: 1.25 },
+      ],
+      start: 'Two cells are empty, so three cards can move at once. Tap Next.',
+      steps: [
+        { say: 'Park the 5 in a cell,', move: [['5c', 0]] },
+        { say: 'and the 6 in another.', move: [['6h', 1]] },
+        { say: 'The 7 now moves onto the 8,', move: [['7s', 5]] },
+        { say: 'then the 6,', move: [['6h', 5]] },
+        { say: 'then the 5. Three cards moved. <b>With one cell full, it would have been two.</b>', move: [['5c', 5]] },
+      ],
+    } },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Before you park a card, know how it gets out.', text: 'If you can’t see where a parked card goes next, look for another way.' },
+    { head: 'Look at what a move uncovers.', text: 'When two cards could make the same move, take the one with something useful beneath it.'},
+    { head: 'An empty column is worth more than a cell.', text: 'It doubles the run you can move, so don’t fill it with one low card.' },
+    ], puzzles: [LESSONS[0], LESSONS[1]] },
+    { name: 'Advanced', tips: [
+    { head: 'Count how far a run can go.', text: 'Take the empty cells plus one, and double it for each empty column you aren’t moving into. Two cells and one column free move six cards.' },
+    { head: 'Don’t rush cards home.', text: 'A card on the table can hold a lower card of the other color. Drag a card when you want it somewhere other than home.'},
+    ], puzzles: [LESSONS[2]] },
+  ]),
+  fine: 'Lessons don’t count in your statistics. Of the first million numbered games, eight can’t be won, so they’re never dealt. Lessons and hints use the same search to check whether a game can still be won.',
 };

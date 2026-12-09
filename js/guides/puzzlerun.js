@@ -15,9 +15,9 @@
 
 const ok = (P, i) => P.line[i].split('|').map(s => s.trim());
 
-export function puzzleTitle(guide, n) {
+export function puzzleTitle(guide, n, word = 'puzzle') {
   const P = guide.lessons[n], L = guide.levels[P.level];
-  return `${L.name} puzzle ${P.n + 1} of ${L.puzzles.length}: ${P.title}`;
+  return `${L.name} ${word} ${P.n + 1} of ${L.puzzles.length}: ${P.title}`;
 }
 
 // Numbers each level's puzzles and lists them all, for a guide written as levels.
