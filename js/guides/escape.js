@@ -3,6 +3,7 @@
 
 import { HUES } from '../games/escapeart.js';
 import { scene, flatPhone } from './sketch.js';
+import { withPuzzles } from './puzzlerun.js';
 
 // How to play, in pictures: a few squares of a stone room, 14 across, seen from above.
 const U = 14;
@@ -61,17 +62,24 @@ export const howto = (o = {}) => ({
   fine: 'A key opens one door of its color, then it’s gone. Stepping on a switch opens every shut gate and shuts every open one.\nIf tilt is off, drag a finger on the screen.\nUndo takes back your last key, door or switch. Hint shows what to do next and says why. Level sets the way you’re holding the phone now as standing still.',
 });
 
+// Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
 export const guide = {
   game: 'escape',
   title: 'Playing Escape well',
-  tips: [
-    { head: 'Read the room before you walk.', text: 'The whole room shows dimly. Find the stairs, then trace back: which door or gate stands in the way, and what opens it?' },
-    { head: 'Count doors against keys.', text: 'A key works once. When a color has more doors than keys, some of those doors are never meant to open. Work out which one leads on.' },
-    { head: 'A switch does two things.', text: 'It opens the shut gates and shuts the open ones. Before you step on it, check what will close behind you.' },
-    { head: 'Do what a gate is hiding first.', text: 'If a key sits behind an open gate, fetch it before you touch a switch. It may be harder to reach afterward.' },
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Read the room before you walk.', text: 'Find the stairs, then trace back to what stands in the way.' },
+    { head: 'Use Undo freely.', text: 'It takes back one key, door or switch at a time, back to the start of the room.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'A switch does two things.', text: 'It opens the shut gates and shuts the open ones, so check what will close behind you.' },
+    { head: 'Do what a gate is hiding first.', text: 'Fetch a key behind an open gate before you touch a switch.' },
+    { head: 'Hold the phone level to stop.', text: 'A door opens only if you lean into it for a moment, so level the phone near one you don’t want.' },
+    ] },
+    { name: 'Advanced', tips: [
+    { head: 'Count doors against keys.', text: 'A key works once. When a color has more doors than keys, work out which door leads on.' },
     { head: 'Stepping on a switch twice puts the gates back.', text: 'Walk off and on again to undo a flip. If a switch sits in a corridor, every trip through it flips the gates.' },
-    { head: 'Hold the phone level to stop.', text: 'The walker never slides on. Near a door you don’t want to open, level the phone and turn away. A door only opens if you lean into it for a moment.' },
-    { head: 'Use Undo freely.', text: 'It takes back one key, door or switch at a time, as far back as the start of the room. A wrong door costs nothing but the walk.' },
-  ],
+    ] },
+  ]),
   fine: 'Hint searches the whole room from where you stand. It shows the next key, door or switch on the way out that needs the fewest of them, and it says so when there’s no way out from here.',
 };
