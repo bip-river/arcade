@@ -11,6 +11,7 @@
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
+import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG } from './pinballsky.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
@@ -171,7 +172,9 @@ export function blocked(x, y) {
 const DENSITY = ["00000000000000000000","00000145555555100000","00015555555556651000","00365544555555566300","02555454545555555600","05555555445454555400","05554445454444555400","05555545555445555400","06555555555455555500","07555555555455556500","07555544554005566400","06465200554004666400","06465200544236666400","06465544555566566500","06465555444566666500","06565555103566666400","06566666103666666400","06566666645666667500","06545566666666776000","07546466666667760000","07667666666667760000","07877666666666760000","05777666666666660000","06677777666666660000","06667677667666666600","06677767677666677500","06677767777766677200","06667777777776776300","04557777777777663400","04607777777777465300","04705777777776075300","04851677777775485300","04587677887776861300"];
 export const density = (x, y) => { const r = DENSITY[Math.floor(y * 20)]; return r ? +r[Math.max(0, Math.min(19, Math.floor(x * 20)))] || 0 : 0; };
 export const STARS = 52;
-export function makeChart(n) {
+// The charts as they were before 2026-12-09 (one scatter, eight clusters): kept so
+// pictures kept then still draw as they were.
+export function makeChart1(n) {
   const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3);
   const stars = [], gap = 0.1;
   const add = (x, y, aim) => {
@@ -216,8 +219,102 @@ export function makeChart(n) {
   });
   return { n: k, panes: stars, sections, near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r && Math.hypot(q.x - x, q.y - y) < r) out.push(i); }); return out; } };
 }
-const charts = new Map();
-export const chartOf = n => { if (!charts.has(n)) { charts.set(n, makeChart(n)); if (charts.size > 6) charts.delete(charts.keys().next().value); } return charts.get(n); };
+// Chart n: a kind (where its stars gather), a painted sky, and constellations that are
+// real figures (a heron, a lantern), each placed whole where a ball can reach it. Loose
+// stars fill the kind's shape between them, and a run along the ramp and up the orbit
+// lane is always there for aimed shots. Every star lit finishes the chart.
+export function kindOf(n) {
+  const k = Math.max(1, n | 0);
+  if (k <= KIND_ORDER.length) return KIND_ORDER[k - 1];
+  // After the first meeting, a mix that never repeats the chart before.
+  const rnd = mulberry32(k * 131 + 7), prev = kindOf(k - 1);
+  const pool = KIND_ORDER.filter(x => x !== prev);
+  return pool[Math.floor(rnd() * pool.length)];
+}
+export function makeChart(n) {
+  const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3), kind = kindOf(k), K = KINDS[kind];
+  const gauss = () => { let a = 0; for (let i = 0; i < 4; i++) a += rnd(); return (a - 2) / 0.577; };
+  const stars = [];
+  // The last chart of each leg is a grand one, the first after it a little smaller.
+  const grand = k % LEG === 0;
+  const size = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round((K.size + (rnd() - 0.5) * 8) * (grand ? 1.3 : 1))));
+  const big = kind === 'giants';
+  const okAt = (x, y, d0) => inField(x, y) && y <= 1.58 && !blocked(x, y) && density(x, y) >= d0;
+  const clear = (x, y, gap, skip) => !stars.some((q, i) => (skip == null || q.fig !== skip) && Math.hypot(q.x - x, q.y - y) < gap);
+  const put = (x, y, o = {}) => { stars.push({ x, y, sec: -1, c: Math.floor(rnd() * 6), mag: big ? 1 : 0.55 + rnd() * 0.4, aim: false, big, ...o }); };
+
+  // The shape: where figures sit (anchors) and where loose stars gather (loose()).
+  const flip = rnd() < 0.5;
+  let shape = { kind };
+  let anchors = [], loose;
+  if (kind === 'band') {
+    const a = [0.12, 1.45], b = [0.8, 0.18];
+    if (flip) { a[0] = 0.82; b[0] = 0.12; }
+    const at = f => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    shape = { kind, a, b, w: 0.11 };
+    for (let i = 0; i < K.figures; i++) { const [x, y] = at((i + 0.5) / K.figures); const o = (i % 2 ? 1 : -1) * 0.07; anchors.push([x + nx * o, y + ny * o]); }
+    loose = () => { const [x, y] = at(rnd()), o = gauss() * 0.065; return [x + nx * o, y + ny * o]; };
+  } else if (kind === 'spiral') {
+    const a0 = rnd() * Math.PI * 2, turn = flip ? -1 : 1;
+    const arm = (j, f) => { const r = 0.12 + f * 0.5, a = a0 + j * Math.PI + turn * f * 4.2; return [SUN.x + Math.cos(a) * r * 0.85, SUN.y + Math.sin(a) * r * 1.35]; };
+    shape = { kind, a0, turn };
+    for (let i = 0; i < K.figures; i++) anchors.push(arm(i % 2, 0.25 + 0.7 * (i / K.figures)));
+    loose = () => { const [x, y] = arm(rnd() < 0.5 ? 0 : 1, rnd()); return [x + gauss() * 0.025, y + gauss() * 0.03]; };
+  } else {
+    // Far-apart spots the ball visits: the figures' places (and the clusters' middles).
+    const cand = [];
+    for (let t = 0; t < 400; t++) { const x = 0.1 + rnd() * 0.68, y = 0.15 + rnd() * 1.35; if (okAt(x, y, 5)) cand.push([x, y]); }
+    anchors = [cand[Math.floor(rnd() * cand.length)]];
+    while (anchors.length < K.figures) {
+      let best = null, bd = -1;
+      for (const c of cand) { const d = Math.min(...anchors.map(q => Math.hypot(q[0] - c[0], (q[1] - c[1]) * 0.8))); if (d > bd) { bd = d; best = c; } }
+      anchors.push(best);
+    }
+    if (kind === 'clusters') { shape = { kind, at: anchors.map(a => [...a]) }; loose = () => { const c = anchors[Math.floor(rnd() * anchors.length)]; return [c[0] + gauss() * 0.075, c[1] + gauss() * 0.1]; }; }
+    else { shape = { kind, moon: [flip ? 0.24 : 0.7, 0.3] }; loose = () => [0.07 + rnd() * (LANE - 0.1), 0.08 + rnd() * 1.5]; }
+  }
+
+  // The figures: each placed whole, turned a little, near its anchor.
+  const pool = FIGURES.slice(), sections = [];
+  const scale = big ? 0.17 : kind === 'clusters' ? 0.11 : 0.13;
+  for (let f = 0; f < anchors.length && pool.length; f++) {
+    const F = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+    let placed = null;
+    for (let t = 0; t < 80 && !placed; t++) {
+      const j = 0.02 + t * 0.003, cx = anchors[f][0] + gauss() * j, cy = anchors[f][1] + gauss() * j * 1.3;
+      const rot = (rnd() - 0.5) * 0.7, sc = scale * (0.95 + rnd() * 0.2) * (1 - t * 0.003), mir = rnd() < 0.5 ? -1 : 1;
+      const pts = F.p.map(([px, py]) => { const x0 = px * mir, X = x0 * Math.cos(rot) - py * Math.sin(rot), Y = x0 * Math.sin(rot) + py * Math.cos(rot); return [cx + X * sc, cy + Y * sc * 1.05]; });
+      if (pts.every(([x, y]) => okAt(x, y, 4) && clear(x, y, 0.06))) placed = pts;
+    }
+    if (!placed) continue;
+    const sec = sections.length, idx = [];
+    for (const [x, y] of placed) { idx.push(stars.length); put(x, y, { sec, fig: sec }); }
+    sections.push({ name: 'The ' + F.name, figure: F.name, panes: idx, lines: F.l.map(([a, b]) => [idx[a], idx[b]]), col: sec % 6 });
+  }
+  // Stars for aimed shots: up the ramp, and up the orbit lane.
+  const start = 0.1 + rnd() * 0.05;
+  for (let f = start, n2 = 0; f < 0.96 && n2 < 6; f += 0.12 + rnd() * 0.03) {
+    const p = onRamp(f * RAMP.total);
+    if (inField(p.x, p.y) && !blocked(p.x, p.y) && clear(p.x, p.y, 0.08)) { put(p.x, p.y, { aim: true, big: false }); n2++; }
+  }
+  for (let y = 0.66 + rnd() * 0.05, n2 = 0; y < 1.0 && n2 < 2; y += 0.16) if (inField(0.077, y) && !blocked(0.077, y) && clear(0.077, y, 0.08)) { put(0.077, y, { aim: true, big: false }); n2++; }
+  // Loose stars in the kind's shape, where the ball goes often enough to find them.
+  for (let t = 0; t < 8000 && stars.length < size; t++) {
+    const [x, y] = loose();
+    const d = density(x, y);
+    if (!okAt(x, y, 4) || (d < 5 && rnd() < 0.5) || !clear(x, y, big ? 0.1 : 0.065)) continue;
+    put(x, y);
+  }
+  const pal = PALETTES[(k * 5 + (kind.length)) % PALETTES.length];
+  return {
+    n: k, v: 2, kind, title: K.title, grand, shape, backdrop: BACKDROP[kind], palette: pal, col: pal.col,
+    panes: stars, sections,
+    near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { const rr = q.big ? r * 1.5 : r; if (Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr && Math.hypot(q.x - x, q.y - y) < rr) out.push(i); }); return out; },
+  };
+}
+const charts = new Map(), charts1 = new Map();
+const cache = (m, f, n) => { if (!m.has(n)) { m.set(n, f(n)); if (m.size > 6) m.delete(m.keys().next().value); } return m.get(n); };
+export const chartOf = (n, v = 2) => v === 1 ? cache(charts1, makeChart1, n) : cache(charts, makeChart, n);
 export const windowOf = chartOf;
 
 // ---------- a game ----------
@@ -537,19 +634,21 @@ function light(S, b, out) {
   const gold = S.align === 'on';
   for (const i of C.near(b.x, b.y, reach(S, b) * (gold ? 1.5 : 1))) {
     if (S.lit[i] != null) continue;
-    S.lit[i] = gold ? 0 : b.charge > 0.4 ? b.col : C.sections[C.panes[i].sec].col;
-    S.score += POINTS.pane * (gold ? 3 : 1);
+    const q = C.panes[i];
+    S.lit[i] = gold ? 0 : b.charge > 0.4 ? b.col : q.sec >= 0 ? C.sections[q.sec].col : C.col;
+    S.score += POINTS.pane * (gold ? 3 : 1) * (q.big ? 3 : 1);
     out.push({ type: 'star', i, col: b.col });
-    const sec = C.panes[i].sec, all = C.sections[sec];
-    if (all && !S.done.includes(sec) && all.panes.every(j => S.lit[j] != null)) {
-      S.done.push(sec);
+    const all = q.sec >= 0 && C.sections[q.sec];
+    if (all && !S.done.includes(q.sec) && all.panes.every(j => S.lit[j] != null)) {
+      S.done.push(q.sec);
       S.score += POINTS.figure;
-      out.push({ type: 'constellation', sec, name: all.name, n: S.done.length, of: C.sections.length });
-      if (S.done.length >= C.sections.length) {
-        S.score += POINTS.picture * S.win;
-        S.windows++;
-        out.push({ type: 'chart', n: S.win });
-      }
+      out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length });
+    }
+    if (!S.charted && Object.keys(S.lit).length >= C.panes.length) {
+      S.charted = true;
+      S.score += POINTS.picture * S.win;
+      S.windows++;
+      out.push({ type: 'chart', n: S.win });
     }
   }
 }
@@ -589,6 +688,7 @@ function drains(S, out) {
 // Moves on to the next window (after one is finished). The lit panes start again.
 export function nextWindow(S) {
   S.win++;
+  S.charted = false;
   S.lit = {};
   S.done = [];
   S.path.push(null);

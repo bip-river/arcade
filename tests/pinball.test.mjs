@@ -13,7 +13,12 @@ test('a chart is the same every time, with stars clear of the parts', () => {
   assert.ok(a.panes.length >= 45, 'enough stars: ' + a.panes.length);
   for (const q of a.panes) { assert.ok(P.inField(q.x, q.y)); assert.ok(!P.blocked(q.x, q.y)); }
   assert.equal(new Set(a.sections.map(s => s.name)).size, a.sections.length, 'names differ');
-  for (const s of a.sections) assert.equal(s.lines.length, s.panes.length - 1, 'a constellation is joined by one line fewer than its stars');
+  for (const s of a.sections) {
+    // a figure's lines join all its stars
+    const seen = new Set([s.panes[0]]);
+    for (let grow = true; grow;) { grow = false; for (const [x, y] of s.lines) if (seen.has(x) !== seen.has(y)) { seen.add(x); seen.add(y); grow = true; } }
+    assert.equal(seen.size, s.panes.length, s.name + ' is joined up');
+  }
 });
 
 test('a new game waits in the lane, and letting go launches', () => {
@@ -81,9 +86,10 @@ test('any ball lights the stars it passes: a charged one in its part\'s color, w
 test('every star sits where the ball goes, and a run of them lies along the ramp', () => {
   for (let n = 1; n <= 12; n++) {
     const C = P.chartOf(n);
-    assert.equal(C.panes.length, P.STARS, 'chart ' + n);
-    assert.ok(C.panes.filter(q => q.aim).length >= 8, 'aimed stars in chart ' + n);
-    for (const q of C.panes) if (!q.aim) assert.ok(P.density(q.x, q.y) >= 5, `chart ${n} star at ${q.x.toFixed(2)},${q.y.toFixed(2)}`);
+    assert.ok(C.panes.length >= 32 && C.panes.length <= 72, 'chart ' + n + ' size ' + C.panes.length);
+    assert.ok(C.panes.filter(q => q.aim).length >= 4, 'aimed stars in chart ' + n);
+    assert.ok(C.sections.length >= 3, 'figures in chart ' + n);
+    for (const q of C.panes) if (!q.aim) assert.ok(P.density(q.x, q.y) >= 4, `chart ${n} star at ${q.x.toFixed(2)},${q.y.toFixed(2)}`);
   }
 });
 
@@ -184,4 +190,30 @@ test('the planets turn on the orrery', () => {
   const b = P.planetAt(S, 0);
   assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.001);
   assert.ok(Math.abs(Math.hypot(b.x - P.SUN.x, b.y - P.SUN.y) - P.ARMS[0].r) < 1e-9, 'on its arm');
+});
+
+test('charts differ: each of the first five is a different kind, and no kind comes twice running', () => {
+  const kinds = [1, 2, 3, 4, 5].map(n => P.chartOf(n).kind);
+  assert.equal(new Set(kinds).size, 5);
+  for (let n = 2; n <= 40; n++) assert.notEqual(P.kindOf(n), P.kindOf(n - 1));
+  const names = P.chartOf(2).sections.map(s => s.figure);
+  assert.equal(new Set(names).size, names.length, 'no figure twice in a chart');
+});
+
+test('lighting every star finishes the chart once, loose stars included', () => {
+  const S = P.newGame(21); S.wait = false;
+  const C = P.chartOf(S.win), out = [];
+  C.panes.forEach((q, i) => { if (i) S.lit[i] = 3; });
+  const b = S.balls[0]; Object.assign(b, { x: C.panes[0].x, y: C.panes[0].y, vx: 0.01, vy: 0, on: 'table' });
+  const ev = run(S, 1);
+  assert.equal(ev.filter(e => e.type === 'chart').length, 1);
+  assert.equal(run(S, 2).filter(e => e.type === 'chart').length, 0);
+  P.nextWindow(S);
+  assert.equal(S.charted, false);
+});
+
+test('old charts stay as they were, for pictures kept before', () => {
+  const C = P.chartOf(3, 1);
+  assert.equal(C.panes.length, P.STARS);
+  assert.notEqual(C.v, 2);
 });

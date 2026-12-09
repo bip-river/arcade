@@ -1,6 +1,6 @@
 // Orrery: pinball on a brass model of the night sky. The ball lights every star it passes
-// (wider just after striking something); light all of a constellation's stars and it is drawn in
-// and named; draw in every constellation and the chart is finished, and the next opens.
+// (wider just after striking something); light all of a figure's stars and it is drawn in
+// and named; light every star and the chart is finished, and the next sky opens.
 // The chart carries on from game to game. A game ends as a picture: the chart as it
 // stands, with the ball's whole path traced over it, which can be kept.
 //
@@ -25,8 +25,10 @@ const SPEED = P.FEEL.speed;       // the game runs at this share of real time
 
 // ---------- the sky that carries on between games, and the kept pictures ----------
 
-const skyStore = () => { const s = store.get('pinball:sky'); return s && s.n ? s : { n: 1, lit: {}, done: [] }; };
-const saveSky = S => store.set('pinball:sky', { n: S.win, lit: S.lit, done: S.done });
+// Charts were remade on 2026-12-09 (figures, kinds, painted skies): a sky saved before
+// then keeps its chart number but starts that chart fresh.
+const skyStore = () => { const s = store.get('pinball:sky'); return s && s.n ? (s.v === 2 ? s : { n: s.n, lit: {}, done: [] }) : { n: 1, lit: {}, done: [] }; };
+const saveSky = S => store.set('pinball:sky', { v: 2, n: S.win, lit: S.lit, done: S.done });
 
 // A path packed small for keeping: points at least `gap` apart, 2 base-36 digits for x
 // (thousandths) and for y (six-hundredths), a digit for the light ('x' for none), '|'
@@ -112,7 +114,7 @@ export default class Pinball {
   }
 
   get rules() {
-    return 'Goal: Light the stars. Every star the ball rolls over lights and stays lit. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit glows for a moment and lights stars a little farther away. Light all of a constellation’s stars and it’s drawn in. Draw in every constellation to finish the chart. The chart carries on from game to game.\n' +
+    return 'Goal: Light the stars. Every star the ball rolls over lights and stays lit. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit glows for a moment and lights stars a little farther away. Each constellation is a figure, faintly drawn from the start. Light all its stars and it’s drawn in. Light every star to finish the chart. Each chart is a different sky. Its biggest stars are worth three times as much. The chart carries on from game to game.\n' +
       'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
       'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
@@ -169,7 +171,8 @@ export default class Pinball {
     if (!first) sound.play('deal');
     sound.progress(P.progress(this.S));
     this.fit();
-    this.say('Orrery', `Chart ${this.S.win}: ${this.litCount()} of ${P.chartOf(this.S.win).panes.length} stars lit. Hold the lane at the bottom right, then let go.`, 'Tap to start');
+    const C = P.chartOf(this.S.win);
+    this.say(C.title, `Chart ${this.S.win}: ${this.litCount()} of ${C.panes.length} stars lit. Hold the lane at the bottom right, then let go.`, 'Tap to start');
     this.refresh();
   }
 
@@ -187,7 +190,7 @@ export default class Pinball {
     if (this.dead || this.going) return;
     const S = this.S;
     if (S.over) { this.newGame(); return; }
-    if (this.finished) { this.finished = false; P.nextWindow(S); saveSky(S); this.paintChart(); this.refresh(); }
+    if (this.finished) { this.finished = false; P.nextWindow(S); saveSky(S); this.paintBase(); this.paintChart(); this.refresh(); this.shell.toast(`Chart ${S.win}: ${P.chartOf(S.win).title}`); }
     this.going = true;
     try {
       if (!this.asked) {
@@ -234,7 +237,7 @@ export default class Pinball {
     this.paintChart();
     this.draw();
   }
-  paintBase() { if (this.u) drawTable(this.base.getContext('2d'), this.u, this.sky, this.lean); this.baseLean = { ...this.lean }; }
+  paintBase() { if (this.u && this.S) drawTable(this.base.getContext('2d'), this.u, this.sky, this.lean, P.chartOf(this.S.win)); this.baseLean = { ...this.lean }; }
   paintChart() {
     if (!this.u || !this.S) return;
     const g = this.chart.getContext('2d');
@@ -351,7 +354,7 @@ export default class Pinball {
     this.loop.hold('done');
     const keep = el('button', { class: 'pb-keep', type: 'button', text: 'Keep this chart' });
     keep.addEventListener('click', e => { e.stopPropagation(); this.keep(); keep.disabled = true; keep.textContent = 'Kept'; });
-    this.say(`Chart ${n} finished!`, 'Every constellation is drawn in. The next chart is waiting.', 'Tap to go on', keep);
+    this.say(`Chart ${n} finished!`, 'Every star is lit. The next chart is waiting.', 'Tap to go on', keep);
   }
 
   over() {
@@ -395,7 +398,7 @@ export default class Pinball {
 
   keep() {
     const S = this.S, list = kept();
-    list.unshift({ n: S.win, lit: { ...S.lit }, done: [...S.done], path: packPath(S.path), score: S.score, at: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) });
+    list.unshift({ v: 2, n: S.win, lit: { ...S.lit }, done: [...S.done], path: packPath(S.path), score: S.score, at: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) });
     store.set('pinball:kept', list.slice(0, KEEP_MAX));
     this.shell.toast(list.length > KEEP_MAX ? `Kept. Only the latest ${KEEP_MAX} are kept.` : 'Kept. Find it under Kept.');
   }

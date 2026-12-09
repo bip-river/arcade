@@ -57,10 +57,10 @@ export const guide = {
     { head: 'The ramp and the orbit reach the top.', text: 'Every chart puts a run of stars along the ramp and up the left orbit lane. One good shot lights them all. The ramp is the way to the stars under the arch.' },
     { head: 'The last stars reach for you.', text: 'As a chart fills, the rings round the unlit stars grow, and a ball lights them from farther away. The last five glow gold so you can find them.' },
     { head: 'Save your outlanes.', text: 'A ball down an outlane, either side of the slingshots, drains. The moon at the foot of the left one is a kickback: while it glows it throws the ball back up. Clear the three moon targets to light it again.' },
-    { head: 'Finish what’s close.', text: 'A constellation is drawn in only when every one of its stars is lit. Work one at a time rather than lighting a star here and there.' },
+    { head: 'Finish what’s close.', text: 'A constellation is drawn in only when every one of its stars is lit. Its faint lines show where they are. Work one figure at a time rather than lighting a star here and there.' },
     { head: 'Save multiball for the stars you’re missing.', text: 'Three trips up the ramp light multiball. Three lit balls at once is the fastest way to finish a stubborn constellation.' },
     { head: 'Bump gently, and not too often.', text: 'A flick up the screen can save a ball heading for the gap, but three in five seconds tilts the table and the flippers stop.' },
     { head: 'Nothing is lost when a game ends.', text: 'Stars stay lit from game to game until the chart is finished, so every game adds to the same picture.' },
   ],
-  fine: 'Points: 10 a planet, 25 a star, 100 a moon target and 750 for all three, 200 round the orbit, 300 up the ramp, 500 a constellation, 1,000 a skill shot, and 5,000 times the chart’s number for a finished chart.',
+  fine: 'Points: 10 a planet, 25 a star, 100 a moon target and 750 for all three, 200 round the orbit, 300 up the ramp, 500 a constellation, 75 a giant star, 1,000 a skill shot, and 5,000 times the chart’s number for a finished chart.',
 };

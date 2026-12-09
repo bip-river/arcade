@@ -42,22 +42,98 @@ export function tablePath(g, k) {
 
 const brass = (g, x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, BRASS[0]); gr.addColorStop(0.45, BRASS[1]); gr.addColorStop(1, BRASS[2]); return gr; };
 
+// Each kind of chart paints its own backdrop, dim enough that the ball reads over it:
+// the river of stars, the whirlpool's arms, nebulae round the sisters, a great moon over
+// the giants, an aurora over the open sky.
+function backdrop(g, k, C, pal) {
+  const sh = C.shape, glow = pal.glow, rnd = mulberry(C.n * 31 + 5);
+  const dust = (x, y, a) => { g.fillStyle = hexA(glow, a); g.beginPath(); g.arc(x * k, y * k, Math.max(0.5, (0.5 + rnd() * 0.9) * k / 420), 0, 7); g.fill(); };
+  const gaussR = () => { let a = 0; for (let i = 0; i < 4; i++) a += rnd(); return (a - 2) / 0.577; };
+  if (sh.kind === 'band') {
+    const [ax, ay] = sh.a, [bx, by] = sh.b, L = Math.hypot(bx - ax, by - ay), ang = Math.atan2(by - ay, bx - ax);
+    g.save(); g.translate((ax + bx) / 2 * k, (ay + by) / 2 * k); g.rotate(ang);
+    for (const [w, a] of [[0.24, 0.10], [0.12, 0.12], [0.05, 0.10]]) {
+      const gr = g.createLinearGradient(0, -w * k, 0, w * k);
+      gr.addColorStop(0, hexA(glow, 0)); gr.addColorStop(0.5, hexA(glow, a)); gr.addColorStop(1, hexA(glow, 0));
+      g.fillStyle = gr; g.fillRect(-L * 0.7 * k, -w * k, L * 1.4 * k, 2 * w * k);
+    }
+    // a dark lane of dust down the middle, as the real Milky Way has
+    const dl = g.createLinearGradient(0, -0.03 * k, 0, 0.03 * k);
+    dl.addColorStop(0, 'rgba(0,0,0,0)'); dl.addColorStop(0.5, 'rgba(0,0,0,.16)'); dl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = dl; g.fillRect(-L * 0.7 * k, -0.03 * k + 0.012 * k, L * 1.4 * k, 0.06 * k);
+    g.restore();
+    for (let i = 0; i < 700; i++) { const f = rnd() * 1.4 - 0.2, o = gaussR() * 0.06; dust(ax + (bx - ax) * f - (by - ay) / L * o, ay + (by - ay) * f + (bx - ax) / L * o, 0.1 + rnd() * 0.35); }
+  } else if (sh.kind === 'spiral') {
+    const core = g.createRadialGradient(SUN.x * k, SUN.y * k, 0, SUN.x * k, SUN.y * k, 0.32 * k);
+    core.addColorStop(0, hexA(glow, 0.22)); core.addColorStop(1, hexA(glow, 0));
+    g.fillStyle = core; g.beginPath(); g.ellipse(SUN.x * k, SUN.y * k, 0.36 * k, 0.5 * k, 0, 0, 7); g.fill();
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 90; i++) {
+      const f = i / 90, r = 0.12 + f * 0.56, a = sh.a0 + j * Math.PI + sh.turn * f * 4.2;
+      const x = SUN.x + Math.cos(a) * r * 0.85, y = SUN.y + Math.sin(a) * r * 1.35, R0 = (0.05 + f * 0.05) * k;
+      const gl = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, R0); gl.addColorStop(0, hexA(glow, 0.05 * (1 - f * 0.6))); gl.addColorStop(1, hexA(glow, 0));
+      g.fillStyle = gl; g.beginPath(); g.arc(x * k, y * k, R0, 0, 7); g.fill();
+      for (let d = 0; d < 4; d++) dust(x + gaussR() * 0.02, y + gaussR() * 0.025, 0.15 + rnd() * 0.3);
+    }
+  } else if (sh.kind === 'clusters') {
+    sh.at.forEach(([x, y], i) => {
+      for (let p = 0; p < 4; p++) {
+        const px = x + gaussR() * 0.05, py = y + gaussR() * 0.06, R0 = (0.1 + rnd() * 0.1) * k, hue = p % 2 ? glow : STAR_COLORS[(i + 2) % 6];
+        const gl = g.createRadialGradient(px * k, py * k, 0, px * k, py * k, R0); gl.addColorStop(0, hexA(hue, 0.13)); gl.addColorStop(1, hexA(hue, 0));
+        g.fillStyle = gl; g.beginPath(); g.arc(px * k, py * k, R0, 0, 7); g.fill();
+      }
+      for (let d = 0; d < 60; d++) dust(x + gaussR() * 0.06, y + gaussR() * 0.08, 0.15 + rnd() * 0.4);
+    });
+  } else if (sh.kind === 'giants') {
+    const [mx, my] = sh.moon, r = 0.16 * k, x = mx * k, y = my * k;
+    const halo = g.createRadialGradient(x, y, r * 0.8, x, y, r * 3); halo.addColorStop(0, hexA(glow, 0.14)); halo.addColorStop(1, hexA(glow, 0));
+    g.fillStyle = halo; g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.fill();
+    // a waxing moon, its dark side faintly lit by the earth
+    g.fillStyle = 'rgba(230,226,210,.07)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+    const lit = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r * 1.2); lit.addColorStop(0, 'rgba(250,244,225,.30)'); lit.addColorStop(1, 'rgba(210,200,175,.16)');
+    g.fillStyle = lit; g.beginPath(); g.arc(x, y, r, -Math.PI / 2, Math.PI / 2); g.ellipse(x, y, r * 0.45, r, 0, Math.PI / 2, -Math.PI / 2, true); g.fill();
+    for (let m = 0; m < 7; m++) { g.fillStyle = 'rgba(120,110,90,.08)'; g.beginPath(); g.arc(x + (0.2 + rnd() * 0.7) * r, y + (rnd() - 0.5) * 1.4 * r, (0.06 + rnd() * 0.12) * r, 0, 7); g.fill(); }
+    g.restore();
+  } else {
+    // aurora curtains under the arch
+    for (let c = 0; c < 3; c++) {
+      const base = 0.2 + c * 0.13, hue = c === 1 ? STAR_COLORS[5] : glow;
+      for (let i = 0; i <= 60; i++) {
+        const x = 0.06 + i / 60 * 0.82, y = base + Math.sin(i * 0.21 + c * 2 + C.n) * 0.05 + Math.sin(i * 0.07 + c) * 0.04, h = (0.12 + 0.1 * Math.sin(i * 0.33 + c)) * k;
+        const gr = g.createLinearGradient(0, y * k - h, 0, y * k + 0.02 * k);
+        gr.addColorStop(0, hexA(hue, 0)); gr.addColorStop(0.8, hexA(hue, 0.1)); gr.addColorStop(1, hexA(hue, 0));
+        g.fillStyle = gr; g.fillRect(x * k, y * k - h, 0.82 / 60 * k + 1, h + 0.02 * k);
+      }
+    }
+  }
+}
+
 // The table: sky, far stars, engraved orbits, the rails and the fixed parts with shadows.
 // `lean` moves the shadows a little (the phone's tilt), so the parts stand up off the sky.
-export function drawTable(g, k, sky, lean = { x: 0, y: 0 }) {
+export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
   const Wd = k, Hd = 2 * k;
   g.save();
   g.fillStyle = '#05070d';
   g.fillRect(0, 0, Wd, Hd);
   tablePath(g, k);
   g.clip();
-  const c = SKIES[sky.time] || SKIES.night, gr = g.createLinearGradient(0, 0, 0, Hd);
+  // The chart's own painted sky; the hour lifts or warms it.
+  const C = chart || null, pal = C && C.palette ? C.palette : null;
+  const c = pal ? pal.sky : (SKIES[sky.time] || SKIES.night), gr = g.createLinearGradient(0, 0, 0, Hd);
   gr.addColorStop(0, c[0]); gr.addColorStop(0.55, c[1]); gr.addColorStop(1, c[2]);
   g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd);
-  // A faint band of the galaxy, in the season's tint.
-  const band = g.createLinearGradient(0, 0.2 * k, Wd, 1.6 * k);
-  band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, hexA(SEASON_TINT[sky.season], 0.07)); band.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = band; g.fillRect(0, 0, Wd, Hd);
+  if (pal && sky.time !== 'night') {
+    const veil = g.createLinearGradient(0, 0, 0, Hd), warm = sky.time === 'day' ? 'rgba(120,160,220,' : 'rgba(255,170,130,';
+    veil.addColorStop(0, warm + (sky.time === 'day' ? '.10)' : '0)')); veil.addColorStop(1, warm + (sky.time === 'day' ? '.14)' : '.16)'));
+    g.fillStyle = veil; g.fillRect(0, 0, Wd, Hd);
+  }
+  if (C && C.shape) backdrop(g, k, C, pal);
+  else {
+    // A faint band of the galaxy, in the season's tint.
+    const band = g.createLinearGradient(0, 0.2 * k, Wd, 1.6 * k);
+    band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, hexA(SEASON_TINT[sky.season], 0.07)); band.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = band; g.fillRect(0, 0, Wd, Hd);
+  }
   // Far stars, too faint to light.
   const rnd = mulberry(91);
   for (let i = 0; i < 260; i++) {
@@ -111,39 +187,45 @@ function sun(g, x, y, r) {
 // The chart: every star (lit ones bright, with a glint), and the lines of each
 // constellation drawn in, with its name engraved beside it.
 export function drawChart(g, k, n, lit, done, opts = {}) {
-  const C = chartOf(n);
+  const C = chartOf(n, opts.v || 2);
   g.save();
   tablePath(g, k); g.clip();
-  g.lineCap = 'round';
-  for (const sec of done) {
-    const S = C.sections[sec];
-    if (!S) continue;
-    g.strokeStyle = 'rgba(243,220,154,.7)'; g.lineWidth = Math.max(1, k / 300);
-    g.beginPath();
-    for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); }
-    g.stroke();
-    if (!opts.noNames) {
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // Each figure's lines are faintly engraved from the start, so you can see the heron
+  // waiting to be lit; a finished one is drawn in bright brass and named.
+  C.sections.forEach((S, sec) => {
+    const fin = done.includes(sec);
+    if (fin) {
+      g.strokeStyle = 'rgba(255,214,120,.18)'; g.lineWidth = Math.max(2, k / 90);
+      g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
+    }
+    g.strokeStyle = fin ? 'rgba(243,220,154,.85)' : C.v === 2 ? 'rgba(214,178,106,.3)' : 'rgba(0,0,0,0)';
+    g.lineWidth = Math.max(1, k / (fin ? 260 : 420));
+    if (!fin && C.v === 2) g.setLineDash([k / 160, k / 110]);
+    g.beginPath(); for (const [a, b] of S.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.stroke();
+    g.setLineDash([]);
+    if (fin && !opts.noNames) {
       const xs = S.panes.map(i => C.panes[i].x), ys = S.panes.map(i => C.panes[i].y);
-      const x = xs.reduce((a, v) => a + v, 0) / xs.length, y = Math.max(...ys) + 0.045;
-      g.font = `italic ${Math.round(k * 0.03)}px Georgia, 'Times New Roman', serif`;
+      const x = xs.reduce((a, v) => a + v, 0) / xs.length, y = Math.max(...ys) + 0.04;
+      g.font = `italic ${Math.round(k * 0.03)}px 'Libre Caslon Text', Georgia, serif`;
       g.textAlign = 'center';
-      g.fillStyle = 'rgba(243,220,154,.8)';
+      g.fillStyle = 'rgba(243,220,154,.85)';
       g.fillText(S.name, Math.max(0.12, Math.min(0.8, x)) * k, Math.min(1.6, y) * k);
     }
-  }
+  });
   // An unlit star: a clear point with a faint ring as wide as a ball must pass to light it.
   // Near the end of a chart the ring grows (so does the reach) and the last few brighten.
   const nLit = Object.keys(lit).length, ringR = Math.max(0.012, starReach(nLit / C.panes.length, false)), last = C.panes.length - nLit <= 5;
   C.panes.forEach((q, i) => {
-    const x = q.x * k, y = q.y * k, on = lit[i] != null;
+    const x = q.x * k, y = q.y * k, on = lit[i] != null, gr = q.big ? 1.5 : 1;
     if (!on) {
       g.strokeStyle = last ? 'rgba(243,220,154,.6)' : 'rgba(214,224,255,.24)'; g.lineWidth = Math.max(0.8, k / (last ? 300 : 500));
-      g.beginPath(); g.arc(x, y, k * ringR, 0, 7); g.stroke();
-      g.fillStyle = 'rgba(230,236,255,.8)';
-      g.beginPath(); g.arc(x, y, Math.max(1.2, k * 0.0045 * (0.7 + q.mag * 0.5)), 0, 7); g.fill();
+      g.beginPath(); g.arc(x, y, k * ringR * gr, 0, 7); g.stroke();
+      g.fillStyle = q.sec >= 0 || C.v !== 2 ? 'rgba(236,240,255,.85)' : 'rgba(220,228,255,.6)';
+      g.beginPath(); g.arc(x, y, Math.max(1.2, k * 0.0045 * (0.7 + q.mag * 0.5) * (q.big ? 1.6 : 1)), 0, 7); g.fill();
       return;
     }
-    star(g, x, y, k * 0.011 * (0.8 + q.mag * 0.4), STAR_COLORS[lit[i]] || STAR_COLORS[3]);
+    star(g, x, y, k * 0.011 * (0.8 + q.mag * 0.4) * (q.big ? 1.4 : 1), STAR_COLORS[lit[i]] || STAR_COLORS[3]);
   });
   g.restore();
 }
@@ -395,8 +477,8 @@ export function drawParts(g, k, S, fx, opts = {}) {
 
 // A finished picture, small or large: the sky, the chart and the path, with no moving parts.
 export function drawPicture(g, k, pic, sky = { time: 'night', season: 'winter' }) {
-  drawTable(g, k, sky);
-  drawChart(g, k, pic.n, pic.lit, pic.done, { noNames: k < 200 });
+  drawTable(g, k, sky, undefined, pic.v === 2 ? chartOf(pic.n) : null);
+  drawChart(g, k, pic.n, pic.lit, pic.done, { noNames: k < 200, v: pic.v || 1 });
   drawPath(g, k, pic.path, 1, 0.7);
 }
 
