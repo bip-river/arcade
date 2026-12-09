@@ -157,7 +157,8 @@ function speaker(r) {
           if (a > 0.01) for (let k = 1; k <= 6; k++) g.linearRampToValueAtTime(h.level * (0.5 - 0.5 * Math.cos(Math.PI * k / 6)), when + a * k / 6);
           else g.linearRampToValueAtTime(h.level, when + a);
           g.setValueAtTime(h.level, when + len - z); g.linearRampToValueAtTime(0, when + len);
-          src.start(when, rec.start); src.stop(when + len + 0.05);
+          if (n.glide && src.detune) { src.detune.setValueAtTime(n.glide * 100, when); src.detune.linearRampToValueAtTime(0, when + 0.08); }
+          src.start(when, rec.start + (n.from || 0)); src.stop(when + len + 0.05);
           h.stop = at => { try { src.stop(Math.max(at, ac.currentTime)); } catch { /* already stopped */ } };
         } else {
           const made = stored(ac, n), src = ac.createBufferSource();

@@ -44,7 +44,12 @@ export function tape() {
 // Plays a list of [seconds, what, rank, progress, which ending] through a Score. Returns the notes.
 export function perform(S, events) {
   const T = tape(), player = new ScorePlayer(S, T, { endings: ENDINGS, rnd });
-  for (const [t, what, rank, p, ending] of events) { T.clock = t; if (p != null) player.progress(p); player.event(what === 'draw' ? 'stock' : what, { rank, ending }); }
+  // (the ambience runs too, a quarter second at a time as in the app, so a Score's own groove is heard)
+  let amb = 0;
+  for (const [t, what, rank, p, ending] of events) {
+    for (; amb < t; amb += 0.25) { T.clock = amb; player.ambient?.(amb + 0.9); }
+    T.clock = t; if (p != null) player.progress(p); player.event(what === 'draw' ? 'stock' : what, { rank, ending }); player.ambient?.(t + 0.9);
+  }
   return T.notes.filter(n => !n.dropped);
 }
 

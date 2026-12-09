@@ -1,7 +1,7 @@
 # Recordings
 
 Single recorded notes of real instruments, used by the Scores that need them
-(`js/scores/`, played by `js/core/recordings.js`). 228 notes, about 11 MB.
+(`js/scores/`, played by `js/core/recordings.js`). 257 notes, about 12.7 MB.
 
 **Where they come from.** Two sample libraries by Versilian Studios, both released
 under Creative Commons 0 (public domain: free to use, change and redistribute, in

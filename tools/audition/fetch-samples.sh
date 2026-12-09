@@ -60,6 +60,19 @@ takematch VCSL chimes "Idiophones/Struck Idiophones/Tubular Bells 1" "_(p|pp)_rr
 take VCSL framedrum drum1 "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav"
 # (The large drum's muted stroke was fetched for the audition but never played; "Harbour" uses these two, in this order.)
 take VCSL framedrum drum2 "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav"
+# A worship band's kit (Klondike's "Anthem"): bass drum, a giant drum, toms, snare, hi-hat,
+# shaker, a suspended cymbal (a swell, then a hit), claps, tambourine. Every stroke here is
+# played, so the Score's stroke numbers match the app's (pack.mjs checks).
+M="Membranophones/Struck Membranophones"; I="Idiophones/Struck Idiophones"
+k=1; for v in 3 5 7; do take VCSL kick drum$k "$M/Bass Drum 1/BDrumNew_hit_v${v}_rr1_Sum.wav"; k=$((k+1)); done
+take VSCO-2-CE taiko drum1 "VSCO 1 Percussion/drums/other/ethnic/giant/mallet/EthnicLargeMallet_hit_ff_1.wav"
+take VCSL tom drum1 "$M/Legacy Toms/tenor_lower/tenor_mf_rr1.wav"; take VCSL tom drum2 "$M/Legacy Toms/tenor_lower/tenor_f_rr1.wav"; take VCSL tom drum3 "$M/Legacy Toms/tenor_higher/tenorH_mf_rr1.wav"
+take VCSL snare drum1 "$M/Snare Drum, Modern 1/Snare2_HitSN_v3_rr1_Mid.wav"; take VCSL snare drum2 "$M/Snare Drum, Modern 1/Snare2_HitSN_v5_rr1_Mid.wav"
+take VCSL hat drum1 "$I/Hi-Hat Cymbal/HiHat_HitC_v2_rr1_Mid.wav"; take VCSL hat drum2 "$I/Hi-Hat Cymbal/HiHat_HitC_v3_rr1_Mid.wav"
+take VCSL shaker drum1 "$I/Shaker, Small/Mid_ShakerDouble_Down_rr1.wav"; take VCSL shaker drum2 "$I/Shaker, Small/Mid_ShakerDouble_Up_rr1.wav"
+take VCSL cymbal drum1 "$I/Suspended Cymbal 1/susCymb1_cresc_2s.wav"; take VCSL cymbal drum2 "$I/Suspended Cymbal 1/susCymb1_hit_mp1.wav"
+take VCSL clap drum1 "$I/Claps/Clap_rr1.wav"; take VCSL clap drum2 "$I/Claps/Clap_rr2.wav"
+take VCSL tamb drum1 "$I/Tambourine 1/Tamb1_Hit_v1_rr1_Mid.wav"
 du -sh "$SAMPLES"/*/ | grep -v /src
 # Instruments auditioned for the 25 Scores added after 0.16.0 (tools/audition/newcomers.mjs).
 # An accordion and a steel pan are in neither library: those two are built in code.

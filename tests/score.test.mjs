@@ -19,9 +19,17 @@ function notebook() {
 }
 // an ordinary stretch of play: [seconds since the last event, what happened]
 const GAME = [[0.4, 'deal'], [2.2, 'place'], [0.9, 'place'], [0.15, 'flip'], [1, 'stock'], [0.7, 'stock'], [0.9, 'place'], [0.9, 'home'], [1, 'place'], [1, 'invalid'], [1, 'place'], [1, 'undo'], [0.9, 'place'], [0.8, 'home'], [0.9, 'place'], [0.8, 'place'], [1, 'stock'], [0.8, 'place'], [1, 'win']];
-function play(S, { progress } = {}) {
+// Time passes. A Score with a groove of its own (one whose harmony follows the bar) plays
+// it as the app does, the ambience scheduled a little ahead every quarter second.
+function pass(book, player, gap) {
+  if (!player.S.groove) { book.clock += gap; return; }
+  const end = book.clock + gap;
+  while (book.clock + 0.25 < end) { book.clock += 0.25; player.ambient(book.clock + 0.9); }
+  book.clock = end; player.ambient(book.clock + 0.9);
+}
+function play(S, { progress, game = GAME } = {}) {
   const book = notebook(), player = new ScorePlayer(S, book, { endings: ENDINGS });
-  GAME.forEach(([gap, kind], i) => { book.clock += gap; if (progress) player.progress(progress(i / GAME.length)); player.event(kind); });
+  game.forEach(([gap, kind], i) => { pass(book, player, gap); if (progress) player.progress(progress(i / game.length)); player.event(kind); });
   return { book, player };
 }
 
@@ -34,7 +42,7 @@ test('every Score plays a whole game: every note names a known instrument and a 
       if (n.voice === 'hit') assert.ok(Number.isInteger(n.which) && n.which < MANIFEST.banks[n.opt.bank].length, `${S.name}: ${n.part} asks for drum stroke ${n.which}`);
       else assert.ok(n.f > 20 && n.f < 4200, `${S.name}: ${n.part} at ${n.f} Hz`);
       if (n.voice === 'rec') assert.ok(MANIFEST.banks[bankAt(n.opt.bank, n.f)], `${S.name}: ${n.part} needs recordings called "${bankAt(n.opt.bank, n.f)}", which are not in audio/`);
-      assert.ok(n.vel > 0 && n.vel < 1.2 && n.len > 0.03 && n.len <= 9 && Math.abs(n.pan) <= 1, `${S.name}: ${n.part} strength ${n.vel}, length ${n.len}`);
+      assert.ok(n.vel > 0 && n.vel < 1.2 && n.len > 0.03 && (n.len <= 9 || n.amb) && Math.abs(n.pan) <= 1, `${S.name}: ${n.part} strength ${n.vel}, length ${n.len}`);
     }
     for (const part of ['lead', 'bass', 'bells']) assert.ok(book.notes.some(n => n.part === part), `${S.name}: nothing played the ${part} part`);
   }
@@ -43,7 +51,10 @@ test('every Score plays a whole game: every note names a known instrument and a 
 test('the music moves to the next section as the game gets further along', () => {
   for (const S of Object.values(SCORES)) {
     assert.equal(play(S, { progress: () => 0 }).player.sec, 0, `${S.name}: moved on with no progress`);
-    assert.equal(play(S, { progress: f => f * 1.2 }).player.sec, 2, `${S.name}: did not reach the last section`);
+    // (a Score whose harmony follows the bar changes section only at the end of a round of
+    // its chords, as a song does: it is given a longer game, four times over, to get there)
+    const game = S.onBar != null ? [GAME[0], ...[...Array(4)].flatMap(() => GAME.slice(1, -1))] : GAME;
+    assert.equal(play(S, { progress: f => f * 1.2, game }).player.sec, 2, `${S.name}: did not reach the last section`);
   }
 });
 
@@ -114,10 +125,10 @@ test('every instrument makes a finite, audible note at phone and desktop sample 
 
 
 const fresh = (S, far = 0.5) => { const book = notebook(), player = new ScorePlayer(S, book, { endings: ENDINGS }); book.clock = 1; player.event('deal'); player.progress(far); return { book, player }; };
-const run = (book, player, kinds, gap) => { for (const k of kinds) { book.clock += gap; player.event(k, { rank: 3 }); } };
+const run = (book, player, kinds, gap) => { for (const k of kinds) { pass(book, player, gap); player.event(k, { rank: 3 }); } };
 
 test('the eleven Scores are here, each with what the sound menu, the lead swap and the endings need', () => {
-  assert.deepEqual(Object.keys(SCORES), ['parlour', 'stillwater', 'workshop', 'snowfall', 'gardenatdusk', 'pond', 'overture', 'nocturne', 'pizzicato', 'alpine', 'pastorale', 'ballroom', 'processional', 'musicbox', 'cathedral', 'invention', 'clockwork', 'fizz', 'barndance', 'harbour', 'silentpicture', 'tavern', 'frontporch', 'courtyard', 'mesa', 'island', 'sunday', 'veranda', 'noir', 'rainyday', 'bluehour', 'cafe', 'cabinet', 'neon', 'countdown', 'starfield', 'stack']);
+  assert.deepEqual(Object.keys(SCORES), ['parlour', 'stillwater', 'workshop', 'snowfall', 'gardenatdusk', 'pond', 'overture', 'nocturne', 'pizzicato', 'alpine', 'pastorale', 'ballroom', 'processional', 'musicbox', 'cathedral', 'invention', 'clockwork', 'fizz', 'barndance', 'harbour', 'silentpicture', 'tavern', 'frontporch', 'courtyard', 'mesa', 'island', 'sunday', 'veranda', 'noir', 'rainyday', 'bluehour', 'cafe', 'cabinet', 'neon', 'countdown', 'starfield', 'stack', 'anthem']);
   for (const [id, S] of Object.entries(SCORES)) {
     assert.equal(S.id, id);
     assert.ok(S.name && S.collection && S.players && S.leadName, `${id}: a name is missing`);
@@ -219,7 +230,8 @@ test('in a run of quick moves nothing is cut: the band waits, the beat keeps its
     assert.ok(mine.filter(n => n.part === 'lead' || n.len >= HELD).length >= 9 || S.lead, `${S.name}: the player's own notes`);
     const beats = mine.filter(n => n.pulse && !n.soft && !n.silent && n.t <= end).map(n => n.t).filter((t, i, a) => i === 0 || t - a[i - 1] > 0.05);
     for (let i = 1; i < beats.length; i++) assert.ok(beats[i] - beats[i - 1] >= 0.36, `${S.name}: the beat was struck ${(beats[i] - beats[i - 1]).toFixed(2)} s after the last`);
-    if (S.id !== 'cathedral') assert.ok(book.notes.some(n => n.soft && n.cancelled == null && n.t > end + 0.3), `${S.name}: the band did not answer once the run was over`);
+    // (a Score with a groove of its own answers with the groove, which plays on through the run)
+    if (S.id !== 'cathedral') assert.ok(book.notes.some(n => (n.soft || (S.groove && n.amb)) && n.cancelled == null && n.t > end + 0.3), `${S.name}: the band did not answer once the run was over`);
   }
 });
 

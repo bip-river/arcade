@@ -58,6 +58,7 @@ export const INSTRUMENTS = [
 // ---- one for each Score ----
 const thin = 'stroke-width="1.100"';
 export const EMBLEMS = {
+  anthem: `<path d="M5 36c6-3 12-3 19 0s13 3 19 0" ${thin}/><path d="M10 42c5-2 9-2 14 0s9 2 14 0" ${thin}/><path d="M12 31c2-11 11-19 21-19 2 0 3-1 4-2 0 3-1 5-3 6-3 8-11 14-22 15z"/><path d="M37 10l3-5M40 14l5-2M33 7l-1-4" ${thin}/><circle cx="32" cy="15" r=".9"/>`,
   pond: `<path d="M6 30c6-3 12-3 18 0s12 3 18 0" ${thin}/><path d="M10 37c5-2 9-2 14 0s9 2 14 0" ${thin}/><path d="M14 19c4-5 11-7 17-4 2 1 4 1 6 0-1 3-3 4-5 4-5 3-13 4-18 0z"/><path d="M14 19l-5-4v9z"/><circle cx="30" cy="17" r=".9"/>`,
   parlour: `<path d="M17 9h14l5 14H12z"/><path d="M24 23v12"/><path d="M18 40c0-3 2.500-5 6-5s6 2 6 5z"/>`,
   cabinet: `<path d="M13 42V8c0-1.500 1-2.500 2.500-2.500h17c1.500 0 2.500 1 2.500 2.500v34"/><rect x="17" y="10" width="14" height="11" rx="1.500"/><path d="M13 26h22M11 42h26"/><path d="M20 26v-2.500"/><circle cx="20" cy="22.500" r="1"/><circle cx="27" cy="30" r="0.900"/><circle cx="30.500" cy="30" r="0.900"/>`,
