@@ -2,6 +2,7 @@
 // own board. Every move shown is one the rules allow with the die shown (backgammonfig.js).
 
 import { bgFig } from './backgammonfig.js';
+import { withPuzzles } from './puzzlerun.js';
 
 const START = { 24: 2, 13: 5, 8: 3, 6: 5 };
 
@@ -48,10 +49,13 @@ export const howto = {
   fine: 'Doubles are played four times. You must use both dice if you can.\nTap Done, or the dice, to end your turn. Undo takes back a move.\nA match is played to 3, 5 or 7 points. A game is worth 1 point, 2 if the loser took no checkers off, 3 if the loser also had a checker on the bar or in the winner’s home.\nBefore rolling, you can double what the game is worth. The other side takes it, or gives up the game. Whoever took it is the only one who can double next.\nWith a friend, the board turns to face whoever is moving.\nHint shows the play the computer thinks is best and says why.',
 };
 
+// Three levels (Jack, 2026-12-09). No puzzles: the dice decide too much for one answer
+// to be proven right.
 export const guide = {
   game: 'backgammon',
   title: 'Playing Backgammon well',
-  tips: [
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
     { head: 'Make points, in pairs.', text: 'One alone can be hit and sent to the bar.', fig: bgFig({
       you: START, them: START, crop: 'bottom', alt: 'With a 3 and a 1, two checkers land together on your 5 point.',
       start: 'You roll 3 and 1.',
@@ -65,10 +69,6 @@ export const guide = {
       you: START, them: START, crop: 'bottom', mode: 'still', alt: 'Your 4 point, 5 point and the point just outside your home, marked.',
       script: [{ lit: [4, 5, 7], say: 'Make these three points first.' }],
     }) },
-    { head: 'Build a wall.', text: 'Points side by side are worth more than points apart.', fig: bgFig({
-      you: { 8: 2, 7: 2, 6: 2, 5: 2, 4: 2, 3: 2 }, them: { 24: 2 }, crop: 'bottom', mode: 'still', alt: 'Six of your points in a row, with two dark checkers stuck behind them.',
-      script: [{ theirs: [24], say: 'Six in a row. They can’t get past!' }],
-    }) },
     { head: 'Hit when it costs little.', text: 'They lose the distance that checker had come, and half a roll getting back in.', fig: bgFig({
       you: { 8: 2, 4: 2 }, them: { 19: 1, 13: 2 }, alt: 'Your checker hits a single dark checker and sends it to the bar.',
       start: 'Early in the game, a hit is usually right.',
@@ -77,21 +77,31 @@ export const guide = {
         { move: [8, 2], say: 'Hit it!' },
       ],
     }) },
-    { head: 'Count the rolls that hit you.', text: 'If a checker must stand alone, put it far away, or where a hit costs little.', fig: bgFig({
-      you: { 10: 1, 14: 1 }, them: { 19: 2 }, mode: 'still', alt: 'Two of your checkers stand alone. One is 4 points in front of a dark checker, the other 8.',
-      script: [{ bad: [10], ok: [14], say: '4 away: often hit. 8 away: rarely.' }],
-    }) },
-    { head: 'A checker hit early loses little.', text: 'One hit near where it started has given up only a few pips. One hit in your home has lost most of a trip around the board. Take your risks early.' },
-    { head: 'Move your back checkers before they’re shut in.', text: 'Move them up together, so they stay safe.', fig: bgFig({
-      you: START, them: START, mode: 'still', alt: 'Your two checkers that start farthest from home, circled.',
-      script: [{ ring: [24], path: true, say: 'These two have the longest trip.' }],
-    }) },
-    { head: 'Ahead in the count? Race.', text: 'The numbers under the board’s name say how far each side has to go. If yours is lower, get past the other side and avoid being hit. If it’s higher, stay back, hold your points and wait for a shot.' },
     { head: 'Don’t stack.', text: 'Spread spares where they can make new points next turn.', fig: bgFig({
       you: { 6: 6, 8: 1, 5: 1 }, them: { 24: 2 }, crop: 'bottom', mode: 'still', alt: 'Six of your checkers piled on one point.',
       script: [{ bad: [6], say: 'Six here do no more than two.' }],
     }) },
-    { head: 'Taking off: fill the gaps first.', text: 'Bring every checker home before stacking the low points, and take one off with each die when you can. If the other side still has a checker waiting to hit, keep yours in pairs.' },
-  ],
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Build a wall.', text: 'Points side by side are worth more than points apart.', fig: bgFig({
+      you: { 8: 2, 7: 2, 6: 2, 5: 2, 4: 2, 3: 2 }, them: { 24: 2 }, crop: 'bottom', mode: 'still', alt: 'Six of your points in a row, with two dark checkers stuck behind them.',
+      script: [{ theirs: [24], say: 'Six in a row. They can’t get past!' }],
+    }) },
+    { head: 'Count the rolls that hit you.', text: 'If a checker must stand alone, put it far away, or where a hit costs little.', fig: bgFig({
+      you: { 10: 1, 14: 1 }, them: { 19: 2 }, mode: 'still', alt: 'Two of your checkers stand alone. One is 4 points in front of a dark checker, the other 8.',
+      script: [{ bad: [10], ok: [14], say: '4 away: often hit. 8 away: rarely.' }],
+    }) },
+    { head: 'Move your back checkers before they’re shut in.', text: 'Move them up together, so they stay safe.', fig: bgFig({
+      you: START, them: START, mode: 'still', alt: 'Your two checkers that start farthest from home, circled.',
+      script: [{ ring: [24], path: true, say: 'These two have the longest trip.' }],
+    }) },
+    { head: 'Taking off: fill the gaps first.', text: 'Bring every checker home, then take one off with each die when you can.' },
+    ] },
+    { name: 'Advanced', tips: [
+    { head: 'A checker hit early loses little.', text: 'One hit near its start has lost only a few pips, so take your risks early. One hit in your home has lost most of a trip around.' },
+    { head: 'Ahead in the count? Race.', text: 'The numbers under the board show how far each side has to go. If yours is lower, race past; if it’s higher, hold your points and wait for a shot.' },
+    { head: 'Six away is the most dangerous.', text: 'A lone checker 6 points in front of theirs is hit by 17 rolls in 36. Farther than 6, the odds drop fast: 7 away, only 6 rolls.' },
+    ] },
+  ]),
   fine: 'Hint shows the play the Hard computer would make. It learned by playing against itself, so it judges by what tends to win, and the dice can still prove it wrong.',
 };

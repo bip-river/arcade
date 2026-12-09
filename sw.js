@@ -122,6 +122,7 @@ const FILES = [
   'js/guides/checkers.js',
   'js/guides/checkersfig.js',
   'js/guides/ckpuzzle.js',
+  'js/guides/puzzlerun.js',
   'js/guides/liarsdice.js',
   'js/guides/liarsdicefig.js',
   'js/guides/mahjongfig.js',

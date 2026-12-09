@@ -7,11 +7,12 @@ import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
+import { PuzzleRun } from '../guides/puzzlerun.js';
 import {
   loadSetup, askSetup, isNew, setupLabel, makeSeats, Turns, outcome as result, record, statsGroups, LEVEL_NAMES,
 } from '../core/opponents.js';
 import {
-  Position, outcome, san, from, to, promo, kind, sqName, WHITE, BLACK,
+  Position, outcome, san, from, to, promo, kind, sqName, sqOf, WHITE, BLACK,
   PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, EP, CASTLE_K, CASTLE_Q,
 } from './chessrules.js';
 import { choose, hint as findHint } from '../solve/chess.js';
@@ -186,6 +187,7 @@ export default class Chess {
   }
 
   save() {
+    if (this.puzzle) return;
     if (this.over) store.del('save:chess');
     else store.set('save:chess', { setup: this.setup, human: this.human, moves: this.pos.moves() });
   }
@@ -207,6 +209,7 @@ export default class Chess {
   }
 
   newGame(setup, quiet = false) {
+    if (this.puzzle) this.leavePuzzle();
     this.setup = { ...setup };
     this.human = setup.mode === 'computer' && (setup.side === 'black' || (setup.side === 'random' && Math.random() < 0.5)) ? BLACK : WHITE;
     this.pos = new Position();
@@ -305,7 +308,8 @@ export default class Chess {
   }
 
   paintRows() {
-    const L = losses(this.pos);
+    // A puzzle starts part way through a game, so pieces missing from it weren't taken.
+    const L = this.puzzle ? { lost: [[], []], lead: 0 } : losses(this.pos);
     const bottom = this.flipped ? BLACK : WHITE;
     const row = (node, color, far) => {
       const seat = this.seats[color], other = color ^ 1;
@@ -462,6 +466,7 @@ export default class Chess {
     sound.progress(progress(pos));
     this.turns.set(pos.turn);
 
+    if (this.puzzle) { this.puzzleMoved(sqName(f) + ' ' + sqName(t)); return; }
     if (this.state.over) { this.refresh(); this.finish(this.state.over, this.state.winner); return; }
     this.save();
     // With a friend and a board that turns, it turns once the piece has landed.
@@ -482,6 +487,7 @@ export default class Chess {
   }
 
   think() {
+    if (this.puzzle) return;
     const level = this.turns.seat.level;
     this.turns.think(() => this.ask('move', level), m => { if (m) this.play(m); }, { pause: 700 })
       .catch(() => { /* a search that failed leaves the turn with the computer; Undo or New still work */ });
@@ -530,6 +536,7 @@ export default class Chess {
   }
 
   undo() {
+    if (this.puzzle) { this.startLesson(this.puzzle.guide, this.puzzle.n); return; }
     if (this.dead || this.over || !this.canUndo()) return;
     this.turns.stop();
     this.cancelJobs();
@@ -552,7 +559,8 @@ export default class Chess {
     this.hinting = true;
     const count = this.pos.moveCount();
     let h = null;
-    try { h = await this.ask('hint'); } catch { /* no hint this time */ }
+    // A puzzle doesn't start from the first position, so its hint is worked out here.
+    try { h = this.puzzle ? await new Promise(r => setTimeout(() => r(findHint(new Position(this.pos.fen()))), 30)) : await this.ask('hint'); } catch { /* no hint this time */ }
     this.hinting = false;
     if (this.dead || this.over || !h || this.pos.moveCount() !== count) return;
     this.select(-1);
@@ -609,6 +617,54 @@ export default class Chess {
   }
 
   // ----- menu -----
+
+  // ----- puzzles from the strategy guide -----
+  // A puzzle sets up its position with you to move; the other side's answers come from the
+  // puzzle. Nothing is saved or counted, and the game in progress comes back afterwards.
+  startLesson(guide, n) {
+    const P = guide.lessons[n];
+    if (!P) return;
+    if (!this.puzzle) { if (!this.over) this.save(); this.gameSetup = this.setup; }
+    clearTimeout(this.flipTimer);
+    this.pos = new Position(P.fen);
+    this.human = this.pos.turn;
+    this.setup = { ...this.gameSetup, mode: 'computer', level: 'hard' };
+    this.over = null;
+    this.puzzle = new PuzzleRun(this.shell, guide, n, {
+      guideId: 'chess',
+      restart: () => this.startLesson(guide, n),
+      next: k => this.startLesson(guide, k),
+      end: () => this.endLesson(),
+      play: key => {
+        const [a, b] = key.split(' ').map(sqOf);
+        const m = this.state.moves.find(x => from(x) === a && to(x) === b);
+        if (m) this.play(m);
+      },
+    });
+    this.begin(false);
+    sound.play('deal');
+  }
+
+  puzzleMoved(key) {
+    const v = this.puzzle.moved(key);
+    if (v === 'wrong') sound.play('invalid');
+    else if (v === 'done') sound.play('win', { delay: 0.3 });
+    if (this.puzzle.step < 0) this.over = 'puzzle';     // nothing more to play here
+    this.refresh();
+  }
+
+  leavePuzzle() {
+    this.puzzle = null;
+    this.shell.lesson(null);
+    this.over = null;
+    if (this.gameSetup) this.setup = this.gameSetup;
+  }
+
+  endLesson() {
+    if (!this.puzzle) return;
+    this.leavePuzzle();
+    if (!this.restore(store.get('save:chess'))) this.newGame(this.setup, true);
+  }
 
   menu() {
     return [

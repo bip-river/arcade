@@ -109,7 +109,7 @@ const games = {
 test('lessons: real positions, and every move gets the verdict the lesson gives', async () => {
   for (const id of Object.keys(GUIDES)) {
     const g = await loadGuide(id);
-    if (g.levels) { assert.equal(g.lessons.length, GUIDES[id].puzzles, `${id}: the library says a different number of puzzles`); continue; }  // puzzles: tested on their own
+    if (g.levels) { assert.equal(g.lessons.length, GUIDES[id].puzzles || 0, `${id}: the library says a different number of puzzles`); continue; }  // puzzles: tested on their own
     assert.equal((g.lessons || []).length, GUIDES[id].lessons, `${id}: the library says a different number of lessons`);
     if (!GUIDES[id].lessons) continue;
     assert.ok(games[id] || id === 'mines', `${id}: lessons with nothing here to check them`);
@@ -293,6 +293,22 @@ test('Checkers figures: every move shown is one the game allows, and each ends w
   assert.throws(() => board('r a2'), /Not a dark square/);
 });
 
+test('guides in levels: two to four, named, with few words under each tip', async () => {
+  for (const id of Object.keys(GUIDES)) {
+    const g = await loadGuide(id);
+    if (!g.levels) continue;
+    assert.ok(g.levels.length >= 2 && g.levels.length <= 4, id);
+    assert.deepEqual(g.levels.map(L => L.name), ['Beginner', 'Intermediate', 'Advanced', 'Expert'].slice(0, g.levels.length), id);
+    // Jack's picks: one sentence under a tip, two at Advanced and past it.
+    const sentences = t => (t.match(/[.!?](\s|$)/g) || []).length;
+    g.levels.forEach((L, i) => {
+      for (const t of L.tips) assert.ok(sentences(t.text || '') <= (i >= 2 ? 2 : 1), `${id}, ${L.name}: "${t.head}" says too much`);
+    });
+    assert.deepEqual(g.tips, g.levels.flatMap(L => L.tips), id);
+    assert.equal(g.levels[0].puzzles.length, 0, `${id}: no puzzles at Beginner`);
+  }
+});
+
 test('Checkers guide levels: few words, and every puzzle has one right answer', async () => {
   const { guide } = await import('../js/guides/checkers.js');
   const { puzzleState, stepMoves, puzzleStep } = await import('../js/guides/ckpuzzle.js');
@@ -443,4 +459,20 @@ test('How to play: the full 2048 board shown as game over really has no move', a
     if (k % 4 < 3) assert.notEqual(v, f.board[k + 1]);
     if (k < 12) assert.notEqual(v, f.board[k + 4]);
   });
+});
+
+test('Backgammon: a lone checker 6 away is hit by 17 rolls in 36, and 7 away by 6 (the Advanced tip)', () => {
+  // Direct and combined shots on an open board: a die, two dice together, or a double up to four times.
+  const hits = d => {
+    let n = 0;
+    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) {
+      const reach = a === b ? [a, 2 * a, 3 * a, 4 * a] : [a, b, a + b];
+      if (reach.includes(d)) n++;
+    }
+    return n;
+  };
+  const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(hits);
+  assert.equal(all[5], 17);
+  assert.equal(all[6], 6);
+  assert.equal(Math.max(...all), 17);
 });
