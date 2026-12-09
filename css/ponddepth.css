@@ -1,0 +1,86 @@
+/* Klondike in depth (js/games/klondikedepth.js): cards with thickness, a carried card that
+   leans, a sheen that slides with the phone's tilt, light playing under the water, and the
+   light of the game's arc. Only on Klondike's pond (.board.pond.deep). */
+
+/* ---- thickness: a paper edge under every card; a stack shows its height (--d, px) ---- */
+.pond.deep .card { --d: 1; --edge: #d9cfb8; --edge-lo: #b9ad93; perspective: 520px; }
+.pond.deep .card.down { --edge: #17264a; --edge-lo: #0d1830; }
+.pond.deep .card-in {
+  box-shadow: 0 0 0 .5px #2a3a4c66,
+    0 calc(var(--d) * .5px) 0 var(--edge), 0 calc(var(--d) * 1px) 0 var(--edge-lo),
+    0 calc(var(--d) * 1px + 2px) calc(var(--d) * 1.6px + 5px) -1px #0a1a2a59;
+}
+.pond.deep .card.drag:not(.down) .card-in {
+  box-shadow: 0 0 0 .5px #2a3a4c66, 0 1px 0 var(--edge), 0 2px 0 var(--edge-lo), 0 24px 28px -8px #0a1a2a8c;
+}
+/* landing after a carry: it springs flat, overshooting a little */
+.pond.deep .card.settle .card-in { transition: transform .5s cubic-bezier(.3, 1.55, .5, 1), box-shadow .3s ease; }
+
+/* a card turning face up where it lies rises as it turns, its shadow spreading */
+@keyframes pond-turn { 0% { scale: 1; } 45% { scale: 1.12; } 100% { scale: 1; } }
+.pond.deep .card.turning .card-in { animation: pond-turn .5s cubic-bezier(.3, .7, .2, 1); }
+
+/* ---- sheen: a band of light across the faces, sliding with the phone's tilt ---- */
+.pond.deep .card-in > .face { overflow: hidden; }
+.pond.deep .card-in > .face::after {
+  content: ""; position: absolute; top: -10%; bottom: -10%; left: -100%; width: 300%; pointer-events: none;
+  background: linear-gradient(105deg, #fff0 38%, #ffffff5c 47%, #ffffff1f 52%, #fff0 60%);
+  transform: translateX(calc((var(--sheen, 0) * 22% + var(--tilt, 0) * 14%) - 18%));
+  transition: transform .25s ease-out;
+}
+
+/* ---- light under the water: two layers of gathered light drifting across the bottom ---- */
+.pond-caustics { position: absolute; inset: -40px; pointer-events: none; overflow: hidden; }
+.pond-caustics .caustic {
+  position: absolute; inset: -192px; background-repeat: repeat; background-size: 192px 192px;
+  opacity: .1; will-change: transform;
+}
+.pond-caustics .caustic.a { animation: pond-caustic-a 38s linear infinite; }
+.pond-caustics .caustic.b { background-size: 260px 260px; inset: -260px; opacity: .07; animation: pond-caustic-b 55s linear infinite; }
+@keyframes pond-caustic-a { to { transform: translate3d(192px, 96px, 0); } }
+@keyframes pond-caustic-b { to { transform: translate3d(-260px, 130px, 0); } }
+.pond-caustics.off { display: none; }
+
+/* ---- the arc: light rising with the game, dimming when stuck, warming once a win is sure ---- */
+.pond-glow, .pond-dim { position: absolute; inset: 0; pointer-events: none; }
+.pond-glow {
+  background: radial-gradient(120% 70% at 70% 100%, #fff6d8, #fff6d800 70%);
+  opacity: calc(var(--rise, 0) * .28); transition: opacity 3s ease, background 4s ease;
+}
+.board.certain .pond-glow { background: radial-gradient(120% 75% at 60% 100%, #ffd98a, #ffcf7000 72%); opacity: calc(.18 + var(--rise, 0) * .26); }
+.pond-glow.flash { animation: pond-flash 2.6s ease-out; }
+@keyframes pond-flash { 0% { opacity: calc(var(--rise, 0) * .28); } 25% { opacity: calc(.25 + var(--flash, 1) * .3); } 100% { opacity: calc(var(--rise, 0) * .28); } }
+.pond-dim { background: #0a1a2a; opacity: calc(var(--dim, 0) * .4); transition: opacity 2.5s ease; }
+.board.lost .pond-dim { transition-duration: 5s; }
+.board.lost .pond-caustics { opacity: .35; transition: opacity 5s ease; }
+
+@media (prefers-color-scheme: dark) {
+  .pond.deep .card-in > .face::after { background: linear-gradient(105deg, #fff0 38%, #dff0ff30 47%, #dff0ff12 52%, #fff0 60%); }
+  .pond-caustics .caustic.a { opacity: .06; } .pond-caustics .caustic.b { opacity: .04; }
+  /* at night the light that rises is the moon's: cooler, from the moon's side */
+  .pond-glow { background: radial-gradient(110% 70% at 78% 100%, #cfe6ff, #cfe6ff00 70%); }
+  .board.certain .pond-glow { background: radial-gradient(110% 75% at 70% 100%, #ffe2a8, #ffe2a800 72%); }
+  .pond-dim { background: #020a12; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pond.deep .card.turning .card-in, .pond-glow.flash { animation: none; }
+  .pond-caustics { display: none; }
+}
+
+/* ---- koi lives (js/games/pondlife.js): colour deepening with age, reeds, a koi's story ---- */
+.koi .koi-marks { opacity: var(--deep, 1); }
+.pond-reeds .reed { fill: none; stroke: #4f7a4a; stroke-width: 2.2; stroke-linecap: round; opacity: .7; }
+.pond-reeds .reed-head { fill: none; stroke: #6b4a2a; stroke-width: 4.5; stroke-linecap: round; opacity: .8; }
+.pond-tag.story { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; white-space: normal; width: max-content; max-width: 220px; padding: 7px 12px 8px; border-radius: 10px; line-height: 1.3; animation-duration: 6s; }
+.pond-tag.story b { font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .pond-reeds .reed { stroke: #2f4f3a; opacity: .85; }
+  .pond-reeds .reed-head { stroke: #3a2a1a; }
+}
+
+/* old age: paler fins; stunned: still, faded, the colour drained a little */
+.koi.old .koi-fin { opacity: .38; }
+.koi.old .koi-dorsal { opacity: .6; }
+.koi.stunned { opacity: .72; }
+.koi.stunned .koi-marks { opacity: .6; }

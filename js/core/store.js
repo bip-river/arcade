@@ -29,13 +29,15 @@ export const stats = {
   lost(key) { const s = this.get(key); s.streak = 0; this.put(key, s); },
 
   // Records a win. Returns { stats, newBestTime, newBestScore } for the win dialog.
-  won(key, { time = null, score = null, lowerIsBetter = false } = {}) {
+  // `moves`, where given, keeps a fewest-moves record too (newBestMoves).
+  won(key, { time = null, score = null, lowerIsBetter = false, moves = null } = {}) {
     const s = this.get(key);
     s.won++; s.streak++;
     if (s.streak > s.bestStreak) s.bestStreak = s.streak;
     const out = { stats: s, newBestTime: false, newBestScore: false };
     if (time != null && (s.bestTime == null || time < s.bestTime)) { s.bestTime = time; out.newBestTime = true; }
     if (score != null && this.better(score, s.bestScore, lowerIsBetter)) { s.bestScore = score; out.newBestScore = true; }
+    if (moves != null && (s.bestMoves == null || moves < s.bestMoves)) { s.bestMoves = moves; out.newBestMoves = true; }
     this.put(key, s);
     return out;
   },
