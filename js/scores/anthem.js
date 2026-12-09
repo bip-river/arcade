@@ -1,4 +1,4 @@
-// Anthem: Klondike's own Score (0.32.0). Jack, 2026-12-08: a Score that "gets the heart
+// Golden Koi: Klondike's own Score (0.32.0; drafted as "Anthem", named by Jack 2026-12-09). Jack, 2026-12-08: a Score that "gets the heart
 // elevated and body moving", a cinematic soaring voice married to a worship anthem (their
 // qualities only, nothing of either song). A worship band (piano, pads, bass, a real drum
 // kit) and the real VocalSet choir, and a song with a form that the game moves through: a
@@ -25,6 +25,14 @@
 //   Win: Rise, golden koi, we're home
 import { roll, still, pad, THIRDS, hz } from '../core/score.js';
 import { at, voices, rec, hit, SECTION, fall } from './shared.js';
+
+// Day and night follow the phone's light or dark setting, as the pond does (Jack, 2026-12-09:
+// "brighter by day, softer and with more space at night"). By night the drums are softer,
+// the piano keeps to the beat and the shaker waits until the game has built, the hats never double, the piano's
+// figures sit an octave lower, the choir sings "oo" where by day it opens to "ah", and the
+// glockenspiel's sparkle is left out.
+const night = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+const KIT = new Set(['kick', 'taiko', 'tom', 'snare', 'clap', 'hat', 'shaker', 'tamb', 'cymbal']);
 
 // Each move plays a figure: one to three written notes ([note, eighths after the move, length]).
 function sing(x, part, fig, vel, held, { shift = 0, top = 99 } = {}) {
@@ -78,7 +86,7 @@ function plan(sec, r, c) {
 }
 
 export const Anthem = {
-  id: 'anthem', game: 'klondike', bpm: 76, name: 'Anthem', collection: 'Klondike', players: 'piano, band, choir', leadName: 'Grand piano', leadIcon: 'piano', leads: ['violins', 'epiano'],
+  id: 'anthem', game: 'klondike', bpm: 76, name: 'Golden Koi', collection: 'Klondike', players: 'piano, band, choir', leadName: 'Grand piano', leadIcon: 'piano', leads: ['violins', 'epiano'],
   touch: { part: 'keys', vel: 0.1, len: 0.5 }, amb: { level: 1, hold: 'pad', notes: 'bed', arp: null, low: null, holdVel: 0.18 },
   crown: { part: 'bells', vel: 0.12, top: 93 },
   // the four endings every Score shares (endings.js), on this band: all in D
@@ -111,8 +119,15 @@ export const Anthem = {
   state: () => ({ under: still(), n: 0, koi: 0, rounds: [-1, -1, -1], singing: -9, now: null }),
   pads(x) { if (x.sec >= 1) pad(x, this.under, 'bed', voices(x, x.C.bed), 0.1 + 0.04 * x.sec, 8); },
   // The band and the voices, a bar at a time.
-  groove({ add, t0, len, E, s, n, C, c, sec, idle, ended, fresh, moved }) {
+  groove({ add: add0, t0, len, E, s, n, C, c, sec, idle, ended, fresh, moved }) {
     if (ended) return;
+    const dark = night();
+    const add = !dark ? add0 : (p, t, m, v, l) => {
+      if (p === 'glock' || (p === 'shaker' && s < 4)) return;                     // (the night still builds, later)
+      if (p === 'keys' && s < 3 && Math.round((t - t0) / E) % 2) return;          // the piano on the beat, until the game builds
+      if (p === 'choirah') p = 'choir';
+      add0(p, t, m, v * (KIT.has(p) ? 0.72 : p === 'keys' ? 0.85 : 1), l);
+    };
     const beat = k => t0 + k * 2 * E, low = C.root - 12 < 33 ? C.root : C.root - 12, per = this.barsPer[sec];
     const heart = v => { add('kick', beat(0), { which: 0 }, v); add('kick', beat(0) + 0.3, { which: 0 }, v * 0.6); };
     if (idle >= this.drop) { heart(0.16); return; }                // a minute without a move: a heartbeat, until the next
@@ -160,7 +175,7 @@ export const Anthem = {
       return;
     }
     for (const k of [1, 3]) { add('snare', beat(k), { which: s >= 5 ? 1 : 0 }, 0.3); add('tamb', beat(k), { which: 0 }, 0.16); if (s >= 5 || r >= 1) add('clap', beat(k), { which: k === 1 ? 0 : 1 }, 0.14); }
-    const hats = s >= 5 ? 16 : 8;
+    const hats = s >= 5 && !dark ? 16 : 8;
     for (let k = 0; k < hats; k++) add('hat', t0 + k * len / hats, { which: k % 2 }, k % 2 ? 0.08 : 0.13);
     if (c === 7) for (let k = 4; k < 8; k++) add('tom', t0 + k * E, { which: k % 2 ? 1 : 2 }, 0.2 + 0.04 * (k - 4));
   },
@@ -188,23 +203,24 @@ export const Anthem = {
     if (this.singing > x.t) {
       // under the words a move answers them softly: a chord high on the piano and a bell, never the tune
       const b = x.C.bed; [b[1] + 12, b[2] + 12, b[3] + 12].forEach((m, j) => x.add('stab', x.t + j * 0.012, m, x.sec ? 0.16 : 0.12, 1.2));
-      if (n % 2 === 0) x.add('glock', x.t + 0.02, x.C.high[(n >> 1) % 3], 0.08);
+      if (n % 2 === 0 && !night()) x.add('glock', x.t + 0.02, x.C.high[(n >> 1) % 3], 0.08);
       return;
     }
-    sing(x, 'lead', fig, [0.46, 0.4, 0.43, 0.4][n % 4] + 0.04 * x.sec, held);
+    const dark = night();
+    sing(x, 'lead', fig, ([0.46, 0.4, 0.43, 0.4][n % 4] + 0.04 * x.sec) * (dark ? 0.85 : 1), held, { shift: dark ? -12 : 0 });
     if (x.sec >= 1) sing(x, 'violins', fig, 0.22 + 0.05 * x.sec, held, { shift: x.sec === 2 ? 0 : -12 });
   },
   change(x) { this.pads(x); },
   stock(x) { if (x.sec >= 1) [0, 1].forEach(j => x.add('tom', x.t + j * x.E, { which: 1 + j }, 0.14)); },
   answer(x, kind) {
     this.pads(x);
-    if (kind !== 'stock' && x.sec === 0 && x.moves % 3 === 2 && !(this.singing > x.t)) at(x, 0.5, w => x.add('glock', w, x.C.high[x.moves % 3], 0.1));
+    if (kind !== 'stock' && x.sec === 0 && x.moves % 3 === 2 && !(this.singing > x.t) && !night()) at(x, 0.5, w => x.add('glock', w, x.C.high[x.moves % 3], 0.1));
   },
   // a card home: a koi leaps. A soft drum on the beat and the chord thrown up high.
   home(x, tone) {
     const k = this.koi++, h = x.C.high;
     x.add('kick', x.t, { which: 1 }, 0.16 + 0.04 * x.sec);
-    if (x.sec === 0) { x.add('glock', x.t + 0.02, tone, 0.14); if (!(this.singing > x.t)) x.add('lead', x.t + 0.02, tone - 12, 0.2, 1.4); }
+    if (x.sec === 0) { if (!night()) x.add('glock', x.t + 0.02, tone, 0.14); if (!(this.singing > x.t)) x.add('lead', x.t + 0.02, tone - 12, 0.2, 1.4); }
     else [h[0] - 12, h[1] - 12, h[2] - 12].forEach((m, j) => x.add('violins', x.t + j * 0.05, m, 0.16 + 0.03 * x.sec, 1.2));
     if (k % 3 === 2) x.add('cymbal', x.t, { which: 1 }, 0.12, 4);
   },
