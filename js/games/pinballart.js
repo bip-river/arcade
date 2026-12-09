@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
@@ -751,6 +751,16 @@ export function drawHud(g, k, S, lit, all, t, still) {
     const x = (0.945 - i * 0.042) * k, y = 0.05 * k, r = 0.013 * k;
     g.strokeStyle = 'rgba(233,214,166,.6)'; g.lineWidth = hair; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
     if (i < left) { g.fillStyle = gold(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r * 0.78, 0, 7); g.fill(); }
+  }
+  // the multiplier, under the balls: gilt numerals and a rule that shortens as it runs out
+  const mx = multOf(S);
+  if (mx > 1) {
+    const x = 0.958 * k, y = 0.1 * k, f = Math.max(0, Math.min(1, (S.mult.until - S.t) / MULT.secs)), w = 0.07 * k;
+    g.textAlign = 'right'; g.font = font('italic', k * 0.036);
+    g.fillStyle = gold(g, x - w, y - 0.02 * k, x, y + 0.02 * k); g.fillText(`×${mx}`, x, y);
+    g.strokeStyle = 'rgba(233,214,166,.35)'; g.lineWidth = hair; g.beginPath(); g.moveTo(x - w, y + 0.026 * k); g.lineTo(x, y + 0.026 * k); g.stroke();
+    g.strokeStyle = f < 0.25 && !still && Math.sin(t * 10) > 0 ? '#c0503a' : '#d6a944'; g.lineWidth = hair * 2;
+    g.beginPath(); g.moveTo(x - w * f, y + 0.026 * k); g.lineTo(x, y + 0.026 * k); g.stroke();
   }
   // the apron
   const M = S.ms, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4), cx = 0.458 * k;

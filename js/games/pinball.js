@@ -158,7 +158,11 @@ export default class Pinball {
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
       'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Each of your first two trips up the ramp holds the ball in a cradle at its foot, and a new ball comes to the lane. The third trip lets both go: multiball, once a game.\n' +
       'Spinner and combos: A ball up the left lane turns the spinner, and every half turn scores. Make big shots one after another (the ramp, the orbit, all three moons, a hard spin, a comet), each within five seconds of the last, for a combo.\n' +
-      'Shots: The brass arrows show what each shot is worth right now. The lit ones, up to three, are the best shots to make.\n' +
+      'Multiplier: Each orbit raises everything you score by one step, up to ×5. It shows under the balls left, and drops back to ×1 after 30 seconds without an orbit or when the ball drains.\n' +
+      'Jackpots: While two or more balls are in play, the ramp is lit for a jackpot. Every planet you strike meanwhile adds to it. Two jackpots light a super jackpot on the orbit for 20 seconds.\n' +
+      'Hurry-ups: Each figure you draw lights the orbit or the ramp with a value that counts down. Make the shot before it runs out.\n' +
+      'Star chains: Stars the ball lights one right after another make a chain. Every fifth star in a chain pays a bonus, and it grows the longer the chain runs.\n' +
+      'Shots: The pointing hands show what each shot is worth right now. The lit ones, up to three, are the best shots to make.\n' +
       'Full screen: While a ball is in play, the buttons slide away. Tap the bar at the top to pause and bring them back. You can turn this off in the menu.\n' +
       'Tonight’s sky: In the menu, a new chart each day, the same for everyone. Each game on it starts fresh; your best score tonight and the nights in a row you’ve played are kept.\n' +
       'Help: If balls drain quickly, the ball save quietly lasts a little longer. If a chart stalls for a few games, the ball lights stars from a little farther away.\n' +
@@ -455,13 +459,13 @@ export default class Pinball {
     // flecks of gold leaf, ultramarine and ink (the atlas's own colors)
     const GOLD = '176,126,36', BLUE = '63,111,168', WHITE = '43,29,16';
     switch (e.type) {
-      case 'bumper': { const p = P.planetAt(S, e.i), [bx, by] = this.ballXY(); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, PT.bumper); J.burst((bx + p.x) / 2, (by + p.y) / 2, GOLD, 7, 0.7, 0, still); J.shake(0.12, still); this.punch('bumper', 0.34); break; }
-      case 'sling': { const [a, , c] = P.SLINGS[e.i], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; J.sling[e.i] = 1; J.pop(mx, my, PT.sling); J.burst(mx, my, WHITE, 6, 0.6, 0, still); J.shake(0.1, still); this.punch('sling', 0.3); break; }
-      case 'target': { const T = P.TARGETS[e.i], y = (T.y1 + T.y2) / 2; J.pop(T.x - 0.04, y, PT.target); J.burst(T.x - 0.01, y, BLUE, 8, 0.6, 0, still); this.punch('target', 0.26); break; }
-      case 'bank': J.pop(0.7, 1.05, PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
-      case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); break; }
-      case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
-      case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
+      case 'bumper': { const p = P.planetAt(S, e.i), [bx, by] = this.ballXY(); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, e.pts || PT.bumper); J.burst((bx + p.x) / 2, (by + p.y) / 2, GOLD, 7, 0.7, 0, still); J.shake(0.12, still); this.punch('bumper', 0.34); break; }
+      case 'sling': { const [a, , c] = P.SLINGS[e.i], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; J.sling[e.i] = 1; J.pop(mx, my, e.pts || PT.sling); J.burst(mx, my, WHITE, 6, 0.6, 0, still); J.shake(0.1, still); this.punch('sling', 0.3); break; }
+      case 'target': { const T = P.TARGETS[e.i], y = (T.y1 + T.y2) / 2; J.pop(T.x - 0.04, y, e.pts || PT.target); J.burst(T.x - 0.01, y, BLUE, 8, 0.6, 0, still); this.punch('target', 0.26); break; }
+      case 'bank': J.pop(0.7, 1.05, e.pts || PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
+      case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); break; }
+      case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
+      case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, e.pts || PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
       case 'spin': J.pop(P.SPINNER.x, P.SPINNER.y, e.pts || PT.spin); break;
       case 'star': { const [x, y] = this.starXY(e.i); J.pop(x, y, e.pts || PT.pane); J.burst(x, y, e.col != null ? rgbOf(e.col) : WHITE, 5, 0.35, 0, still); break; }
       case 'meteor': case 'nova': { const [x, y] = this.starXY(e.i); J.burst(x, y, WHITE, 14, 0.6, 0.1, still); break; }
@@ -473,6 +477,11 @@ export default class Pinball {
       case 'comet': J.pop(e.x, e.y, e.pts || 0, 'Comet', true); J.burst(e.x, e.y, WHITE, 50, 1.0, 0.25, still); J.shake(0.8, still); this.punch('boom', 0.4, 0.5); break;
       case 'mdone': { const p = P.planetAt(S, e.i); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, e.pts || 0, 'Mission', true); J.burst(p.x, p.y, GOLD, 30, 0.9, 0.18, still); J.shake(0.5, still); break; }
       case 'align': J.pop(0.47, 0.5, e.pts || 0, 'Grand Alignment', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 80, 1.2, 0.45, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
+      case 'mult': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.12), y + 0.08, 0, `×${e.x}`, true); J.burst(x, y, '122,88,173', 18 + 6 * e.x, 0.8, 0.1, still); J.shake(0.2 + 0.08 * e.x, still); break; }
+      case 'jackpot': { const [x, y] = this.ballXY(); J.pop(x, y - 0.05, e.pts, e.n > 1 ? `Jackpot ${e.n}` : 'Jackpot', true); J.burst(x, y, GOLD, 70, 1.2, 0.35, still); J.shake(0.9, still); this.punch('boom', 0.45, 0.5); break; }
+      case 'superjack': J.pop(0.47, 0.4, e.pts, 'Super jackpot', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 110, 1.4, 0.6, still); J.shake(1, still); this.punch('boom', 0.5, 0.5); if (!still) this.slowAt = performance.now(); break;
+      case 'hurrygot': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.1), y, e.pts, 'Hurry-up', true); J.burst(x, y, GOLD, 50, 1.0, 0.25, still); J.shake(0.7, still); this.punch('boom', 0.4, 0.5); break; }
+      case 'chain': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, Math.min(0.7, x)), y - 0.07, e.pts, `Chain of ${e.n}`, true); J.burst(x, y, BLUE, 12 + e.n, 0.7, 0.1, still); J.shake(0.15 + 0.04 * Math.min(8, e.n / 5), still); break; }
       case 'saved': case 'kickback': { const [x, y] = this.ballXY(); J.burst(x, y, BLUE, 16, 0.7, 0.08, still); break; }
       case 'drain': this.punch('drain', 0.2, 0.5); break;
       case 'tilt': J.shake(1, still); break;
@@ -495,7 +504,7 @@ export default class Pinball {
         case 'multi': sound.play('climb', { n: 6 }); this.shell.toast('Multiball!'); break;
         case 'loop': sound.play('loop'); break;
         case 'skill': sound.play('loop'); this.shell.toast('Skill shot!'); break;
-        case 'star': { chart = true; const n = this.juice.chainStep(S.t); if (this.ready('twinkle', 0.06)) { if (n >= 3) sound.play('chain', { n: Math.min(8, n - 1) }); else sound.play('twinkle', { c: e.col }); } break; }
+        case 'star': { chart = true; const n = S.chain ? S.chain.n : this.juice.chainStep(S.t); if (this.ready('twinkle', 0.06)) { if (n >= 3) sound.play('chain', { n: Math.min(8, n - 1) }); else sound.play('twinkle', { c: e.col }); } break; }
         case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); this.shell.toast(`${e.name}!`); saveSky(S); sound.progress(P.progress(S)); break;
         case 'chart': chart = true; this.chartDone(e.n); break;
         case 'spin': if (this.ready('spin', 0.07)) sound.play('target', { i: 1 }); break;
@@ -521,6 +530,15 @@ export default class Pinball {
         case 'alignlit': sound.play('bank'); this.shell.toast('All three done! Shoot the ramp for the Grand Alignment.'); break;
         case 'align': sound.play('chart'); this.shell.toast('Grand Alignment! Every star is gold.'); break;
         case 'alignend': sound.play('constellation', { n: 5 }); this.shell.toast('The planets part. New missions are open.'); break;
+        case 'mult': sound.play('loop'); break;
+        case 'multend': this.shell.toast('Multiplier back to ×1'); break;
+        case 'jacklit': this.shell.toast('Jackpot lit on the ramp!'); break;
+        case 'jackpot': sound.play('chart'); break;   // shown as points that pop
+        case 'superlit': sound.play('bank'); this.shell.toast(`Super jackpot lit on the orbit for ${P.JACKPOT.superSecs} seconds!`); break;
+        case 'superjack': sound.play('chart'); break;
+        case 'hurry': sound.play('bank'); this.shell.toast(`Hurry-up on the ${e.at}! Shoot it before it runs down.`); break;
+        case 'hurrygot': sound.play('constellation', { n: 6 }); break;
+        case 'chain': sound.play('constellation', { n: Math.min(6, 2 + e.n / 5) }); break;
         case 'over': this.over(); break;
         default: break;
       }

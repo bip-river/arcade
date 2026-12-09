@@ -32,17 +32,25 @@ export function shotValues(S) {
   // the ramp
   {
     let pts = P.POINTS.climb + comboPts, label = '', rank = 0;
+    const H = S.hurry, Jk = S.jack && S.balls.length > 1 ? S.jack : null, worth = [];
+    if (Jk) worth.push(['Jackpot', Jk.value]);
+    if (H && H.at === 'ramp') worth.push(['Hurry-up', P.hurryValue(H, S.t)]);
     if (S.align === 'lit') { label = 'Alignment'; pts += P.POINTS.align * ((M.round || 0) + 1); rank = 9; }
+    else if (worth.length) { label = worth[0][0]; pts += worth.reduce((a, w) => a + w[1], 0); rank = 8.5; }
     else if (S.multi === 'lit') { label = 'Multiball'; rank = 8; }
     else if (S.multi === 'off' && S.balls.length === 1 && (S.locked || 0) < 2) { label = 'Lock'; pts += P.POINTS.lock; rank = 3; }
     if (needs('climb')) rank = Math.max(rank, 7);
     if (comboOn) rank = Math.max(rank, 5);
-    out.push({ id: 'ramp', pts, label, rank });
+    out.push({ id: 'ramp', pts, label, rank, value: !!worth.length && rank === 8.5 });
   }
   // the orbit, with the spinner in its lane
   {
-    let rank = needs('loop') ? 7 : comboOn ? 5 : 0;
-    out.push({ id: 'orbit', pts: P.POINTS.loop + comboPts, label: '', rank });
+    const H = S.hurry, J = S.jack, sup = J && J.superUntil && S.t < J.superUntil;
+    let rank = needs('loop') ? 7 : comboOn ? 5 : 1, pts = P.POINTS.loop + comboPts, label = '';
+    if (sup) { label = 'Super jackpot'; pts += J.superPts; rank = 9.5; }
+    else if (H && H.at === 'orbit') { label = 'Hurry-up'; pts += P.hurryValue(H, S.t); rank = 8.5; }
+    else if (P.multOf(S) < P.MULT.max) label = `×${P.multOf(S) + 1}`;
+    out.push({ id: 'orbit', pts, label, rank, value: !!(sup || (H && H.at === 'orbit')) });
   }
   // the planets: strike the glowing one for a mission
   {
@@ -55,6 +63,9 @@ export function shotValues(S) {
     let rank = needs('bank') ? 7 : !S.kick ? 4 : comboOn ? 2 : 0;
     out.push({ id: 'moons', pts: left * P.POINTS.target + P.POINTS.bank + comboPts, label: !S.kick ? 'Kickback' : '', rank });
   }
+  // what a shot pays now, with the multiplier
+  const m = P.multOf(S);
+  for (const s of out) s.pts = Math.round(s.pts * m);
   const lit = out.filter(s => s.rank > 0).sort((a, b) => b.rank - a.rank || b.pts - a.pts).slice(0, LOOK.lit);
   for (const s of out) s.lit = lit.includes(s);
   return out;
@@ -311,6 +322,13 @@ function hand(g, k, sh, v, t, still, chase) {
   const text = v.label ? v.label : `${fmt(v.pts)}`, size = lit ? 0.026 : 0.02;
   const x = (sh.id === 'moons' ? sh.x - 0.01 : sh.x) * k, y = (sh.id === 'moons' ? sh.y + 0.05 : sh.y + 0.06) * k;
   g.font = font(v.label ? 'italic' : '', size * k); g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = Math.max(2.5, size * k * 0.28); g.strokeStyle = `rgba(${PAPERRGB},.9)`; g.lineJoin = 'round'; g.strokeText(text, x, y);
-  g.fillStyle = lit ? VERM : INK; g.fillText(text, x, y);
+  // keep the words on the page: a shot near the wall writes them a little inward
+  const half = g.measureText(text).width / 2, xin = Math.max(x, 0.035 * k + half);
+  g.lineWidth = Math.max(2.5, size * k * 0.28); g.strokeStyle = `rgba(${PAPERRGB},.9)`; g.lineJoin = 'round'; g.strokeText(text, xin, y);
+  g.fillStyle = lit ? VERM : INK; g.fillText(text, xin, y);
+  if (v.label && v.value) {
+    // a jackpot or a hurry-up shows what it's worth, counting as it goes
+    const t2 = fmt(v.pts), y2 = y + size * k * 1.05;
+    g.font = font('', size * k * 0.9); g.strokeText(t2, xin, y2); g.fillStyle = INK; g.fillText(t2, xin, y2);
+  }
 }
