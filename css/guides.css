@@ -102,3 +102,24 @@
 .fig-cm { --cm-ground: #f8f3e4; --cm-line: #1c191712; --cm-block: #d9bf86; --cm-block-edge: #9c7b3e; --cm-wall: #2a1c15; --cm-mouse: #7d7468; --cm-mouse-ink: #1c1917; --cm-cat: #a52a21; --cm-cat-ink: #1c1917; }
 /* On snow, the finger's ring is drawn dark. */
 .fig-light .fig-tap circle { stroke: #1c1917; fill: #1c19171f; }
+/* A guide in levels: three tabs (dots over a name) that stay at the top while the tips
+   scroll under them. */
+.dialog .levels {
+  position: sticky; top: -24px; z-index: 400; display: flex; gap: 4px; margin: 2px -6px 4px; padding: 4px;
+  border-radius: 10px; background: #e8dfc6; box-shadow: 0 6px 8px -6px #1c191740;
+}
+.level-tab {
+  flex: 1 1 0; min-width: 0; min-height: 50px; padding: 5px 2px; border-radius: 8px; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1;
+}
+.level-tab .level-dots { font-size: 10px; letter-spacing: 2px; color: var(--red); }
+.level-tab .level-name { font-size: 14px; font-weight: 700; }
+.level-tab[aria-selected="true"] { background: var(--felt); color: var(--ivory); }
+.level-tab[aria-selected="true"] .level-dots { color: var(--brass); }
+.level-tab.locked { opacity: .55; }
+.level-tab:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+.dialog .level-pane { min-height: 40vh; }
+.dialog h3.level-sub { margin-top: 20px; }
+.dialog .level-pane .pick-list { max-height: none; margin-top: 8px; }
+.dialog p.level-locked { text-align: center; color: var(--ink-soft); margin-top: 24px; }
+.dialog h3.level-sub { border-bottom: 0; padding-bottom: 0; }

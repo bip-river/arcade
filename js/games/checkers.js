@@ -9,6 +9,7 @@ import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
 import { loadSetup, askSetup, isNew, makeSeats, Turns, turnText, outcome, record, showStats, LEVEL_NAMES } from '../core/opponents.js';
 import { newGame, moves, play, choose, hint, keyOf, count, lastOf, DARK, LIGHT } from '../solve/checkers.js';
+import { puzzleState, puzzleStep, puzzleTitle } from '../guides/ckpuzzle.js';
 import { boardSvg, pieceSvg, LOOKS, LOOK, KING } from './checkersart.js';
 
 // Jack's choices (2026-12-07): a jump must be taken, and with two players the board
@@ -146,6 +147,7 @@ export default class Checkers {
   pause() { this.save(); }
 
   save() {
+    if (this.lesson) return;
     if (this.S && !this.S.over && this.S.ply) store.set(SAVE, { S: this.S, setup: this.setup, hist: this.hist.slice(-40) });
   }
 
@@ -173,6 +175,7 @@ export default class Checkers {
   }
 
   newGame(setup = this.setup, quiet = false) {
+    if (this.lesson) { this.lesson = null; this.shell.lesson(null); }
     this.begin(setup);
     this.S = newGame({ forced: this.setup.jumps === 'must' });
     this.hist = [];
@@ -245,7 +248,7 @@ export default class Checkers {
       [SIDES[0], n.dark], [SIDES[1], n.light],
     ]);
     const mine = !S.over && this.turns.isHuman;
-    this.shell.tool('undo', { disabled: !!S.over || !this.hist.some(h => !this.vsComputer || h.turn === (this.human ? LIGHT : DARK)) });
+    this.shell.tool('undo', { disabled: this.lesson ? !this.lesson.step : !!S.over || !this.hist.some(h => !this.vsComputer || h.turn === (this.human ? LIGHT : DARK)) });
     this.shell.tool('hint', { disabled: !mine });
     this.marks();
   }
@@ -295,6 +298,7 @@ export default class Checkers {
 
   tapPiece(sq) {
     const S = this.S;
+    if (this.lesson && this.lesson.step < 0) return;
     if (this.dead || this.busy || S.over || !this.turns.isHuman) return;
     if (this.sel && this.sel.prefix.length) {
       // Part way through a jump: tapping the piece again stops there, where the rules allow.
@@ -322,6 +326,7 @@ export default class Checkers {
   }
 
   tapDot(sq) {
+    if (this.lesson && this.lesson.step < 0) return;
     if (this.dead || this.busy || this.S.over || !this.turns.isHuman) return;
     if (!this.sel) {
       // A hinted square, with nothing chosen: choose the hinted piece first.
@@ -378,6 +383,7 @@ export default class Checkers {
     if (m.crown) { node.innerHTML = this.pieceHtml(was * 2); sound.play('crown'); }
     sound.progress(this.progress());
     this.busy = false;
+    if (this.lesson) { this.lessonAfter(m); return; }
     if (S.over) { this.refresh(); this.end(); return; }
     this.turn();
   }
@@ -387,7 +393,7 @@ export default class Checkers {
     const S = this.S;
     this.turns.set(S.turn === DARK ? 0 : 1);
     this.refresh();
-    if (S.over || !this.turns.isComputer) return;
+    if (S.over || !this.turns.isComputer || this.lesson) return;
     const gen = this.gen;
     this.turns.think(seat => this.ask('move', seat.level), out => {
       if (this.dead || gen !== this.gen || !out) return;
@@ -416,6 +422,7 @@ export default class Checkers {
   }
 
   undo() {
+    if (this.lesson) { if (!this.busy) this.startLesson(this.lesson.guide, this.lesson.n); return; }
     const S = this.S;
     if (this.dead || S.over || !this.hist.length) return;
     const mine = this.human ? LIGHT : DARK;
@@ -479,6 +486,92 @@ export default class Checkers {
         actions: [{ label: 'Close' }, { label: 'Play again', primary: true, onTap: () => this.newGame() }],
       });
     }, 900);
+  }
+
+  // ----- puzzles from the strategy guide -----
+  // A puzzle sets up a position and checks each of the player's moves against its line;
+  // the computer's answers come from the line too. Nothing is saved or counted: the game
+  // in progress is kept, and comes back when the puzzle ends.
+  startLesson(guide, n) {
+    const P = guide.lessons[n];
+    if (!P) return;
+    if (!this.lesson) this.save();
+    if (this.turns) this.turns.stop();
+    this.lesson = { guide, n, step: 0 };
+    this.begin({ mode: 'computer', side: 'first', level: 'hard' });
+    this.S = puzzleState(P);
+    this.hist = [];
+    sound.play('deal');
+    this.render();
+    this.turn();
+    this.shell.lesson({ title: puzzleTitle(guide, n), text: P.ask, actions: [{ label: 'Stop', onTap: () => this.endLesson() }] });
+  }
+
+  // After each move in a puzzle: was it right, and what comes next?
+  async lessonAfter(m) {
+    const L = this.lesson, P = L.guide.lessons[L.n], gen = this.gen;
+    this.turns.set(this.S.turn === DARK ? 0 : 1);
+    if (L.step < 0) { this.refresh(); return; }       // the computer's answer to a wrong move
+    const v = puzzleStep(P, L.step, m);
+    const title = puzzleTitle(L.guide, L.n);
+    const again = { label: 'Try again', primary: true, onTap: () => this.startLesson(L.guide, L.n) };
+    const stop = { label: 'Stop', onTap: () => this.endLesson() };
+    if (v === 'wrong') {
+      // Show why: the computer answers the way it would in a game.
+      L.step = -1;
+      this.shell.lesson({ title, text: P.wrong, actions: [stop, again] });
+      sound.play('invalid');
+      this.refresh();
+      if (!this.S.over) {
+        const out = await this.ask('move', 'hard');
+        if (this.dead || gen !== this.gen || this.lesson !== L || !out) { this.refresh(); return; }
+        const r = moves(this.S).find(x => x.from === out.move.from && x.path.join() === out.move.path.join());
+        if (r) { L.step = -2; await sleep(500); if (gen === this.gen && this.lesson === L) this.commit(r); return; }
+      }
+      this.refresh();
+      return;
+    }
+    L.step++;
+    if (v === 'done') {
+      L.step = -1;
+      this.refresh();
+      sound.play('win', { delay: 0.2 });
+      const more = L.n + 1 < L.guide.lessons.length;
+      this.shell.lesson({
+        title, text: P.right, good: true,
+        actions: [
+          { label: 'Done', onTap: () => this.endLesson() },
+          more ? { label: 'Next puzzle', primary: true, onTap: () => this.startLesson(L.guide, L.n + 1) } : { label: 'Back to guide', primary: true, onTap: () => { this.endLesson(); this.shell.guide(this.id); } },
+        ],
+      });
+      return;
+    }
+    if (v === 'reply') {
+      // The other side's answer, from the line.
+      const r = puzzleStep(P, L.step);
+      this.refresh();
+      await sleep(reducedMotion() ? 200 : 650);
+      if (this.dead || gen !== this.gen || this.lesson !== L) return;
+      this.commit(moves(this.S).find(x => x.from === r.from && x.path.join() === r.path.join()));
+      return;
+    }
+    this.refresh();                                    // 'next': the player's move again
+  }
+
+  // Back to the game that was in progress (or a new one).
+  endLesson() {
+    if (!this.lesson) return;
+    this.lesson = null;
+    this.shell.lesson(null);
+    this.gen++;
+    const saved = store.get(SAVE);
+    if (valid(saved)) {
+      this.begin(saved.setup);
+      this.S = saved.S;
+      this.hist = saved.hist;
+      this.render();
+      this.turn();
+    } else this.newGame(loadSetup('checkers', OWN), true);
   }
 
   menu() {

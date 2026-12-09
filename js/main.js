@@ -9,10 +9,10 @@ import { makeBackup, backupName, readBackup, describe, restoreBackup } from './c
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES } from './core/sound.js';
 import { openSettings, soundSummary } from './core/settings.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
-import { hasGuide, loadGuide, loadHowto, guideHint } from './guides/index.js';
+import { hasGuide, loadGuide, loadHowto, guideHint, isLocked } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.34.0';
+export const VERSION = '0.35.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -146,6 +146,22 @@ function menuSheet(title, items) {
   return () => closeNode(s);
 }
 
+// Numbered advice: a bold lead-in, its picture if it has one, then the rest of the sentence.
+function tipList(tips) {
+  return el('ol', { class: 'tips' }, tips.map(t => el('li', {}, el('b', { text: t.head }), t.fig ? makeFigure(t.fig).node : null, t.text ? el('span', { class: 'tip-text', text: ' ' + t.text }) : null, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null)));
+}
+
+// A list of buttons that act without closing the dialog.
+function pickList(buttons) {
+  const list = el('div', { class: 'pick-list' });
+  for (const b of buttons) {
+    const node = el('button', { class: 'pick', type: 'button', text: b.label });
+    node.addEventListener('click', () => b.onTap());
+    list.append(node);
+  }
+  return list;
+}
+
 function dialog(opts) {
   const s = scrim(true, opts.dismissable !== false);
   const box = el('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
@@ -170,21 +186,43 @@ function dialog(opts) {
   };
   // Pictures, each under a short heading: How to play, a rule at a time.
   if (opts.panels) box.append(el('div', { class: 'howto' }, opts.panels.flatMap(p => [el('h3', { text: p.head }), makeFigure(p.fig).node])));
-  // Numbered advice: a bold lead-in, its picture if it has one, then the rest of the sentence.
-  if (opts.tips) box.append(el('ol', { class: 'tips' }, opts.tips.map(t => el('li', {}, el('b', { text: t.head }), t.fig ? makeFigure(t.fig).node : null, t.text ? el('span', { class: 'tip-text', text: ' ' + t.text }) : null, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null))));
+  if (opts.tips) box.append(tipList(opts.tips));
+  // A guide in levels: a tab for each (dots and a name), and under it that level's tips and
+  // puzzles. Beginner opens first.
+  if (opts.levels) {
+    const tabs = el('div', { class: 'levels', role: 'tablist', 'aria-label': 'Levels' });
+    const pane = el('div', { class: 'level-pane', role: 'tabpanel' });
+    const show = i => {
+      [...tabs.children].forEach((b, k) => { b.setAttribute('aria-selected', String(k === i)); b.tabIndex = k === i ? 0 : -1; });
+      const L = opts.levels[i];
+      const parts = [];
+      if (L.locked) parts.push(el('p', { class: 'level-locked', text: 'This level isn’t open yet.' }));
+      else {
+        parts.push(tipList(L.tips));
+        if (L.buttons && L.buttons.length) parts.push(el('h3', { class: 'level-sub', text: 'Puzzles' }), pickList(L.buttons));
+      }
+      pane.replaceChildren(...parts);
+      if (box.scrollTop > tabs.offsetTop) box.scrollTop = tabs.offsetTop;
+    };
+    opts.levels.forEach((L, i) => {
+      const b = el('button', { class: 'level-tab' + (L.locked ? ' locked' : ''), type: 'button', role: 'tab' },
+        el('span', { class: 'level-dots', 'aria-hidden': 'true', text: '●'.repeat(i + 1) + '○'.repeat(opts.levels.length - i - 1) }),
+        el('span', { class: 'level-name', text: L.name }));
+      b.addEventListener('click', () => show(i));
+      tabs.append(b);
+    });
+    tabs.addEventListener('keydown', e => {
+      const k = [...tabs.children].findIndex(b => b.getAttribute('aria-selected') === 'true');
+      const to = e.key === 'ArrowRight' ? k + 1 : e.key === 'ArrowLeft' ? k - 1 : -1;
+      if (to >= 0 && to < tabs.children.length) { e.preventDefault(); show(to); tabs.children[to].focus(); }
+    });
+    box.append(tabs, pane);
+    show(opts.levelAt || 0);
+  }
   if (opts.rows && opts.rows.length) addRows(opts.rows);
   for (const g of opts.groups || []) { box.append(el('h3', { text: g.name })); addRows(g.rows); }
   if (opts.fine) box.append(el('p', { class: 'fine', text: opts.fine }));
-  // A list of buttons that act without closing the dialog.
-  if (opts.buttons) {
-    const list = el('div', { class: 'pick-list' });
-    for (const b of opts.buttons) {
-      const node = el('button', { class: 'pick', type: 'button', text: b.label });
-      node.addEventListener('click', () => b.onTap());
-      list.append(node);
-    }
-    box.append(list);
-  }
+  if (opts.buttons) box.append(pickList(opts.buttons));
   // A number is typed on our own keypad rather than the phone's keyboard: on an
   // installed iOS app the system keyboard can leave the page mis-sized afterwards.
   let typed = '';
@@ -320,6 +358,18 @@ async function openGuide(id) {
   try { guide = await loadGuide(id); } catch (err) { console.error(err); }
   if (!guide) { toast('Couldn’t load this guide. Check your connection and try again.'); return; }
   const lessons = guide.lessons || [];
+  if (guide.levels) {
+    const close = dialog({
+      title: guide.title,
+      levels: guide.levels.map((L, i) => ({
+        name: L.name, tips: L.tips, locked: isLocked(id, i),
+        buttons: L.puzzles.map(P => ({ label: `Puzzle ${P.n + 1}: ${P.title}`, onTap: () => { close(); startLesson(id, guide, lessons.indexOf(P)); } })),
+      })),
+      fine: guide.fine,
+      actions: [{ label: 'Close', primary: true }],
+    });
+    return;
+  }
   const close = dialog({
     title: guide.title,
     text: lessons.length ? `${guide.tips.length} tips, then ${lessons.length} lessons you play on real games.` : '',
