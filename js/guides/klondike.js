@@ -2,6 +2,8 @@
 // down, so a lesson checked by the solver could reward luck the player had no way to
 // see; until there are positions whose answer shows on the table, there are no lessons.
 
+import { withPuzzles } from './puzzlerun.js';
+
 // How to play, in pictures.
 const STOCK = { cards: '#8 #9', x: 0, y: 0, fan: 'none' };
 export const howto = {
@@ -46,11 +48,14 @@ export const howto = {
   fine: 'You can drag cards too.\n10 points for each card moved to a foundation. 5 for each card played from the waste or turned face up. Bonus points for finishing fast.\nDeals are random, so some can’t be won. Hint can see every card, even face-down ones.',
 };
 
+// Three levels (Jack, 2026-12-09). No lessons: the answer often depends on face-down
+// cards nobody can see yet.
 export const guide = {
   game: 'klondike',
   title: 'Playing Klondike well',
-  tips: [
-    { head: 'Turn over face-down cards first.', text: 'When you have two moves, take the one that uncovers a hidden card. Focus on the columns with the most face-down cards.', fig: {
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Turn over face-down cards first.', text: 'When you have a choice, take the move that uncovers a hidden card.', fig: {
       kind: 'cards', mode: 'play', span: 4, alt: 'Two black 7s could move onto a red 8. The one with face-down cards under it moves, and a card turns over.',
       piles: [{ cards: '#1 #2 7c', x: 0.5, y: 0 }, { cards: '7s', x: 1.5, y: 0 }, { cards: '8d', x: 2.5, y: 0 }],
       start: 'Two 7s can move. Which one?',
@@ -59,9 +64,11 @@ export const guide = {
         { say: 'The one with hidden cards under it.', tap: '7c', move: [['7c', 2]] },
         { say: 'Now there’s a new card to use.', flip: [['#2', 'Ah']] },
       ] } },
-    { head: 'Play from the table before the stock.', text: 'A card moved within the table can uncover something. A card from the stock only adds to what’s there.' },
-    { head: 'Don’t empty a column without a king ready.', text: 'Only a king can fill the gap. Without one ready, that column is wasted.' },
-    { head: 'Choose which king with care.', text: 'A red king takes a black queen. Pick the king whose color lets your stuck cards move onto it.' , fig: {
+    { head: 'Play from the table before the stock.', text: 'A table move can uncover a card, and a stock card can’t.' },
+    { head: 'Don’t empty a column without a king ready.', text: 'Only a king can fill the gap.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Choose which king with care.', text: 'Pick the king whose color lets your stuck cards move onto it.' , fig: {
       kind: 'cards', mode: 'play', span: 5, alt: 'Two kings, and a queen with a jack that only the black king can take',
       piles: [
         { cards: 'Kh', x: 0, y: 0, fan: 'none' }, { cards: 'Kc', x: 1.6, y: 0, fan: 'none' }, { cards: 'Qd Js', x: 3.4, y: 0 },
@@ -72,8 +79,13 @@ export const guide = {
         { say: 'Place the king of clubs and the queen and jack follow. The king of hearts couldn’t have taken them.', move: [['Qd', 1], ['Js', 1]], ok: ['Kc'], bad: ['Kh'] },
       ],
     } },
-    { head: 'Don’t rush cards to the foundations.', text: 'Aces and 2s can always go up. A higher card may still be needed on the table to hold a lower card of the other color, so keep the four foundations about even.' },
-    { head: 'In draw three, taking a card changes what comes next.', text: 'Each card you take from the waste shifts which cards show on the next pass. If the card you need is hidden behind two others, taking one card earlier can bring it out.' },
-  ],
+    { head: 'Two cards fit? Move the one hiding more.', text: 'When two black 6s could go on a red 7, take the one with more face-down cards under it.' },
+    { head: 'Don’t rush cards to the foundations.', text: 'Aces and 2s can always go up, but a higher card may still be needed to hold a lower one.' },
+    ] },
+    { name: 'Advanced', tips: [
+    { head: 'Keep the foundations about even.', text: 'A suit far ahead has sent up cards the table still needed. Then lower cards of the other color have nowhere to land.' },
+    { head: 'In draw three, taking a card changes what comes next.', text: 'From a full stock, only every third card shows. Take one from the waste and the cards behind it shift into view.' },
+    ] },
+  ]),
   fine: 'Deals are random. A deal the app can prove hopeless from the start is skipped, so some deals you get still can’t be won. Hint works out its moves knowing every card, even face-down ones.',
 };

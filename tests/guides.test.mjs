@@ -109,7 +109,7 @@ const games = {
 test('lessons: real positions, and every move gets the verdict the lesson gives', async () => {
   for (const id of Object.keys(GUIDES)) {
     const g = await loadGuide(id);
-    if (g.levels) { assert.equal(g.lessons.length, GUIDES[id].puzzles || 0, `${id}: the library says a different number of puzzles`); continue; }  // puzzles: tested on their own
+    if (g.levels && !GUIDES[id].lessons) { assert.equal(g.lessons.length, GUIDES[id].puzzles || 0, `${id}: the library says a different number of puzzles`); continue; }  // puzzles: tested on their own
     assert.equal((g.lessons || []).length, GUIDES[id].lessons, `${id}: the library says a different number of lessons`);
     if (!GUIDES[id].lessons) continue;
     assert.ok(games[id] || id === 'mines', `${id}: lessons with nothing here to check them`);
@@ -475,4 +475,23 @@ test('Backgammon: a lone checker 6 away is hit by 17 rolls in 36, and 7 away by 
   assert.equal(all[5], 17);
   assert.equal(all[6], 6);
   assert.equal(Math.max(...all), 17);
+});
+
+test('facts behind the batch-2 tips hold under the games’ own rules', async () => {
+  // FreeCell: "Two cells and one column free move six cards."
+  const fc = await import('../js/games/freecell.js');
+  const P = {};
+  for (const k of fc.C) P[k] = [];
+  for (const k of fc.T) P[k] = [1];
+  P.c2 = [1]; P.c3 = [1]; P.t7 = [];
+  assert.equal(fc.maxMove(P, 't0'), 6);
+  assert.equal(fc.maxMove(P, 't7'), 3);  // into the empty column itself, no doubling
+  // Mines: in a 1-2-1 the mines are by the 1s and the square by the 2 is provably safe.
+  const mines = await import('../js/games/mines.js');
+  const B = mines.lessonBoard({ mines: ['*.*', '...', '...'], shown: ['###', '...', '...'] });
+  assert.deepEqual([B.adj[3], B.adj[4], B.adj[5]], [1, 2, 1]);
+  assert.deepEqual(mines.provable(B).safe, [1]);
+  // Pyramid: "You can deal the stock again twice."
+  const { REDEALS } = await import('../js/games/pyramid.js');
+  assert.equal(REDEALS, 2);
 });

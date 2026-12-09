@@ -3,6 +3,7 @@
 // behind Hint bears out most often.
 
 import { mjFig } from './mahjongfig.js';
+import { withPuzzles } from './puzzlerun.js';
 
 // How to play, in pictures. Faces: 0-8 dots, 9-17 bars, 18-26 numbers, 27-30 winds,
 // 31-33 dragons, 34-37 flowers, 38-41 seasons.
@@ -42,12 +43,19 @@ export const howto = {
   fine: 'Seasons are the signs in a brass ring. Each face appears four times.\nTiles underneath stay hidden until you uncover them.\nEvery deal can be cleared, but not every way. Hint shows a safe pair and says why. Undo goes back as far as you like, and Shuffle mixes the tiles that are left.',
 };
 
+// Three levels (Jack, 2026-12-09). No puzzles yet: a board's answer depends on tiles
+// hidden under others.
 export const guide = {
   game: 'mahjong',
   title: 'Playing Mahjong well',
-  tips: [
-    { head: 'Before you take a pair, find the rest of its kind.', text: 'Each face appears four times. How many of the four are free, and where the others lie, tells you whether the pair is safe.' },
-    { head: 'All four free? Take all four.', text: 'When every tile of a kind still on the board is free, taking them can never hurt. The same goes for the last two of a kind.', fig: mjFig({
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Take from the tall stacks and the long rows first.', text: 'They hide the most tiles, so a pair there uncovers more.' },
+    { head: 'Flowers and seasons are your loosest tiles.', text: 'Any flower goes with any flower and any season with any season, so choose the two that free the most.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Before you take a pair, find the rest of its kind.', text: 'Each face appears four times, and where the other two lie tells you if the pair is safe.' },
+    { head: 'All four free? Take all four.', text: 'Taking them can never hurt, and the same goes for the last two of a kind.', fig: mjFig({
       alt: 'Four matching tiles are all free, and are taken two at a time.',
       tiles: { a: { f: 31, x: 0, y: 0 }, b: { f: 31, x: 1.5, y: 0 }, c: { f: 31, x: 3, y: 0 }, d: { f: 31, x: 4.5, y: 0 } },
       start: 'All four are free.',
@@ -57,7 +65,10 @@ export const guide = {
         { say: '…and the other two.', pick: 'c' },
         { say: 'Nothing is left waiting.', take: ['c', 'd'] },
       ] }) },
-    { head: 'Three free is the real decision.', text: 'You can take only two, and the one you leave must wait for the fourth. Leave the one doing the least harm where it is. Take the tiles that sit on other tiles or block a row.', fig: mjFig({
+    { head: 'A pair that opens nothing can wait.', text: 'It will still be there later, and one of its tiles may be the partner you need for something better.' },
+    ] },
+    { name: 'Advanced', tips: [
+    { head: 'Three free is the real decision.', text: 'You can take only two, and the one you leave waits for the fourth. Leave the one doing the least harm where it is.', fig: mjFig({
       alt: 'Three matching tiles are free. The one sitting on another tile is taken, which uncovers the tile under it.',
       tiles: { p: { f: 12, x: 0, y: 0 }, t: { f: 31, x: 0, y: 0, z: 1 }, e1: { f: 31, x: 1.5, y: 0 }, e2: { f: 31, x: 3, y: 0 } },
       start: 'Three match. You can take two.',
@@ -66,10 +77,9 @@ export const guide = {
         { say: 'Take the one sitting on another tile.', take: ['t', 'e1'] },
         { say: 'That uncovers a new tile.', ok: ['p'] },
       ] }) },
-    { head: 'Take from the tall stacks and the long rows first.', text: 'They hide the most tiles. A pair that uncovers something is worth more than one that only tidies an edge.' },
-    { head: 'A pair that opens nothing can wait.', text: 'It will still be there later, and one of its tiles may be the partner you need for something better.' },
-    { head: 'Flowers and seasons are your loosest tiles.', text: 'Any flower goes with any flower and any season with any season, so choose the two that free the most.' },
-    { head: 'When you’re stuck, undo before you shuffle.', text: 'Undo goes back as far as you like, and the board as dealt can always be cleared. Shuffle is there when you’d rather keep going, but best times only count for boards cleared without it.' },
-  ],
+    { head: 'A tile on its twin needs another partner.', text: 'The one underneath can’t be free while the top one sits there. So keep one of the other two for it.' },
+    { head: 'When you’re stuck, undo before you shuffle.', text: 'Undo goes back as far as you like, and every board as dealt can be cleared. Best times count only without Shuffle.' },
+    ] },
+  ]),
   fine: 'Every deal can be cleared: a shuffle is only dealt if a quick search finds a way through. Hint knows the hidden tiles, so the pair it rings always keeps the board clearable.',
 };

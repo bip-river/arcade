@@ -9,10 +9,10 @@ import { makeBackup, backupName, readBackup, describe, restoreBackup } from './c
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES } from './core/sound.js';
 import { openSettings, soundSummary } from './core/settings.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
-import { hasGuide, loadGuide, loadHowto, guideHint, isLocked } from './guides/index.js';
+import { hasGuide, loadGuide, loadHowto, guideHint, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.36.0';
+export const VERSION = '0.37.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -199,7 +199,7 @@ function dialog(opts) {
       if (L.locked) parts.push(el('p', { class: 'level-locked', text: 'This level isn’t open yet.' }));
       else {
         parts.push(tipList(L.tips));
-        if (L.buttons && L.buttons.length) parts.push(el('h3', { class: 'level-sub', text: 'Puzzles' }), pickList(L.buttons));
+        if (L.buttons && L.buttons.length) parts.push(el('h3', { class: 'level-sub', text: opts.sub || 'Puzzles' }), pickList(L.buttons));
       }
       pane.replaceChildren(...parts);
       if (box.scrollTop > tabs.offsetTop) box.scrollTop = tabs.offsetTop;
@@ -361,9 +361,11 @@ async function openGuide(id) {
   if (guide.levels) {
     const close = dialog({
       title: guide.title,
+      // Card games and Mines play lessons on real deals; the board games, puzzles.
+      sub: lessonCount(id) ? 'Lessons' : 'Puzzles',
       levels: guide.levels.map((L, i) => ({
         name: L.name, tips: L.tips, locked: isLocked(id, i),
-        buttons: L.puzzles.map(P => ({ label: `Puzzle ${P.n + 1}: ${P.title}`, onTap: () => { close(); startLesson(id, guide, lessons.indexOf(P)); } })),
+        buttons: L.puzzles.map(P => ({ label: `${lessonCount(id) ? 'Lesson' : 'Puzzle'} ${P.n + 1}: ${P.title}`, onTap: () => { close(); startLesson(id, guide, lessons.indexOf(P)); } })),
       })),
       fine: guide.fine,
       actions: [{ label: 'Close', primary: true }],
