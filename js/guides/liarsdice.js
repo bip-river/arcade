@@ -3,6 +3,7 @@
 // to draw. Every count shown comes from the game's own rule (see liarsdicefig.js).
 
 import { ldFig } from './liarsdicefig.js';
+import { withPuzzles } from './puzzlerun.js';
 
 // How to play depends on how the game is set: `o` is { wild, spot } (1s wild; what "Spot on" does).
 export const howto = (o = {}) => {
@@ -49,35 +50,43 @@ export const howto = (o = {}) => {
   };
 };
 
+// Three levels (Jack, 2026-12-09). No puzzles: the dice are hidden, so no one bid can
+// be proven right.
 export const guide = {
   game: 'liarsdice',
   title: 'Playing Liar’s Dice well',
-  tips: [
-    { head: 'Count a third of the dice you can’t see.', text: 'With 1s wild, about one hidden die in three counts toward any number.', fig: ldFig({
-      theirs: [4, 2, 1, 6, 3, 5], mine: [], mode: 'still', alt: 'Six hidden dice turned up. Two of them count as 4s.',
-      script: [{ reveal: true, count: 4, say: 'Six hidden dice: about two count.' }],
-    }) },
-    { head: 'Add your own dice to that.', text: 'One more than that is true about one time in three. One fewer, about two times in three.', fig: ldFig({
-      theirs: [4, 2, 1, 6, 3, 4], mine: [4, 4, 6, 2, 3], mode: 'still', alt: 'You hold two 4s. With six dice hidden, a bid of four 4s is about even.',
-      script: [{ bid: [4, 4], ring: [0, 1], say: 'Your two, plus about two hidden: four.' }],
-    }) },
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
     { head: 'Bid what you hold.', text: 'Your own dice are the only ones you know, and nobody else can tell.', fig: ldFig({
       mine: [5, 5, 5, 2, 6], mode: 'still', alt: 'Your dice, with three 5s circled.',
       script: [{ ring: [0, 1, 2], say: 'Three 5s in your hand: bid on 5s.' }],
     }) },
-    { head: 'Listen to the bids.', text: 'A player who keeps raising on 6s probably holds some. Count a little more than a third for their dice, and a little less for numbers they pass over.' },
-    { head: 'Raise when the raise is safe. Call when it isn’t.', text: 'You don’t have to think a bid is false to call it. Call when every raise open to you is less likely than the bid in front of you.' },
-    { head: 'A safe raise passes the problem on.', text: 'With three or four at the table, a small raise you believe in makes the next player choose. The die is lost by whoever is finally wrong, and it needn’t be you.' },
-    { head: 'Fewer dice, lower bids.', text: 'Every die lost shrinks the table. Count the dice before each bid.', fig: ldFig({
+    { head: 'Count a third of the dice you can’t see.', text: 'With 1s wild, about one hidden die in three counts toward any number.', fig: ldFig({
+      theirs: [4, 2, 1, 6, 3, 5], mine: [], mode: 'still', alt: 'Six hidden dice turned up. Two of them count as 4s.',
+      script: [{ reveal: true, count: 4, say: 'Six hidden dice: about two count.' }],
+    }) },
+    { head: 'Add your own dice to that.', text: 'One more than that is true about a third of the time, and one fewer about two thirds.', fig: ldFig({
+      theirs: [4, 2, 1, 6, 3, 4], mine: [4, 4, 6, 2, 3], mode: 'still', alt: 'You hold two 4s. With six dice hidden, a bid of four 4s is about even.',
+      script: [{ bid: [4, 4], ring: [0, 1], say: 'Your two, plus about two hidden: four.' }],
+    }) },
+    { head: 'Fewer dice, lower bids.', text: 'Every die lost shrinks the table, so count the dice before each bid.', fig: ldFig({
       theirs: [3, 6, 2], mine: [4, 1], mode: 'still', alt: 'Only five dice left on the table, and a bid of four 4s.',
       script: [{ bid: [4, 4], say: 'Five dice left: four 4s is a stretch.' }],
     }) },
-    { head: 'Bluff sometimes, not always.', text: 'A bid on a number you don’t hold can pull others onto it, and then you call. Do it every round and they stop believing you.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Listen to the bids.', text: 'A player who keeps raising on a number probably holds some of it.' },
+    { head: 'Raise when the raise is safe. Call when it isn’t.', text: 'Call when every raise open to you is less likely than the bid in front of you.' },
     { head: 'Bid 1s with care.', text: 'Only about one die in six is a 1, so half as many makes a strong bid.', fig: ldFig({
       theirs: [1, 4, 1, 6, 3, 2], mine: [], mode: 'still', alt: 'Six dice turned up. Only the two 1s count toward a bid on 1s.',
       script: [{ reveal: true, count: 1, say: 'A bid on 1s counts only the 1s.' }],
     }) },
-    { head: 'Save “Spot on” for small tables.', text: 'Any one exact count is a long shot with many dice hidden. With five or six dice left on the table and a bid that matches what you expect, it’s right often enough to try, and it costs every other player a die.' },
-  ],
+    ] },
+    { name: 'Advanced', tips: [
+    { head: 'A safe raise passes the problem on.', text: 'With three or four at the table, a small raise you believe in makes the next player choose. The die is lost by whoever is finally wrong, and it needn’t be you.' },
+    { head: 'Bluff sometimes, not always.', text: 'A bid on a number you don’t hold can pull others onto it, and then you call. Do it every round and they stop believing you.' },
+    { head: 'Save “Spot on” for small tables.', text: 'Any one exact count is a long shot with many dice hidden. With five or six dice left on the table and a bid that matches what you expect, it’s right often enough to try.' },
+    ] },
+  ]),
   fine: 'Hint weighs each choice by its odds from your own dice and the bids so far, the same way the Hard computer player does. It never sees dice you can’t. The Easy player goes by its own dice and trusts bids too long; Medium knows the odds; Hard also reads the bids and remembers who has bluffed.',
 };

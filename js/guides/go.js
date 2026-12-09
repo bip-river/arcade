@@ -3,6 +3,8 @@
 // nothing certain to check an answer against. tests/go.test.mjs checks the pictures'
 // captures and counts with the game's own rules.
 
+import { withPuzzles } from './puzzlerun.js';
+
 const E5 = ['.....', '.....', '.....', '.....', '.....'];
 
 export const howto = {
@@ -41,11 +43,14 @@ export const howto = {
 const E9 = Array(9).fill('.........');
 const CORNER = ['...X.....', '...X.....', '...X.....', 'XXX.OOO..', '...O...O.', '...O...O.', '...O...O.', '....OOO..', '.........'];
 
+// Three levels (Jack, 2026-12-09). No puzzles yet: the computer plays by trying
+// positions out, which can’t prove one answer right.
 export const guide = {
   game: 'go',
   title: 'Playing Go well',
-  tips: [
-    { head: 'Count the empty points around your stones.', text: 'Down to one? Save the group now, or it’s gone next move.', fig: {
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Count the empty points around your stones.', text: 'With one empty point left, save the group now, or it’s gone next move.', fig: {
       kind: 'go', mode: 'steps', alt: 'A black stone with white stones closing in.',
       board: ['.....', '.....', '..X..', '.....', '.....'],
       start: 'A stone in the open has 4 empty points.',
@@ -60,24 +65,31 @@ export const guide = {
       steps: [{ say: 'Corner: 6 stones for 9 points. Middle: 12.',
         own: [[0, 0, 1], [1, 0, 1], [2, 0, 1], [0, 1, 1], [1, 1, 1], [2, 1, 1], [0, 2, 1], [1, 2, 1], [2, 2, 1],
           [4, 4, 2], [5, 4, 2], [6, 4, 2], [4, 5, 2], [5, 5, 2], [6, 5, 2], [4, 6, 2], [5, 6, 2], [6, 6, 2]] }] } },
-    { head: 'Early on, play three or four lines in.', text: 'Closer to the edge holds too little. Farther in leaves room under you.', fig: {
-      kind: 'go', mode: 'still', maxW: 260, alt: 'The points three and four lines in from the edge, marked.',
-      board: E9,
-      steps: [{ say: 'Good first moves are about here.', dot: [[2, 2], [3, 3], [6, 2], [5, 3], [2, 6], [3, 5], [6, 6], [5, 5], [2, 3], [3, 2], [6, 3], [5, 2], [2, 5], [3, 6], [6, 5], [5, 6]] }] } },
     { head: 'Keep your stones connected.', text: 'Joined stones share their empty points.', fig: {
       kind: 'go', mode: 'still', alt: 'Two black stones joined along a line, and two that touch only at a corner.',
       board: ['.....', '.XX..', '.....', '..X..', '...X.'],
       steps: [{ say: 'Top: joined. Bottom: White can cut here.', dot: [[3, 3], [2, 4]] }] } },
-    { head: 'Two eyes and a group is safe.', text: 'An eye is an empty point your group surrounds. White can fill only one at a time.', fig: {
-      kind: 'go', mode: 'still', alt: 'A black group surrounded by white, with two separate empty points inside it.',
-      board: ['.OOOOO.', 'OOXXXOO', 'OXX.XXO', 'OX.XXXO', 'OXXXOO.', 'OOOO...', '.......'],
-      steps: [{ say: 'Two eyes: this group can never be taken.', dot: [[3, 2], [2, 3]] }] } },
-    { head: 'Don’t save every stone.', text: 'A stone that’s nearly caught often costs more to save than it’s worth. Play somewhere bigger.' },
-    { head: 'Don’t play inside what’s already settled.', text: 'A stone in your own safe area adds nothing. A stone deep in theirs that can’t make two eyes will be taken.' },
     { head: 'Pass when nothing is left to gain.', text: 'Both players pass, and the game ends.', fig: {
       kind: 'go', mode: 'still', alt: 'A finished board: the border between black and white is closed.', maxW: 250,
       board: ['..XO...', '..XO...', '.XXO...', 'XX.XO..', '...XOOO', 'XXXXO..', '...XO..'],
       steps: [{ say: 'The border is closed. Nothing left? Pass.' }] } },
-  ],
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'Early on, play three or four lines in.', text: 'Closer to the edge holds too little, and farther in leaves room under you.', fig: {
+      kind: 'go', mode: 'still', maxW: 260, alt: 'The points three and four lines in from the edge, marked.',
+      board: E9,
+      steps: [{ say: 'Good first moves are about here.', dot: [[2, 2], [3, 3], [6, 2], [5, 3], [2, 6], [3, 5], [6, 6], [5, 5], [2, 3], [3, 2], [6, 3], [5, 2], [2, 5], [3, 6], [6, 5], [5, 6]] }] } },
+    { head: 'Two eyes and a group is safe.', text: 'An eye is an empty point your group surrounds, and the other side can fill only one at a time.', fig: {
+      kind: 'go', mode: 'still', alt: 'A black group surrounded by white, with two separate empty points inside it.',
+      board: ['.OOOOO.', 'OOXXXOO', 'OXX.XXO', 'OX.XXXO', 'OXXXOO.', 'OOOO...', '.......'],
+      steps: [{ say: 'Two eyes: this group can never be taken.', dot: [[3, 2], [2, 3]] }] } },
+    { head: 'Don’t play inside what’s already settled.', text: 'A stone in your own safe area adds nothing, and one deep in theirs that can’t make two eyes will be taken.' },
+    ] },
+    { name: 'Advanced', tips: [
+    { head: 'Don’t save every stone.', text: 'A stone that’s nearly caught often costs more to save than it’s worth. Play somewhere bigger.' },
+    { head: 'Check a ladder’s path first.', text: 'A stone chased in a zigzag down the board escapes if one of its friends stands in the way. Look along the path before you chase.' },
+    { head: 'Play the moves they must answer first.', text: 'A move that needs an answer keeps the turn yours. Then go where a stone is worth the most.' },
+    ] },
+  ]),
   fine: 'The computer plays each position out thousands of times and picks the move that wins most often. It’s a modest player: it can miss a capture that takes several moves to set up. Hint uses the same method, so treat it as a suggestion.',
 };

@@ -8,6 +8,8 @@
 // Every lesson turns on the same question a player can answer from the table: which
 // cards can still pair with which. None depends on the order of the stock.
 
+import { withPuzzles } from './puzzlerun.js';
+
 // How to play, in pictures. A small pyramid: each card is covered by the two below it.
 const pyr = rows => rows.flatMap((row, r) => row.split(' ').map((c, k) => ({ cards: c, x: (rows.length - 1 - r) / 2 + k + 0.5, y: r * 0.5, fan: 'none' })));
 export const howto = {
@@ -48,34 +50,8 @@ export const howto = {
   fine: 'Clear the whole pyramid to win.\nWhen the stock runs out, you can deal it again twice.\nDeals are random, so some can’t be cleared. Hint shows a winning move when there is one.',
 };
 
-export const guide = {
-  game: 'pyramid',
-  title: 'Playing Pyramid well',
-  tips: [
-    { head: 'Take kings right away.', text: 'A king goes on its own and costs nothing, so there’s never a reason to leave one.', fig: {
-      kind: 'cards', mode: 'play', span: 4, alt: 'A free king is tapped and leaves, and the card it covered is free.',
-      piles: pyr(['4s', '9d 5c', 'Kh 2d 8s']),
-      start: 'A king is free.',
-      steps: [
-        { say: 'Tap it. It goes by itself.', tap: 'Kh', drop: ['Kh'] },
-        { say: 'One card fewer, and nothing lost.' },
-      ] } },
-    { head: 'A card can never pair with a card covering it.', text: 'One of the two would have to go first, and neither can. So before you use a card, ask which other card needs it.', lesson: 0 , fig: {
-      kind: 'cards', mode: 'still', span: 3, alt: 'A six resting on a seven and a nine',
-      piles: [
-        { cards: '6h', x: 1, y: 0, fan: 'none' }, { cards: '7c', x: 0.5, y: 0.55, fan: 'none' }, { cards: '9d', x: 1.5, y: 0.55, fan: 'none' },
-      ],
-      steps: [
-        { say: 'The 6 covers the 7. The 7 would have to go before the 6 could be reached, so these two can <b>never</b> make a pair.', bad: ['6h', '7c'] },
-      ],
-    } },
-    { head: 'Count the partners.', text: 'There are four of each rank. When a pyramid card has only one partner left that it can reach, save that partner for it.', lesson: 2 },
-    { head: 'The pyramid comes before the stock.', text: 'Pairing the turned card with the waste clears nothing from the pyramid, and can use up the last partner a pyramid card had.', lesson: 1 },
-    { head: 'Use the first pass to look.', text: 'After each redeal the stock comes around in the same order, minus the cards you’ve taken. What you saw is what you’ll get.' },
-    { head: 'Choose the pair that uncovers something.', text: 'When two pairs are both safe, take the one that frees a new card.' },
-  ],
-  fine: 'Lessons don’t count in your statistics. Deals are random. A deal the app can prove hopeless from the start is skipped. Lessons and hints use the same search to check whether the pyramid can still be cleared.',
-  lessons: [
+// The lessons, played on real positions; each level lists its own.
+const LESSONS = [
     {
       title: 'Who else needs it?',
       pyr: '8s Jh 2d 5h 2h Tc 6c 9d -- 4d -- 4c -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --',
@@ -112,5 +88,41 @@ export const guide = {
         stock: 'Now the pyramid can’t be cleared. Undo, and pair the 10 of spades with one of the two 3s.',
       },
     },
-  ],
+  ];
+
+// Three levels (Jack, 2026-12-09); the three lessons are the puzzles.
+export const guide = {
+  game: 'pyramid',
+  title: 'Playing Pyramid well',
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Take kings right away.', text: 'A king goes on its own and costs nothing, so there’s never a reason to leave one.', fig: {
+      kind: 'cards', mode: 'play', span: 4, alt: 'A free king is tapped and leaves, and the card it covered is free.',
+      piles: pyr(['4s', '9d 5c', 'Kh 2d 8s']),
+      start: 'A king is free.',
+      steps: [
+        { say: 'Tap it. It goes by itself.', tap: 'Kh', drop: ['Kh'] },
+        { say: 'One card fewer, and nothing lost.' },
+      ] } },
+    { head: 'Choose the pair that uncovers something.', text: 'When two pairs are both safe, take the one that frees a new card.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'A card can never pair with a card covering it.', text: 'One of the two would have to go first, and neither can.', fig: {
+      kind: 'cards', mode: 'still', span: 3, alt: 'A six resting on a seven and a nine',
+      piles: [
+        { cards: '6h', x: 1, y: 0, fan: 'none' }, { cards: '7c', x: 0.5, y: 0.55, fan: 'none' }, { cards: '9d', x: 1.5, y: 0.55, fan: 'none' },
+      ],
+      steps: [
+        { say: 'The 6 covers the 7. The 7 would have to go before the 6 could be reached, so these two can <b>never</b> make a pair.', bad: ['6h', '7c'] },
+      ],
+    } },
+    { head: 'The pyramid comes before the stock.', text: 'Pairing the turned card with the waste clears nothing from the pyramid, and can use up the last partner a pyramid card had.'},
+    ], puzzles: [LESSONS[0], LESSONS[1]] },
+    { name: 'Advanced', tips: [
+    { head: 'Count the partners.', text: 'There are four of each rank. When a pyramid card has only one partner left that it can reach, save that partner for it.'},
+    { head: 'Use the first pass to look.', text: 'After each redeal the stock comes around in the same order, minus the cards you’ve taken. What you saw is what you’ll get.' },
+    { head: 'Each stock card comes around three times.', text: 'You can deal the stock again twice. A pair you skip now can still be made on a later pass.' },
+    ], puzzles: [LESSONS[2]] },
+  ]),
+  fine: 'Lessons don’t count in your statistics. Deals are random. A deal the app can prove hopeless from the start is skipped. Lessons and hints use the same search to check whether the pyramid can still be cleared.',
 };

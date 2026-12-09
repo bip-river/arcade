@@ -3,6 +3,7 @@
 // turn it is and the statistics come from js/core/opponents.js.
 
 import { guideHint } from '../guides/index.js';
+import { PuzzleRun } from '../guides/puzzlerun.js';
 import { el, fmtNum, clamp, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
@@ -12,6 +13,9 @@ import { strokes, center, CHALK, GRID } from './tictactoeart.js';
 
 const ID = 'tictactoe';
 const MARKS = ['X', 'O'];
+// Squares by the names the guide uses: t top, b bottom, l left, r right, c center.
+const CELLS = ['tl', 't', 'tr', 'l', 'c', 'r', 'bl', 'b', 'br'];
+const cells = t => (t ? t.trim().split(/\s+/).map(n => CELLS.indexOf(n)) : []);
 const PLACE = ['Top left', 'Top center', 'Top right', 'Middle left', 'Center', 'Middle right', 'Bottom left', 'Bottom center', 'Bottom right'];
 const DRAW_MS = 330;              // a mark draws itself in about a third of a second
 const NS = 'http://www.w3.org/2000/svg';
@@ -105,6 +109,7 @@ export default class TicTacToe {
 
   newGame(quiet = false) {
     if (this.dead) return;
+    if (this.puzzle) { this.puzzle = null; this.shell.lesson(null); }
     this.human = this.setup.mode === 'computer' && !firstIsHuman(this.setup, this.count) ? 1 : 0;
     this.count++;
     store.set('ttt:count', this.count);
@@ -125,7 +130,7 @@ export default class TicTacToe {
     });
   }
 
-  save() { store.set('save:' + ID, { moves: this.moves, human: this.human, done: this.done }); }
+  save() { if (this.puzzle) return; store.set('save:' + ID, { moves: this.moves, human: this.human, done: this.done }); }
   pause() { if (!this.dead) this.save(); }
 
   destroy() {
@@ -150,7 +155,7 @@ export default class TicTacToe {
 
   // Whoever is to move: the computer works its move out, a person is waited for.
   go() {
-    if (this.dead || this.done || !this.turns.isComputer) return;
+    if (this.dead || this.done || !this.turns.isComputer || this.puzzle) return;
     const mark = this.mark, level = this.turns.seat.level;
     this.turns.think(() => choose(this.board, mark, level), i => this.place(i), { pause: reducedMotion() ? 500 : 750 }).catch(err => console.error(err));
     this.refresh();
@@ -158,6 +163,7 @@ export default class TicTacToe {
 
   tap(i) {
     if (this.dead || this.done) return;
+    if (this.puzzle && !this.puzzle.yours) return;
     if (!this.turns.isHuman || this.turns.thinking) return;
     if (this.board[i]) { sound.play('invalid'); return; }
     this.place(i);
@@ -176,6 +182,7 @@ export default class TicTacToe {
     sound.progress(this.moves.length / 9);
     sound.play(tune ? 'mark' : 'reply');
     const win = winner(this.board);
+    if (this.puzzle) { this.puzzleMoved(i, win); return; }
     if (win || full(this.board)) { this.finish(win); return; }
     this.turns.next();
     this.refresh();
@@ -215,6 +222,7 @@ export default class TicTacToe {
 
   // Takes back the last move; against the computer, its reply as well, so it is your turn again.
   undo() {
+    if (this.puzzle) { this.startLesson(this.puzzle.guide, this.puzzle.n); return; }
     if (this.dead || this.done || !this.canUndo()) return;
     this.turns.stop();
     this.stopTimers();
@@ -232,6 +240,7 @@ export default class TicTacToe {
   }
 
   canUndo() {
+    if (this.puzzle) return this.puzzle.step !== 0;
     if (this.done || !this.moves.length) return false;
     if (this.setup.mode !== 'computer') return true;
     // there must be a move of the person's own to take back
@@ -313,6 +322,55 @@ export default class TicTacToe {
   }
 
   // ---------- menu ----------
+
+  // ---------- puzzles from the strategy guide ----------
+  // A puzzle's marks go on the board in turn, so the side to move is the player's. Nothing
+  // is saved or counted, and the game in progress comes back when the puzzle ends.
+  startLesson(guide, n) {
+    const P = guide.lessons[n];
+    if (!P) return;
+    if (!this.puzzle) this.save();
+    this.stopTimers();
+    if (this.turns) this.turns.stop();
+    this.clearHint();
+    const xs = cells(P.x), os = cells(P.o);
+    const human = xs.length > os.length ? 1 : 0;
+    this.seats = makeSeats({ mode: 'computer', level: 'hard' }, { names: MARKS, human });
+    this.turns = new Turns(this.seats, { first: 0 });
+    this.board = empty();
+    this.moves = [];
+    this.done = null;
+    for (let k = 0; k < xs.length + os.length; k++) { const i = (k % 2 ? os : xs)[k >> 1]; this.board[i] = MARKS[k % 2]; this.moves.push(i); }
+    this.turns.index = this.moves.length % 2;
+    this.puzzle = new PuzzleRun(this.shell, guide, n, {
+      guideId: ID,
+      restart: () => this.startLesson(guide, n),
+      next: k => this.startLesson(guide, k),
+      end: () => this.endLesson(),
+      play: key => this.place(CELLS.indexOf(key)),
+    });
+    this.redraw();
+    this.refresh();
+    sound.play('deal');
+  }
+
+  puzzleMoved(i, win) {
+    if (win) this.drawEnd(win, true);
+    this.turns.next();
+    const v = this.puzzle.moved(CELLS[i]);
+    if (v === 'wrong') sound.play('invalid');
+    else if (v === 'done') sound.play('win', { delay: 0.3 });
+    this.refresh();
+  }
+
+  endLesson() {
+    if (!this.puzzle) return;
+    this.puzzle = null;
+    this.shell.lesson(null);
+    this.stopTimers();
+    if (this.turns) this.turns.stop();
+    this.start();
+  }
 
   menu() {
     return [

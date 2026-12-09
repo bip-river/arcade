@@ -126,3 +126,36 @@ test('the guide’s pictures show what the search finds', async () => {
   const before = B('X.. .OX ...'); before[1] = 'O';
   for (let i = 0; i < 9; i++) if (!before[i]) { const b = before.slice(); b[i] = 'X'; assert.equal(value(b, 'O') === 1, i !== 7, 'square ' + i); }
 });
+
+test('the guide’s puzzles: the right squares are exactly the best ones, all the way through', async () => {
+  const { guide } = await import('../js/guides/tictactoe.js');
+  const { rate } = await import('../js/solve/tictactoe.js');
+  const CELLS = ['tl', 't', 'tr', 'l', 'c', 'r', 'bl', 'b', 'br'];
+  assert.deepEqual(guide.levels.map(L => L.puzzles.length), [0, 2]);
+  for (const P of guide.lessons) {
+    const b = empty();
+    for (const n of P.x.split(' ')) b[CELLS.indexOf(n)] = 'X';
+    for (const n of P.o.split(' ')) b[CELLS.indexOf(n)] = 'O';
+    let p = P.x.split(' ').length > P.o.split(' ').length ? 'O' : 'X';
+    const me = p;
+    P.line.forEach((step, k) => {
+      const want = step.split('|').map(n => CELLS.indexOf(n));
+      assert.ok(want.every(i => i >= 0 && !b[i]), `${P.title}: ${step} isn't free`);
+      if (p === me) {
+        const r = rate(b, p), top = Math.max(...r.map(x => x.value));
+        assert.deepEqual(r.filter(x => x.value === top).map(x => x.move).sort(), want.slice().sort(), `${P.title}: step ${k + 1}`);
+        assert.ok(top >= 0);
+      }
+      b[want[0]] = p;
+      p = other(p);
+    });
+    // Making two lines ends in a win; stopping the trap holds the tie.
+    if (P.title === 'Make two lines') assert.equal(winner(b).player, 'X'); else assert.equal(value(b, p), 0);
+  }
+});
+
+test('going first, a corner leaves the most losing answers (the Intermediate tip)', () => {
+  const losing = first => { let n = 0; for (let i = 0; i < 9; i++) { if (i === first) continue; const b = empty(); b[first] = 'X'; b[i] = 'O'; if (value(b, 'X') === 1) n++; } return n; };
+  assert.deepEqual([losing(0), losing(4), losing(1)], [7, 4, losing(1)]);
+  assert.ok(losing(0) > losing(4) && losing(0) > losing(1));
+});

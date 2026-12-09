@@ -4,6 +4,7 @@
 // that each picture's lines are real).
 
 import { winner } from '../solve/tictactoe.js';
+import { withPuzzles } from './puzzlerun.js';
 import { strokes, center, CHALK, GRID } from '../games/tictactoeart.js';
 
 // Squares by name: t top, b bottom, l left, r right, c center.
@@ -92,10 +93,9 @@ export const howto = {
   fine: 'Play the computer on Easy, Medium or Hard, or a friend on this phone.\nHint marks a good square and says why. Hard never loses, so a tie with it is the best result.',
 };
 
-export const guide = {
-  game: 'tictactoe',
-  title: 'Playing Tic-tac-toe well',
-  tips: [
+// Two levels (Jack, 2026-12-09: two to four by game, Claude decides). Tic-tac-toe has no
+// third: past forks and their answers, good play from both sides always ties.
+const beginner = [
     { head: 'Win first.', text: 'If you can finish a line, do it, even if they could too.', fig: tttFig({
       x: 'tl t', o: 'c l', alt: 'X and O both have two in a row. X finishes its line and wins.', start: 'You’re X. You both have two in a row.',
       script: [
@@ -111,6 +111,12 @@ export const guide = {
         { put: 'X b', say: 'Block it!' },
       ],
     }) },
+    { head: 'Start in a corner or the center.', text: 'They’re on more lines than the edges.', fig: tttFig({
+      mode: 'still', alt: 'How many lines each square is on: the center 4, each corner 3, each edge 2.',
+      script: [{ text: { c: '4', tl: '3', tr: '3', bl: '3', br: '3', t: '2', l: '2', r: '2', b: '2' }, say: 'How many lines each square is on.' }],
+    }) },
+];
+const intermediate = [
     { head: 'Make two lines at once.', text: 'They can block only one of them.', fig: tttFig({
       x: 'tl br', o: 'c tr', alt: 'X takes the bottom-left corner and has two lines to finish. O blocks one, X finishes the other.', start: 'You’re X. Where’s the best square?',
       script: [
@@ -119,10 +125,6 @@ export const guide = {
         { put: 'O l', lines: 'bl b br', say: 'They can block only one.' },
         { put: 'X b', lines: 'bl b br', say: 'You win!' },
       ],
-    }) },
-    { head: 'Start in a corner or the center.', text: 'They’re on more lines than the edges.', fig: tttFig({
-      mode: 'still', alt: 'How many lines each square is on: the center 4, each corner 3, each edge 2.',
-      script: [{ text: { c: '4', tl: '3', tr: '3', bl: '3', br: '3', t: '2', l: '2', r: '2', b: '2' }, say: 'How many lines each square is on.' }],
     }) },
     { head: 'Answer a corner with the center.', text: 'Every other answer loses to good play.', fig: tttFig({
       alt: 'X takes a corner, and O answers in the center.', start: 'They start in a corner…',
@@ -138,10 +140,31 @@ export const guide = {
         { put: 'O t', say: 'Take an edge instead.' },
       ],
     }) },
-    { head: 'Going second? Play for the tie.', text: 'Going second, you can’t force a win. Block, and take a win if they slip.', fig: tttFig({
+    { head: 'Going first? Take a corner.', text: 'Only the center answer holds the tie, so it sets the most traps.', fig: tttFig({
+      x: 'tl', alt: 'X has a corner. Only O in the center holds the tie; every other square loses.', mode: 'still',
+      script: [{ spot: 'c', say: 'Only this answer holds the tie.' }],
+    }) },
+    { head: 'Going second? Play for the tie.', text: 'Block their lines, and take a win if they slip.', fig: tttFig({
       x: 'tl tr l b br', o: 't c r bl', alt: 'A full board with no three in a row.', mode: 'still',
       script: [{ say: 'A tie is a good result.' }],
     }) },
-  ],
+];
+
+// Puzzles: marks already on the board (the side to move is yours), and the line of moves
+// in turn (any of '|' is right). tests/tictactoe.test.mjs checks each against the full game.
+const puzzles = [
+  { title: 'Make two lines', x: 'tl tr', o: 't br', line: ['bl', 'c', 'l'],
+    ask: 'You’re X. Find the square that makes two lines.', right: 'Yes! They could block only one.', wrong: 'Not this one. Look for a square on two of your open lines.' },
+  { title: 'Stop the trap', x: 'tl br', o: 'c', line: ['t|l|r|b'],
+    ask: 'You’re O. They have opposite corners. Where now?', right: 'Yes! An edge makes them block you, and the trap is gone.', wrong: 'Not this one. A corner here lets them make two lines.' },
+];
+
+export const guide = {
+  game: 'tictactoe',
+  title: 'Playing Tic-tac-toe well',
+  ...withPuzzles([
+    { name: 'Beginner', tips: beginner },
+    { name: 'Intermediate', tips: intermediate, puzzles },
+  ]),
   fine: 'With good play from both sides every game is a tie. Hard never loses. Easy often misses a line about to be finished, and Medium never misses one but doesn’t plan ahead every time.',
 };

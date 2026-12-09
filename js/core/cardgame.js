@@ -7,6 +7,7 @@ import { fmtTime, fmtNum } from './util.js';
 import { cascade } from './winfx.js';
 import { sound } from './sound.js';
 import { hasGuide, guideHint } from '../guides/index.js';
+import { puzzleTitle } from '../guides/puzzlerun.js';
 
 const UNDO_LIMIT = 300;
 const UNDO_SAVED = 60;
@@ -383,6 +384,7 @@ export class CardGame {
 
   lessonTitle() {
     const { guide, n } = this.lesson;
+    if (guide.levels) return puzzleTitle(guide, n, 'lesson');
     return `Lesson ${n + 1} of ${guide.lessons.length}: ${guide.lessons[n].title}`;
   }
 
