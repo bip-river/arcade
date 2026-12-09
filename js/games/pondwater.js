@@ -16,23 +16,46 @@
 const CELL = 4;
 const LOOK = { bend: 0.55, glint: 0.5, ink: 0.45, last: 0.55, tap: 0.6, wake: 0.6 };   // Jack's sliders (55, 50, 45, 55, 60, 60)
 
+// How the water is drawn, so it can sit with the painted cards, koi and pads (Jack,
+// 2026-12-09: "the game no longer has a consistent artistic appearance"). These are the
+// dials of the looks page; the defaults are the look as first built.
+//   tones: 0 smooth light, or that many flat washes; brush: 0 sunlit glints, 1 brushed
+//   white marks; glintTint: the glints' color; ink, inkW (line width), inkDay/inkNight;
+//   caustics: light gathered by the waves on the floor and the koi; sheen: the sky on the
+//   slopes; padLight: pads lit by the water's light; padShadow: their shadows on the floor.
+export const STYLE = {
+  tones: 0, brush: 0, glint: 0.5, glintTint: [1, 1, 1], ink: 0.45, inkW: 1,
+  inkDay: [0.12, 0.17, 0.35], inkNight: [0.82, 0.86, 0.95], caustics: 0, sheen: 1, bend: 0.55,
+  padLight: 0, padShadow: 1,
+};
+export function setStyle(o) { Object.assign(STYLE, o); }
+
 const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}';
-const COMMON = `precision mediump float;varying vec2 uv;uniform sampler2D hm;uniform vec2 px;
+const COMMON = `precision mediump float;varying vec2 uv;uniform sampler2D hm;uniform vec2 px;uniform float tones;
+float Q(float v){if(tones<.5)return v;float x=v*tones;return (floor(x)+smoothstep(.4,.6,fract(x)))/tones;}
 float H(vec2 q){return texture2D(hm,q).r-.5;}
 vec3 N(out float h,out float g){h=H(uv);float dx=H(uv+vec2(px.x,0.))-H(uv-vec2(px.x,0.)),dy=H(uv+vec2(0.,px.y))-H(uv-vec2(0.,px.y));g=length(vec2(dx,dy));return normalize(vec3(-dx*14.,-dy*14.,1.));}`;
 // the floor, bent: the painting covers the board from the bottom (as the CSS does)
 const FLOOR = COMMON + `uniform sampler2D bg;uniform vec2 size,org;uniform float k,bend;
 void main(){float h,g;vec3 n=N(h,g);vec2 p=uv*size+n.xy*bend*26.;vec2 q=(p-org)/k/vec2(780.,1700.);
-vec3 L=normalize(vec3(-.45,-.6,.66));vec3 c=texture2D(bg,clamp(q,0.,1.)).rgb*(1.+(dot(n,L)-L.z)*.8);gl_FragColor=vec4(c,1.);}`;
+vec3 L=normalize(vec3(-.45,-.6,.66));float sh=(dot(n,L)-L.z)*.8;sh=tones>.5?sign(sh)*Q(min(1.,abs(sh)*3.))/3.:sh;
+vec3 c=texture2D(bg,clamp(q,0.,1.)).rgb*(1.+sh);gl_FragColor=vec4(c,1.);}`;
 // the light on the surface, and the ink, over the koi (premultiplied)
-const LIGHT = COMMON + `uniform float glint,ink,night,bloom;uniform vec2 bat;uniform vec2 size;
+const LIGHT = COMMON + `uniform float glint,ink,inkW,night,bloom,brush,caust,sheenK;uniform vec2 bat;uniform vec2 size;uniform vec3 inkc,tint;
+float hash(float n){return fract(sin(n)*43758.5);}
 void main(){float h,g;vec3 n=N(h,g);vec3 L=normalize(vec3(-.45,-.6,.66));
 float lit=dot(n,L)-L.z;vec3 R=reflect(-L,n);float s=pow(max(0.,R.z),220.)*glint*2.2;
+vec2 p=uv*size;float row=floor(p.y/3.5),d=fract(p.x/(16.+8.*hash(row))+hash(row+7.));
+float ry=fract(p.y/3.5);float bs=smoothstep(.15,.35,pow(max(0.,R.z),60.)*glint*2.)*smoothstep(0.,.08,d)*smoothstep(.7,.55,d)*smoothstep(0.,.35,ry)*smoothstep(1.,.65,ry);
+s=mix(s,bs*.9,brush);
 float b=bloom*exp(-dot((uv-bat)*size,(uv-bat)*size)/1800.);
-float sheen=clamp((1.-n.z)*3.*(.4+glint),0.,.2)*(night>.5?.5:1.);
-float hl=clamp(s*(1.+b*3.)+max(0.,lit)*.35+sheen*.5+b*.25,0.,1.);float dk=clamp(max(0.,-lit)*.35,0.,.25)*(night>.5?.5:1.);
-float line=(1.-smoothstep(.12,.45,abs(h-.025)/(g*.5+1e-5)))*smoothstep(.005,.025,g)*ink*.75;
-vec3 inkc=night>.5?vec3(.82,.86,.95):vec3(.12,.17,.35);vec3 sky=night>.5?vec3(.75,.8,.95):vec3(1.,.99,.95);
+float sheen=clamp((1.-n.z)*3.*(.4+glint),0.,.2)*(night>.5?.5:1.)*sheenK;
+float lap=H(uv+vec2(px.x,0.))+H(uv-vec2(px.x,0.))+H(uv+vec2(0.,px.y))+H(uv-vec2(0.,px.y))-4.*h;
+float ca=clamp(-lap*60.,0.,1.)*caust;
+float hl=Q(clamp(max(0.,lit)*.35+sheen*.5+ca*.35,0.,1.))+clamp(s*(1.+b*3.)+b*.25,0.,1.);
+float dk=Q(clamp(max(0.,-lit)*.35,0.,.25)*(night>.5?.5:1.)*4.)/4.;
+float line=(1.-smoothstep(.12*inkW,.45*inkW,abs(h-.025)/(g*.5+1e-5)))*smoothstep(.005,.025,g)*ink*.75;
+vec3 sky=(night>.5?vec3(.75,.8,.95):vec3(1.,.99,.95))*tint;hl=clamp(hl,0.,1.);
 float a=clamp(hl+dk+line,0.,1.);gl_FragColor=vec4(sky*hl+inkc*line,a);}`;
 
 export class PondWater {
@@ -48,8 +71,8 @@ export class PondWater {
     this.g1 = this.floor.getContext('webgl', { ...opt, alpha: false });
     this.g2 = this.light.getContext('webgl', opt);
     if (!this.g1 || !this.g2) return;
-    this.p1 = this.prog(this.g1, FLOOR, ['hm', 'bg', 'px', 'size', 'org', 'k', 'bend']);
-    this.p2 = this.prog(this.g2, LIGHT, ['hm', 'px', 'glint', 'ink', 'night', 'bloom', 'bat', 'size']);
+    this.p1 = this.prog(this.g1, FLOOR, ['hm', 'bg', 'px', 'size', 'org', 'k', 'bend', 'tones']);
+    this.p2 = this.prog(this.g2, LIGHT, ['hm', 'px', 'glint', 'ink', 'inkW', 'night', 'bloom', 'bat', 'size', 'tones', 'brush', 'caust', 'sheenK', 'inkc', 'tint']);
     this.t1 = this.tex(this.g1); this.b1 = this.tex(this.g1); this.t2 = this.tex(this.g2);
     this.night = null; this.img = null; this.loaded = false;
     this.blooms = [];
@@ -137,7 +160,7 @@ export class PondWater {
   // A finger drawn from (x0, y0) to (x1, y1) at `speed` px a second: the water parts
   // before it and closes behind, so a wake opens out in a V.
   stroke(x0, y0, x1, y1, speed) {
-    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 4)), amt = 0.45 * (LOOK.wake / 0.6) * (0.4 + Math.min(1, speed / 800));
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 4)), amt = 0.22 * (LOOK.wake / 0.6) * (0.5 + Math.min(1, speed / 900));
     for (let i = 0; i < n; i++) this.poke(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 1.8, amt);
   }
 
@@ -146,6 +169,13 @@ export class PondWater {
     if (!this.h1) return [0, 0];
     const gw = this.gw, i = Math.max(1, Math.min(gw - 2, Math.round(x / CELL + 1))), j = Math.max(1, Math.min(this.gh - 2, Math.round(y / CELL + 1))), h = this.h1, c = j * gw + i;
     return [(h[c + 1] - h[c - 1]) * 6, (h[c + gw] - h[c - gw]) * 6];
+  }
+
+  // How brightly the water's light falls on a thing floating at (x, y): 1 is even light.
+  lightAt(x, y) {
+    const [sx, sy] = this.slope(x, y), v = (-sx * 0.45 - sy * 0.6) * 0.25;
+    const t = STYLE.tones > 0.5 ? Math.round(v * 3) / 3 : v;
+    return 1 + Math.max(-0.35, Math.min(0.35, t)) * STYLE.padLight;
   }
 
   // A glint that blooms where a note lands, `delay` seconds from now.
@@ -185,14 +215,16 @@ export class PondWater {
       const W = this.W, H = this.H, k = Math.max(W / 780, H / 1700);
       // (the grid has a cell of margin each side: the floor's pixels are mapped to it)
       gl.uniform2f(U.px, px[0], px[1]); gl.uniform2f(U.size, this.gw * CELL, this.gh * CELL);
-      gl.uniform2f(U.org, (W - 780 * k) / 2 + CELL, H - 1700 * k + CELL); gl.uniform1f(U.k, k); gl.uniform1f(U.bend, LOOK.bend / 0.55);
+      gl.uniform2f(U.org, (W - 780 * k) / 2 + CELL, H - 1700 * k + CELL); gl.uniform1f(U.k, k); gl.uniform1f(U.bend, STYLE.bend / 0.55); gl.uniform1f(U.tones, STYLE.tones);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     const gl = this.g2, U = this.p2;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t2); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, this.gw, this.gh, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, by);
     gl.uniform2f(U.px, px[0], px[1]); gl.uniform2f(U.size, this.gw * CELL, this.gh * CELL);
-    gl.uniform1f(U.glint, LOOK.glint / 0.5); gl.uniform1f(U.ink, LOOK.ink / 0.45); gl.uniform1f(U.night, night ? 1 : 0);
+    gl.uniform1f(U.glint, STYLE.glint / 0.5); gl.uniform1f(U.ink, STYLE.ink / 0.45); gl.uniform1f(U.night, night ? 1 : 0);
+    gl.uniform1f(U.inkW, STYLE.inkW); gl.uniform1f(U.tones, STYLE.tones); gl.uniform1f(U.brush, STYLE.brush); gl.uniform1f(U.caust, STYLE.caustics);
+    gl.uniform1f(U.sheenK, STYLE.sheen); gl.uniform3fv(U.inkc, night ? STYLE.inkNight : STYLE.inkDay); gl.uniform3fv(U.tint, STYLE.glintTint);
     gl.uniform1f(U.bloom, bloom); const ba = B ? uvOf(B.x, B.y) : [0, 0]; gl.uniform2f(U.bat, ba[0], ba[1]);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

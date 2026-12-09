@@ -40,7 +40,7 @@ import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { DEFS, TURTLE, PETAL, LOTUS, LANTERN, MOON, PAD } from './pondart.js';
 import { extend } from './pondplay.js';
-import { PondWater } from './pondwater.js';
+import { PondWater, STYLE } from './pondwater.js';
 import { extend as lifeExtend } from './pondlife.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -840,6 +840,14 @@ export class Pond {
     const r = p.r, off = 7 + 3 * p.dip;
     p.shade.setAttribute('cx', f1(p.x + off * 0.5)); p.shade.setAttribute('cy', f1(p.y + off));
     p.shade.setAttribute('rx', f1(r * 1.08)); p.shade.setAttribute('ry', f1(r * SQ * 1.08));
+    // under real water, lit by its light as it rocks, and its shadow as dark as the look asks
+    const R = this.real;
+    if (R && (STYLE.padLight > 0 || STYLE.padShadow !== 1)) {
+      p.g.style.filter = STYLE.padLight > 0 ? `brightness(${R.lightAt(p.x, p.y).toFixed(3)})` : '';
+      p.shade.style.opacity = Math.min(1, STYLE.padShadow).toFixed(2);
+      if (STYLE.padShadow > 1) p.shade.setAttribute('rx', f1(r * (1.08 + 0.1 * (STYLE.padShadow - 1))));
+      p.styled = true;
+    } else if (p.styled) { p.g.style.filter = ''; p.shade.style.opacity = ''; p.styled = false; }
   }
 
   // Each frame: the water moves the pads, and anything at the surface pushes them.
