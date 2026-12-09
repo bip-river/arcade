@@ -39,6 +39,7 @@ import { el, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
 import { DEFS, TURTLE, PETAL, LOTUS, LANTERN, MOON, PAD } from './pondart.js';
 import { extend } from './pondplay.js';
+import { extend as lifeExtend } from './pondlife.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const SEG = 22;            // points along one side of the body
@@ -239,7 +240,7 @@ class Koi {
     const flat = dead ? Math.max(0.2, Math.abs(Math.cos(Math.PI * roll))) : 1 - 0.6 * flash;
     const belly = dead && roll >= 0.5;
     if (belly !== this.belly) { this.belly = belly; this.g.classList.toggle('belly', belly); }
-    const W = n => halfWidth(n / SEG) * L * 2 * flat;
+    const W = n => halfWidth(n / SEG) * L * 2 * flat * (this.girth || 1);
     const left = [], right = [];
     sp.forEach(([x, y, a], n) => {
       const w = W(n), nx = -Math.sin(a) * w, ny = Math.cos(a) * w;
@@ -664,6 +665,7 @@ export class Pond {
     for (const k of this.koi) { k.grow(this.fed[k.kind] || 0); this.add(k); }
     this.makePads();
     this.playInit();
+    this.lifeInit();
     // koi come back on a reload, as on a win or a new deal (Jack, 2026-12-08: "koi should
     // revive one at a time, every few minutes and on wins, reloads, and new deals")
     if (store.get('pond:dead', []).length) { for (const k of homeKinds()) this.ages[k] = store.get('pond:dead', []).includes(k) ? 0 : this.ages[k]; store.set('pond:age', this.ages); store.set('pond:dead', []); }
@@ -789,15 +791,24 @@ export class Pond {
   // a koi swimming just under the surface bumps them aside, and one swimming deep passes
   // under without touching them.
   makePads() {
-    this.lilies = PADS.map(([ix, iy, ir, rot, flower, bud], i) => {
-      const art = PAD(ir, 11 + i * 7, flower, bud);
-      const g = svg('g', { class: 'pad' }), disc = svg('g'), top = svg('g');
-      disc.innerHTML = art.pad; top.innerHTML = art.top;
-      g.append(disc, top);
-      const shade = svg('ellipse', { class: 'pad-shadow', fill: 'url(#pa-shade)' });
-      this.padG.append(g); this.shadows.append(shade);
-      return { ix, iy, ir, rot, g, disc, top, shade, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, dip: 0, dv: 0, h: 0, hit: 0, ph: rand(0, TAU) };
-    });
+    this.lilies = [];
+    PADS.forEach((p, i) => this.addPad(p, 11 + i * 7));
+  }
+
+  // One pad, [ix, iy, ir, rot, flower, bud] in the painting's coordinates. Pads added after
+  // the pond is fitted (a maturing pond grows more) are placed at once.
+  addPad([ix, iy, ir, rot, flower, bud], seed) {
+    const art = PAD(ir, seed, flower, bud);
+    const g = svg('g', { class: 'pad' }), disc = svg('g'), top = svg('g');
+    disc.innerHTML = art.pad; top.innerHTML = art.top;
+    g.append(disc, top);
+    const shade = svg('ellipse', { class: 'pad-shadow', fill: 'url(#pa-shade)' });
+    this.padG.append(g); this.shadows.append(shade);
+    const p = { ix, iy, ir, rot, g, disc, top, shade, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, dip: 0, dv: 0, h: 0, hit: 0, ph: rand(0, TAU) };
+    this.lilies.push(p);
+    if (this.padsReady) this.padExtras(p);
+    if (this.fitW) { this.fitW = null; this.fit(); p.x = p.ax; p.y = p.ay; this.drawPad(p); }
+    return p;
   }
 
   drawPad(p) {
@@ -924,7 +935,7 @@ export class Pond {
   // Points down another koi's body, with how wide it is there (from its last drawn shape).
   static body(o) {
     const sp = o.sp || o.spine(), out = [];
-    for (let n = 0; n <= SEG; n += 2) out.push([sp[n][0], sp[n][1], halfWidth(n / SEG) * o.L * 2]);
+    for (let n = 0; n <= SEG; n += 2) out.push([sp[n][0], sp[n][1], halfWidth(n / SEG) * o.L * 2 * (o.girth || 1)]);
     return out;
   }
 
@@ -1108,6 +1119,7 @@ export class Pond {
     if ((this.streak || 0) >= 3 && Math.random() < 1 / 25) this.petal();
     this.watchKing(now);
     this.playTick(now / 1000);
+    this.lifeTick();
     // now and then, as real koi do, one jumps clean out of the water (about every three minutes)
     if (!this.ending && Math.random() < 1 / 180) { const k = pick(this.koi.filter(k => k.alive && !this.busy(k))); if (k) this.leapNow(k); }
   }
@@ -1977,3 +1989,5 @@ Pond.prototype.lantern = function (x, y) {
 
 // the play added in round two: strokes, shapes, whirlpool, taps, dragonfly, easter eggs
 extend(Pond, Koi, { svg, rand, pick, wrap, TAU, SQ, f1, KING_OF_HEARTS });
+// koi lives: temperament from what happens, age, friends, stories; a maturing pond
+lifeExtend(Pond, Koi, { svg, rand, el, KINDS });

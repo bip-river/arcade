@@ -138,6 +138,7 @@ const FILES = [
   'js/games/pondart.js',
   'js/games/pondplay.js',
   'js/games/klondikedepth.js',
+  'js/games/pondlife.js',
   'js/games/freecell.js',
   'js/games/pyramid.js',
   'js/games/golf.js',

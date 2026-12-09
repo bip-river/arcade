@@ -83,6 +83,22 @@ await page.waitForTimeout(800);
 ok(await P(() => window.arcade.game.state.winnable === true && window.arcade.game.statsKey() === 'klondike-1w'), 'a winnable deal is dealt, counted on its own');
 ok(await P(() => !document.querySelector('.board').classList.contains('certain') && window.__arc.length > 0), 'a new deal starts the story again');
 
+
+// koi lives: a long-lived pond has reeds and more pads; a koi tells its story; friends form
+await P(() => { localStorage.setItem('arcade:pond:life', JSON.stringify({ games: 99, koi: { kohaku: { born: 0, startles: 2, whirls: 3, spots: [0, 0, 0, 80, 0, 0], friend: null } }, pairs: { 'kohaku|tancho': 899 } })); localStorage.setItem('arcade:pond:age', JSON.stringify({ kohaku: 140, tancho: 120, ogon: 90 })); localStorage.setItem('arcade:pond:fed', JSON.stringify({ kohaku: 40 })); });
+await page.reload(); await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.depth); await page.waitForTimeout(800);
+await P(() => window.arcade.game.newGame());
+await page.waitForTimeout(800);
+const life = await P(() => { const p = window.arcade.game.pond; return { pads: p.lilies.length, reeds: (p.reeds.innerHTML.match(/M/g) || []).length, games: p.life.games, story: p.story(p.koi.find(k => k.kind === 'kohaku')), girth: p.koi.find(k => k.kind === 'kohaku').girth }; });
+ok(life.games === 100 && life.pads >= 8 && life.reeds >= 10, `a pond 100 games old: ${life.pads} pads, reeds (${life.reeds} strokes)`);
+ok(life.girth > 1.1, 'an old koi is broader (' + life.girth.toFixed(2) + ')');
+ok(life.story.some(l => /whirlpools/.test(l)) && life.story.some(l => /Bold/.test(l)) && life.story.some(l => /left/.test(l)), 'its story: ' + life.story.join(' / '));
+await P(() => { const p = window.arcade.game.pond, a = p.koi.find(k => k.kind === 'kohaku'), b = p.koi.find(k => k.kind === 'tancho'); b.shift(a.x + 20 - b.x, a.y - b.y); b.z = a.z; p.lifeTick(); });
+ok(await P(() => window.arcade.game.pond.life.koi.kohaku.friend === 'tancho'), 'two koi long side by side become friends');
+await P(() => { const p = window.arcade.game.pond, k = p.koi.find(k => k.kind === 'kohaku'); p.storyTag(k.x, k.y - 30, p.story(k)); });
+await page.waitForTimeout(500);
+await shot('7-story');
+
 console.log(errors.length ? 'ERRORS ' + errors.join('\n') : 'no page errors');
 assert.equal(errors.length, 0);
 await browser.close();

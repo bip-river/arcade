@@ -67,3 +67,14 @@
   .pond.deep .card.turning .card-in, .pond-glow.flash { animation: none; }
   .pond-caustics { display: none; }
 }
+
+/* ---- koi lives (js/games/pondlife.js): colour deepening with age, reeds, a koi's story ---- */
+.koi .koi-marks { opacity: var(--deep, 1); }
+.pond-reeds .reed { fill: none; stroke: #4f7a4a; stroke-width: 2.2; stroke-linecap: round; opacity: .7; }
+.pond-reeds .reed-head { fill: none; stroke: #6b4a2a; stroke-width: 4.5; stroke-linecap: round; opacity: .8; }
+.pond-tag.story { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; white-space: normal; width: max-content; max-width: 220px; padding: 7px 12px 8px; border-radius: 10px; line-height: 1.3; animation-duration: 6s; }
+.pond-tag.story b { font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .pond-reeds .reed { stroke: #2f4f3a; opacity: .85; }
+  .pond-reeds .reed-head { stroke: #3a2a1a; }
+}
