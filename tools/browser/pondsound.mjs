@@ -1,8 +1,9 @@
-// Klondike's pond, heard (Jack's picks 2026-12-09: 1a 2c 3c 4a 6a 7a 8a 9a): a tap on the
-// water plays a drop at once and a note of the music's chord on its next eighth note; with
-// a single instrument the note comes at once; with the sound Off, or Water at 0, nothing;
-// a swipe and a whirlpool are heard; the music dips a little under a touch; a glint runs
-// over the ring as the note sounds; Settings shows a Water slider in Klondike.
+// Klondike's pond, heard (Jack's gentle picks 2026-12-09): no water noises; a tap plays a
+// note of the music's chord on its next eighth note (at once with a single instrument),
+// a soft bell on the left of the pond and the music's own instrument on the right, three
+// octaves top to bottom, a quick tap louder than a slow one; a swipe plays a run; the
+// whirlpool is silent; with the sound Off, or Water at 0, nothing; a glint runs over the
+// ring as the note sounds; Settings shows a Water slider in Klondike.
 //   node tools/browser/pondsound.mjs
 import { launch, devices, BASE } from './lib.mjs';
 import assert from 'node:assert/strict';
@@ -76,9 +77,25 @@ const [cx, cy] = [geo.W / 2, (geo.open + geo.H) / 2];
 await page.mouse.move(geo.left + cx + 50, geo.top + cy); await page.mouse.down();
 for (let i = 1; i <= 24 * 3; i++) { const a = i / 24 * Math.PI * 2; await page.mouse.move(geo.left + cx + Math.cos(a) * 50, geo.top + cy + Math.sin(a) * 40); await page.waitForTimeout(6); }
 await page.mouse.up();
-const wc = await P(() => window.__calls.map(c => c[0]));
-ok(wc.includes('whirl') && wc.includes('whirlEnd'), 'a fast circle swells as a whirlpool and settles when the finger lifts');
+const wc = await P(() => window.__calls);
+ok(wc.some(c => c[0] === 'whirl') && wc.filter(c => c[0] === 'whirl' || c[0] === 'whirlEnd').every(c => c[1] === undefined), 'a whirlpool is silent');
 await page.waitForTimeout(2500);
+
+// 2b. left is the bell, right is the music's own instrument; top is high, bottom low;
+// three octaves; a quick tap louder than a slow one
+const play = (x, y, ms) => P(([x, y, ms]) => { const s = window.__sound; s.water.tap(x, y, ms); return s.water.last; }, [x, y, ms]);
+await page.waitForTimeout(600);
+const L = await play(0.05, 0.5, 100), R = await play(0.95, 0.5, 100), M = await play(0.5, 0.5, 100);
+ok(L.bell > 0 && L.music === 0, 'the left of the pond plays the bell alone');
+ok(R.music > 0 && R.bell === 0, "the right plays the music's own instrument alone");
+ok(M.bell > 0 && M.music > 0, 'the middle blends the two');
+await page.waitForTimeout(600);
+const top = await play(0.2, 0.0, 100); await page.waitForTimeout(400); const bot = await play(0.2, 1.0, 100);
+ok(top.note - bot.note >= 30, 'top to bottom spans about three octaves (' + bot.note + ' to ' + top.note + ')');
+await page.waitForTimeout(600);
+const quick = await play(0.2, 0.5, 80); await page.waitForTimeout(400); const slow = await play(0.2, 0.5, 450);
+ok(quick.bell > slow.bell * 1.5, 'a quick tap is louder than a slow one');
+await page.waitForTimeout(800);
 
 // 3. a single instrument: no beat, so the note comes at once
 await P(() => { window.__sound.setScore(''); window.__calls = []; });

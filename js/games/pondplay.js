@@ -624,24 +624,16 @@ export function extend(Pond, Koi, H) {
 
     // ---- what a touch sounds like, and the light that goes with its note ----
 
-    // How deep the water is under a point, 0 (the shallows: by the bank, beside a pad) to
-    // 1 (the open middle): a drop sounds lighter in the shallows, rounder in the deep.
-    depthAt(x, y) {
-      const [W, H] = this.size(), top = this.openTop ? this.openTop() : 0;
-      let d = Math.min(1, Math.min(x, W - x, H - y, Math.max(0, y - top)) / (0.22 * W));
-      for (const p of this.lilies || []) if (Math.hypot(x - p.x, (y - p.y) / SQ) < p.r * 2.2) d *= 0.4;
-      return d;
-    },
-    // A touch of the water, heard (sound.water): the koi's bell, the pad's knock, the frog,
-    // or a drop and a note. When the note sounds (on the music's beat, a moment later), a
+    // A touch of the water, heard (sound.water): a note (a koi's lower, a pad's in the
+    // middle, open water's by height), or the frog. When the note sounds (on the music's beat, a moment later), a
     // glint of light runs over the ring it made (Jack's 9a), so sight and sound land together.
-    hearTap(x, y) {
+    hearTap(x, y, force, ms) {
       const [W, H] = this.size(), hit = this.koiAt(x, y);
       let at = null;
       if (this.frogAt(x, y)) { sound.water.frog(x / W); return; }
       if (hit && hit.alive) at = sound.water.koi(this.nature(hit), x / W);
       else if (!hit && this.padAt(x, y)) at = sound.water.pad(x / W);
-      else at = sound.water.tap(x / W, y / H, this.depthAt(x, y));
+      else at = sound.water.tap(x / W, y / H, ms, force);
       if (at != null) this.glint(x, y, at);
     },
     glint(x, y, delay) {

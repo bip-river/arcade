@@ -1231,7 +1231,7 @@ export class Pond {
     if (this.dead) return;
     const b = this.water.getBoundingClientRect(), board = this.table.board;
     const at = ev => [ev.clientX - b.left, ev.clientY - b.top];
-    const P = { id: e.pointerId, pts: [at(e)], len: 0, force: this.force(e), long: false };
+    const P = { id: e.pointerId, pts: [at(e)], len: 0, force: this.force(e), long: false, t0: performance.now() };
     this.strokeStart(P, P.pts[0][0], P.pts[0][1]);
     const move = ev => {
       if (ev.pointerId !== P.id) return;
@@ -1248,7 +1248,7 @@ export class Pond {
       if (this.strokeEnd(P)) return;                          // a pad dragged, a fingertip, a whirlpool
       if (ev.type === 'pointercancel' && P.len < 60) return;
       if (P.long && P.len < 30) return;
-      if (P.len < 14) this.tap(P.pts[0][0], P.pts[0][1], P.force);
+      if (P.len < 14) this.tap(P.pts[0][0], P.pts[0][1], P.force, performance.now() - P.t0);
       else this.shape(P);
     };
     P.end = () => {
@@ -1293,12 +1293,12 @@ export class Pond {
   }
 
   // A tap on open water, in the pond's own coordinates.
-  tap(x, y, force = null) {
+  tap(x, y, force = null, ms) {
     if (this.dead || this.still) return;
     const now = performance.now() / 1000;
     this.wake();
     this.ring(this.water, x, y);
-    this.hearTap(x, y);
+    this.hearTap(x, y, force, ms);
     this.learn(x, y);
     if (this.atMoon(x, y)) { this.moonCalm = 0.5; return; }
     if (this.tapTurtle(x, y)) return;
