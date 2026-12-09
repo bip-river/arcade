@@ -22,7 +22,7 @@ import { SCORES } from '../../js/scores/index.js';
 import { RECORDED } from '../../js/core/recordings.js';
 import { LEADS, dress } from '../../js/core/sound.js';
 
-export const PACK = 4;
+export const PACK = 5;
 const out = process.argv[2] || fileURLToPath(new URL('../../audio', import.meta.url)), rate = process.argv[3] || '72';
 
 // Long made-up games: every section, every chord, every kind of move, both endings.
@@ -52,10 +52,12 @@ for (const S of Object.values(SCORES)) {
 
 rmSync(out, { recursive: true, force: true });
 const manifest = { pack: PACK, banks: {} }, size = {}, used = usage();
+// banks struck by number (a part with voice 'hit'): every stroke must be played, or the numbers shift
+const struckBanks = new Set(Object.values(SCORES).flatMap(S => Object.values(S.parts)).filter(P => P.voice === 'hit').map(P => P.opt.bank));
 for (const name of [...new Set(used.map(u => u.bank))].sort()) {
   const drum = bank(name).every(n => /^drum/.test(n.file));
   const list = used.filter(u => u.bank === name).sort((a, b) => (drum ? (a.file < b.file ? -1 : 1) : a.hz - b.hz));
-  if (drum && list.length !== readdirSync(`${SAMPLES}/${name}`).filter(f => f.endsWith('.wav')).length && name === 'framedrum') throw new Error(`${name}: a drum stroke was never played, so the numbering in the Scores would be off`);
+  if (drum && list.length !== readdirSync(`${SAMPLES}/${name}`).filter(f => f.endsWith('.wav')).length && struckBanks.has(name)) throw new Error(`${name}: a drum stroke was never played, so the numbering in the Scores would be off`);
   mkdirSync(`${out}/${name}`, { recursive: true });
   manifest.banks[name] = list.map((u, n) => {
     const len = Math.min(u.used + 0.3, 12), file = `${name}/${n}.m4a`;

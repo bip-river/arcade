@@ -80,7 +80,7 @@ export function bank(name) {
     // A kettledrum's overtones sit a fifth and an octave above its note, so it matches
     // itself best an octave too low: the measured pitch of a "drum" file is doubled.
     const m = /^([A-G])(#?)(\d)?/.exec(file);
-    const f = name in TRUST_NAME ? hz(12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0) + TRUST_NAME[name]) : m ? pitch(x, NOTE[m[1]] + (m[2] ? 1 : 0)) : 2 * pitch(x, null);
+    const f = name in TRUST_NAME ? hz(12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0) + TRUST_NAME[name]) : m ? pitch(x, NOTE[m[1]] + (m[2] ? 1 : 0)) : (() => { try { return 2 * pitch(x, null); } catch { return 100; } })();   // (a cymbal or shaker has no pitch)
     let sum = 0; const n = Math.min(x.length, SR); for (let i = 0; i < n; i++) sum += x[i] * x[i];
     notes.push({ file, f, x, rms: Math.sqrt(sum / n), seconds: x.length / SR, skip: skip / SR, used: 0 });
   }

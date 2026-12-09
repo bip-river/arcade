@@ -95,6 +95,7 @@ const TOUCHED = new Set(['place', 'home', 'stock', 'flip']);
 const SPEAK = 0.1, SLUR = 0.3, PEDAL = 0.9, RING_MOST = 6, DENSE = 0.5;
 const HOLDS_REC = new Set(['cellos', 'clarinet', 'fiddle', 'flute', 'harmontrumpet', 'horn', 'organ', 'pedal', 'recorder', 'sax', 'violas', 'violins', 'strings', 'low strings', 'choir', 'choir ah', 'chiaki', 'chiakiwin', 'choiralto', 'choiraltoah', 'choirbass', 'choirbassah', 'choirsop', 'choirsopah', 'choirtenor', 'choirtenorah']);
 const HOLDS_CODE = new Set(['synthLead', 'synthPad', 'chipPad', 'accordion', 'naflute', 'shakuhachi', 'flute']);
+export const headNote = v => (Array.isArray(v) ? headNote(v[0]) : v);
 export const holds = P => (P.ring != null ? !P.ring : P.voice === 'rec' ? HOLDS_REC.has(P.opt && P.opt.bank) : HOLDS_CODE.has(P.voice));
 export const BPM = 108;                  // a Score's tempo, unless it names its own
 // The quiet sound of a touch: a short soft note of the chord, high up, on one of the Score's
@@ -162,13 +163,14 @@ export class ScorePlayer {
   reset() {
     Object.assign(this, { sec: 0, c: 0, k: 0, homes: 0, moves: 0, G: 0.9, last: null, p: null, ended: false, closing: false, rush: false, run: 0, trem: 0, ev: 0,
       lastPulse: -9, lastTurn: -9, pulseEv: -1, skipEv: -1, said: [], pending: [], held: [], pedal: [], ringing: [], visits: new Map(), sounding: new Map(), seen: new Map(),
-      ambChord: null, ambUntil: -9, ambNotes: [], arpI: 0 });
+      ambChord: null, ambUntil: -9, ambNotes: [], arpI: 0, ambTurn: null });
     // What a Score remembers while it plays (its pads, where its bass has got to) is kept
     // here, one copy for each player, so two players of the same Score never share it.
     this.me = Object.create(this.S);
     if (this.S.state) Object.assign(this.me, this.S.state());
   }
 
+  onBar() { return this.S.onBar != null && this.sec >= this.S.onBar; }
   progress(p) { if (p >= 0 && p <= 1) this.p = p; }
   // When the bells last began a note, at or before t (a time long ago if they have not).
   lastBell(t) { let at = -99; for (const n of this.sounding.get('bells') || []) if (!n.gone && n.t <= t + 0.01 && n.t > at) at = n.t; return at; }
@@ -177,7 +179,10 @@ export class ScorePlayer {
   get stage() { return Math.min(5, Math.floor(this.far * 6)); }
   get chord() { return this.S.sections[this.sec][this.c]; }
   phrase() { const all = this.chord.phrases; return all[((this.visits.get(this.chord) || 0) + Math.floor(this.k / all[0].length)) % all.length]; }
-  tune(j) { const ph = this.phrase(); return ph[((j % ph.length) + ph.length) % ph.length]; }
+  // A phrase's entry is one note, or a figure: a few notes played for one move, written
+  // [note, [note, eighths after the move, length in eighths], ...]. The tune note is its first.
+  figure(j) { const ph = this.phrase(); return ph[((j % ph.length) + ph.length) % ph.length]; }
+  tune(j) { return headNote(this.figure(j)); }
   // On to the next chord, or the next section. Returns true if a new section has begun.
   // The harmony has changed: the pedal lifts, and ringing tune notes outside the new chord die away.
   lift(t) {
@@ -190,8 +195,8 @@ export class ScorePlayer {
     for (const n of this.pedal) if (n.f && n.t < t && !pcs.has(pc(n.f))) { this.out.release(n, Math.max(t, n.t) + PEDAL, PEDAL); n.lifted = true; }
     this.pedal = this.pedal.filter(n => !n.lifted);
   }
-  turn() {
-    const S = this.S, want = Math.min(S.sections.length - 1, S.sectionAt ? S.sectionAt(this.homes, this.far) : 0), moved = want > this.sec;
+  turn(hold = false) {
+    const S = this.S, want = Math.min(S.sections.length - 1, S.sectionAt ? S.sectionAt(this.homes, this.far) : 0), moved = want > this.sec && !hold;
     if (moved) { this.sec = want; this.c = 0; } else this.c = (this.c + 1) % S.sections[this.sec].length;
     this.visits.set(this.chord, (this.visits.get(this.chord) || 0) + 1); this.k = 0;
     this.lift(this.out.now());
@@ -227,6 +232,8 @@ export class ScorePlayer {
     if (P.hall != null) note.hall = P.hall;
     if (this.amb) note.amb = true;
     if (drum) note.which = pitch.which;
+    // a sung note slurred from the last: it slides in from `glide` semitones away and starts `from` seconds into its recording (past the singers' attack)
+    if (typeof pitch === 'object' && pitch.glide != null) { note.glide = pitch.glide; note.from = pitch.from || 0; }
     Object.defineProperty(note, 'dur', { get: () => note.len, set: v => { if (v < note.len) { note.len = v; out.release(note, note.t + v); } } });
     // A part can be one thing struck again and again (a gong, a deep bar): a new stroke
     // damps the last (solo). And no part may pile up more than a few notes at once.
@@ -272,8 +279,19 @@ export class ScorePlayer {
     const S = this.S, A = S.amb || {}, E = this.E, n = this.bars++, s = this.ended ? 0 : this.stage;
     const has = p => (p && S.parts[p] ? p : null), pick = (key, list) => (key in A ? has(A[key]) : list.map(has).find(Boolean) || null);
     // With nobody moving, the harmony moves on by itself every four bars.
-    const since = Math.max(this.lastTurn, this.last ?? -99, this.ambTurn ?? -99);
-    if (t0 - since >= 4 * len - 0.01 && t0 - (this.last ?? -99) >= 2 * len) { this.turn(); this.ambTurn = t0; }
+    const since = Math.max(this.lastTurn, this.last ?? -99, this.ambTurn ?? -99), idle = t0 - (this.last ?? t0);
+    // A Score whose harmony follows the bar from a section on (`onBar`): a chord to each bar,
+    // whatever the player does, until nobody has moved for `drop` seconds (a song the player
+    // plays along with, its words in time).
+    let fresh = false, moved = false;
+    if (this.onBar()) {
+      // (`barsPer`: how many bars each chord lasts, section by section)
+      const per = (S.barsPer || [])[this.sec] || 1;
+      if (this.ambTurn == null) { this.ambTurn = t0; fresh = true; }
+      else if (!this.ended && idle < (S.drop ?? 60) && t0 - this.ambTurn >= (per - 0.1) * len) { const was = this.sec; moved = this.turn(this.c < S.sections[this.sec].length - 1);   // (a new section waits for the end of the chords' round: a song's form)
+        this.ambTurn = t0; fresh = true; if (moved && was === this.sec) moved = false; }
+    }
+    else if (t0 - since >= 4 * len - 0.01 && t0 - (this.last ?? -99) >= 2 * len) { this.turn(); this.ambTurn = t0; }
     const C = this.chord;
     this.amb = true;
     try {
@@ -304,6 +322,8 @@ export class ScorePlayer {
         const tones = C[A.arpNotes || ''] || C.comb || C.arp || C.high, down = A.arpDown ?? (tones === C.high ? 12 : 0);
         for (const k of slots) add(arp, t0 + (k - k % 2) * E + (k % 2 ? 2 * E * this.swing : 0), tones[this.arpI++ % tones.length] - down, (A.arpVel ?? 0.12) * (k % 2 ? 0.7 : 1));
       }
+      // A Score with a beat of its own (`groove`): its groove for this bar, which keeps going between moves.
+      if (S.groove) this.me.groove({ add, t0, len, E, s, n, C, c: this.c, sec: this.sec, far: this.far, swing: this.swing, idle, ended: this.ended, fresh, moved });
     } finally { this.amb = false; }
   }
 
@@ -377,11 +397,12 @@ export class ScorePlayer {
     if (kind === 'deal') { this.kind = 'deal'; this.hushUntil = t + 8 * this.E; me.intro(x); }
     else if (kind === 'place') {
       const mark = this.ringing.length;
+      if (this.k >= this.chord.phrases[0].length && this.onBar()) this.k = 0;
       if (this.k >= this.chord.phrases[0].length) { const moved = this.turn(); this.lastTurn = t; me.change?.(x, 'phrase'); arrive(moved); }
-      const note = this.tune(this.k++);
+      const fig = this.figure(this.k), note = this.tune(this.k++);
       this.said.push(note); if (this.said.length > 4) this.said.shift();
       this.leading = true;
-      try { if (S.lead) me.lead(x, note, HELD); else x.add('lead', t, note, 0.42); } finally { this.leading = false; }
+      try { if (S.lead) me.lead(x, note, HELD, Array.isArray(fig) ? fig : [fig]); else x.add('lead', t, note, 0.42); } finally { this.leading = false; }
       // Near the end the tune is crowned: doubled an octave up, softly, on the Score's choice of instrument.
       if (x.crest && S.crown) { const c = S.crown, m = note + 12 > (c.top ?? 96) ? note : note + 12; x.add(c.part, t + 0.03, m, c.vel ?? 0.16, c.len); }
       // A game may ask for one bell over the tune (o.ring, a step: the higher the step, the
@@ -397,7 +418,7 @@ export class ScorePlayer {
       for (const n of this.ringing.slice(mark)) n.tune = true;
       answer('place', note);
     } else if (kind === 'stock') {
-      if (t - this.lastTurn < 0.62 * this.G) {
+      if (t - this.lastTurn < 0.62 * this.G || this.onBar()) {
         // The stock turned fast: a quick soft figure on the bass, on the chord as it stands.
         x.add('bass', t, x.C.root + [7, 12, 7, 0][this.trem++ % 4], 0.2, Math.min(S.parts.bass.len ?? 2, 0.9));
       } else {

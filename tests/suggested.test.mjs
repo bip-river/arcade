@@ -63,5 +63,10 @@ test("a game's own Score plays only in that game (Jack, 2026-12-08: Pond is Klon
   // chosen on the launcher before it was locked: Klondike still plays it, other games fall back
   const got = { 'opt:score': 'pond' }, get = (k, f) => (k in got ? got[k] : f);
   assert.equal(scoreFor('2048', get, id => playsIn(id, '2048')), SUGGESTED[2048]);
+  assert.equal(scoreFor('klondike', get, id => playsIn(id, 'klondike')), SUGGESTED.klondike);
+  // Anthem (0.32.0) is Klondike's own too, and its suggestion; Pond stays for a player who picked it there
+  assert.equal(SCORES.anthem.game, 'klondike'); assert.equal(SUGGESTED.klondike, 'anthem');
+  assert.ok(!playsIn('anthem', '2048') && !playsIn('anthem', ''), 'Anthem offered outside Klondike');
+  got['opt:score:klondike'] = 'pond';
   assert.equal(scoreFor('klondike', get, id => playsIn(id, 'klondike')), 'pond');
 });
