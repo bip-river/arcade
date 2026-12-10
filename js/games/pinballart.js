@@ -492,12 +492,7 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
 function starMark(g, k, C, q, i, lit, o) {
   const hair = Math.max(0.8, k / 1100), x = q.x * k, y = q.y * k, on = lit[i] != null, r = starSize(q) * k;
   const bright = q.big || (STYLE.spread > 0.4 && q.mag > 0.88);
-  if (o.plate) {
-    // drawn over a part (the ramp, a planet, a pointing hand): a small paper medallion under it
-    g.fillStyle = 'rgba(243,232,204,.92)'; g.strokeStyle = sep(0.6); g.lineWidth = hair;
-    g.beginPath(); g.arc(x, y, Math.max(r * 2.1, k * 0.016), 0, 7); g.fill(); g.stroke();
-  }
-  if (STYLE.spread > 0.4 && bright && !o.plate) { g.strokeStyle = sep(0.6); g.lineWidth = hair * 0.8; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.stroke(); }
+  if (STYLE.spread > 0.4 && bright) { g.strokeStyle = sep(0.6); g.lineWidth = hair * 0.8; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.stroke(); }
   if (on) {
     const R0 = r * 1.75;
     g.strokeStyle = INK; g.lineWidth = hair * 0.9; g.lineCap = 'round'; g.beginPath();
@@ -529,33 +524,6 @@ function starMark(g, k, C, q, i, lit, o) {
   g.strokeStyle = sep(0.85); g.lineWidth = hair * 1.1; g.stroke();
 }
 
-// Stars that a part lies over (the ramp, the spinner, a pointing hand, a planet as it turns
-// past) are drawn again on top, each on a small paper medallion, so no star is ever hidden.
-// `ang` is the chart's turn on a turning sky; `spots` the pointing hands' places.
-const UNDER = new Map();
-function underParts(C, spots) {
-  if (UNDER.has(C)) return UNDER.get(C);
-  const near = (q, pts, d) => pts.some(([x, y]) => Math.hypot(x - q.x, y - q.y) < d);
-  const ids = C.panes.map((q, i) => i).filter(i => { const q = C.panes[i]; return near(q, RAMP.pts, 0.034) || near(q, [[SPINNER.x, SPINNER.y]], 0.045) || spots.some(([x, y, d]) => Math.hypot(x - q.x, y - q.y) < (d || 0.04)); });
-  if (UNDER.size > 8) UNDER.clear();
-  UNDER.set(C, ids); return ids;
-}
-export function starsOver(g, k, S, C, ang, t, spots = []) {
-  const ids = new Set(ang ? [] : underParts(C, spots));
-  const rot = (q) => { if (!ang) return q; const dx = q.x - SUN.x, dy = q.y - SUN.y, c = Math.cos(ang), s = Math.sin(ang); return { x: SUN.x + dx * c - dy * s, y: SUN.y + dx * s + dy * c }; };
-  if (ang) C.panes.forEach((q, i) => { const p = rot(q); if (RAMP.pts.some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 0.034) || spots.some(([x, y, d]) => Math.hypot(x - p.x, y - p.y) < (d || 0.04))) ids.add(i); });
-  for (let j = 0; j < 3; j++) { const P0 = planetAt(S, j); C.panes.forEach((q, i) => { const p = rot(q); if (Math.hypot(p.x - P0.x, p.y - P0.y) < P0.r + 0.01) ids.add(i); }); }
-  if (!ids.size) return;
-  const seqSec = C.sections.find(S2 => S2.seq), next = seqSec ? seqSec.seq.find(j => S.lit[j] == null) : null;
-  g.save();
-  if (ang) { g.translate(SUN.x * k, SUN.y * k); g.rotate(ang); g.translate(-SUN.x * k, -SUN.y * k); }
-  for (const i of ids) {
-    const q = C.panes[i];
-    if (S.lit[i] == null && q.vary && !varOn(q, t)) continue;
-    starMark(g, k, C, q, i, S.lit, { half: S.half, next, plate: true });
-  }
-  g.restore();
-}
 // A star's engraved size: brighter stars much larger when the spread is wide, as atlases show magnitude.
 const starSize = q => { const m = Math.max(0, Math.min(1, (q.mag - 0.55) / 0.4)); return q.big ? 0.016 + 0.006 * STYLE.spread : (0.0085 + q.mag * 0.004) * (1 - STYLE.spread) + (0.0045 + m * m * 0.013) * STYLE.spread; };
 // Invented star names (none borrowed from a real catalog), for the brightest on each chart.
@@ -856,15 +824,18 @@ function ramp(g, k, lift) {
   const hair = Math.max(0.8, k / 1100);
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
   const up = STYLE.ramp;
-  g.save(); g.translate(lift * (0.5 + 1.4 * up), lift * (0.8 + 1.6 * up)); rampPath(g, k); g.strokeStyle = sep(0.16 + 0.08 * up); g.lineWidth = k * 0.05; g.stroke(); g.restore();
+  // A ramp of clear glass: its shadow faint, its body a pale tint, so the stars under it show.
+  g.save(); g.translate(lift * (0.5 + 1.4 * up), lift * (0.8 + 1.6 * up)); rampPath(g, k); g.strokeStyle = sep(0.06 + 0.04 * up); g.lineWidth = k * 0.05; g.stroke(); g.restore();
   if (up > 0) {
     // the ramp's side wall, hatched where it turns from the light
     rampPath(g, k, 0.03); g.strokeStyle = sep(0.5); g.lineWidth = k * 0.009 * up; g.setLineDash([hair, hair * 1.6]); g.stroke(); g.setLineDash([]);
   }
-  rampPath(g, k); g.strokeStyle = 'rgba(236,222,186,.9)'; g.lineWidth = k * 0.048; g.stroke();
-  if (up > 0) { rampPath(g, k, -0.006); g.strokeStyle = `rgba(252,246,228,${0.6 * up})`; g.lineWidth = k * 0.014; g.stroke(); }
-  g.strokeStyle = sep(0.55); g.lineWidth = hair; g.beginPath();
-  for (let s = 0.02; s < RAMP.total; s += 0.018) { const p = onRamp(s); g.moveTo((p.x - p.ty * 0.022) * k, (p.y + p.tx * 0.022) * k); g.lineTo((p.x + p.ty * 0.022) * k, (p.y - p.tx * 0.022) * k); }
+  rampPath(g, k); g.strokeStyle = 'rgba(214,226,222,.22)'; g.lineWidth = k * 0.048; g.stroke();
+  // light caught along the glass: a bright streak near one rail, a fainter one by the other
+  rampPath(g, k, -0.012); g.strokeStyle = 'rgba(255,252,240,.55)'; g.lineWidth = k * 0.004; g.stroke();
+  rampPath(g, k, 0.013); g.strokeStyle = 'rgba(255,252,240,.3)'; g.lineWidth = k * 0.002; g.stroke();
+  g.strokeStyle = sep(0.22); g.lineWidth = hair * 0.8; g.beginPath();
+  for (let s = 0.02; s < RAMP.total; s += 0.018) { const p = onRamp(s); for (const [a, b] of [[0.022, 0.015], [-0.015, -0.022]]) { g.moveTo((p.x - p.ty * a) * k, (p.y + p.tx * a) * k); g.lineTo((p.x - p.ty * b) * k, (p.y + p.tx * b) * k); } }
   g.stroke();
   for (const o of [-0.023, 0.023]) rail(g, () => rampPath(g, k, o), k * 0.008 * (1 + 0.4 * up));
   g.restore();

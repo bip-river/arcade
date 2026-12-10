@@ -17,9 +17,9 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, starsOver, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
 import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, isDaily, tonightN, chartName } from './pinballsky.js';
-import { Juice, PUNCH, SHOTS } from './pinballfx.js';
+import { Juice, PUNCH } from './pinballfx.js';
 
 // What a chart asks, in a sentence.
 const upper1 = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -377,10 +377,6 @@ export default class Pinball {
     if (this.reveal <= 0) this.juice.drawTable(g, u, S, S.t, still, attract);
     drawParts(g, u, S, this.fx, { lean: this.lean, t: S.t, pull, still: reducedMotion() });
     if (this.reveal <= 0) this.juice.drawOver(g, u, S, S.t, still);
-    // stars a part lies over are drawn again on top, so none is hidden
-    g.save(); tablePath(g, u); g.clip(); if (dx || dy) g.translate(dx, dy);
-    starsOver(g, u, S, C, ang, S.t, SHOTS.flatMap(h => [[h.x, h.y, 0.04], [h.x, h.y + 0.06, 0.055]]));
-    g.restore();
     const gl = P.goalOf(S);
     drawHud(g, u, S, gl.lit, gl.all, S.t, reducedMotion(), this.noteNow());
     this.juice.drawScore(g, u, S);

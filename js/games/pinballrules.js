@@ -159,6 +159,9 @@ export const inField = (x, y) => inTable(x, y) && x < LANE - 0.01 && y < 1.64;
 // join it. The same n always gives the same sky. A lit ball lights every star it passes
 // near; light all of a constellation's stars and it is drawn in; draw in every
 // constellation and the chart is finished, and the next opens.
+// Fixed parts a star must not sit under: the spinner, and each shot's pointing hand with the
+// words written under it (see SHOTS in pinballfx.js). [x, y, clear radius]
+export const SPOTS = [[0.075, 0.5, 0.045], ...[[0.078, 0.925], [0.22, 1.03], [0.47, 0.965], [0.705, 1.095]].flatMap(([x, y]) => [[x, y, 0.04], [x, y + 0.06, 0.055]])];
 export const NEAR = 0.025;              // how near a lit ball must pass to light a star
 const OBJECTS = ['Lantern', 'Heron', 'Kettle', 'Anchor', 'Fox', 'Bell', 'Key', 'Sailboat', 'Willow', 'Hare', 'Comb', 'Kite',
   'Ladder', 'Fiddle', 'Owl', 'Teapot', 'Thimble', 'Pear', 'Swan', 'Compass', 'Spindle', 'Acorn', 'Lighthouse', 'Wren',
@@ -372,6 +375,20 @@ export function makeChart(n) {
       goalStars.forEach(i => { stars[i].gold = true; });
       goal = { type: 'gold', n: goalStars.length };
     }
+  }
+  // No star under a fixed part: the spinner, or a pointing hand and the words under it.
+  // A star that landed there is moved just clear of it (it keeps its place in the chart, so
+  // stars lit on a saved chart stay lit). Under the ramp is fine: it's glass.
+  const free = (x, y, q) => inField(x, y) && y <= 1.58 && !blocked(x, y) && (q.aim || density(x, y) >= 4) && SPOTS.every(([sx, sy, r]) => Math.hypot(x - sx, y - sy) >= r - 1e-9);
+  for (const q of stars) {
+    if (!SPOTS.some(([sx, sy, r]) => Math.hypot(q.x - sx, q.y - sy) < r)) continue;
+    // the nearest clear place, looking outward in rings
+    let best = null;
+    for (let d = 0.01; d < 0.16 && !best; d += 0.01) for (let a = 0; a < 16 && !best; a++) {
+      const x = q.x + Math.cos(a * Math.PI / 8) * d, y = q.y + Math.sin(a * Math.PI / 8) * d;
+      if (free(x, y, q)) best = [x, y];
+    }
+    if (best) { q.x = best[0]; q.y = best[1]; }
   }
   return {
     n: k, v: 2, kind, title: K.title, grand, shape, twist, goal, goalStars, leg: legInfo(k), backdrop: BACKDROP[kind], palette: pal, col: pal.col,

@@ -536,3 +536,7 @@ test('a new chart starts with one ball back in the lane, not the old chart\'s ba
   assert.ok(S.balls[0].x > P.LANE && S.balls[0].y > 1.8);
   assert.equal(S.jack, null); assert.notEqual(S.multi, 'on');
 });
+
+test('no star sits under a fixed part (the spinner, a pointing hand or its words)', () => {
+  for (let n = 1; n <= 60; n++) for (const q of P.chartOf(n).panes) for (const [x, y, r] of P.SPOTS) assert.ok(Math.hypot(q.x - x, q.y - y) >= r - 1e-9, `chart ${n} star at ${q.x.toFixed(3)},${q.y.toFixed(3)}`);
+});
