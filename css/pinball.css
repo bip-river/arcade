@@ -83,15 +83,15 @@
 .play.pb-full .pb-wrap { padding: calc(var(--sat) + 4px) 4px calc(var(--sab) + 4px); }
 .pb-peek {
   position: absolute; top: 0.6%; left: 1.2%; z-index: 3;
-  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+  width: var(--pk, 40px); height: var(--pk, 40px); padding: 0; border: 0; border-radius: 50%;
   background: #efe2c2; box-shadow: 0 0 0 1px #2b1d10, 0 0 0 3px #b8862a, 0 2px 6px #0007;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer;
 }
 .pb-peek::before, .pb-peek::after {
-  content: ""; position: absolute; top: 12px; width: 5px; height: 16px; border-radius: 1px; background: #2b1d10;
+  content: ""; position: absolute; top: 30%; width: 12.5%; height: 40%; border-radius: 1px; background: #2b1d10;
 }
-.pb-peek::before { left: 13px; }
-.pb-peek::after { right: 13px; }
+.pb-peek::before { left: 32.5%; }
+.pb-peek::after { right: 32.5%; }
 .pb-peek:active { background: #e2cf9f; }
 .play:not(.pb-full) .pb-peek, .play.pb-bars .pb-peek { display: none; }
 @media (prefers-reduced-motion: reduce) { .play.pb-full .bar, .play.pb-full .tools { transition: none; } }
