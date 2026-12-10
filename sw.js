@@ -170,6 +170,7 @@ const FILES = [
   'js/games/pinball.js',
   'js/games/pinballrules.js',
   'js/games/pinballsky.js',
+  'js/games/pinballmachines.js',
   'js/games/pinballart.js',
   'js/games/pinballfx.js',
   'js/games/pinballprogress.js',

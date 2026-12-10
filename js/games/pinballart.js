@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn,
+  cometAt, COMET, SPINNER, MACHINE, BUMPERS, RING, DRUM, BEAM, ringGap, beamAngle, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
@@ -250,7 +250,7 @@ function washes(g, k, C, sky, R) {
 // never moves or leans. Up to three pages are kept (the game, and a picture or two).
 const PAGES = new Map();
 function page(k, sky, C) {
-  const key = `${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}|${JSON.stringify(STYLE)}`;
+  const key = `${MACHINE.id}|${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}|${JSON.stringify(STYLE)}`;
   if (PAGES.has(key)) return PAGES.get(key);
   const cv = canvas(k, 2 * k), g = cv.getContext('2d'), R = mulberry(C ? C.n * 31 + 5 : 5), hair = Math.max(0.8, k / 1100);
   // the binding round the page: dark leather, faintly grained
@@ -685,13 +685,15 @@ function planet(g, look, x, y, r, flash, t) {
 // that asks for the planets rings them in gilt. In the Grand Alignment the arms are gilded
 // and the moon covers the sun.
 function orrery(g, k, S, fx, lean, t, still) {
-  const sx = SUN.x * k, sy = SUN.y * k, Ps = [0, 1, 2].map(i => planetAt(S, i)), M = S.ms || {}, hair = Math.max(0.8, k / 1100);
+  const sx = SUN.x * k, sy = SUN.y * k, Ps = BUMPERS.map((_, i) => planetAt(S, i)), M = S.ms || {}, hair = Math.max(0.8, k / 1100);
   const align = S.align === 'on', sh = [(0.005 + lean.x * 0.004) * k, (0.008 + lean.y * 0.004) * k];
   const arms = () => { g.beginPath(); for (const P of Ps) { g.moveTo(sx, sy); g.lineTo(P.x * k, P.y * k); } };
   g.lineCap = 'round';
-  g.save(); g.translate(sh[0], sh[1]); arms(); g.strokeStyle = sep(0.2); g.lineWidth = 0.009 * k; g.stroke(); g.restore();
-  arms(); g.strokeStyle = INK; g.lineWidth = 0.0065 * k; g.stroke();
-  arms(); g.strokeStyle = align ? '#e0b44c' : '#e7d3a1'; g.lineWidth = 0.003 * k; g.stroke();
+  if (MACHINE.turn) {
+    g.save(); g.translate(sh[0], sh[1]); arms(); g.strokeStyle = sep(0.2); g.lineWidth = 0.009 * k; g.stroke(); g.restore();
+    arms(); g.strokeStyle = INK; g.lineWidth = 0.0065 * k; g.stroke();
+    arms(); g.strokeStyle = align ? '#e0b44c' : '#e7d3a1'; g.lineWidth = 0.003 * k; g.stroke();
+  }
   // the hub: a gilt toothed wheel turning with the arms
   const teeth = 14, r0 = 0.026 * k, r1 = 0.032 * k, a0 = S.turn || 0;
   g.beginPath();
@@ -720,7 +722,9 @@ function orrery(g, k, S, fx, lean, t, still) {
     const x = P.x * k, y = P.y * k, r = P.r * k;
     g.fillStyle = sep(0.18); g.beginPath(); g.arc(x + (0.007 + lean.x * 0.005) * k, y + (0.011 + lean.y * 0.005) * k, r, 0, 7); g.fill();
     const step = M.on && M.on.steps[M.on.k], ask = !!step && step.ev === 'bumper';
-    planet(g, looks[i], x, y, r, still ? 0 : fx.flash[i] || 0, t);
+    if (MACHINE.bells) bellPart(g, k, P, i, still ? 0 : fx.flash[i] || 0, S);
+    else if (MACHINE.sketch) sketchBumper(g, k, P, still ? 0 : fx.flash[i] || 0);
+    else planet(g, looks[i % looks.length], x, y, r, still ? 0 : fx.flash[i] || 0, t);
     if (ask || align) {
       const turn = still ? 0 : t * 0.8, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4);
       g.save(); g.translate(x, y); g.rotate(turn);
@@ -858,8 +862,8 @@ function ramp(g, k, lift) {
 
 // A flipper: gold leaf, inked round, pinned with an ink dot.
 function flipper(g, k, F, a, lean) {
-  const ex = Math.cos(a), ey = Math.sin(a), nx = -ey, ny = ex, r0 = FLIP_R * k, r1 = FLIP_R * 0.55 * k;
-  const px = F.x * k, py = F.y * k, tx = px + ex * FLIP_LEN * k, ty = py + ey * FLIP_LEN * k;
+  const ex = Math.cos(a), ey = Math.sin(a), nx = -ey, ny = ex, r0 = FLIP_R * k, r1 = FLIP_R * 0.55 * k, L = F.len || FLIP_LEN;
+  const px = F.x * k, py = F.y * k, tx = px + ex * L * k, ty = py + ey * L * k;
   const shape = (ox, oy) => {
     g.beginPath();
     g.moveTo(px + nx * r0 + ox, py + ny * r0 + oy);
@@ -982,17 +986,79 @@ function cradle(g, k, n, lean) {
   }
 }
 
+// ---------- the sketched machines' own parts, in plain ink ----------
+const inkLine = (g, k, w = 1.4) => { g.strokeStyle = INK; g.lineWidth = Math.max(1, k / 700) * w; g.lineCap = 'round'; g.lineJoin = 'round'; };
+// A bumper as a plain inked ring with a hatched shadow, flashing gold when struck.
+function sketchBumper(g, k, P, flash) {
+  const x = P.x * k, y = P.y * k, r = P.r * k;
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = flash ? hexA('#e0b44c', 0.35 + 0.6 * flash) : PAPER; g.fill();
+  inkLine(g, k, 1.6); g.stroke();
+  g.beginPath(); g.arc(x, y, r * 0.55, 0, 7); inkLine(g, k, 0.7); g.stroke();
+}
+// A bell: its outline, a clapper, and its place in the chart's tune when it is the next.
+function bellPart(g, k, P, i, flash, S) {
+  const x = P.x * k, y = P.y * k, r = P.r * k, T = chartOf(S.win).tune, next = T && T[S.tune || 0] === i;
+  g.beginPath(); g.moveTo(x - r, y + r * 0.85); g.quadraticCurveTo(x - r * 0.95, y - r * 1.05, x, y - r * 1.1); g.quadraticCurveTo(x + r * 0.95, y - r * 1.05, x + r, y + r * 0.85); g.closePath();
+  g.fillStyle = flash ? hexA('#e0b44c', 0.35 + 0.6 * flash) : PAPER; g.fill(); inkLine(g, k, 1.6); g.stroke();
+  g.beginPath(); g.arc(x, y + r * 0.85, r * 0.22, 0, 7); g.fillStyle = INK; g.fill();
+  if (next) { g.setLineDash([k * 0.008, k * 0.006]); g.strokeStyle = VERM; g.lineWidth = k * 0.005; g.beginPath(); g.arc(x, y, r * 1.45, 0, 7); g.stroke(); g.setLineDash([]); }
+}
+// The Astrolabe's ring: an inked rim with its gaps, turning; ticks round it like a dial.
+function ringPart(g, k, S, t, still) {
+  const Rg = RING, x = Rg.x * k, y = Rg.y * k, r = Rg.r * k, step = 2 * Math.PI / Rg.gaps, a0 = S.ring || 0;
+  g.save(); g.lineCap = 'butt';
+  for (let j = 0; j < Rg.gaps; j++) {
+    const s0 = a0 + j * step + Rg.gap / 2, s1 = a0 + (j + 1) * step - Rg.gap / 2;
+    g.beginPath(); g.arc(x, y, r, s0, s1); g.strokeStyle = VERM; g.lineWidth = Rg.w * 2 * k; g.stroke();
+    g.beginPath(); g.arc(x, y, r + Rg.w * k, s0, s1); inkLine(g, k, 1); g.stroke();
+    g.beginPath(); g.arc(x, y, r - Rg.w * k, s0, s1); g.stroke();
+  }
+  inkLine(g, k, 0.6);
+  for (let j = 0; j < 72; j++) { const a = j * Math.PI / 36, l = (j % 6 ? 0.008 : 0.016) * k, rr = r - Rg.w * k - 0.004 * k; g.beginPath(); g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); g.lineTo(x + Math.cos(a) * (rr - l), y + Math.sin(a) * (rr - l)); g.stroke(); }
+  g.restore();
+}
+// The Carillon's drum: a barrel with pins, the pins drifting the way it throws.
+function drumPart(g, k, S, t, still) {
+  const D = DRUM, x1 = D.x1 * k, x2 = D.x2 * k, y = D.y * k, r = D.r * k, dir = Math.sin(S.t * 2 * Math.PI / D.period) >= 0 ? 1 : -1;
+  g.beginPath(); g.moveTo(x1, y - r); g.lineTo(x2, y - r); g.arc(x2, y, r, -Math.PI / 2, Math.PI / 2); g.lineTo(x1, y + r); g.arc(x1, y, r, Math.PI / 2, Math.PI * 1.5); g.closePath();
+  g.fillStyle = PAPER; g.fill(); inkLine(g, k, 1.6); g.stroke();
+  const off = ((S.t * dir * 0.06) % 0.04 + 0.04) % 0.04;
+  g.fillStyle = VERM;
+  for (let px = D.x1 + off; px < D.x2; px += 0.04) for (const dy of [-0.4, 0.4]) { g.beginPath(); g.arc(px * k, y + dy * r + (Math.round(px * 25) % 2 ? 0.1 : -0.1) * r, k * 0.004, 0, 7); g.fill(); }
+  inkLine(g, k, 1); g.beginPath(); const ax = (D.x1 + D.x2) / 2 * k + dir * 0.03 * k; g.moveTo(ax - dir * 0.02 * k, y + r + 0.012 * k); g.lineTo(ax, y + r + 0.012 * k); g.lineTo(ax - dir * 0.008 * k, y + r + 0.006 * k); g.stroke();
+}
+// The Lighthouse's lamp at the head of the stair, and its beam while it is lit.
+function beamPart(g, k, S, t, still) {
+  const B = BEAM, x = B.x * k, y = B.y * k;
+  if (S.beam) {
+    const a = beamAngle(S), len = 1.6 * k;
+    g.save(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a - 0.09) * len, y + Math.sin(a - 0.09) * len); g.lineTo(x + Math.cos(a + 0.09) * len, y + Math.sin(a + 0.09) * len); g.closePath();
+    g.fillStyle = hexA('#f2c75c', 0.28); g.fill(); g.restore();
+  }
+  g.beginPath(); g.arc(x, y, 0.03 * k, 0, 7); g.fillStyle = S.beam ? '#f2c75c' : PAPER; g.fill(); inkLine(g, k, 1.6); g.stroke();
+  g.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; g.moveTo(x + Math.cos(a) * 0.036 * k, y + Math.sin(a) * 0.036 * k); g.lineTo(x + Math.cos(a) * 0.048 * k, y + Math.sin(a) * 0.048 * k); } inkLine(g, k, 0.8); g.stroke();
+}
+// Lines drawn on the table that the ball doesn't meet (the Armillary's rings).
+function decor(g, k, D) {
+  inkLine(g, k, 0.8);
+  for (const d of D) { g.beginPath(); g.ellipse(d.x * k, d.y * k, d.rx * k, d.ry * k, d.rot || 0, 0, 7); g.stroke(); }
+}
+
 // Everything that moves, over the table and chart layers.
 export function drawParts(g, k, S, fx, opts = {}) {
   const lean = opts.lean || { x: 0, y: 0 }, t = opts.t || 0;
   g.save();
   tablePath(g, k); g.clip();
   if (partOn(S, 'moons')) TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
+  if (MACHINE.decor) decor(g, k, MACHINE.decor);
+  if (RING) ringPart(g, k, S, t, opts.still);
+  if (DRUM) drumPart(g, k, S, t, opts.still);
+  if (BEAM) beamPart(g, k, S, t, opts.still);
   orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
-  ramp(g, k, 0.012 * k);
-  if (partOn(S, 'lock')) cradle(g, k, S.locked || 0, lean);
+  if (RAMP) ramp(g, k, 0.012 * k);
+  if (RAMP && partOn(S, 'lock')) cradle(g, k, S.locked || 0, lean);
   if (partOn(S, 'spinner')) spinner(g, k, S.spin ? S.spin.a : 0, lean);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));

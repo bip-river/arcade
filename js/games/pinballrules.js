@@ -11,18 +11,18 @@
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
+import { MACHINES, MACHINE_ORDER, LANE, ORBIT_X, OUT_L, OUT_R, ARCH, SLINGS, smooth, seg } from './pinballmachines.js';
 import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo, isDaily, partAt, STEPS, STORIES, STORY_NONE } from './pinballsky.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
-export const LANE = 0.885;              // the plunger lane runs from here to the right wall
+export { LANE, ORBIT_X, OUT_L, OUT_R, ARCH, SLINGS, MACHINES, MACHINE_ORDER };
 export const BALLS = 3;
 // Finishing a chart earns a ball (Jack's pick, 2026-12-09), up to this many in a game.
 export const EXTRA_MAX = 2;
 export const ballsOf = S => BALLS + (S.extra || 0);
 export const SAVE_SECS = 10;            // ball save after each launch
 export const GENTLE = { save: 20, speed: 0.85 };   // the gentle table: a longer ball save, and a slower ball (speed is for the UI's clock)
-export const SPINNER = { x: 0.075, y: 0.5, w: 0.07 };   // the spinner across the left orbit lane
 export const SUB = 8;                   // physics steps to each tick
 export let DRAG = 0.35, VMAX = 5.5;        // rolling loss per second, and the fastest a ball goes
 export const tune = o => { if (o.drag != null) DRAG = o.drag; if (o.vmax != null) VMAX = o.vmax; };
@@ -74,46 +74,31 @@ export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
 export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
 // Everything scored goes through here, so the multiplier counts for all of it.
 function pay(S, base) { const p = Math.round(base * multOf(S)); S.score += p; return p; }
-export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250 };
+export const POINTS = { dial: 300, drum: 20, tune: 2500, spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250 };
 
 // ---------- the table ----------
 
-const seg = (x1, y1, x2, y2, o = {}) => ({ x1, y1, x2, y2, ...o });
-
-// The arch over the top, as short straight pieces.
-export const ARCH = { cx: 0.5, cy: 0.36, rx: 0.46, ry: 0.32 };
-function arch(n = 32) {
-  const out = [];
-  let px, py;
-  for (let i = 0; i <= n; i++) {
-    const t = Math.PI + Math.PI * i / n, x = ARCH.cx + ARCH.rx * Math.cos(t), y = ARCH.cy + ARCH.ry * Math.sin(t);
-    if (i) out.push(seg(px, py, x, y));
-    px = x; py = y;
-  }
-  return out;
-}
-
-// The ramp: a raised track from its mouth on the left, up and over the top, down the right
-// side to the right inlane. A ball goes up only if it is going fast enough.
-const RAMP_PTS = [[0.22, 0.99], [0.215, 0.74], [0.215, 0.5], [0.29, 0.33], [0.44, 0.25], [0.6, 0.27], [0.73, 0.37], [0.81, 0.56], [0.835, 0.8], [0.84, 1.08], [0.835, 1.34], [0.82, 1.47]];
-function smooth(pts, per = 10) {
-  const out = [];
-  const P = i => pts[Math.max(0, Math.min(pts.length - 1, i))];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
-    for (let k = 0; k < per; k++) {
-      const t = k / per, t2 = t * t, t3 = t2 * t;
-      out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
-    }
-  }
-  out.push(pts[pts.length - 1]);
-  return out;
-}
-export const RAMP = (() => {
-  const pts = smooth(RAMP_PTS), len = [0];
+// The machine in play (pinballmachines.js): its walls, flippers, planets, ramp and parts.
+// Each is exported as a live binding, so the drawing and the robot read the same table.
+const rampOf = r => {
+  if (!r) return null;
+  const pts = smooth(r.pts), len = [0];
   for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { pts, len, total: len[len.length - 1], mouth: { x1: 0.175, x2: 0.265, y: 0.955 } };
-})();
+  return { pts, len, total: len[len.length - 1], mouth: r.mouth };
+};
+export let MACHINE, RAMP, BUMPERS, SUN, ARMS, TARGETS, FLIPPERS, SPINNER, WALLS, SPOTS, SHOTS, RING, DRUM, BEAM, DENSITY, blocked;
+export const TURN = 100;
+// Puts a machine on the table. Everything below reads it.
+export function useMachine(id = 'orrery') {
+  const M = MACHINES[id] || MACHINES.orrery;
+  if (M === MACHINE) return M;
+  MACHINE = M;
+  RAMP = rampOf(M.ramp);
+  BUMPERS = M.planets; SUN = M.sun; TARGETS = M.targets; FLIPPERS = M.flippers; SPINNER = M.spinner;
+  ARMS = BUMPERS.map(B => ({ r: Math.hypot(B.x - SUN.x, B.y - SUN.y), a: Math.atan2(B.y - SUN.y, B.x - SUN.x) }));
+  WALLS = M.walls; SPOTS = M.spots; SHOTS = M.shots; RING = M.ring; DRUM = M.drum; BEAM = M.beam; DENSITY = M.density; blocked = M.blocked;
+  return M;
+}
 export function onRamp(s) {
   const { pts, len } = RAMP;
   let i = 1;
@@ -123,12 +108,9 @@ export function onRamp(s) {
   return { x: a[0] + dx * f, y: a[1] + dy * f, tx: dx / d, ty: dy / d };
 }
 
-export const BUMPERS = [{ x: 0.33, y: 0.6, r: 0.056 }, { x: 0.6, y: 0.57, r: 0.056 }, { x: 0.47, y: 0.8, r: 0.056 }];
 // The planets turn round the sun together on their brass arms, once in TURN seconds; the
 // BUMPERS above are where they start. During the Grand Alignment they turn three times as fast.
-export const SUN = { x: 0.47, y: 0.66 }, TURN = 100;
-export const ARMS = BUMPERS.map(B => ({ r: Math.hypot(B.x - SUN.x, B.y - SUN.y), a: Math.atan2(B.y - SUN.y, B.x - SUN.x) }));
-export const planetAt = (S, i) => { const a = ARMS[i].a + (S ? S.turn || 0 : 0); return { x: SUN.x + ARMS[i].r * Math.cos(a), y: SUN.y + ARMS[i].r * Math.sin(a), r: BUMPERS[i].r }; };
+export const planetAt = (S, i) => { if (!MACHINE.turn) return BUMPERS[i]; const a = ARMS[i].a + (S ? S.turn || 0 : 0); return { x: SUN.x + ARMS[i].r * Math.cos(a), y: SUN.y + ARMS[i].r * Math.sin(a), r: BUMPERS[i].r }; };
 
 // Missions: one planet at a time glows; strike it to take on its task. Finish all three
 // and the ramp lights for the Grand Alignment. Each round after asks half as much again.
@@ -148,36 +130,9 @@ export const SUN_R = 0.04, SUN_HOLD = 0.9;
 // each mission. A tilted ball loses it.
 export const BONUS = { star: 10, fig: 250, mission: 1000, maxX: 5 };
 export const newMissions = (round = 0) => ({ sun: true, on: null, used: [], count: 0, round, relight: 0, offAt: 0 });
-export const SLINGS = [[[0.155, 1.4], [0.155, 1.555], [0.255, 1.625]], [[0.76, 1.4], [0.76, 1.555], [0.66, 1.625]]];
-export const TARGETS = [0, 1, 2].map(i => ({ x: 0.79, y1: 0.985 + i * 0.077, y2: 1.052 + i * 0.077 }));
-export const FLIPPERS = [
-  { x: 0.29, y: 1.735, rest: 0.52, up: -0.5 },
-  { x: 0.625, y: 1.735, rest: Math.PI - 0.52, up: Math.PI + 0.5 },
-];
 export const FLIP_LEN = 0.14, FLIP_R = 0.017;
-export const ORBIT_X = 0.115;            // the left orbit lane is between the wall and this guide
-export const OUT_L = 0.09, OUT_R = 0.826;   // the posts between the outlanes and the inlanes
 
-export const WALLS = [
-  ...arch(),
-  seg(0.04, 0.36, 0.04, 2.1), seg(0.96, 0.36, 0.96, 2.05), seg(LANE, 0.5, LANE, 2.0),
-  // the posts between each outlane (which drains) and inlane (which feeds a flipper)
-  seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.6, 0.27, 1.71),
-  seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.6, 0.645, 1.71),
-  seg(LANE, 1.3, 0.852, 1.355),           // a lip over the right outlane, so a ball dropping down the wall is not sure to drain
-  seg(LANE, 1.965, 0.96, 1.965),
-  // the one-way gate at the top of the lane: a ball coming down the arch goes onto the table
-  seg(0.96, 0.4, LANE, 0.5, { oneway: [-0.8, -0.6] }),
-  // the left orbit lane's guide
-  seg(ORBIT_X, 0.56, ORBIT_X, 1.03),
-  // under it, a slant that turns a ball coming down the lane back onto the table
-  seg(0.04, 1.07, 0.112, 1.135, { oneway: [0.67, -0.74] }),
-  // the ramp's mouth: its two sides
-  seg(0.175, 0.9, 0.175, 1.0), seg(0.265, 0.9, 0.265, 1.0),
-  // the block behind the drop targets
-  seg(0.79, 0.975, LANE, 0.9), seg(0.805, 1.22, LANE, 1.15), seg(0.805, 0.975, 0.805, 1.22),
-  ...SLINGS.flatMap((t, i) => [seg(...t[0], ...t[2], { sling: i }), seg(...t[0], ...t[1]), seg(...t[1], ...t[2])]),
-];
+useMachine('orrery');
 
 // Inside the table (for panes and for drawing): under the arch and between the walls.
 export function inTable(x, y) {
@@ -197,38 +152,17 @@ export const inField = (x, y) => inTable(x, y) && x < LANE - 0.01 && y < 1.64;
 // constellation and the chart is finished, and the next opens.
 // Fixed parts a star must not sit under: the spinner, and each shot's pointing hand with the
 // words written under it (see SHOTS in pinballfx.js). [x, y, clear radius]
-export const SPOTS = [[0.075, 0.5, 0.045], ...[[0.078, 0.925], [0.22, 1.03], [0.47, 0.965], [0.705, 1.095]].flatMap(([x, y]) => [[x, y, 0.04], [x, y + 0.06, 0.055]])];
+// SPOTS (the machine's): fixed parts a star must not sit under: the spinner, and each shot's
+// pointing hand with the words written under it. [x, y, clear radius]
 export const NEAR = 0.025;              // how near a lit ball must pass to light a star
 const OBJECTS = ['Lantern', 'Heron', 'Kettle', 'Anchor', 'Fox', 'Bell', 'Key', 'Sailboat', 'Willow', 'Hare', 'Comb', 'Kite',
   'Ladder', 'Fiddle', 'Owl', 'Teapot', 'Thimble', 'Pear', 'Swan', 'Compass', 'Spindle', 'Acorn', 'Lighthouse', 'Wren',
   'Shell', 'Mitten', 'Snail', 'Harp', 'Oar', 'Feather', 'Beehive', 'Tortoise', 'Moth', 'Hourglass', 'Pinecone', 'Otter',
   'Locket', 'Windmill', 'Sparrow', 'Candle', 'Trowel', 'Gull', 'Clover', 'Spoon', 'Stag', 'Bellows', 'Quill', 'Fern'];
-// Inside a triangle, or within m of its edges.
-function inTri(x, y, t, m) {
-  let inside = true;
-  for (let i = 0; i < 3; i++) {
-    const [x1, y1] = t[i], [x2, y2] = t[(i + 1) % 3], [x3, y3] = t[(i + 2) % 3];
-    const side = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1), ref = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
-    if (side * ref < 0) inside = false;
-  }
-  if (inside) return true;
-  for (let i = 0; i < 3; i++) { const [x1, y1] = t[i], [x2, y2] = t[(i + 1) % 3], dx = x2 - x1, dy = y2 - y1, u = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - x1 - u * dx, y - y1 - u * dy) < m) return true; }
-  return false;
-}
-// Where a star would sit under a part, or where no ball can pass.
-export function blocked(x, y) {
-  if (Math.hypot(SUN.x - x, SUN.y - y) < 0.075) return true;     // the sun (the planets turn over the stars)
-  if (x > 0.77 && y > 0.86 && y < 1.34) return true;             // the drop-target block
-  if (x > 0.15 && x < 0.29 && y > 0.86 && y < 1.03) return true;  // the ramp's mouth
-  if (Math.abs(x - ORBIT_X) < 0.03 && y > 0.53 && y < 1.06) return true;
-  if (x > LANE - 0.04) return true;
-  if (SLINGS.some(t => inTri(x, y, t, 0.03))) return true;            // under a slingshot
-  return false;
-}
+// blocked(x, y) (the machine's): where a star would sit under a part, or where no ball can pass.
 // Where the ball spends its time: seconds a minute in each 0.05 cell of the field, as a
 // digit on a doubling scale (0 = never). Measured with the robot player over 80 games
 // (tools: /tests/pinball.test.mjs checks the stars it gives are all within reach).
-const DENSITY = ["00000000000000000000","00000145555555100000","00015555555556651000","00365544555555566300","02555454545555555600","05555555445454555400","05554445454444555400","05555545555445555400","06555555555455555500","07555555555455556500","07555544554005566400","06465200554004666400","06465200544236666400","06465544555566566500","06465555444566666500","06565555103566666400","06566666103666666400","06566666645666667500","06545566666666776000","07546466666667760000","07667666666667760000","07877666666666760000","05777666666666660000","06677777666666660000","06667677667666666600","06677767677666677500","06677767777766677200","06667777777776776300","04557777777777663400","04607777777777465300","04705777777776075300","04851677777775485300","04587677887776861300"];
 export const density = (x, y) => { const r = DENSITY[Math.floor(y * 20)]; return r ? +r[Math.max(0, Math.min(19, Math.floor(x * 20)))] || 0 : 0; };
 export const STARS = 52;
 // The charts as they were before 2026-12-09 (one scatter, eight clusters): kept so
@@ -306,7 +240,7 @@ export const chartAngle = (C, t) => C.twist === 'turn' ? 0.3 * Math.sin(t * 2 * 
 export const NOVA_R = 0.17;
 
 export function makeChart(n) {
-  const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3), kind = kindOf(k), K = KINDS[kind];
+  const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3 + MACHINE.salt), kind = kindOf(k), K = KINDS[kind];
   const gauss = () => { let a = 0; for (let i = 0; i < 4; i++) a += rnd(); return (a - 2) / 0.577; };
   const stars = [];
   // The last chart of each leg is a grand one, the first after it a little smaller.
@@ -351,7 +285,15 @@ export function makeChart(n) {
   // The figures: each placed whole, turned a little, near its anchor.
   const pool = FIGURES.slice(), sections = [];
   const scale = big ? 0.17 : kind === 'clusters' ? 0.11 : 0.13;
-  for (let f = 0; f < anchors.length && pool.length; f++) {
+  // A machine may ask for a least number of figures: where the kind's anchors fall short (a
+  // crowded table), more anchors are tried where the ball goes often, away from the figures.
+  const least = MACHINE.figures || 0, spare = () => {
+    const cand = [];
+    for (let y = 0.15; y < 1.5; y += 0.05) for (let x = 0.1; x < LANE - 0.05; x += 0.05) if (okAt(x, y, 5) && clear(x, y, 0.16)) cand.push([x, y]);
+    return cand.length ? cand[Math.floor(rnd() * cand.length)] : [0.47, 0.6];
+  };
+  for (let f = 0; pool.length && (f < anchors.length || (sections.length < least && f < anchors.length + 12)); f++) {
+    if (f >= anchors.length) anchors.push(spare());
     const F = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
     let placed = null, placedRot = 0, placedMir = 1;
     for (let t = 0; t < 80 && !placed; t++) {
@@ -367,7 +309,7 @@ export function makeChart(n) {
   }
   // Stars for aimed shots: up the ramp, and up the orbit lane.
   const start = 0.1 + rnd() * 0.05;
-  for (let f = start, n2 = 0; f < 0.96 && n2 < 6; f += 0.12 + rnd() * 0.03) {
+  for (let f = start, n2 = 0; RAMP && f < 0.96 && n2 < 6; f += 0.12 + rnd() * 0.03) {
     const p = onRamp(f * RAMP.total);
     if (inField(p.x, p.y) && !blocked(p.x, p.y) && clear(p.x, p.y, 0.08)) { put(p.x, p.y, { aim: true, big: false }); n2++; }
   }
@@ -428,14 +370,15 @@ export function makeChart(n) {
     if (best) { q.x = best[0]; q.y = best[1]; }
   }
   return {
-    n: k, v: 2, kind, title: K.title, grand, shape, twist, goal, goalStars, leg: legInfo(k), backdrop: BACKDROP[kind], palette: pal, col: pal.col,
+    n: k, v: 2, kind, title: K.title, grand, shape, twist, goal, goalStars, machine: MACHINE.id, tune: MACHINE.bells ? tuneOf(k, BUMPERS.length) : null,
+    leg: MACHINE.sketch ? { ...LEGS[0], index: 0, lap: 0, name: MACHINE.name, first: 1, last: MACHINE.charts } : legInfo(k), backdrop: BACKDROP[kind], palette: pal, col: pal.col,
     panes: stars, sections,
     near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { const rr = q.big ? r * 1.5 : r; if (Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr && Math.hypot(q.x - x, q.y - y) < rr) out.push(i); }); return out; },
   };
 }
 const charts = new Map(), charts1 = new Map();
-const cache = (m, f, n) => { if (!m.has(n)) { m.set(n, f(n)); if (m.size > 6) m.delete(m.keys().next().value); } return m.get(n); };
-export const chartOf = (n, v = 2) => v === 1 ? cache(charts1, makeChart1, n) : cache(charts, makeChart, n);
+const cache = (m, f, n, id = '') => { const key = id + ':' + n; if (!m.has(key)) { m.set(key, f(n)); if (m.size > 6) m.delete(m.keys().next().value); } return m.get(key); };
+export const chartOf = (n, v = 2) => v === 1 ? cache(charts1, makeChart1, n) : cache(charts, makeChart, n, MACHINE.id);
 export const windowOf = chartOf;
 
 // ---------- a game ----------
@@ -447,8 +390,8 @@ export function newGame(seed = 1, windowN = 1) {
     seed: seed | 0, r: seed | 0, t: 0, score: 0, ball: 1, over: false,
     win: windowN, lit: {}, half: {}, done: [], windows: 0, extra: 0,
     balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5,
-    flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
-    targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
+    flip: FLIPPERS.map(F => ({ a: F.rest, w: 0 })),
+    targets: TARGETS.map(() => true), machine: MACHINE.id, ring: 0, tune: 0, beam: null, bankAt: 0, climbs: 0, multi: 'off',
     nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
     spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, calm: { until: 0, was: null, shower: false, hurry: false }, chain: { n: 0, t: -99, best: 0 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: newMissions(0), align: 'off', alignUntil: 0, starlight: 0, tally: { stars: 0, figs: 0, missions: 0 },
   };
@@ -522,7 +465,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   for (let n = 0; n < SUB; n++) {
     // flippers
     FLIPPERS.forEach((F, i) => {
-      const st = S.flip[i], on = keys[i] && !S.tilt, target = on ? F.up : F.rest, sp = f.snap * (on ? 1 : 0.6);
+      const st = S.flip[i], on = keys[F.side ?? i] && !S.tilt, target = on ? F.up : F.rest, sp = f.snap * (on ? 1 : 0.6);
       const d = target - st.a;
       if (Math.abs(d) <= sp * h) { st.a = target; st.w = 0; } else { st.w = Math.sign(d) * sp; st.a += st.w * h; }
     });
@@ -535,6 +478,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
       const sp = Math.hypot(b.vx, b.vy);
       if (sp > VMAX) { b.vx *= VMAX / sp; b.vy *= VMAX / sp; }
       collide(S, b, e, g, f, out);
+      if (RING) ringCross(S, b, out);
       b.charge = Math.max(0, b.charge - h * 1.2);
       // A ball come to rest anywhere but a flipper or the lane is shaken loose.
       if (Math.hypot(b.vx, b.vy) < 0.03 && b.y < 1.6 && b.x < LANE) { b.still = (b.still || 0) + h; if (b.still > 3) { b.still = 0; b.vy = -0.6; b.vx = b.x < 0.46 ? 0.4 : -0.4; } } else b.still = 0;
@@ -543,13 +487,15 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : 1)) % (2 * Math.PI);
+  if (RING) S.ring = ((S.ring || 0) + dt * 2 * Math.PI / RING.period) % (2 * Math.PI);
+  if (BEAM && S.beam) beamStep(S, out);
   sunTimer(S, out);
   if (S.align === 'on' && (S.t > S.alignUntil || (S.balls.length < 2 && S.t > S.alignUntil - ALIGN_SECS + 4))) endAlign(S, out);
   if (S.mult.x > 1 && S.t >= S.mult.until) { S.mult = { x: 1, until: 0 }; out.push({ type: 'multend' }); }
   if (S.hurry && S.t - S.hurry.t0 > HURRY.secs) { S.hurry = null; out.push({ type: 'hurryend' }); }
   if (S.jack && S.balls.length < 2 && !S.wait) endJack(S, out);
   // targets come back up a while after the bank is cleared
-  if (S.bankAt && S.t > S.bankAt) { S.targets = [true, true, true]; S.bankAt = 0; out.push({ type: 'reset' }); }
+  if (S.bankAt && S.t > S.bankAt) { S.targets = TARGETS.map(() => true); S.bankAt = 0; out.push({ type: 'reset' }); }
   for (const b of S.balls) {
     if (b.on === 'table') sense(S, b, out);
     if (b.on === 'table' && S.t > (b.sunCool || 0) && Math.hypot(b.x - SUN.x, b.y - SUN.y) < SUN_R && sunOpen(S)) sunCatch(S, b, out);
@@ -582,6 +528,7 @@ function rampStep(S, b, h, g, out) {
     const end = onRamp(RAMP.total - 1e-6);
     b.on = 'table'; b.x = end.x; b.y = end.y; b.vx = end.tx * b.v; b.vy = end.ty * b.v;
     S.climbs++; S.hits.climb++;
+    if (BEAM) { S.beam = { t0: S.t, until: S.t + BEAM.secs, last: 0, n: 0 }; out.push({ type: 'beam' }); }
     charge(b, COLORS.climb);
     out.push({ type: 'climb', n: S.climbs, pts: pay(S, POINTS.climb) });
     jackpot(S, out);
@@ -846,11 +793,12 @@ function collide(S, b, e, g, f, out) {
     charge(b, COLORS.bumper[i]);
     S.hits.bumper++;
     out.push({ type: 'bumper', i, pts: pay(S, POINTS.bumper) });
+    if (MACHINE.bells) bell(S, i, out);
     if (S.jack && S.balls.length > 1) S.jack.value += JACKPOT.planet;
     mission(S, 'bumper', i, out);
   });
   FLIPPERS.forEach((F, i) => {
-    const st = S.flip[i], ex = Math.cos(st.a) * FLIP_LEN, ey = Math.sin(st.a) * FLIP_LEN;
+    const st = S.flip[i], L = F.len || FLIP_LEN, ex = Math.cos(st.a) * L, ey = Math.sin(st.a) * L;
     const dx = ex, dy = ey, L2 = dx * dx + dy * dy;
     let t = ((b.x - F.x) * dx + (b.y - F.y) * dy) / L2;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -863,11 +811,75 @@ function collide(S, b, e, g, f, out) {
     const vn = ux * nx + uy * ny, ee = Math.min(e, 0.4);
     if (vn < 0) { ux -= (1 + ee) * vn * nx; uy -= (1 + ee) * vn * ny; b.vx = ux + sx; b.vy = uy + sy; }
   });
+  if (RING) ringHit(S, b, e, out);
+  if (DRUM) drumHit(S, b, e, kickScale, out);
   // into the ramp's mouth, going up
-  const m = RAMP.mouth;
-  if (b.x > m.x1 && b.x < m.x2 && b.y < m.y && b.y > m.y - 0.05 && b.vy < 0) {
+  const m = RAMP && RAMP.mouth;
+  if (m && b.x > m.x1 && b.x < m.x2 && b.y < m.y && b.y > m.y - 0.05 && b.vy < 0) {
     b.on = 'ramp'; b.s = 0.001; b.v = Math.hypot(b.vx, b.vy) * 0.92;
   }
+}
+
+// The Astrolabe's ring: a brass rim turning round its dial, open at its gaps. A ball meets
+// the rim from inside or out unless it is passing through a gap.
+export const ringGap = (S, x, y) => { const a = Math.atan2(y - RING.y, x - RING.x) - (S.ring || 0), step = 2 * Math.PI / RING.gaps, d = ((a % step) + step) % step; return d < RING.gap / 2 || d > step - RING.gap / 2; };
+function ringHit(S, b, e, out) {
+  const dx = b.x - RING.x, dy = b.y - RING.y, d = Math.hypot(dx, dy), w = R + RING.w;
+  if (Math.abs(d - RING.r) >= w || d < 1e-9) return;
+  if (ringGap(S, b.x, b.y)) return;
+  const sgn = d > RING.r ? 1 : -1, nx = dx / d * sgn, ny = dy / d * sgn;
+  const rr = RING.r + sgn * w;
+  b.x = RING.x + dx / d * rr; b.y = RING.y + dy / d * rr;
+  bounce(b, nx, ny, e);
+}
+// Crossing the rim through a gap, inward: the shot into the dial.
+function ringCross(S, b, out) {
+  const inside = Math.hypot(b.x - RING.x, b.y - RING.y) < RING.r;
+  if (b.inRing === false && inside) { S.hits.dial = (S.hits.dial || 0) + 1; charge(b, COLORS.climb); out.push({ type: 'dial', pts: pay(S, POINTS.dial) }); hurryShot(S, 'ramp', out); jackpot(S, out); mission(S, 'climb', -1, out); }
+  b.inRing = inside;
+}
+// The Carillon's drum: a turning barrel set with pins. It throws the ball along its length,
+// one way and then the other as it turns.
+function drumHit(S, b, e, kickScale, out) {
+  const D = DRUM, x = Math.max(D.x1, Math.min(D.x2, b.x)), dx = b.x - x, dy = b.y - D.y, d = Math.hypot(dx, dy);
+  if (d >= R + D.r || d < 1e-9) return;
+  const nx = dx / d, ny = dy / d;
+  b.x = x + nx * (R + D.r); b.y = D.y + ny * (R + D.r);
+  const vn = bounce(b, nx, ny, e);
+  if (vn > -0.1 || S.tilt) return;
+  const dir = Math.sin(S.t * 2 * Math.PI / D.period) >= 0 ? 1 : -1;
+  b.vx += dir * 0.9 * kickScale; b.vy += ny * 0.4 * kickScale;
+  charge(b, COLORS.sling);
+  out.push({ type: 'drum', dir, pts: pay(S, POINTS.drum) });
+}
+// The Carillon's bells: each chart has a tune, an order of the bells. Ring the next bell of
+// it to go on; ring the whole tune for its bonus. A wrong bell starts the tune again.
+export function tuneOf(n, bells) {
+  const r = mulberry32(n * 4231 + 17), t = [];
+  for (let i = 0; i < 4; i++) { let b; do b = Math.floor(r() * bells); while (b === t[t.length - 1]); t.push(b); }
+  return t;
+}
+function bell(S, i, out) {
+  if (S.tilt) return;
+  const T = chartOf(S.win).tune; if (!T) return;
+  // A wrong bell costs nothing: the tune waits for its next note (five bells this close
+  // would make a clean run of four luck, not aim).
+  if (i === T[S.tune]) { S.tune++; out.push({ type: 'note', i, k: S.tune, of: T.length }); }
+  if (S.tune >= T.length) { S.tune = 0; S.hits.tune = (S.hits.tune || 0) + 1; out.push({ type: 'tune', pts: pay(S, POINTS.tune) }); mission(S, 'climb', -1, out); }
+}
+// The Lighthouse's lamp: lit by a climb of the stair, its beam sweeps the sky and lights
+// the stars it crosses, a few a second, until it goes out.
+export const beamAngle = (S, t = S.t) => { const B = BEAM, f = 0.5 - 0.5 * Math.cos(2 * Math.PI * (t - S.beam.t0) / B.sweep); return B.from + (B.to - B.from) * f; };
+function beamStep(S, out) {
+  if (S.t > S.beam.until) { S.beam = null; out.push({ type: 'beamend' }); return; }
+  if (S.t - S.beam.last < BEAM.every || S.beam.n >= (BEAM.most || 99)) return;
+  const C = chartOf(S.win), a = beamAngle(S), ux = Math.cos(a), uy = Math.sin(a);
+  let best = -1, bd = 1e9;
+  C.panes.forEach((q, i) => { if (S.lit[i] != null) return; const dx = q.x - BEAM.x, dy = q.y - BEAM.y, along = dx * ux + dy * uy; if (along < 0) return; const off = Math.abs(dx * uy - dy * ux); if (off < BEAM.width && along < bd) { bd = along; best = i; } });
+  if (best < 0) return;
+  S.beam.last = S.t; S.beam.n++;
+  lightOne(S, C, best, 4, out);
+  charted(S, C, out);
 }
 
 function ballsMeet(balls, e) {
@@ -1147,15 +1159,15 @@ export function autoKeys(S) {
   for (const b of S.balls) {
     if (b.on !== 'table' || b.vy < -0.3 || Math.hypot(b.vx, b.vy) < 0.08) continue;
     FLIPPERS.forEach((F, i) => {
-      const st = S.flip[i], ex = Math.cos(st.a) * FLIP_LEN, ey = Math.sin(st.a) * FLIP_LEN;
-      let t = ((b.x - F.x) * ex + (b.y - F.y) * ey) / (FLIP_LEN * FLIP_LEN);
+      const st = S.flip[i], L = F.len || FLIP_LEN, ex = Math.cos(st.a) * L, ey = Math.sin(st.a) * L;
+      let t = ((b.x - F.x) * ex + (b.y - F.y) * ey) / (L * L);
       t = Math.max(0, Math.min(1, t));
       const d = Math.hypot(b.x - F.x - t * ex, b.y - F.y - t * ey);
-      if (d < 0.065 && t > 0.15) keys[i] = true;
+      if (d < 0.065 && t > 0.15) keys[F.side ?? i] = true;
     });
   }
   return keys;
 }
 
 // For the tests only.
-export const _inner = { mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
+export const _inner = { mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay, bell };

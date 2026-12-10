@@ -12,12 +12,7 @@ import { INK, VERM, gold, font, goldStar, scoreBanner, tablePath } from './pinba
 export const LOOK = { spectacle: 0.75, feedback: 0.7, shake: 0.2, lit: 3 };
 
 // The shots, each with a pointing hand in front of it aimed the way in.
-export const SHOTS = [
-  { id: 'orbit', x: 0.078, y: 0.925, a: -Math.PI / 2, tx: 0.078, ty: 0.995 },
-  { id: 'ramp', x: 0.22, y: 1.03, a: -Math.PI / 2, tx: 0.22, ty: 1.1 },
-  { id: 'planets', x: 0.47, y: 0.965, a: -Math.PI / 2, tx: 0.47, ty: 1.035 },
-  { id: 'moons', x: 0.705, y: 1.095, a: 0, tx: 0.62, ty: 1.095 },
-];
+// The pointing hands at each shot are the machine's (SHOTS in pinballmachines.js).
 
 const GOLD = '176,126,36', INKRGB = '43,29,16', PAPERRGB = '239,226,194';
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -109,7 +104,7 @@ export class Juice {
   constructor() { this.reset(0); }
   reset(score) {
     this.pops = []; this.sparks = []; this.rings = [];
-    this.sling = [0, 0]; this.planet = [0, 0, 0];
+    this.sling = [0, 0]; this.planet = [0, 0, 0, 0, 0, 0];
     this.shownScore = score || 0;
     this.kick = { amp: 0, t: 0, x: 0, y: 0 };
     this.glint = { next: 3, t0: -9 };
@@ -167,7 +162,7 @@ export class Juice {
   drawTable(g, k, S, t, still, attract) {
     const vals = shotValues(S);
     g.save(); tablePath(g, k); g.clip();
-    SHOTS.forEach((sh, n) => {
+    P.SHOTS.forEach((sh, n) => {
       const v = vals.find(x => x.id === sh.id);
       // While a ball waits in the lane, the hands beckon one after another.
       const chase = attract && !still ? Math.max(0, Math.sin(t * 3 - n * 1.1)) : 0;
@@ -216,7 +211,7 @@ export class Juice {
       g.beginPath(); g.moveTo(x, y - r * 1.5); g.lineTo(x + r * 0.8, y); g.lineTo(x, y + r * 1.5); g.lineTo(x - r * 0.8, y); g.closePath(); g.fill();
     }
     // now and then a gilt glint runs down the ramp's rails
-    if (!still) {
+    if (!still && P.RAMP) {
       if (S.t > this.glint.next) { this.glint = { t0: S.t, next: S.t + 6 + Math.random() * 5 }; }
       const e = (S.t - this.glint.t0) / 1.1;
       if (e >= 0 && e < 1) {
