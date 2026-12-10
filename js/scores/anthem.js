@@ -109,6 +109,10 @@ function plan(sec, r, c) {
 // (Jack, 2026-12-09: "the user is essentially the conductor but the band/orchestra is
 // forgiving of conductor's mistakes and inexperience so it doesn't ruin the song")
 export const CONTROL = { voice: true, room: true, steer: true, wait: true, call: true };
+// How far the player leads, in numbers (the preview's sliders): `tune` how strongly a move's notes
+// are played, `dip` how far the band steps back under them (0 none, 0.6 a long way), `band` how
+// strongly the band plays, `stuck` the seconds without a move before it thins to kick and bass.
+export const LEAD = { tune: 1, dip: 0.38, band: 1, stuck: 15 };
 
 export const Anthem = {
   id: 'anthem', game: 'klondike', bpm: 76, name: 'Golden Koi', collection: 'Klondike', players: 'piano, strings, band', leadName: 'Grand piano', leadIcon: 'piano', leads: ['violins', 'epiano'],
@@ -147,7 +151,7 @@ export const Anthem = {
     // How the player is playing (CONTROL.steer): card moves in the last two bars, and how long since the last.
     this.played = this.played.filter(w => w > t0 - 2 * len);
     const steer = CONTROL.steer && sec >= 1, last = this.played.length ? this.played[this.played.length - 1] : -9;
-    const busy = steer && this.played.length >= 4, stuck = steer && t0 - Math.max(last, this.lastMove ?? -9) >= 15;
+    const busy = steer && this.played.length >= 4, stuck = steer && t0 - Math.max(last, this.lastMove ?? -9) >= LEAD.stuck;
     const resting = steer && !stuck && t0 - Math.max(last, this.lastMove ?? -9) >= 2 * len;
     const off = stuck ? STUCK : resting ? RESTING : null;
     const add1 = !dark ? add0 : (p, t, m, v, l) => {
@@ -155,7 +159,7 @@ export const Anthem = {
       if (p === 'keys' && s < 3 && Math.round((t - t0) / E) % 2) return;          // the piano on the beat, until the game builds
       add0(p, t, m, v * (KIT.has(p) ? 0.72 : p === 'keys' ? 0.85 : 1), l);
     };
-    const add = !off ? add1 : (p, t, m, v, l) => { if (!off.has(p)) add1(p, t, m, v * (stuck && p === 'kick' ? 0.7 : 1), l); };
+    const add = (p, t, m, v, l) => { if (!off || !off.has(p)) add1(p, t, m, v * LEAD.band * (stuck && p === 'kick' ? 0.7 : 1), l); };
     // a card home in the last bar: the band lifts, a swell into the bar and a deep drum on it
     if (steer && !stuck && this.homed > t0 - len) { add('cymbal', t0 - 1.2, { which: 0 }, 0.16, 3); add('taiko', t0, { which: 0 }, 0.22); }
     const beat = k => t0 + k * 2 * E, low = C.root - 12 < 33 ? C.root : C.root - 12, per = this.barsPer[sec];
@@ -236,11 +240,11 @@ export const Anthem = {
     const dark = night();
     this.played.push(x.t); this.lastMove = x.t;
     const up = CONTROL.voice ? 0.1 : 0.04;                         // (voice: the tune grows with the band)
-    sing(x, 'lead', fig, ([0.46, 0.4, 0.43, 0.4][n % 4] + up * x.sec) * (dark ? 0.85 : 1), held, { shift: dark ? -12 : 0 });
+    sing(x, 'lead', fig, Math.min(1, ([0.46, 0.4, 0.43, 0.4][n % 4] + up * x.sec) * (dark ? 0.85 : 1) * LEAD.tune), held, { shift: dark ? -12 : 0 });
     if (x.sec >= 1) sing(x, 'violins', fig, 0.22 + 0.05 * x.sec, held, { shift: x.sec === 2 ? 0 : -12 });
     if (CONTROL.voice && x.sec >= 1) {
       // the band steps back under the move's notes, and in the anthem a glockenspiel rings the tune an octave up
-      x.duck(0.62, 0.35 + x.E * Math.max(...fig.map((f, j) => (Array.isArray(f) ? f[1] : j))));
+      x.duck(1 - LEAD.dip, 0.35 + x.E * Math.max(...fig.map((f, j) => (Array.isArray(f) ? f[1] : j))));
       if (x.sec === 2 && !x.crest && !dark) sing(x, 'bells', fig.slice(0, 1), 0.09, 1.2, { shift: 12, top: 96 });
     }
   },
