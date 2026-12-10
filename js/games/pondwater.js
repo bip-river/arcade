@@ -18,15 +18,18 @@ const LOOK = { bend: 0.55, glint: 0.5, ink: 0.45, last: 0.55, tap: 0.6, wake: 0.
 
 // How the water is drawn, so it can sit with the painted cards, koi and pads (Jack,
 // 2026-12-09: "the game no longer has a consistent artistic appearance"). These are the
-// dials of the looks page; the defaults are the look as first built.
+// dials of the looks page; the defaults are Jack's pick.
 //   tones: 0 smooth light, or that many flat washes; brush: 0 sunlit glints, 1 brushed
 //   white marks; glintTint: the glints' color; ink, inkW (line width), inkDay/inkNight;
 //   caustics: light gathered by the waves on the floor and the koi; sheen: the sky on the
 //   slopes; padLight: pads lit by the water's light; padShadow: their shadows on the floor.
+// Jack's pick on the looks page (2026-12-09): "One shared light and ink", as offered:
+// two washes, brushed glints (45), card ink (50, fine 60), light gathered by the waves 30,
+// sky sheen 30, bend 45, pads lit 60, pad shadows 65.
 export const STYLE = {
-  tones: 0, brush: 0, glint: 0.5, glintTint: [1, 1, 1], ink: 0.45, inkW: 1,
-  inkDay: [0.12, 0.17, 0.35], inkNight: [0.82, 0.86, 0.95], caustics: 0, sheen: 1, bend: 0.55,
-  padLight: 0, padShadow: 1,
+  tones: 2, brush: 1, glint: 0.45, glintTint: [1, 1, 1], ink: 0.5, inkW: 0.7,
+  inkDay: [0.11, 0.16, 0.36], inkNight: [0.82, 0.86, 0.95], caustics: 0.3, sheen: 0.6, bend: 0.45,
+  padLight: 0.6, padShadow: 1.51,
 };
 export function setStyle(o) { Object.assign(STYLE, o); }
 
