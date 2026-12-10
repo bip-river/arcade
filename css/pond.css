@@ -393,3 +393,4 @@
 .pond-real .pond-rings .ring, .pond-real .wake { display: none; }
 .pond-fly-mate { transform-origin: 26px 20px; }
 .pond-fly-mate svg { transform: scale(0.82); filter: hue-rotate(-38deg) saturate(1.15); }
+.koi-mouth { fill: #1d1414; opacity: 0; }

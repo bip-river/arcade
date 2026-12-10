@@ -120,7 +120,10 @@ let uid = 0;
 // `natural`: it kicks and glides (a few beats of the tail, then a coast, the tail nearly
 // still), each at its own pace; a pectoral fin opens on the inside of a turn, both as it
 // brakes. Both can be switched off, to compare in the preview.
-export const MOTION = { fix: true, natural: true };
+// (feed: Jack, 2026-12-10, "the koi and fry feeding/eating animation needs refinement", his
+// picks a to e: food taken at the lips, a real approach, suction at the surface, fry that eat
+// like fry, no circling a pellet)
+export const MOTION = { fix: true, natural: true, feed: true };
 const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
 
 class Koi {
@@ -195,8 +198,8 @@ class Koi {
     this.edge = S('koi-edge');
     // the head: eyes set at the sides, two nostrils, a mouth and its barbels
     this.eyes = [0, 1].map(() => { const g = svg('g'); g.append(S('koi-eye', 'circle'), S('koi-glint', 'circle')); return g; });
-    this.face = S('koi-face'); this.barbels = S('koi-barbel');
-    this.d.append(this.tail, this.barbels, this.anal, this.pelL, this.pelR, this.finL, this.finR, this.body, this.marks, this.inner, this.dorsal, this.edge, this.face, ...this.eyes);
+    this.face = S('koi-face'); this.barbels = S('koi-barbel'); this.mouth = S('koi-mouth', 'ellipse'); this.gape = 0;
+    this.d.append(this.tail, this.barbels, this.anal, this.pelL, this.pelR, this.finL, this.finR, this.body, this.marks, this.inner, this.dorsal, this.edge, this.face, this.mouth, ...this.eyes);
     this.g.append(this.clip, this.fx, this.d);
   }
 
@@ -335,6 +338,14 @@ class Koi {
     const [m0x, m0y] = pt(-L * 0.01, L * 0.014 * flat), [m1x, m1y] = pt(-L * 0.01, -L * 0.014 * flat), [mcx, mcy] = pt(L * 0.002, 0);
     fd += `M${f(m0x)} ${f(m0y)}Q${f(mcx)} ${f(mcy)} ${f(m1x)} ${f(m1y)}`;                    // the lip of the mouth
     this.face.setAttribute('d', fd);
+    // the mouth, open as it takes food (round, pushed forward: a koi's mouth is a tube)
+    if (this.gape > 0.02) {
+      const [ox, oy] = pt(L * 0.006 * this.gape, 0);
+      this.mouth.setAttribute('cx', f(ox)); this.mouth.setAttribute('cy', f(oy));
+      this.mouth.setAttribute('rx', (L * 0.011 * this.gape + 0.3).toFixed(2)); this.mouth.setAttribute('ry', (L * 0.017 * this.gape * flat + 0.3).toFixed(2));
+      this.mouth.setAttribute('transform', `rotate(${f(ha * 180 / Math.PI)} ${f(ox)} ${f(oy)})`);
+      this.mouth.style.opacity = Math.min(1, this.gape * 1.4).toFixed(2);
+    } else if (this.mouth.style.opacity !== '0') this.mouth.style.opacity = '0';
     this.barbels.setAttribute('d', bd);
 
     // Tail: a soft, deep fork from the end of the spine, lagging a little behind the body.
@@ -446,7 +457,11 @@ class Koi {
       this.shift(Math.sin(time * 0.07 + this.seed) * 2.2 * dt, Math.cos(time * 0.05 + this.seed * 2) * 1.5 * dt);
       return;
     }
-    if (this.mode === 'feed') {
+    if (M.feed) this.gape += ((this.gapeTo || 0) - this.gape) * Math.min(1, dt * ((this.gapeTo || 0) > this.gape ? 16 : 5));
+    this.gapeTo = 0;
+    if (this.sated > 0) this.sated -= dt;
+    if (this.mode === 'feed' && M.feed) this.feedStep(dt, time);
+    else if (this.mode === 'feed') {
       const f = this.food;
       if (!f || f.gone) { this.mode = 'rest'; this.wait = rand(0.5, 2); this.food = null; }
       else {
@@ -648,6 +663,74 @@ class Koi {
     this.food = f;
     this.cruise = rand(42, 60);
     this.turn = rand(1.6, 2.2);
+    if (MOTION.feed) {
+      this.rush = this.cruise; this.ft = 0; this.hLast = this.h;
+      // (fry at their own size: a couple of lengths a second, in darts, turning tight)
+      if (this.fry) { this.rush = this.L * rand(1.8, 2.6) + 6; this.turn = rand(2.6, 3.2); this.dartT = 0; this.dartOn = true; }
+    }
+  }
+
+  // Feeding, as a koi feeds (MOTION.feed). It comes on fast, slows over its last length, and
+  // opens its mouth; from a little way off it sucks the pellet in (the pellet slides to its
+  // lips: Pond.tend), and it glides on. Fry pick at a pellet instead, bite by bite.
+  feedStep(dt, time) {
+    const P = this.pond, f = this.food;
+    if (!f || f.gone || (f.suck && f.suck.k !== this)) { if (!(this.sucking > 0)) this.letGo(); return; }
+    this.target = [f.x, f.y];
+    if (f.suck) { this.gapeTo = 1; this.cruise = Math.max(8, this.rush * 0.25); return; }       // in it comes: it keeps gliding
+    if ((this.blocked || 0) > 2.5) { this.letGo(); return; }                                  // others are in the way: it leaves it to them
+    const fd = Math.hypot(f.x - this.x, f.y - this.y), ang = Math.abs(wrap(Math.atan2(f.y - this.y, f.x - this.x) - this.h));
+    // (e: no circling: one wide arc round to it at most; past that, or past the pellet and
+    // close, it lets it go)
+    this.ft += Math.abs(wrap(this.h - this.hLast)); this.hLast = this.h;
+    if (this.ft > Math.PI * 1.3 || (!this.fry && ang > 1.9 && fd < this.L * 0.7)) { this.letGo(); return; }      // (a fry just turns back: it is small enough)
+    if (this.fry) {
+      // short darts and pauses; within reach, a peck: the pellet is smaller, and it backs off a moment
+      this.dartT -= dt;
+      if (this.dartT <= 0) { this.dartOn = !this.dartOn; this.dartT = this.dartOn ? rand(0.22, 0.42) : rand(0.25, 0.6); }
+      const reach = this.L * 0.6 + 3;
+      this.cruise = this.rush * (this.dartOn ? 1.6 : 0.22) * Math.max(0.35, Math.min(1, (fd - reach) / (this.L * 2)));
+      if (fd < reach + 4 && ang < 1.3) this.gapeTo = 0.8;
+      if (fd < reach && ang < 1.2 && time > (this.peckAt || 0)) {
+        this.peckAt = time + rand(0.35, 0.7); this.gape = 1; this.v *= 0.3; this.ft = 0;
+        f.r *= rand(0.66, 0.78);
+        if (P.real && (f.depth || 0) < 0.15) P.real.poke(f.x, f.y, 1.1, 0.025);
+        if (f.r < 1.3) { P.eat(f, this); this.afterMeal(); }
+      }
+      return;
+    }
+    // the fry scatter from a big koi coming in to the food
+    for (const o of P.koi) if (o.fry && o.alive && o.mode !== 'flee' && Math.hypot(o.x - this.x, o.y - this.y) < this.L * 1.1) o.scatter(this.x, this.y);
+    const reach = this.L * 0.32 + 6;
+    this.cruise = this.rush * Math.max(0.35, Math.min(1, (fd - reach) / this.L));            // b: slows over its last length
+    if (fd < reach * 1.7 && ang < 1.1) this.gapeTo = 0.45;
+    if (fd < reach && ang < 1.1) P.suck(this, f);                                            // a, c
+  }
+
+  // Done eating: it glides on a little way and rests (it does not stop dead at the food).
+  afterMeal() {
+    this.food = null; this.sucking = 0; this.sated = rand(0.8, 1.6);
+    const a = this.h + rand(-0.35, 0.35), d = this.L * rand(1.2, 2);
+    this.mode = 'swim'; this.path = null;
+    this.target = this.pond.inWater(this, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d);
+    this.cruise = Math.max(9, Math.min(22, this.v * 0.8)); this.turn = rand(0.5, 0.9);
+    this.after = rand(1, 3.5);
+  }
+  // Lost the food (another got it, it sank away, or it swam past): it veers off, easing up.
+  letGo() {
+    this.food = null; this.sucking = 0; this.sated = rand(1.5, 3);       // (and it does not turn straight back for it)
+    const a = this.h + (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 0.95), d = this.L * rand(1.4, 2.4);
+    this.mode = 'swim'; this.path = null;
+    this.target = this.pond.inWater(this, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d);
+    this.cruise = Math.max(10, Math.min(26, this.v * 0.7)); this.turn = rand(0.7, 1.1);
+    this.after = rand(0.5, 2);
+  }
+  // A fry, as a big koi comes: a quick dart away, at its own size.
+  scatter(x, y) {
+    const a = Math.atan2(this.y - y, this.x - x) + rand(-0.6, 0.6), d = this.L * rand(3, 5) + 10;
+    this.mode = 'flee'; this.path = null; this.food = null;
+    this.target = this.pond.inWater(this, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d);
+    this.cruise = this.L * rand(4, 6) + 10; this.turn = 3.2; this.after = rand(1, 2.5);
   }
 
   kill(now = false) {
@@ -1535,6 +1618,21 @@ export class Pond {
   tend(dt) {
     for (const f of this.food) {
       f.age += dt;
+      if (f.suck) {
+        // drawn in: it slides to the koi's lips, and is gone into it
+        const S = f.suck, k = S.k;
+        S.t += dt;
+        const u = Math.min(1, S.t / S.dur), e = u * u * (3 - 2 * u), mx = k.x + Math.cos(k.h) * k.L * 0.005, my = k.y + Math.sin(k.h) * k.L * 0.005;
+        f.x = S.x0 + (mx - S.x0) * e; f.y = S.y0 + (my - S.y0) * e;
+        f.el.setAttribute('cx', f.x.toFixed(1)); f.el.setAttribute('cy', f.y.toFixed(1)); f.el.setAttribute('r', (S.r0 * (1 - 0.55 * e)).toFixed(2));
+        if (u >= 1 || !k.alive) {
+          if (!k.alive) { f.suck = null; continue; }
+          k.sucking = Math.max(0, (k.sucking || 0) - 1);
+          this.eat(f, k);
+          if (!k.sucking && k.mode === 'feed') k.afterMeal();
+        }
+        continue;
+      }
       const s = Math.max(0, (f.age - f.float) / f.sink);
       if (s >= 1) { f.gone = true; f.el.remove(); continue; }
       // afloat it rides the water: rings push it out, a koi coming up under it lifts and
@@ -1556,14 +1654,31 @@ export class Pond {
     this.food = this.food.filter(f => !f.gone);
     if (!this.food.length) return;
     for (const k of this.koi) {
-      if (!k.alive || this.busy(k)) continue;
+      if (!k.alive || this.busy(k) || k.sated > 0) continue;
       let best = null, bd = 1e9;
       for (const f of this.food) {
         const d = Math.hypot(f.x - k.x, f.y - k.y), sense = 460 * (1 - 0.5 * (f.depth || 0));
-        const taken = this.koi.some(o => o !== k && o.food === f && Math.hypot(f.x - o.x, f.y - o.y) < d);
+        const taken = f.suck || this.koi.some(o => o !== k && o.food === f && Math.hypot(f.x - o.x, f.y - o.y) < d);
         if (d < sense && d < bd && !taken) { bd = d; best = f; }
       }
       if (best && Math.random() < dt * (k.mode === 'flee' ? 1.2 : 4)) k.hunt(best);                     // a moment to notice it
+    }
+  }
+
+  // A koi sucks in the pellet at its lips (MOTION.feed): at the surface the water dimples
+  // and draws in toward its mouth, so a pellet close beside goes in with it.
+  suck(k, f) {
+    const go = o => { o.suck = { k, t: 0, dur: rand(0.14, 0.2) * (o === f ? 1 : 1.3), x0: o.x, y0: o.y, r0: o.r * (1 - 0.45 * Math.max(0, (o.age - o.float) / o.sink)) }; k.sucking = (k.sucking || 0) + 1; };
+    go(f);
+    k.gape = Math.max(k.gape, 0.6); k.gapeTo = 1;
+    const top = (f.depth || 0) < 0.15, reach = k.L * 0.45 + 8;
+    if (top && this.real) this.real.poke(k.x + Math.cos(k.h) * 3, k.y + Math.sin(k.h) * 3, 1.6, -0.05);
+    let n = 0;
+    for (const o of this.food) {
+      if (o === f || o.gone || o.suck || n >= 2 || Math.abs((o.depth || 0) - (f.depth || 0)) > 0.2) continue;
+      const d = Math.hypot(o.x - k.x, o.y - k.y), ang = Math.abs(wrap(Math.atan2(o.y - k.y, o.x - k.x) - k.h));
+      if (d < reach && ang < 1.2) { go(o); n++; for (const q of this.koi) if (q !== k && q.food === o) q.food = null; }
+      else if (top && d < reach * 2) { o.vx += (k.x - o.x) / d * 14; o.vy += (k.y - o.y) / d * 14; }      // further off: drawn a little toward it
     }
   }
 
