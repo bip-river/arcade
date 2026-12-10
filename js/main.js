@@ -12,7 +12,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { hasGuide, loadGuide, loadHowto, guideHint, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.43.0';
+export const VERSION = '0.45.1';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -453,7 +453,7 @@ function details() {
     title: 'Details',
     rows: [
       ['Version', VERSION],
-      ['Sound', `${sound.score ? SCORES[sound.score].name + (sound.playing ? '' : ' (not playing yet)') : INSTRUMENTS[sound.instrument].name}, ${LEVEL_NAMES[sound.level].toLowerCase()} (${sound.state})`],
+      ['Sound', `${sound.score ? SCORES[sound.score].name + (sound.playing ? '' : ' (not playing yet)') : INSTRUMENTS[sound.instrument].name}, volume ${sound.volume}, band ${sound.balance} (${sound.state})`],
       ...(sound.trouble ? [['Sound problem', sound.trouble]] : []),
       ['Window', size(window.innerWidth, window.innerHeight)],
       ['Page', size(d.clientWidth, d.clientHeight)],

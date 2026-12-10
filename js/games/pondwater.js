@@ -118,8 +118,11 @@ export class PondWater {
   size(W, H) {
     if (W === this.W && H === this.H) return;
     this.W = W; this.H = H;
-    const d = Math.min(2, window.devicePixelRatio || 1);
-    for (const c of [this.floor, this.light]) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+    // (the floor at the screen's own sharpness, as the painting behind it; the light, soft
+    // anyway, at less, so the phone has less to draw)
+    const d = Math.min(2, window.devicePixelRatio || 1), dl = Math.min(1.25, d);
+    this.floor.width = Math.round(W * d); this.floor.height = Math.round(H * d);
+    this.light.width = Math.round(W * dl); this.light.height = Math.round(H * dl);
     this.g1.viewport(0, 0, this.floor.width, this.floor.height); this.g2.viewport(0, 0, this.light.width, this.light.height);
     const gw = Math.max(8, Math.ceil(W / CELL) + 2), gh = Math.max(8, Math.ceil(H / CELL) + 2);
     const a = new Float32Array(gw * gh), b = new Float32Array(gw * gh);
@@ -145,6 +148,7 @@ export class PondWater {
   // A soft dent in the water at (x, y), `r` cells wide.
   poke(x, y, r, amt) {
     if (!this.h1) return;
+    this.calm = false;
     const gx = x / CELL + 1, gy = y / CELL + 1, R = Math.ceil(r * 2), gw = this.gw, h = this.h1;
     for (let j = Math.max(1, Math.floor(gy - R)); j < Math.min(this.gh - 1, gy + R); j++) for (let i = Math.max(1, Math.floor(gx - R)); i < Math.min(gw - 1, gx + R); i++) {
       const d2 = ((i - gx) ** 2 + (j - gy) ** 2) / (r * r);
@@ -182,10 +186,10 @@ export class PondWater {
   }
 
   // A glint that blooms where a note lands, `delay` seconds from now.
-  bloom(x, y, delay) { this.blooms.push({ x, y, at: performance.now() / 1000 + delay }); }
+  bloom(x, y, delay) { this.calm = false; this.blooms.push({ x, y, at: performance.now() / 1000 + delay }); }
 
   step(dt) {
-    if (!this.h1) return;
+    if (!this.h1 || this.calm) return;
     const damp = 0.955 + 0.04 * LOOK.last, gw = this.gw, gh = this.gh;
     for (let s = 0; s < 2; s++) {
       const a = this.h0, b = this.h1;
@@ -199,10 +203,21 @@ export class PondWater {
       for (let x = 0; x < gw; x++) { h[e * gw + x] *= m; h[(gh - 1 - e) * gw + x] *= m; }
       for (let y = 0; y < gh; y++) { h[y * gw + e] *= m; h[y * gw + gw - 1 - e] *= m; }
     }
+    // still again: nothing left to draw, so the phone stops drawing it (the painting behind
+    // shows the same still water) until the next touch
+    let top = 0;
+    for (let i = 0; i < h.length; i += 3) { const v = h[i] < 0 ? -h[i] : h[i]; if (v > top) top = v; }
+    if (top < 0.006) { this.h0.fill(0); h.fill(0); this.calm = true; }
   }
 
   draw(night) {
     if (!this.h1) return;
+    const t0 = performance.now() / 1000;
+    if (this.calm && !this.blooms.some(b => t0 < b.at + 0.6)) {
+      if (this.shown !== false) { this.floor.style.visibility = 'hidden'; this.light.style.visibility = 'hidden'; this.shown = false; }
+      return;
+    }
+    if (this.shown === false) { this.light.style.visibility = ''; this.shown = true; }
     const h = this.h1, by = this.bytes;
     for (let i = 0; i < by.length; i++) { const v = 128 + h[i] * 60; by[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
     const t = performance.now() / 1000;

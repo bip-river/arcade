@@ -154,3 +154,41 @@ test('the breath in the two breathy flutes stays far under the tone, and low', (
     assert.ok(bright(breath, rate) < 0.2, `${id} at ${f} Hz: ${(bright(breath, rate) * 100).toFixed(0)}% of the breath is above 2 kHz`);
   }
 });
+
+// ---- the sound review (2026-12-10) ----
+import { way, restFor } from '../js/core/sound.js';
+import { FEEL, tapped, feelOf } from '../js/core/feel.js';
+import { FELT } from '../js/core/haptics.js';
+import { GAMES } from '../js/games/registry.js';
+
+test('every catalog entry plays its own sound: no two games share a name by accident', () => {
+  // Slalom's ramp and Checkers' jump were both "jump" through 0.44.1, and the second won.
+  assert.notDeepEqual(SOUNDS.ramp({}, memory), SOUNDS.jump({}, memory));
+  assert.ok(CATALOG.some(([label, name]) => name === 'ramp' && /Slalom/.test(label)));
+  assert.equal(way('ramp')[0], 'flip');
+});
+
+test('the music keeps playing a minute in thinking games, half a minute in card games, ten seconds in fast ones', () => {
+  for (const g of ['chess', 'go', 'checkers', 'backgammon', 'freecell']) assert.equal(restFor(g), 60, g);
+  for (const g of ['klondike', 'pyramid', 'mahjong', 'mines']) assert.equal(restFor(g), 30, g);
+  for (const g of ['blocks', 'slalom', 'pinball', 'labyrinth']) assert.equal(restFor(g), 10, g);
+});
+
+test('one table of feels covers every game, and today\'s ticks come from it unchanged', () => {
+  const ids = GAMES.map(g => g.id);
+  for (const id of ids) assert.ok(FEEL[id], `${id} has no feels`);
+  const kinds = new Set(['light', 'medium', 'heavy', 'soft', 'rigid', 'select', 'success', 'warning', 'error']);
+  for (const [g, m] of Object.entries(FEEL)) for (const [name, [f, where]] of Object.entries(m)) {
+    assert.ok(kinds.has(f), `${g} ${name}: ${f}`);
+    assert.ok(where === 'tap' || where === 'app', `${g} ${name}: ${where}`);
+    assert.ok(SOUNDS[name] || name === 'water', `${g}: no sound named ${name}`);
+  }
+  // the web ticks as before the table (decided game by game, 2026-12-08)
+  assert.deepEqual(FELT.klondike, ['card', 'home', 'flip', 'draw', 'gather', 'water']);
+  assert.deepEqual(FELT.checkers, ['step', 'jump', 'crown']);
+  assert.equal(FELT.g2048, undefined);
+  assert.deepEqual(tapped('2048'), []);
+  for (const l of Object.values(FELT)) assert.ok(!l.includes('invalid') && !l.includes('undo') && !l.includes('select'));
+  assert.equal(feelOf('mines', 'boom'), 'heavy');
+  assert.equal(feelOf('nowhere', 'card'), '');
+});

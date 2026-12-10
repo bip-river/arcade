@@ -113,6 +113,19 @@ const KING_OF_HEARTS = 50;                 // (13 - 1) * 4 + hearts
 
 let uid = 0;
 
+// How the koi move (Jack, 2026-12-10: "sometimes their movements and behaviors appear glitchy
+// and otherwise unrefined"). `fix`: the repairs (no head snapping back as it stops, no gliding
+// on out of the water at rest, no sticking behind another koi, no head shake as it steers
+// round one, no swim given up the moment it starts, no being pushed sideways fast).
+// `natural`: it kicks and glides (a few beats of the tail, then a coast, the tail nearly
+// still), each at its own pace; a pectoral fin opens on the inside of a turn, both as it
+// brakes. Both can be switched off, to compare in the preview.
+// (feed: Jack, 2026-12-10, "the koi and fry feeding/eating animation needs refinement", his
+// picks a to e: food taken at the lips, a real approach, suction at the surface, fry that eat
+// like fry, no circling a pellet)
+export const MOTION = { fix: true, natural: true, feed: true };
+const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
+
 class Koi {
   constructor(pond, kind, x, y, visitor = false) {
     this.pond = pond;
@@ -126,6 +139,7 @@ class Koi {
     this.phase = rand(0, TAU);
     this.fin = rand(0, TAU);
     this.seed = rand(0, 100);
+    this.gait = rand(0.85, 1.2); this.push = 0; this.lean = 0; this.brake = 0; this.kickT = 0; this.kickOn = false; this.legT = 0;
     this.mode = 'rest';
     this.wait = rand(2, 9);
     this.z = this.zWant = rand(0.3, 0.8);   // depth: 0 just under the surface, 1 the bottom
@@ -184,15 +198,15 @@ class Koi {
     this.edge = S('koi-edge');
     // the head: eyes set at the sides, two nostrils, a mouth and its barbels
     this.eyes = [0, 1].map(() => { const g = svg('g'); g.append(S('koi-eye', 'circle'), S('koi-glint', 'circle')); return g; });
-    this.face = S('koi-face'); this.barbels = S('koi-barbel');
-    this.d.append(this.tail, this.barbels, this.anal, this.pelL, this.pelR, this.finL, this.finR, this.body, this.marks, this.inner, this.dorsal, this.edge, this.face, ...this.eyes);
+    this.face = S('koi-face'); this.barbels = S('koi-barbel'); this.mouth = S('koi-mouth', 'ellipse'); this.gape = 0;
+    this.d.append(this.tail, this.barbels, this.anal, this.pelL, this.pelR, this.finL, this.finR, this.body, this.marks, this.inner, this.dorsal, this.edge, this.face, this.mouth, ...this.eyes);
     this.g.append(this.clip, this.fx, this.d);
   }
 
   // Points down the spine, following the swum path, with the swimming wave added.
   spine() {
     const L = this.L, tr = this.trail, pts = [];
-    const amp = this.mode === 'dead' ? L * 0.11 * Math.max(0, 1 - this.die / 1.0) ** 0.7 : L * 0.045 * (0.22 + Math.min(1, this.v / 28));
+    const amp = this.mode === 'dead' ? L * 0.11 * Math.max(0, 1 - this.die / 1.0) ** 0.7 : L * 0.045 * (MOTION.natural ? 0.14 + 0.95 * this.push * Math.min(1, 0.45 + this.v / 40) : 0.22 + Math.min(1, this.v / 28));
     let i = 0, acc = 0, ax = tr[0][0], ay = tr[0][1];
     for (let n = 0; n <= SEG; n++) {
       const s = n / SEG * L;
@@ -324,6 +338,14 @@ class Koi {
     const [m0x, m0y] = pt(-L * 0.01, L * 0.014 * flat), [m1x, m1y] = pt(-L * 0.01, -L * 0.014 * flat), [mcx, mcy] = pt(L * 0.002, 0);
     fd += `M${f(m0x)} ${f(m0y)}Q${f(mcx)} ${f(mcy)} ${f(m1x)} ${f(m1y)}`;                    // the lip of the mouth
     this.face.setAttribute('d', fd);
+    // the mouth, open as it takes food (round, pushed forward: a koi's mouth is a tube)
+    if (this.gape > 0.02) {
+      const [ox, oy] = pt(L * 0.006 * this.gape, 0);
+      this.mouth.setAttribute('cx', f(ox)); this.mouth.setAttribute('cy', f(oy));
+      this.mouth.setAttribute('rx', (L * 0.011 * this.gape + 0.3).toFixed(2)); this.mouth.setAttribute('ry', (L * 0.017 * this.gape * flat + 0.3).toFixed(2));
+      this.mouth.setAttribute('transform', `rotate(${f(ha * 180 / Math.PI)} ${f(ox)} ${f(oy)})`);
+      this.mouth.style.opacity = Math.min(1, this.gape * 1.4).toFixed(2);
+    } else if (this.mouth.style.opacity !== '0') this.mouth.style.opacity = '0';
     this.barbels.setAttribute('d', bd);
 
     // Tail: a soft, deep fork from the end of the spine, lagging a little behind the body.
@@ -336,7 +358,10 @@ class Koi {
     // limp. Pelvic fins: smaller, further back, following the same beat.
     const tuck = Math.min(1, this.v / 24);
     const open = dead ? 1.25 + 0.1 * Math.sin(this.fin * 0.3) : 0.95 - 0.55 * tuck + 0.22 * Math.sin(this.fin) * (1 - tuck * 0.7);
-    const place = (el, t, sgn, size, spread, lag) => {
+    // (natural: the fin on the inside of a turn opens, to steer; both open as it brakes)
+    const steer = sgn => (MOTION.natural && !dead ? Math.min(0.55, Math.max(0, this.lean * sgn) * 0.5) + Math.min(0.4, this.brake) : 0);
+    const place = (el, t, sgn, size, spread0, lag) => {
+      const spread = spread0 + (t < 0.4 ? steer(sgn) : steer(sgn) * 0.4);
       const [fx, fy, fa] = sp[Math.round(t * SEG)], fw = W(Math.round(t * SEG)) * 0.8;
       const ang = fa + Math.PI - sgn * spread + lag;
       const bx = fx - Math.sin(fa) * fw * sgn, by = fy + Math.cos(fa) * fw * sgn;
@@ -405,6 +430,9 @@ class Koi {
   step(dt, time) {
     const P = this.pond;
     if (this.rollT > 0) this.rollT = Math.max(0, this.rollT - dt);
+    const M = MOTION, h00 = this.h, v00 = this.v;
+    if (this.mode !== this.modeWas) { this.modeWas = this.mode; this.legT = 0; if (this.mode === 'rest') this.blocked = 0; }
+    this.legT += dt;
     if (this.mode === 'dead') {
       // it thrashes, hard, for a second; goes still; rolls over, slowly, belly up; rises
       // and breaks the surface; then floats, turning a little, carried by the water
@@ -429,7 +457,11 @@ class Koi {
       this.shift(Math.sin(time * 0.07 + this.seed) * 2.2 * dt, Math.cos(time * 0.05 + this.seed * 2) * 1.5 * dt);
       return;
     }
-    if (this.mode === 'feed') {
+    if (M.feed) this.gape += ((this.gapeTo || 0) - this.gape) * Math.min(1, dt * ((this.gapeTo || 0) > this.gape ? 16 : 5));
+    this.gapeTo = 0;
+    if (this.sated > 0) this.sated -= dt;
+    if (this.mode === 'feed' && M.feed) this.feedStep(dt, time);
+    else if (this.mode === 'feed') {
       const f = this.food;
       if (!f || f.gone) { this.mode = 'rest'; this.wait = rand(0.5, 2); this.food = null; }
       else {
@@ -450,11 +482,22 @@ class Koi {
       this.cruise = Math.min(80, 10 + d * 0.55);
     }
     if (this.mode === 'rest') {
-      this.v += (0 - this.v) * Math.min(1, dt * 1.1);
+      this.v += (0 - this.v) * Math.min(1, dt * (M.fix && this.v > 18 ? 1.8 : 1.1));   // (come to rest fast, it brakes: it does not coast the length of the pond)
       this.h += Math.sin(time * 0.23 + this.seed) * 0.06 * dt;  // a slow, small drift of the nose
       const [hx, hy] = this.trail[0], [bx, by] = this.trail[Math.min(6, this.trail.length - 1)];
       const body = Math.atan2(hy - by, hx - bx), off = wrap(this.h - body);
-      if (Math.abs(off) > 0.35) this.h = body + Math.sign(off) * 0.35;                // never turned across its own body
+      // never turned across its own body (eased back, not snapped: a head that has got
+      // ahead of its body comes round over a moment, and the steering below keeps it from getting there)
+      if (Math.abs(off) > 0.35) { if (M.fix) this.h += clampTo(wrap(body + Math.sign(off) * 0.35 - this.h), 1.8 * dt); else this.h = body + Math.sign(off) * 0.35; }
+      if (M.fix && this.v > 2) {
+        // still gliding: it keeps to the water, turning in from an edge it is headed for
+        const [W, H] = P.size(), top = P.openTop(), m = this.L * 0.35, ax = this.x + Math.cos(this.h) * this.L * 0.9, ay = this.y + Math.sin(this.h) * this.L * 0.9;
+        if (ax < m || ax > W - m || ay > H - m || (ay < top - this.L * 0.3 && Math.sin(this.h) < 0)) {
+          this.h += clampTo(wrap(Math.atan2((top + H) / 2 - this.y, W / 2 - this.x) - this.h), 1.5 * dt);
+          this.v += (0 - this.v) * Math.min(1, dt * 2.5);
+        }
+      }
+      this.push += (0.1 - this.push) * Math.min(1, dt * 3);
       this.wait -= dt;
       if (this.wait <= 0) {
         this.mode = 'swim';
@@ -475,7 +518,9 @@ class Koi {
       const [gx, gy] = this.target;
       const dx = gx - this.x, dy = gy - this.y, dist = Math.hypot(dx, dy);
       // steer around the other koi: away from any body ahead, slowing as it comes close
-      let near = this.mode === 'circle' ? { turn: 0, slow: 1, close: 0 } : P.avoid(this);
+      let near = this.mode === 'circle' ? { turn: 0, slow: 1, close: 0 } : P.avoid(this, dt);
+      // (the push away from another koi changes side from frame to frame as its body points pass: smoothed, so the head does not shake)
+      if (M.fix) { this.av = (this.av || 0) + (near.turn - (this.av || 0)) * Math.min(1, dt * 5); near = { ...near, turn: this.av }; }
       if (this.guide) near = { turn: near.turn * 0.5, slow: Math.max(0.75, near.slow), close: 0 };   // showing Hint: it goes, and the others make room
       const want = Math.atan2(dy, dx) + near.turn;
       const turn = wrap(want - this.h);
@@ -483,20 +528,46 @@ class Koi {
       const [W, H] = P.size(), ex = this.x + Math.cos(this.h) * this.L, ey = this.y + Math.sin(this.h) * this.L;
       const edge = this.mode !== 'leave' && (ex < 0 || ex > W || ey > H);                   // heading out of the water: turn as hard as it can
       const most = edge ? this.turn + 0.6 : Math.min(this.turn, 0.12 + this.v / (this.L * 0.45));
-      this.h += Math.max(-most * dt, Math.min(most * dt, turn));
+      let swing = Math.max(-most * dt, Math.min(most * dt, turn)), held = false;
+      if (M.fix && !edge) {
+        // the head leads a turn by so much and no more: past that it waits for the body to
+        // come round behind it (which takes swimming on, so it keeps a little way on)
+        const [hx, hy] = this.trail[0], [bx, by] = this.trail[Math.min(6, this.trail.length - 1)];
+        if (Math.hypot(hx - bx, hy - by) > 3) {
+          const body = Math.atan2(hy - by, hx - bx), was = Math.abs(wrap(this.h - body)), will = Math.abs(wrap(this.h + swing - body)), lim = this.mode === 'flee' ? 1.3 : 0.65;
+          if (will > lim && will > was) { swing = 0; held = true; }
+        }
+      }
+      this.h += swing;
       if (near.close > 1.5 && !this.guide && this.mode !== 'circle' && this.mode !== 'follow' && this.mode !== 'leave') {                                    // blocked: go somewhere else, or (come up to a card) stop here
-        if (this.mode === 'swim') this.target = P.spot(this, 160);
+        if (this.mode === 'swim') { this.target = P.spot(this, 160); if (M.fix) this.blocked = 0; }       // (one new place, then it tries that: not a new one every frame)
         else if (dist < this.L * 2.5) this.target = [this.x, this.y];
+        else if (M.fix && near.close > 4 && (this.mode === 'visit' || this.mode === 'feed')) { this.target = [this.x, this.y]; this.food = null; }     // it cannot get there: it gives up, and rests
       }
       // ease off when the turn is sharp, and slow down on arrival
-      let v = this.cruise * (1 + 0.22 * Math.sin(time * 0.6 + this.seed)) * (1 - 0.6 * Math.min(1, Math.abs(turn) / 2)) * near.slow;
       const quick = this.mode === 'visit' || this.mode === 'flee' || this.mode === 'feed' || this.mode === 'follow';
+      // natural: it kicks (a few beats of the tail) and glides, each koi at its own pace; in a hurry the glides are short
+      let pace = 1 + 0.22 * Math.sin(time * 0.6 + this.seed);
+      const hurry = quick || this.mode === 'circle' || this.mode === 'leave';
+      if (M.natural) {
+        this.kickT -= dt;
+        if (this.kickT <= 0) { this.kickOn = !this.kickOn; this.kickT = this.kickOn ? rand(0.55, 1.0) : rand(0.9, 2.3) * (hurry ? 0.3 : 1) / this.gait; }
+        pace = (this.kickOn ? 1.32 : hurry ? 0.9 : 0.6) * this.gait;
+        this.push += ((this.kickOn ? 1 : 0.1) - this.push) * Math.min(1, dt * (this.kickOn ? 7 : 3));
+      }
+      let v = this.cruise * pace * (1 - 0.6 * Math.min(1, Math.abs(turn) / 2)) * near.slow;
       const going = this.mode === 'circle' || this.mode === 'feed' || this.mode === 'leave';
       const via = this.path && this.path.length;
       if (!going && !via) v *= Math.min(1, dist / (quick ? 70 : 50));
-      this.v += (v - this.v) * Math.min(1, dt * (this.mode === 'flee' ? 4 : quick ? 1.6 : 0.8));
+      if (held) v = Math.max(v, 7);
+      this.v += (v - this.v) * Math.min(1, dt * (this.mode === 'flee' ? 4 : quick ? 1.6 : M.natural ? (v > this.v ? 1.7 : 0.55) : 0.8));
+      // (fix: going nowhere and not at rest, for three seconds: a swim picks another place, a visit ends)
+      if (M.fix && !going && this.mode !== 'follow' && this.v < 2.5 && !via) { this.creep = (this.creep || 0) + dt; if (this.creep > 3) { this.creep = 0; if (this.mode === 'swim') this.target = P.spot(this, 160); else this.target = [this.x, this.y]; } } else this.creep = 0;
+      const dist2 = Math.hypot(this.target[0] - this.x, this.target[1] - this.y);
+      // arrived: at the place, or (fix) just past it, with the place now behind: it does not turn back on the spot for it
+      const there = dist2 < (this.guide ? 12 : M.fix ? 8 : 5) || (M.fix && !this.guide && dist2 < 24 && Math.abs(turn) > 1.2 && (this.mode === 'swim' || this.mode === 'visit'));
       if (via && dist < 16) this.target = this.path.shift();            // on to the next point of its way
-      else if (!going && this.mode !== 'follow' && (dist < (this.guide ? 12 : 5) || (this.mode === 'swim' && Math.random() < dt * 0.04))) {
+      else if (!going && this.mode !== 'follow' && (there || (this.mode === 'swim' && (!M.fix || this.legT > 2.5) && Math.random() < dt * 0.04))) {
         // arrived, or simply lost interest on the way
         this.mode = 'rest';
         this.guide = false;
@@ -506,10 +577,19 @@ class Koi {
     }
     this.x += Math.cos(this.h) * this.v * dt;
     this.y += Math.sin(this.h) * this.v * dt;
-    this.phase += dt * (1.6 + this.v * 0.32);
+    this.phase += dt * (M.natural ? 1.2 + this.push * (3.2 + this.v * 0.22) + this.v * 0.1 : 1.6 + this.v * 0.32);
     this.fin += dt * (this.mode === 'rest' ? 2.2 : 3.2);
-    const [lx, ly] = this.trail[0];
+    // how it is turning and slowing, for the fins
+    this.lean += (clampTo(wrap(this.h - h00) / Math.max(dt, 1e-3), 2) - this.lean) * Math.min(1, dt * 4);
+    this.brake += (Math.max(0, Math.min(1, (v00 - this.v) / Math.max(dt, 1e-3) / 30)) - this.brake) * Math.min(1, dt * 5);
+    // The path it has swum, a point every 1.2 pixels, which its body lies along. (fix: measured
+    // from the last point laid down, trail[1]; trail[0] is the nose itself, moved every frame.
+    // Measured from trail[0] it was one frame's travel, under 1.2 pixels at any speed below
+    // 72 a second on a 60 Hz screen: no point was ever laid, and the body was drawn along a
+    // line to wherever the koi had last been fast, not along its path.)
+    const [lx, ly] = this.trail[M.fix ? 1 : 0];
     if (Math.hypot(this.x - lx, this.y - ly) >= 1.2) {
+      if (M.fix) this.trail[0] = [this.x, this.y];
       this.trail.unshift([this.x, this.y]);
       if (this.trail.length > 90) this.trail.length = 90;
     } else {
@@ -583,6 +663,74 @@ class Koi {
     this.food = f;
     this.cruise = rand(42, 60);
     this.turn = rand(1.6, 2.2);
+    if (MOTION.feed) {
+      this.rush = this.cruise; this.ft = 0; this.hLast = this.h;
+      // (fry at their own size: a couple of lengths a second, in darts, turning tight)
+      if (this.fry) { this.rush = this.L * rand(1.8, 2.6) + 6; this.turn = rand(2.6, 3.2); this.dartT = 0; this.dartOn = true; }
+    }
+  }
+
+  // Feeding, as a koi feeds (MOTION.feed). It comes on fast, slows over its last length, and
+  // opens its mouth; from a little way off it sucks the pellet in (the pellet slides to its
+  // lips: Pond.tend), and it glides on. Fry pick at a pellet instead, bite by bite.
+  feedStep(dt, time) {
+    const P = this.pond, f = this.food;
+    if (!f || f.gone || (f.suck && f.suck.k !== this)) { if (!(this.sucking > 0)) this.letGo(); return; }
+    this.target = [f.x, f.y];
+    if (f.suck) { this.gapeTo = 1; this.cruise = Math.max(8, this.rush * 0.25); return; }       // in it comes: it keeps gliding
+    if ((this.blocked || 0) > 2.5) { this.letGo(); return; }                                  // others are in the way: it leaves it to them
+    const fd = Math.hypot(f.x - this.x, f.y - this.y), ang = Math.abs(wrap(Math.atan2(f.y - this.y, f.x - this.x) - this.h));
+    // (e: no circling: one wide arc round to it at most; past that, or past the pellet and
+    // close, it lets it go)
+    this.ft += Math.abs(wrap(this.h - this.hLast)); this.hLast = this.h;
+    if (this.ft > Math.PI * 1.3 || (!this.fry && ang > 1.9 && fd < this.L * 0.7)) { this.letGo(); return; }      // (a fry just turns back: it is small enough)
+    if (this.fry) {
+      // short darts and pauses; within reach, a peck: the pellet is smaller, and it backs off a moment
+      this.dartT -= dt;
+      if (this.dartT <= 0) { this.dartOn = !this.dartOn; this.dartT = this.dartOn ? rand(0.22, 0.42) : rand(0.25, 0.6); }
+      const reach = this.L * 0.6 + 3;
+      this.cruise = this.rush * (this.dartOn ? 1.6 : 0.22) * Math.max(0.35, Math.min(1, (fd - reach) / (this.L * 2)));
+      if (fd < reach + 4 && ang < 1.3) this.gapeTo = 0.8;
+      if (fd < reach && ang < 1.2 && time > (this.peckAt || 0)) {
+        this.peckAt = time + rand(0.35, 0.7); this.gape = 1; this.v *= 0.3; this.ft = 0;
+        f.r *= rand(0.66, 0.78);
+        if (P.real && (f.depth || 0) < 0.15) P.real.poke(f.x, f.y, 1.1, 0.025);
+        if (f.r < 1.3) { P.eat(f, this); this.afterMeal(); }
+      }
+      return;
+    }
+    // the fry scatter from a big koi coming in to the food
+    for (const o of P.koi) if (o.fry && o.alive && o.mode !== 'flee' && Math.hypot(o.x - this.x, o.y - this.y) < this.L * 1.1) o.scatter(this.x, this.y);
+    const reach = this.L * 0.32 + 6;
+    this.cruise = this.rush * Math.max(0.35, Math.min(1, (fd - reach) / this.L));            // b: slows over its last length
+    if (fd < reach * 1.7 && ang < 1.1) this.gapeTo = 0.45;
+    if (fd < reach && ang < 1.1) P.suck(this, f);                                            // a, c
+  }
+
+  // Done eating: it glides on a little way and rests (it does not stop dead at the food).
+  afterMeal() {
+    this.food = null; this.sucking = 0; this.sated = rand(0.8, 1.6);
+    const a = this.h + rand(-0.35, 0.35), d = this.L * rand(1.2, 2);
+    this.mode = 'swim'; this.path = null;
+    this.target = this.pond.inWater(this, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d);
+    this.cruise = Math.max(9, Math.min(22, this.v * 0.8)); this.turn = rand(0.5, 0.9);
+    this.after = rand(1, 3.5);
+  }
+  // Lost the food (another got it, it sank away, or it swam past): it veers off, easing up.
+  letGo() {
+    this.food = null; this.sucking = 0; this.sated = rand(1.5, 3);       // (and it does not turn straight back for it)
+    const a = this.h + (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 0.95), d = this.L * rand(1.4, 2.4);
+    this.mode = 'swim'; this.path = null;
+    this.target = this.pond.inWater(this, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d);
+    this.cruise = Math.max(10, Math.min(26, this.v * 0.7)); this.turn = rand(0.7, 1.1);
+    this.after = rand(0.5, 2);
+  }
+  // A fry, as a big koi comes: a quick dart away, at its own size.
+  scatter(x, y) {
+    const a = Math.atan2(this.y - y, this.x - x) + rand(-0.6, 0.6), d = this.L * rand(3, 5) + 10;
+    this.mode = 'flee'; this.path = null; this.food = null;
+    this.target = this.pond.inWater(this, this.x + Math.cos(a) * d, this.y + Math.sin(a) * d);
+    this.cruise = this.L * rand(4, 6) + 10; this.turn = 3.2; this.after = rand(1, 2.5);
   }
 
   kill(now = false) {
@@ -697,8 +845,11 @@ export class Pond {
       const onFly = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
       const king = card && +card.dataset.id === KING_OF_HEARTS;
       if (king) this.king = null;                                    // touched: its wait starts again
+      const M = this.mate;
+      if (M && Math.hypot(wx - M.x, wy - M.y) < 34) this.mateOff(true);     // the second dragonfly, touched: gone for the deal
       if (!F || !e) return;
       if (onFly || king) this.flyOff(true);
+      else if (this.flyNear(wx, wy)) this.flyHop();                  // a near miss: it hops up and settles again
     };
     board.addEventListener('pointerdown', this.woke, true);
     this.frame = this.frame.bind(this);
@@ -734,6 +885,15 @@ export class Pond {
     if (this.real) this.real.unmount();
     this.water.remove();
     this.top.remove();
+  }
+
+  // Real water on or off (the preview's switch, to compare by feel; off is the drawn rings).
+  realWater(on) {
+    if (on && !this.real && !this.still) {
+      this.real = PondWater.make(this);
+      if (this.real) { this.real.mount(this.water, this.svg); this.real.paint(this.isNight); }
+    } else if (!on && this.real) { this.real.unmount(); this.real = null; }
+    return !!this.real;
   }
 
   later(fn, ms) {
@@ -966,7 +1126,7 @@ export class Pond {
 
   // Which way to steer, and how much to slow, to keep clear of the other koi: points just
   // ahead of the nose are kept a body's width from every other body.
-  avoid(k) {
+  avoid(k, dt = 1 / 60) {
     const c = Math.cos(k.h), s = Math.sin(k.h), gap = k.L * 0.3 + 10;
     let turn = 0, slow = 1;
     for (const o of this.koi) {
@@ -981,7 +1141,7 @@ export class Pond {
       }
     }
     turn = Math.max(-1.4, Math.min(1.4, turn));
-    k.blocked = slow < 0.5 ? (k.blocked || 0) + 1 / 30 : 0;
+    k.blocked = slow < 0.5 ? (k.blocked || 0) + (MOTION.fix ? dt * 2 : 1 / 30) : 0;       // (by the clock, not by the frame: the same on a 120 Hz screen)
     return { turn, slow, close: k.blocked };
   }
 
@@ -1010,7 +1170,7 @@ export class Pond {
       }
       // gently (at most about 45 pixels a second), and never out of the water: one at an
       // edge stays put and the other moves for both
-      const m = Math.min(deep * 0.2, 1.5);
+      const m = Math.min(deep * 0.2, MOTION.fix ? 0.7 : 1.5);                    // (eased apart slowly: a koi is not seen sliding sideways)
       const fa = this.room(a, px, py) && !a.guide, fb = this.room(b, -px, -py) && !b.guide, wa = fa === fb ? 1 : fa ? 2 : 0, wb = fa === fb ? 1 : fb ? 2 : 0;
       a.shift(px * m * wa, py * m * wa); b.shift(-px * m * wb, -py * m * wb);
     }
@@ -1178,6 +1338,7 @@ export class Pond {
       else if (L.piles[to]) { x = L.piles[to].x + L.cw / 2; y = L.piles[to].y + L.ch / 2; }
       else return;
       this.ring(this.top, x, y);
+      if (id !== KING_OF_HEARTS && this.flyNear(x, y)) this.flyHop();     // a card landing right beside the dragonfly
       if (to && to[0] === 'f') {
         // a king home finishes a suit: a koi leaps for it. Otherwise one comes up to see,
         // and once in a while it leaps too
@@ -1457,6 +1618,21 @@ export class Pond {
   tend(dt) {
     for (const f of this.food) {
       f.age += dt;
+      if (f.suck) {
+        // drawn in: it slides to the koi's lips, and is gone into it
+        const S = f.suck, k = S.k;
+        S.t += dt;
+        const u = Math.min(1, S.t / S.dur), e = u * u * (3 - 2 * u), mx = k.x + Math.cos(k.h) * k.L * 0.005, my = k.y + Math.sin(k.h) * k.L * 0.005;
+        f.x = S.x0 + (mx - S.x0) * e; f.y = S.y0 + (my - S.y0) * e;
+        f.el.setAttribute('cx', f.x.toFixed(1)); f.el.setAttribute('cy', f.y.toFixed(1)); f.el.setAttribute('r', (S.r0 * (1 - 0.55 * e)).toFixed(2));
+        if (u >= 1 || !k.alive) {
+          if (!k.alive) { f.suck = null; continue; }
+          k.sucking = Math.max(0, (k.sucking || 0) - 1);
+          this.eat(f, k);
+          if (!k.sucking && k.mode === 'feed') k.afterMeal();
+        }
+        continue;
+      }
       const s = Math.max(0, (f.age - f.float) / f.sink);
       if (s >= 1) { f.gone = true; f.el.remove(); continue; }
       // afloat it rides the water: rings push it out, a koi coming up under it lifts and
@@ -1478,14 +1654,31 @@ export class Pond {
     this.food = this.food.filter(f => !f.gone);
     if (!this.food.length) return;
     for (const k of this.koi) {
-      if (!k.alive || this.busy(k)) continue;
+      if (!k.alive || this.busy(k) || k.sated > 0) continue;
       let best = null, bd = 1e9;
       for (const f of this.food) {
         const d = Math.hypot(f.x - k.x, f.y - k.y), sense = 460 * (1 - 0.5 * (f.depth || 0));
-        const taken = this.koi.some(o => o !== k && o.food === f && Math.hypot(f.x - o.x, f.y - o.y) < d);
+        const taken = f.suck || this.koi.some(o => o !== k && o.food === f && Math.hypot(f.x - o.x, f.y - o.y) < d);
         if (d < sense && d < bd && !taken) { bd = d; best = f; }
       }
       if (best && Math.random() < dt * (k.mode === 'flee' ? 1.2 : 4)) k.hunt(best);                     // a moment to notice it
+    }
+  }
+
+  // A koi sucks in the pellet at its lips (MOTION.feed): at the surface the water dimples
+  // and draws in toward its mouth, so a pellet close beside goes in with it.
+  suck(k, f) {
+    const go = o => { o.suck = { k, t: 0, dur: rand(0.14, 0.2) * (o === f ? 1 : 1.3), x0: o.x, y0: o.y, r0: o.r * (1 - 0.45 * Math.max(0, (o.age - o.float) / o.sink)) }; k.sucking = (k.sucking || 0) + 1; };
+    go(f);
+    k.gape = Math.max(k.gape, 0.6); k.gapeTo = 1;
+    const top = (f.depth || 0) < 0.15, reach = k.L * 0.45 + 8;
+    if (top && this.real) this.real.poke(k.x + Math.cos(k.h) * 3, k.y + Math.sin(k.h) * 3, 1.6, -0.05);
+    let n = 0;
+    for (const o of this.food) {
+      if (o === f || o.gone || o.suck || n >= 2 || Math.abs((o.depth || 0) - (f.depth || 0)) > 0.2) continue;
+      const d = Math.hypot(o.x - k.x, o.y - k.y), ang = Math.abs(wrap(Math.atan2(o.y - k.y, o.x - k.x) - k.h));
+      if (d < reach && ang < 1.2) { go(o); n++; for (const q of this.koi) if (q !== k && q.food === o) q.food = null; }
+      else if (top && d < reach * 2) { o.vx += (k.x - o.x) / d * 14; o.vy += (k.y - o.y) / d * 14; }      // further off: drawn a little toward it
     }
   }
 
@@ -1541,7 +1734,7 @@ export class Pond {
     this.clearEnding();
     for (const k of this.koi) if (k.visitor && !k.fry) this.dismiss(k);
     this.playDeal();
-    this.shy = null; this.king = null; if (this.fly) this.flyOff(); this.shy = null;
+    this.shy = null; this.king = null; if (this.fly) this.flyOff(); this.shy = null; this.mateGone = false;
     if (this.shell) this.shell.dive();
     for (const k of this.koi) if (!k.visitor) {
       if (k.alive) this.ages[k.kind] = (this.ages[k.kind] || 0) + 1;

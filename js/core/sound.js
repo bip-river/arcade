@@ -30,8 +30,8 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
-  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
-  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
+  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
+  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', move: 'place', bear: 'home', dice: 'flip',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
@@ -237,8 +237,9 @@ export const SOUNDS = {
   // course's last gate, reach higher. A fall: two low notes, close together.
   gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
   spill: () => [[0, 2, 0.3, 1.4, 0], [0.11, 0, 0.3, 1.8, 0]],
-  // Off a ramp: two quick notes going up.
-  jump: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
+  // Off a ramp: two quick notes going up. (Was named 'jump' through 0.44.1, which Checkers'
+  // jump below overwrote, so a ramp played a Checkers capture.)
+  ramp: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
 
   // Powder: a new turn, heard on the side it goes to; a close pass, one bright note;
   // a landmark down the hill, two.
@@ -341,7 +342,7 @@ export const CATALOG = [
   ['Bubbles: ceiling comes down', 'lower'],
   ['Slalom: gate made', 'gate'],
   ['Slalom: a fall', 'spill'],
-  ['Slalom: off a ramp', 'jump'],
+  ['Slalom: off a ramp', 'ramp'],
   ['Powder: a new turn', 'carve'],
   ['Powder: close pass', 'close'],
   ['Powder: landmark', 'milepost'],
@@ -379,7 +380,7 @@ export const LEVEL_NAMES = { on: 'On', quiet: 'Quiet', off: 'Off' };
 
 const MAX_VOICES = 28;   // notes allowed to ring at once
 const LONGEST = 4.4;     // seconds: stored notes are cut off here, by which point they have died away
-const BUDGET = 7e6;      // samples of stored notes kept in memory (about 28 MB)
+const BUDGET = 4e6;      // samples of stored notes kept in memory (about 16 MB; a Score keeps its own)
 // The safety limiter raises everything by a fixed amount; this takes it back off.
 // Measured for the settings in rig(): browsers apply it whenever those settings are used.
 export const LIMITER_LIFT = 1.1356;
@@ -499,7 +500,7 @@ function rig(ac, id, volume) {
   trim.gain.value = 1 / LIMITER_LIFT;
   input.connect(out);
   input.connect(send); send.connect(room); room.connect(out);
-  out.connect(limit); limit.connect(trim); trim.connect(ac.fader || ac.destination);
+  out.connect(limit); limit.connect(trim); trim.connect(ac.master || ac.fader || ac.destination);
   return { ac, id, input, out, voices: [], recent: new Map() };
 }
 
@@ -542,7 +543,7 @@ function playNotes(r, notes, t0) {
 let ctx = null;        // the live AudioContext, made on the first touch
 let live = null;       // the rig notes are played through
 let stale = false;     // set when the app goes to the background
-let level = null;
+let volume = null;
 let instrument = null;
 let warming = 0;
 let band = null;       // the Score being played, if one is chosen: its rig and its player
@@ -550,10 +551,21 @@ let trouble = '';      // the last thing that went wrong, shown under About
 const note = e => { trouble = String((e && e.message) || e); };
 const memory = makeMemory();
 
-function readLevel() {
-  if (level == null) { const v = store.get('opt:sound', 'on'); level = v in LEVELS ? v : 'on'; }
-  return level;
+// ---- volume (Jack, 2026-12-10, "9c"): one slider, 0 to 100, 0 is Off. It replaced Off /
+// Quiet / On; a player's old choice carries over (Quiet was 0.4 of full, so 63 on the slider).
+// The slider sets the one mixer's level (mixer() below), heard as a smooth even step.
+export const VOL_DEFAULT = 100;
+function readVolume() {
+  if (volume == null) {
+    let v = Number(store.get('opt:volume', NaN));
+    if (!Number.isFinite(v)) { const old = store.get('opt:sound', 'on'); v = old === 'off' ? 0 : old === 'quiet' ? 63 : VOL_DEFAULT; }
+    volume = Math.max(0, Math.min(100, Math.round(v)));
+  }
+  return volume;
 }
+const volGain = () => Math.pow(readVolume() / 100, 2);
+// Off is the slider at 0. Every rig is built at full level; the mixer turns it down.
+function readLevel() { return readVolume() === 0 ? 'off' : 'on'; }
 // The row of single instruments is the eight Jack kept (2026-12-07). The other five are
 // still in the app, since Scores play them; a player who had chosen one of those is moved
 // to the nearest of the eight, once, the first time the choice is read.
@@ -567,6 +579,14 @@ function readInstrument() {
     if (instrument !== v) store.set('opt:instrument', instrument);
   }
   return instrument;
+}
+
+// The single instrument's rig, made when it is first needed: with a Score playing it is
+// only heard while the Score's recordings are on their way, or with "Hear every game sound".
+// (Before the sound review, 2026-12-10, it was built and its notes worked out at every start.)
+function liveRig() {
+  if (!live && ctx) { try { live = rig(ctx, readInstrument(), 1); warm(); } catch (e) { note(e); live = null; } }
+  return live;
 }
 
 // Works out the commonest notes ahead of time, one at a time between frames,
@@ -641,6 +661,7 @@ export function dress(base, v) {
 
 // ---- recordings: fetched for the chosen Score, kept only for that one ----
 let waiting = null;            // { id, done, total } while a Score's recordings are on their way
+let retrying = false;          // listening for the connection to come back
 let failed = '';               // the Score whose recordings could not be fetched
 const watchers = new Set();
 const tell = () => { for (const fn of [...watchers]) { try { fn(); } catch (e) { note(e); } } };
@@ -674,29 +695,108 @@ function strike_up() {
   waiting = null;
   if (need.length) keep(need);                                     // the last Score's recordings give their memory back
   if (!ctx) return;
-  try { const S = dressed(id); warmScore(ctx, S); band = scoreRig(ctx, S, LEVELS[readLevel()], ambGain()); } catch (e) { note(e); band = null; }
+  try { const S = dressed(id); warmScore(ctx, S); band = scoreRig(ctx, S, youGain(), bandGain() / youGain()); } catch (e) { note(e); band = null; }
 }
 
 // ---- ambience (0.15.0): the Score's soft bed, all the time (core/score.js ambient()) ----
-// Ambience slider: 0 to 100, 70 is as written. In a game it fades once the player has
-// done nothing for IDLE seconds (Jack, 2026-12-07: "perhaps 10-15 seconds") and comes back
-// with the next move (a move is a touch or anything a game plays a sound for); on the launcher it plays on for MENU_IDLE seconds after the last
-// touch. Nothing plays while the app is in the background or the sound is off, and once
-// it has faded the audio is paused altogether until the next touch, to spare the battery.
-export const AMB_DEFAULT = 70;
-const IDLE = 12, MENU_IDLE = 180, AHEAD = 0.9;
-let ambience = null, touched = 0, played = 0, ticker = null;
-function readAmbience() { if (ambience == null) { const v = Number(store.get('opt:ambience', AMB_DEFAULT)); ambience = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : AMB_DEFAULT; } return ambience; }
-const ambGain = () => readAmbience() / AMB_DEFAULT;
+// In a game it fades once the player has done nothing for a while and comes back with the
+// next move (a move is a touch or anything a game plays a sound for); on the launcher it plays
+// on for MENU_IDLE seconds after the last touch. How long in a game depends on the kind of
+// game (Jack, 2026-12-10, "4a"): a thinking game gives a minute to think, cards and tiles
+// half a minute, fast and tilt games ten seconds. A Score that sets a longer time of its
+// own (`rest`, Golden Koi's beat that plays on) keeps it. Nothing plays while the app is in
+// the background or the sound is off, and once it has faded the audio is paused altogether
+// until the next touch, to spare the battery.
+const REST = { think: 60, cards: 30, fast: 10 };
+const KIND = {
+  chess: 'think', go: 'think', checkers: 'think', backgammon: 'think', freecell: 'think', blueribbon: 'think', slide: 'think',
+  blocks: 'fast', bubbles: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', escape: 'fast', pinball: 'fast', walls: 'fast',
+};
+export const restFor = id => REST[KIND[id] || 'cards'];
+const MENU_IDLE = 180, AHEAD = 0.9, RING_OUT = 8;
+let touched = 0, played = 0, ticker = null;
+
+// "You and the band" (Jack, 2026-12-10, "9c"; it replaced the Ambience slider): 0 to 100,
+// 50 as written. Toward You the band (the Score's ambience, which plays between moves) gets
+// quieter, to nothing at the end, and your notes stay full; toward the band it grows to 1.4
+// times as written and your notes give a little, to 0.6, so the band never buries them.
+// An Ambience setting from before carries over (70 was as written).
+export const BAL_DEFAULT = 50;
+let balance = null;
+function readBalance() {
+  if (balance == null) {
+    let v = Number(store.get('opt:balance', NaN));
+    if (!Number.isFinite(v)) {
+      const a = Number(store.get('opt:ambience', 70)), g = (Number.isFinite(a) ? Math.max(0, Math.min(100, a)) : 70) / 70;
+      v = g <= 1 ? g * 50 : 50 + Math.min(1, (g - 1) / 0.4) * 50;
+    }
+    balance = Math.max(0, Math.min(100, Math.round(v)));
+  }
+  return balance;
+}
+const bandGain = () => { const b = readBalance(); return b <= 50 ? b / 50 : 1 + 0.4 * (b - 50) / 50; };
+const youGain = () => { const b = readBalance(); return b <= 50 ? 1 : 1 - 0.4 * (b - 50) / 50; };
 const nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+// ---- keeping the audio alive (0.44.1; Jack, 2026-12-10: after the 0.44.0 update every
+// game was silent until the app was closed and opened again) ----
+// iOS can leave an audio context that will not play again: one that says "running" while its
+// clock has stopped, one whose resume() never finishes, or one "interrupted" (a call, Siri,
+// another app's audio). Nothing could replace such a context but a relaunch, because a touch
+// replaced it only when it had been to the background and said it was not running. Now:
+//   - while the app is in view, every quarter second, a running context's clock must move;
+//     if it has stood still for most of a second, the context is dead;
+//   - a touch that asks a stopped context to resume, and finds it still stopped on a touch
+//     more than half a second later, gives up on it;
+//   - an "interrupted" context (Safari's own state) is replaced at the next touch.
+// A dead context is closed and a new one made on the next touch (audio may only start from
+// one); the music starts again from its beginning, which is better than silence.
+let dead = false, seenWall = 0, seenClock = 0, askedAt = 0;
+// On an iPhone or iPad a context can also come back from the background saying "running", its
+// clock moving, and play nothing (WebKit bugs 263627, 276687): that cannot be seen from the page.
+// 0.44.1 therefore made the first touch back on an iPhone start a new context afresh. Jack,
+// 2026-12-10: "I don't like having to tap ... I'd rather have it start going on its own", and
+// he chose (card) to have the music fade back in by itself on return again, as from 0.29.1.
+// FRESH keeps the 0.44.1 way one switch away. A context that comes back silent is still
+// caught by the stall check and the stuck-resume check above, and Settings > Help > Restart
+// sound covers the case nothing can see.
+const FRESH = false;
+const IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+function watch() {
+  if (!ctx || gone()) { seenWall = 0; return; }
+  const w = nowS(), t = ctx.currentTime;
+  if (ctx.state === 'running') {
+    if (seenWall && w - seenWall > 0.9 && t - seenClock < 0.05) dead = true;
+    if (t - seenClock >= 0.05 || !seenWall) { seenWall = w; seenClock = t; }
+  } else seenWall = 0;
+}
+function hear(ac) {
+  const was = ac.onstatechange;
+  ac.onstatechange = () => {
+    if (ac !== ctx) return;
+    if (ac.state === 'running') askedAt = 0;
+    else if (ac.state === 'interrupted') stale = true;
+    seenWall = 0;
+  };
+  return was;
+}
+
 function tick() {
-  if (!ctx || !band || ctx.state !== 'running' || readLevel() === 'off' || gone()) return;
+  watch();
+  if (!ctx || ctx.state !== 'running' || gone()) return;
+  // With the sound Off, or a single instrument and no Score (so no ambience), there is
+  // nothing to play on between moves: the audio rests once the last notes have rung out,
+  // as it does after a Score's fade. Through 0.44.0 it ran, silent, for as long as the app
+  // was open. The next touch, or a sound a game plays, wakes it.
+  if (readLevel() === 'off' || !band) {
+    if (nowS() - Math.max(touched, played) > (readLevel() === 'off' ? 1 : RING_OUT)) { try { const p = ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch { /* leave it running */ } }
+    return;
+  }
   // A move counts as much as a touch: a game steered by one long slide of a thumb, or by
   // tilting, goes a whole run without a new touch.
   // (a Score with a beat that plays on between moves says how long, `rest`, in seconds)
-  const quiet = nowS() - Math.max(touched, played), idle = game ? (band.player.S.rest ?? IDLE) : MENU_IDLE;
+  const quiet = nowS() - Math.max(touched, played), idle = game ? Math.max(restFor(game), band.player.S.rest ?? 0) : MENU_IDLE;
   if (quiet > idle + 8) { try { ctx.suspend(); } catch { /* leave it running */ } return; }       // faded: rest until the next touch
-  if (!readAmbience()) return;
+  if (bandGain() <= 0) return;
   try { band.player.ambient(ctx.currentTime + AHEAD, { rest: quiet > idle }); } catch (e) { note(e); }
 }
 
@@ -731,6 +831,22 @@ function fadeTo(to, secs, done) {
   fading = setTimeout(() => { fading = 0; if (done) done(); }, (secs + 0.05) * 1000);
 }
 
+// The one mixer (sound review, Jack's "3a", 2026-12-10): everything (the Score, the single
+// instrument, the pond, the dice and footsteps) meets here before the fader, at the Volume
+// slider's level, through one safety limiter. Each part's own limiter still keeps it tidy;
+// this one catches them all sounding at once, which before went to the speaker unchecked.
+function mixer(ac) {
+  const g = ac.createGain();
+  g.gain.value = volGain();
+  const limit = ac.createDynamicsCompressor();
+  limit.threshold.value = -2; limit.knee.value = 2; limit.ratio.value = 20;
+  limit.attack.value = 0.002; limit.release.value = 0.2;
+  const trim = ac.createGain();
+  trim.gain.value = 1 / LIMITER_LIFT;
+  g.connect(limit); limit.connect(trim); trim.connect(ac.fader || ac.destination);
+  return g;
+}
+
 function build() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
@@ -739,10 +855,13 @@ function build() {
     ctx = new AC({ latencyHint: 'interactive' });
     ctx.fader = ctx.createGain();
     ctx.fader.connect(ctx.destination);
+    ctx.master = mixer(ctx);
+    hear(ctx);
+    dead = false; askedAt = 0; seenWall = 0;
     aim = 1;
-    live = rig(ctx, readInstrument(), LEVELS[readLevel()]);
-    warm();
+    live = null;
     strike_up();
+    if (!band) liveRig();
     if (!ticker) ticker = setInterval(tick, 250);
   } catch (e) { note(e); ctx = null; live = null; band = null; }
 }
@@ -774,8 +893,8 @@ function readWater() { if (water == null) { const v = Number(store.get('opt:wate
 const waterGain = () => readWater() / WATER_DEFAULT;
 const wet = () => !!ctx && readLevel() !== 'off' && !gone() && readWater() > 0;
 function wBus() {
-  if (!wbus || wbus.ac !== ctx) wbus = W.waterBus(ctx, ctx.fader || ctx.destination);
-  wbus.gain.gain.value = waterGain() * LEVELS[readLevel()] * 0.9;
+  if (!wbus || wbus.ac !== ctx) wbus = W.waterBus(ctx, ctx.master || ctx.fader || ctx.destination);
+  wbus.gain.gain.value = waterGain() * 0.9;
   return wbus;
 }
 // When a note of the pond sounds: the Score's next eighth note (two at most to each, the
@@ -843,8 +962,8 @@ function wNote(at, vel, x = 0.5, lower = 0) {
       const idx = Math.max(0, Math.min(SCALE.length - 1, (over ? SCALE.length - 1 : T[i]) - 5 * lower));
       if (bv > 0.04) W.bell(ctx, wBus(), t, SCALE[idx], v * bv);
       if (mv > 0.04) {
-        let r = live;
-        if (readInstrument() === 'flute') { if (!pondRig || pondRig.ac !== ctx) pondRig = rig(ctx, POND_VOICE, LEVELS[readLevel()]); r = pondRig; }
+        let r = liveRig();
+        if (readInstrument() === 'flute') { if (!pondRig || pondRig.ac !== ctx) pondRig = rig(ctx, POND_VOICE, 1); r = pondRig; }
         playNotes(r, [[0, idx, 0.5 * v * mv, lower ? 2.4 : 1.2, 0]], t);
       }
     }
@@ -930,12 +1049,36 @@ export const sound = {
   get level() { return readLevel(); },
   get instrument() { return readInstrument(); },
 
-  setLevel(v) {
-    level = v in LEVELS ? v : 'on';
-    store.set('opt:sound', level);
-    if (live) live.out.gain.value = INSTRUMENTS[live.id].gain * LEVELS[level];
-    if (band) { try { band.out.gain.cancelScheduledValues(0); } catch { /* none */ } band.out.gain.value = band.S.gain * LEVELS[level]; }
-    if (wbus && ctx) wBus();
+  // Off / Quiet / On, from before the Volume slider: kept for anything that still asks.
+  setLevel(v) { this.setVolume(v === 'off' ? 0 : v === 'quiet' ? 63 : readVolume() || VOL_DEFAULT); },
+  // The Volume slider, 0 (Off) to 100.
+  get volume() { return readVolume(); },
+  setVolume(v) {
+    volume = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    store.set('opt:volume', volume);
+    if (ctx && ctx.master) { try { ctx.master.gain.setTargetAtTime(volGain(), ctx.currentTime, 0.03); } catch { ctx.master.gain.value = volGain(); } }
+  },
+  // "You and the band", 0 (you) to 100 (the band), 50 as written.
+  get balance() { return readBalance(); },
+  setBalance(v) {
+    balance = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    store.set('opt:balance', balance);
+    if (!band) return;
+    const t = band.ac.currentTime;
+    try { band.out.gain.setTargetAtTime(band.S.gain * youGain(), t, 0.05); band.amb.gain.setTargetAtTime(bandGain() / youGain(), t, 0.05); }
+    catch { band.out.gain.value = band.S.gain * youGain(); band.amb.gain.value = bandGain() / youGain(); }
+  },
+
+  // "Restart sound" (Settings > Help; Jack, 2026-12-10, "1a"): lets the audio go and starts
+  // it afresh, from the tap itself. For the rare iPhone case nothing else can notice: an
+  // engine whose clock moves but that plays nothing.
+  restart() {
+    if (ctx) { try { ctx.close(); } catch { /* already closed */ } }
+    ctx = null; live = null; band = null; dead = false; askedAt = 0; stale = false; away = false;
+    touched = nowS();
+    if (readLevel() === 'off') return;
+    build();
+    if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
   },
 
   // Notes already ringing finish on the old instrument; new ones use the new.
@@ -943,7 +1086,7 @@ export const sound = {
     instrument = offered(v);
     store.set('opt:instrument', instrument);
     if (ctx && live && live.id !== instrument) {
-      try { live = rig(ctx, instrument, LEVELS[readLevel()]); warm(); } catch (e) { note(e); /* keep the old one */ }
+      try { live = rig(ctx, instrument, 1); warm(); } catch (e) { note(e); /* keep the old one */ }
     }
   },
 
@@ -956,11 +1099,19 @@ export const sound = {
     away = false;
     // Back from the background: a context that came back to life by itself (see focus())
     // keeps playing where it was; one iOS left stopped is replaced.
-    if (ctx && stale && ctx.state !== 'running') { try { ctx.close(); } catch { /* already closed */ } ctx = null; live = null; band = null; }
+    // A context that cannot play again is let go (see watch() above), and a new one made.
+    const stuck = ctx && ctx.state !== 'running' && askedAt && nowS() - askedAt > 0.5;
+    if (ctx && (dead || ctx.state === 'closed' || ctx.state === 'interrupted' || stuck || (stale && ((IOS && FRESH) || ctx.state !== 'running')))) {
+      try { ctx.close(); } catch { /* already closed */ }
+      ctx = null; live = null; band = null; dead = false; askedAt = 0;
+    }
     stale = false;
     if (ctx && ctx.fader && aim !== 1) fadeTo(1, FADE_IN);
     if (!ctx) build();
-    if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* try again on the next touch */ } }
+    if (ctx && ctx.state !== 'running') {
+      if (!askedAt) askedAt = nowS();
+      try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* try again on the next touch */ }
+    }
   },
 
   // The app has been left (another app, the Home Screen, the screen locked, or on a
@@ -979,20 +1130,13 @@ export const sound = {
   focus() {
     if (!away) return;
     away = false;
+    if (IOS && FRESH && stale) return;     // (FRESH: the first touch makes a fresh context, see IOS above)
     if (!ctx || !resumeOnReturn || readLevel() === 'off') return;
     const p = (() => { try { return ctx.resume(); } catch { return null; } })();
     const after = () => { if (away || !ctx) return; if (ctx.state === 'running') stale = false; fadeTo(1, FADE_IN); };
     if (p && p.then) p.then(after, () => {}); else after();
   },
   background() { this.leave(true); },
-
-  // The Ambience slider, 0 to 100.
-  get ambience() { return readAmbience(); },
-  setAmbience(v) {
-    ambience = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
-    store.set('opt:ambience', ambience);
-    if (band) try { band.amb.gain.setTargetAtTime(ambGain(), band.ac.currentTime, 0.05); } catch { band.amb.gain.value = ambGain(); }
-  },
 
   // The pond's sounds (Klondike) and their own volume, 0 to 100 (70 as written).
   water: pondWater,
@@ -1010,7 +1154,8 @@ export const sound = {
     store.set('opt:silenced', !!on);
     session();
     // The session is set before sound starts, so the next touch starts afresh under it.
-    if (ctx) stale = true;
+    // (`dead`, not `stale`: a running context used to be kept, so the change waited for a relaunch)
+    if (ctx) dead = true;
   },
 
   // ---- Scores ----
@@ -1046,7 +1191,15 @@ export const sound = {
   watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
   // At launch: starts fetching the chosen Score's recordings, so they are ready by the
   // first touch.
-  prepare() { const id = readScore(); if (id) { try { fetchFor(id); } catch (e) { note(e); } } },
+  // It also watches for the connection coming back: a Score whose recordings could not be
+  // fetched tries again then by itself (Jack, 2026-12-10, "5a"), and plays once they arrive.
+  prepare() {
+    const id = readScore(); if (id) { try { fetchFor(id); } catch (e) { note(e); } }
+    if (!retrying && typeof window !== 'undefined') {
+      retrying = true;
+      window.addEventListener('online', () => { const f = failed; if (f && readScore() === f) { failed = ''; try { fetchFor(f); } catch (e) { note(e); } tell(); } });
+    }
+  },
   // Some time after launch, once: fetches every recording so all the Scores work offline.
   // Only for a player who has chosen a Score at some time (the rest never need them), only
   // where a service worker is there to keep them, and never on a data-saving connection.
@@ -1080,15 +1233,15 @@ export const sound = {
       const data = make(ctx.sampleRate), buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
       buf.getChannelData(0).set(data);
       const src = ctx.createBufferSource(), g = ctx.createGain();
-      src.buffer = buf; g.gain.value = gain * LEVELS[readLevel()];
-      src.connect(g); g.connect(ctx.fader || ctx.destination);
+      src.buffer = buf; g.gain.value = gain;
+      src.connect(g); g.connect(ctx.master || ctx.fader || ctx.destination);
       src.start();
     } catch (e) { note(e); }
   },
 
   play(name, opts) {
     haptics.heard(name);
-    if (!ctx || !live || readLevel() === 'off' || gone()) return;
+    if (!ctx || readLevel() === 'off' || gone()) return;
     if (name !== 'tap' && (ROLE[name] || SOUNDS[name])) {
       played = nowS();
       // Rested after a long quiet spell, and play has started again without a touch.
@@ -1102,7 +1255,8 @@ export const sound = {
     if (!make) return;
     try {
       const o = opts || {};
-      playNotes(live, make(o, memory), ctx.currentTime + 0.004 + (o.delay || 0));
+      const r = liveRig();
+      if (r) playNotes(r, make(o, memory), ctx.currentTime + 0.004 + (o.delay || 0));
     } catch (e) { note(e); /* a missed sound is not worth stopping the game for */ }
   },
 

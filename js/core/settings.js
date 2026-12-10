@@ -16,7 +16,7 @@ const strip = () => S.STRIP || Object.keys(INSTRUMENTS);
 const leadIcon = v => ICONS[(LEADS[v] && LEADS[v].icon) || v];
 
 export function soundSummary() {
-  return `${LEVEL_NAMES[sound.level]}, ${sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name}`;
+  return `${sound.volume ? `Volume ${sound.volume}` : 'Off'}, ${sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name}`;
 }
 
 // ctx: { game: { name } | null, version, standalone, onChange(),
@@ -77,13 +77,14 @@ export function openSettings(ctx, page = 'home') {
 
   const pages = {
     home() {
-      const vol = el('div', { class: 'set-seg', role: 'group', 'aria-label': 'Volume' });
-      for (const k of Object.keys(LEVEL_NAMES)) {
-        const b = el('button', { class: 'own-sound', type: 'button', text: LEVEL_NAMES[k] });
-        marks.push(() => b.setAttribute('aria-pressed', String(sound.level === k)));
-        b.addEventListener('click', hear(() => sound.setLevel(k)));
-        vol.append(b);
-      }
+      // Volume (Jack, 2026-12-10, "9c"): one slider; all the way left is Off. Letting go
+      // plays a little of the music at the new level, as the old Off / Quiet / On did.
+      const vol = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Volume' });
+      vol.value = String(sound.volume);
+      const volSays = el('small');
+      marks.push(() => { volSays.textContent = sound.volume ? '' : 'Off'; vol.setAttribute('aria-valuetext', sound.volume ? `${sound.volume} percent` : 'Off'); });
+      vol.addEventListener('input', () => { sound.setVolume(vol.value); sound.unlock(); redraw(); });
+      vol.addEventListener('change', hear(() => {}));
       // The chosen Score's lead instrument and the ones it can be swapped for. The first
       // is the one the Score was written for.
       const leadTitle = el('span'), leads = el('div', { class: 'set-picks', role: 'radiogroup', 'aria-label': 'Lead instrument' });
@@ -104,12 +105,13 @@ export function openSettings(ctx, page = 'home') {
           () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); })));
         for (const m of marks.slice(own)) m();
       });
-      // Ambience: how loud the Score's soft bed is, under the tune (0 is none). Only a
-      // Score has one, so it shows with a Score chosen.
-      const range = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Ambience' });
-      range.value = String(sound.ambience);
-      range.addEventListener('input', () => { sound.unlock(); sound.setAmbience(range.value); });
-      const amb = el('label', { class: 'set-row' }, el('span', {}, 'Ambience', el('small', { text: 'Soft music under the tune' })), range);
+      // You and the band (Jack, 2026-12-10, "9c"; it took the Ambience slider's place): the
+      // middle is as written; toward You the band plays softer between your moves, toward
+      // the band it plays fuller and your notes give a little. Only a Score has a band.
+      const range = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'You and the band' });
+      range.value = String(sound.balance);
+      range.addEventListener('input', () => { sound.unlock(); sound.setBalance(range.value); });
+      const amb = el('label', { class: 'set-row' }, el('span', {}, 'You and the band', el('small', { text: 'Left: you. Right: the band.' })), range);
       marks.push(() => { amb.hidden = !sound.score; });
       // Water: how loud the pond answers a touch (Klondike's koi pond; Jack, 2026-12-09, 6a).
       // Shown in Klondike, the one game with a pond.
@@ -126,7 +128,7 @@ export function openSettings(ctx, page = 'home') {
       });
       return ['Settings', [
         ...group('Sound',
-          el('div', { class: 'set-row' }, el('span', { text: 'Volume' }), vol),
+          el('label', { class: 'set-row' }, el('span', {}, 'Volume', volSays), vol),
           row(ctx.game ? `Music for ${ctx.game.name}` : 'Music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music')),
           lead, amb, pond,
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
@@ -147,6 +149,9 @@ export function openSettings(ctx, page = 'home') {
         ...group('Help',
           row('Strategy guides', '', () => { close(); ctx.guides(); }),
           row('Tilt test', '', () => ctx.tiltTest()),
+          // Starts the sound afresh and plays a little of it (Jack, 2026-12-10, "1a"), for the
+          // rare time an iPhone plays nothing and nothing else notices.
+          row('Restart sound', 'If you hear nothing', hear(() => sound.restart()), { chev: false }),
           row('About', ctx.version, () => go('about'))),
       ]];
     },

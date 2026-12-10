@@ -1,4 +1,5 @@
 // The Score engine, with a notebook in place of a loudspeaker.
+import { CONTROL } from '../js/scores/anthem.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ScorePlayer, HELD } from '../js/core/score.js';
@@ -478,4 +479,41 @@ test('Golden Koi: touches of the pond keep the song going, as moves do (Jack 202
   };
   assert.equal(run(false), 0, 'with nobody playing, the song rests after a minute');
   assert.ok(run(true) >= 3, 'with the pond being played, the chords keep moving');
+});
+
+// Golden Koi, the player conducts (Jack, 2026-12-09: "the user is essentially the conductor but
+// the band/orchestra is forgiving of conductor's mistakes and inexperience so it doesn't ruin the song").
+test('Golden Koi: the player conducts, and each part of it can be switched off', () => {
+  const was = { ...CONTROL };
+  const at = (on, sec, script) => {
+    Object.assign(CONTROL, was, on);
+    const book = notebook(), player = new ScorePlayer(SCORES.anthem, book, { endings: ENDINGS });
+    pass(book, player, 0.4); player.event('deal'); pass(book, player, 2);
+    if (sec != null) player.sec = sec;
+    let turns = 0, chord = player.chord;
+    for (const [gap, kind] of script) { const end = book.clock + gap; while (book.clock < end - 0.01) { pass(book, player, 0.25); if (player.chord !== chord) { turns++; chord = player.chord; } } if (kind) player.event(kind); }
+    return { book, player, turns };
+  };
+  try {
+    // wait: with no move, the band stays on its chord (it still plays, in time)
+    const still = at({ wait: true }, null, [[0, 'place'], [24]]), going = at({ wait: false }, null, [[0, 'place'], [24]]);
+    assert.equal(still.turns, 0, 'the song waited for the next move');
+    assert.ok(going.turns >= 3, `without waiting the chords went on (${going.turns})`);
+    assert.ok(still.book.notes.filter(n => n.amb && n.t > 15).length > 10, 'the band kept playing while it waited');
+    // room: from the build on, the band's piano keeps under the tune
+    const moves = Array.from({ length: 16 }, () => [1.5, 'place']);
+    const top = r => Math.max(...r.book.notes.filter(n => n.amb && n.part === 'keys' && n.t > 6).map(n => n.f));
+    assert.ok(top(at({ room: true }, 2, moves)) < 450, 'the band\'s piano stayed low');
+    assert.ok(top(at({ room: false }, 2, moves)) > 600, 'without room it played the tune\'s register');
+    // steer: fifteen seconds without a move pulls the band back to kick and bass; a run fills it out
+    const hats = (on, from) => { const r = at(on, 2, [...moves, [30]]); const end = r.book.clock - 30; return r.book.notes.filter(n => n.amb && n.part === 'hat' && n.t > end + from && n.t < end + 28).length; };
+    assert.equal(hats({ steer: true }, 17), 0, 'no hats once the player had paused');
+    assert.ok(hats({ steer: false }, 17) > 4, 'without steering the hats played on');
+    // voice: the band dips under each move's notes
+    const dips = []; const book = notebook(); book.duck = (t, depth) => dips.push(depth);
+    Object.assign(CONTROL, was, { voice: true });
+    const player = new ScorePlayer(SCORES.anthem, book, { endings: ENDINGS });
+    pass(book, player, 0.4); player.event('deal'); pass(book, player, 2); player.sec = 1; player.event('place');
+    assert.ok(dips.length === 1 && dips[0] < 1, 'the band stepped back under the move');
+  } finally { Object.assign(CONTROL, was); }
 });
