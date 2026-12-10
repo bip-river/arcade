@@ -89,9 +89,9 @@ const rampOf = r => {
 export let MACHINE, RAMP, BUMPERS, SUN, ARMS, TARGETS, FLIPPERS, SPINNER, WALLS, SPOTS, SHOTS, RING, DRUM, BEAM, DENSITY, blocked;
 export const TURN = 100;
 // Puts a machine on the table. Everything below reads it.
-export function useMachine(id = 'orrery') {
+export function useMachine(id = 'orrery', again = false) {
   const M = MACHINES[id] || MACHINES.orrery;
-  if (M === MACHINE) return M;
+  if (M === MACHINE && !again) return M;
   MACHINE = M;
   RAMP = rampOf(M.ramp);
   BUMPERS = M.planets; SUN = M.sun; TARGETS = M.targets; FLIPPERS = M.flippers; SPINNER = M.spinner;
@@ -110,7 +110,7 @@ export function onRamp(s) {
 
 // The planets turn round the sun together on their brass arms, once in TURN seconds; the
 // BUMPERS above are where they start. During the Grand Alignment they turn three times as fast.
-export const planetAt = (S, i) => { if (!MACHINE.turn) return BUMPERS[i]; const a = ARMS[i].a + (S ? S.turn || 0 : 0); return { x: SUN.x + ARMS[i].r * Math.cos(a), y: SUN.y + ARMS[i].r * Math.sin(a), r: BUMPERS[i].r }; };
+export const planetAt = (S, i) => { if (!MACHINE.turn || BUMPERS[i].fixed) return BUMPERS[i]; const a = ARMS[i].a + (S ? S.turn || 0 : 0); return { x: SUN.x + ARMS[i].r * Math.cos(a), y: SUN.y + ARMS[i].r * Math.sin(a), r: BUMPERS[i].r }; };
 
 // Missions: one planet at a time glows; strike it to take on its task. Finish all three
 // and the ramp lights for the Grand Alignment. Each round after asks half as much again.
@@ -294,13 +294,17 @@ export function makeChart(n) {
   };
   for (let f = 0; pool.length && (f < anchors.length || (sections.length < least && f < anchors.length + 12)); f++) {
     if (f >= anchors.length) anchors.push(spare());
+    // A machine may keep one figure inside a part (the Astrolabe's ring): the first figure
+    // goes there, smaller, where the ball goes less often.
+    const IN = f === 0 && MACHINE.inner, d0 = IN ? IN.d0 : 4, sc0 = IN ? IN.scale : 1;
+    if (IN) anchors[0] = [IN.x, IN.y];
     const F = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
     let placed = null, placedRot = 0, placedMir = 1;
     for (let t = 0; t < 80 && !placed; t++) {
       const j = 0.02 + t * 0.003, cx = anchors[f][0] + gauss() * j, cy = anchors[f][1] + gauss() * j * 1.3;
-      const rot = (rnd() - 0.5) * 0.7, sc = scale * (0.95 + rnd() * 0.2) * (1 - t * 0.003), mir = rnd() < 0.5 ? -1 : 1;
+      const rot = (rnd() - 0.5) * 0.7, sc = sc0 * scale * (0.95 + rnd() * 0.2) * (1 - t * 0.003), mir = rnd() < 0.5 ? -1 : 1;
       const pts = F.p.map(([px, py]) => { const x0 = px * mir, X = x0 * Math.cos(rot) - py * Math.sin(rot), Y = x0 * Math.sin(rot) + py * Math.cos(rot); return [cx + X * sc, cy + Y * sc * 1.05]; });
-      if (pts.every(([x, y]) => okAt(x, y, 4) && clear(x, y, 0.06))) { placed = pts; placedRot = rot; placedMir = mir; }
+      if (pts.every(([x, y]) => okAt(x, y, d0) && clear(x, y, 0.06) && (!IN || Math.hypot(x - IN.x0, y - IN.y0) < IN.r))) { placed = pts; placedRot = rot; placedMir = mir; }
     }
     if (!placed) continue;
     const sec = sections.length, idx = [];
@@ -378,7 +382,7 @@ export function makeChart(n) {
 }
 const charts = new Map(), charts1 = new Map();
 const cache = (m, f, n, id = '') => { const key = id + ':' + n; if (!m.has(key)) { m.set(key, f(n)); if (m.size > 6) m.delete(m.keys().next().value); } return m.get(key); };
-export const chartOf = (n, v = 2) => v === 1 ? cache(charts1, makeChart1, n) : cache(charts, makeChart, n, MACHINE.id);
+export const chartOf = (n, v = 2) => v === 1 ? cache(charts1, makeChart1, n) : cache(charts, makeChart, n, MACHINE.id + (MACHINE.v || ''));
 export const windowOf = chartOf;
 
 // ---------- a game ----------
@@ -486,7 +490,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     if (n % 2) for (const b of S.balls) if (b.on !== 'sun') light(S, b, out);
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
-  S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : 1)) % (2 * Math.PI);
+  S.turn = (S.turn + dt * 2 * Math.PI / (MACHINE.turnSecs || TURN) * (S.align === 'on' ? 3 : 1)) % (2 * Math.PI);
   if (RING) S.ring = ((S.ring || 0) + dt * 2 * Math.PI / RING.period) % (2 * Math.PI);
   if (BEAM && S.beam) beamStep(S, out);
   sunTimer(S, out);

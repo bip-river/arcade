@@ -94,13 +94,13 @@ const spotsOf = shots => [[SPINNER.x, SPINNER.y, 0.045], ...shots.flatMap(s => [
 function blockedBy(M) {
   const inner = M.walls.filter(s => !s.arch);
   return (x, y) => {
-    if (Math.hypot(M.sun.x - x, M.sun.y - y) < 0.075) return true;
+    if (Math.hypot(M.sun.x - x, M.sun.y - y) < (M.sunR || 0.075)) return true;
     if (x > LANE - 0.04) return true;
     if (SLINGS.some(t => inTri(x, y, t, 0.03))) return true;
     if (Math.abs(x - ORBIT_X) < 0.03 && y > 0.53 && y < 1.06) return true;
     if (M.targets.length && x > 0.77 && y > 0.86 && y < 1.34) return true;
     if (inner.some(s => segDist(x, y, s) < 0.03)) return true;
-    if (M.planets.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 0.025)) return true;
+    if (M.planets.some(p => (!M.turn || p.fixed) && Math.hypot(p.x - x, p.y - y) < p.r + 0.025)) return true;
     if (M.ring && Math.abs(Math.hypot(x - M.ring.x, y - M.ring.y) - M.ring.r) < 0.035) return true;
     if (M.drum && segDist(x, y, { x1: M.drum.x1, y1: M.drum.y, x2: M.drum.x2, y2: M.drum.y }) < M.drum.r + 0.03) return true;
     if (M.flippers.some(F => F.y < 1.6 && segDist(x, y, { x1: F.x, y1: F.y, x2: F.x + Math.cos(F.rest) * F.len, y2: F.y + Math.sin(F.rest) * F.len }) < 0.04)) return true;
@@ -126,6 +126,7 @@ const ORRERY_DENSITY = ["00000000000000000000","00000145555555100000","000155555
 const FLAT = Array.from({ length: 33 }, () => '05555555555555555000');
 const base = o => ({ density: FLAT, walls: [], slings: SLINGS, flippers: BOTTOM, planets: [], turn: false, targets: [], spinner: SPINNER, ramp: null, ring: null, drum: null, bells: false, beam: null, deck: null, need: 11, charts: 8, salt: 0, figures: 3, ...o });
 const finish = M => {
+  M.spec = { ...M, walls: M.walls };
   M.walls = [...frame(), ...M.walls, ...slingWalls()];
   M.walls.slice(0, 32).forEach(s => { s.arch = true; });
   M.spots = M.spots || spotsOf(M.shots);
@@ -149,15 +150,21 @@ export const MACHINES = {
 
   // A brass ring turns slowly round a dial in the middle, open at three gaps. Through a gap,
   // the dial: its stars, its two small bumpers and the heart that starts missions.
+  // The Astrolabe (redesigned 2026-12-10, after Jack played the sketch): the table is the
+  // instrument's face. The rete, an openwork ring, turns round the hub with two gates in it;
+  // three star pointers ride inside it, turning with it, and guard the hub, where missions
+  // start. One figure of every chart lies inside the ring, so each chart needs the gates.
+  // Above, the throne; no moon bank, so the ring is the one thing to aim for.
   astrolabe: finish(base({
-    id: 'astrolabe', lesson: 'Time your shot through a gap in the turning ring to reach the dial inside.', name: 'Astrolabe', order: 2, teaches: 'timing a moving gate', salt: 100003, sketch: true,
-    parts: ['ring', 'moons', 'spinner', 'mult', 'hurry', 'jack', 'chain'],
-    walls: [...BANK_WALLS()], targets: BANK,
-    planets: [{ x: 0.25, y: 0.33, r: 0.05 }, { x: 0.68, y: 0.31, r: 0.05 }, { x: 0.38, y: 0.7, r: 0.03 }, { x: 0.56, y: 0.7, r: 0.03 }],
-    sun: { x: 0.47, y: 0.7 },
-    ring: { x: 0.47, y: 0.7, r: 0.24, w: 0.009, gaps: 3, gap: 0.62, period: 20 },
-    shots: [ORBIT_SHOT, { id: 'planets', x: 0.47, y: 1.0, a: -Math.PI / 2, tx: 0.47, ty: 1.07 }, MOONS_SHOT],
-    density: ["00000000000000000000","00000145555555100000","00015554444555651000","00465444554444566300","02644444444444555600","05542344444420254400","06430034444410144300","06542144445443444400","06555555555555445500","07555553343455556500","07555534344425565300","07465344443343666400","06465454444445566400","06463541232155566500","06564531342145566400","06564544443455566400","06565454564464666500","06566556656545667500","07566655786456776000","07576666556567760000","07576666666677760000","07776666666777760000","05777666666767660000","05677766667666660100","06666767766666666600","06666667776666666500","06667667676666666200","06667677676776666200","05546777667766653300","05506777777767464200","04605667777776075200","04841667777775474200","04576677877775761200"],
+    id: 'astrolabe', lesson: 'Shoot through a gate in the turning ring. Inside are the hub, where missions start, and one figure of every chart.', name: 'Astrolabe', order: 2, teaches: 'timing a moving gate', salt: 100003, sketch: true,
+    parts: ['ring', 'spinner', 'mult', 'hurry', 'jack', 'chain', 'comet'],
+    turn: true, turnSecs: 14,
+    planets: [{ x: 0.465, y: 0.245, r: 0.045, fixed: true }, { x: 0.465, y: 0.495, r: 0.028 }, { x: 0.573, y: 0.6825, r: 0.028 }, { x: 0.357, y: 0.6825, r: 0.028 }],
+    sun: { x: 0.465, y: 0.62 },
+    ring: { x: 0.465, y: 0.62, r: 0.215, w: 0.01, gaps: 2, gap: 0.6, period: 14 },
+    inner: { x: 0.465, y: 0.62, x0: 0.465, y0: 0.62, r: 0.185, d0: 1, scale: 0.6 }, sunR: 0.045,
+    shots: [ORBIT_SHOT, { id: 'planets', x: 0.465, y: 0.93, a: -Math.PI / 2, tx: 0.465, ty: 1.0 }],
+    density: ["00000000000000000000","00000155555655200000","00015555555556651000","00355555555555566300","01554555103555556600","05544543103555554400","05544444345555555400","06544444445655555400","06555553333466555500","07555534333426666500","07666242323455666300","07466432323353766400","06465433333143666400","06565443344353677500","06566354454454667500","06566546656536667500","06566543673356667500","07566656655556667500","07466656555566667500","07466666555556677500","07566666555556677500","07776666555666777500","05677666556666777600","05676776566666677500","06666666666666777600","05666666666667777500","05566666666777667300","05666666666777776200","03557666667777664300","03506777667777464300","03605677777676064300","03741667777674474300","03476667787775861200"],
   })),
   // A third flipper on the right wall aims up a winding stair to the lamp. A climb lights
   // the lamp, and its beam sweeps the sky, lighting the stars it crosses.
@@ -205,3 +212,10 @@ export const MACHINES = {
   })),
 };
 export const MACHINE_ORDER = Object.values(MACHINES).sort((a, b) => a.order - b.order).map(M => M.id);
+// A machine made again with some of its parts changed (for trying layouts side by side).
+export function remake(id, patch) {
+  const spec = { ...MACHINES[id].spec, ...patch, v: (MACHINES[id].v || 0) + 1 };
+  delete spec.spots; delete spec.blocked;
+  return (MACHINES[id] = finish(base(spec)));
+}
+export { BANK, BANK_WALLS };

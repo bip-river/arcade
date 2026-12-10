@@ -687,7 +687,7 @@ function planet(g, look, x, y, r, flash, t) {
 function orrery(g, k, S, fx, lean, t, still) {
   const sx = SUN.x * k, sy = SUN.y * k, Ps = BUMPERS.map((_, i) => planetAt(S, i)), M = S.ms || {}, hair = Math.max(0.8, k / 1100);
   const align = S.align === 'on', sh = [(0.005 + lean.x * 0.004) * k, (0.008 + lean.y * 0.004) * k];
-  const arms = () => { g.beginPath(); for (const P of Ps) { g.moveTo(sx, sy); g.lineTo(P.x * k, P.y * k); } };
+  const arms = () => { g.beginPath(); Ps.forEach((P, i) => { if (BUMPERS[i].fixed) return; g.moveTo(sx, sy); g.lineTo(P.x * k, P.y * k); }); };
   g.lineCap = 'round';
   if (MACHINE.turn) {
     g.save(); g.translate(sh[0], sh[1]); arms(); g.strokeStyle = sep(0.2); g.lineWidth = 0.009 * k; g.stroke(); g.restore();
