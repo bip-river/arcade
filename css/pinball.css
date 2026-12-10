@@ -118,3 +118,6 @@
 .pb-pips { display: inline-flex; gap: 4px; }
 .pb-pips i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #c4853a; }
 .pb-pips i.on { background: #c2412b; box-shadow: none; }
+/* a new part's show-me: the card sits low or high, so the part it points at stays in view */
+.rt-banner.pb-banner.pb-low { top: auto; bottom: 12%; transform: translate(-50%, 0); }
+.rt-banner.pb-banner.pb-high { top: 9%; transform: translate(-50%, 0); }

@@ -55,8 +55,34 @@ export const PALETTES = [
 // The backdrop each kind paints, dim enough that the ball always reads over it.
 export const BACKDROP = { scatter: 'aurora', band: 'band', spiral: 'spiral', clusters: 'nebula', giants: 'moon' };
 
-// Twists: one rule change a chart, each taught by itself before the next arrives. Chart 1
-// has none; charts 2 to 6 bring one new twist each; after that charts mix them.
+// Table parts, one at a time (Jack's picks, 2026-12-10). The first leg starts with the
+// flippers, planets, slingshots, the orbit, the ramp, stars and figures, missions, the ball
+// save, the kickback, the skill shot and the Grand Alignment. Each chart after the first adds
+// one part, shown once in a short demo when the player reaches it: the whole table by chart
+// 12. A part comes with the voyage: once reached it stays, in every game after (chasing
+// seals on an old chart and Tonight's sky included). Twists and special goals belong to the
+// chart itself, so they follow the chart's number. `spot` and `path` (table units) are for
+// the demo: where to look, and the shot a ghost ball rides.
+export const PARTS = [
+  { id: 'moons', at: 2, name: 'The moon targets', teach: 'Knock down all three moons to relight the kickback.', spot: [0.79, 1.07, 0.1], path: [[0.6, 1.62], [0.68, 1.4], [0.765, 1.08], [0.66, 1.2]] },
+  { id: 'spinner', at: 3, name: 'The spinner', teach: 'Shoot up the left lane to set it turning. Every half turn scores.', spot: [0.075, 0.5, 0.08], path: [[0.32, 1.62], [0.16, 1.2], [0.077, 0.85], [0.077, 0.4]] },
+  { id: 'lock', at: 4, name: 'Ball lock and multiball', teach: 'Ride the ramp to hold a ball in the cradle. Hold two, ride it once more: three balls at once.', spot: [0.83, 1.46, 0.09], path: 'ramp' },
+  { id: 'mult', at: 5, name: 'The multiplier', teach: 'Each loop of the orbit raises every score a step, up to ×5, for 30 seconds.', spot: [0.077, 0.62, 0.09], path: [[0.3, 1.62], [0.077, 0.9], [0.077, 0.4], [0.2, 0.13], [0.5, 0.06], [0.72, 0.13]] },
+  { id: 'hurry', at: 6, name: 'Hurry-ups', teach: 'Every third figure you draw lights a shot worth more the sooner you make it.', spot: [0.215, 0.98, 0.08], path: 'ramp' },
+  { id: 'jack', at: 7, name: 'Jackpots', teach: 'With two balls or more, ride the ramp for a jackpot. Two light a super jackpot on the orbit.', spot: [0.215, 0.98, 0.08], path: 'ramp' },
+  { id: 'comet', at: 8, name: 'Comets', teach: 'Now and then a comet crosses the sky. Touch its head with the ball to catch it.', spot: null, path: 'comet' },
+  { id: 'chain', at: 9, name: 'Star chains', teach: 'Light stars one right after another: every fifth in a row pays a chain bonus.', spot: null, path: [[0.12, 1.3], [0.3, 0.95], [0.5, 0.75], [0.7, 0.5], [0.55, 0.3]] },
+  { id: 'shower', at: 10, name: 'Meteor showers', teach: 'Every fourth figure brings a shower: stars fall and light, and count double.', spot: null, path: 'shower' },
+  { id: 'gold', at: 11, name: 'Special goals', teach: 'The third chart of a leg asks for named figures or gold stars instead of every star.', spot: null, path: null },
+  { id: 'twists', at: 12, name: 'Chart twists', teach: 'From here each chart has a twist: one rule about its stars.', spot: null, path: null },
+];
+export const partAt = id => (PARTS.find(p => p.id === id) || { at: 1 }).at;
+export const partsAt = n => PARTS.filter(p => p.at <= n).map(p => p.id);
+export const partNew = n => PARTS.find(p => p.at === n) || null;
+
+// Twists: one rule change a chart, each taught by itself before the next arrives. They begin
+// when the voyage reaches the twists part: that chart and the four after it bring one new
+// twist each; after that charts mix them. Tonight's sky always has one.
 export const TWISTS = ['variable', 'double', 'order', 'nova', 'turn'];
 export const TWIST_TEXT = {
   variable: 'Pulsing stars light only while they’re bright.',

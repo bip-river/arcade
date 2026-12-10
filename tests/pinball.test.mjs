@@ -236,10 +236,12 @@ test('an earned ball is played before the game ends, up to the most a game allow
 const onStar = (S, i) => { const C = P.chartOf(S.win), q = C.panes[i]; S.wait = false; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0, on: 'table', charge: 0 }); };
 const chartWith = (tw, from = 2) => { for (let n = from; n < 60; n++) if (P.chartOf(n).twist === tw) return n; };
 
-test('twists arrive one at a time: none on chart 1, a new one on each of charts 2 to 6', () => {
-  assert.equal(P.twistOf(1), null);
-  assert.deepEqual([2, 3, 4, 5, 6].map(P.twistOf), ['variable', 'double', 'order', 'nova', 'turn']);
-  for (let n = 8; n < 40; n++) assert.notEqual(P.twistOf(n), P.twistOf(n - 1));
+test('twists arrive one at a time, from the chart that brings them', async () => {
+  const { partAt } = await import('../js/games/pinballsky.js');
+  const at = partAt('twists');
+  for (let n = 1; n < at; n++) assert.equal(P.twistOf(n), null, `chart ${n}`);
+  assert.deepEqual([0, 1, 2, 3, 4].map(d => P.twistOf(at + d)), ['variable', 'double', 'order', 'nova', 'turn']);
+  for (let n = at + 6; n < 60; n++) assert.notEqual(P.twistOf(n), P.twistOf(n - 1));
 });
 
 test('a pulsing star lights only while it is bright', () => {
@@ -309,10 +311,11 @@ test('the voyage comes in legs of four, each with its own planets; a later lap a
 });
 
 test('the third chart of a leg asks for something else, and meeting it finishes the chart', () => {
-  const figs = P.chartOf(3), gold = P.chartOf(7);
+  assert.equal(P.chartOf(3).goal.type, 'all', 'not before the voyage brings special goals');
+  const figs = P.chartOf(11), gold = P.chartOf(15);
   assert.equal(figs.goal.type, 'figures'); assert.equal(figs.goal.secs.length, 3);
   assert.equal(gold.goal.type, 'gold'); assert.equal(gold.goalStars.length, 10);
-  const S = P.newGame(42, 7), C = P.chartOf(7);
+  const S = P.newGame(42, 15), C = P.chartOf(15);
   C.goalStars.slice(1).forEach(i => { S.lit[i] = 3; });
   const i = C.goalStars[0], q = C.panes[i];
   S.wait = false; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0, on: 'table', charge: 0 });
@@ -377,7 +380,6 @@ test('the ramp holds two balls, and the third climb sets off multiball with all 
   assert.ok(ev.some(e => e.type === 'lit') && S.locked === 2 && S.multi === 'lit', 'two held lights multiball');
   P.launch(S, 0.6); ev = climb();
   assert.ok(ev.some(e => e.type === 'multi') && S.balls.length === 3 && S.locked === 0, 'multiball');
-  assert.ok(ev.some(e => e.type === 'combo'), 'three climbs in a row make a combo');
   assert.equal(S.ball, 1, 'held balls cost nothing');
 });
 
@@ -418,7 +420,7 @@ test('shot arrows: values, a lit lock at the start, never more than three lit', 
   const ramp = v.find(s => s.id === 'ramp');
   assert.equal(ramp.label, 'Lock');
   assert.equal(ramp.pts, P.POINTS.climb + P.POINTS.lock);
-  S.multi = 'lit'; S.combo = { n: 2, t: S.t }; S.kick = false;
+  S.multi = 'lit'; S.kick = false;
   v = shotValues(S);
   assert.equal(v.find(s => s.id === 'ramp').label, 'Multiball');
   assert.ok(v.filter(s => s.lit).length <= LOOK.lit);
@@ -675,4 +677,62 @@ test('seals: on the robot, both feats are reachable', () => {
   const two = won[0][0] / won[0][1], three = won[1][0] / won[1][1];
   assert.ok(two > 0.2, `seal 2 on ${Math.round(two * 100)}% of robot runs`);
   assert.ok(three > 0.05, `seal 3 on ${Math.round(three * 100)}% of robot runs`);
+});
+
+// ---------- table parts, one at a time ----------
+test('parts arrive one a chart from chart 2, the whole table by chart 12; the first leg starts plain', async () => {
+  const K = await import('../js/games/pinballsky.js'), G = await import('../js/games/pinballprogress.js');
+  assert.deepEqual(K.partsAt(1), []);
+  assert.deepEqual(K.PARTS.map(p => p.at), Array.from({ length: K.PARTS.length }, (_, i) => i + 2), 'one part a chart');
+  assert.equal(K.partsAt(12).length, K.PARTS.length);
+  for (let n = 2; n <= 12; n++) assert.ok(G.partOf(n), `chart ${n} brings a part`);
+  assert.equal(G.partOf(1), null); assert.equal(G.partOf(13), null);
+  assert.equal(G.partOf(K.tonightN(new Date(2026, 11, 10))), null, 'no show-me on Tonight’s sky');
+  // a chart whose planets need a part has it, even before the voyage brings it
+  const tn = [0, 1, 2, 3].map(d => K.tonightN(new Date(2026, 11, 10 + d))).find(n => P.missionsOf({ win: n }).some(m => m.kind === 'bank'));
+  assert.ok(G.partsFor(1, tn).includes('moons'));
+  for (const p of K.PARTS) if (p.spot) assert.ok(P.inTable(p.spot[0], p.spot[1]), `${p.id} spot on the table`);
+});
+
+test('a part not yet reached does nothing: no moons, spinner, lock, multiplier, hurry-ups, comets, showers or chains', () => {
+  const S = P.newGame(61, 1); S.parts = []; P.launch(S, 0.6);
+  // the ball through where the moons stand
+  const T = P.TARGETS[1], b = S.balls[0]; b.on = 'table'; b.x = T.x - 0.03; b.y = (T.y1 + T.y2) / 2; b.vx = 3; b.vy = 0;
+  let ev = []; for (let i = 0; i < 20; i++) ev.push(...P.tick(S, 1 / 60));
+  assert.ok(!ev.some(e => e.type === 'target'), 'no moons');
+  Object.assign(b, { on: 'table', x: 0.07, y: P.SPINNER.y + 0.01, ly: P.SPINNER.y + 0.01, vx: 0, vy: -2.5 });
+  ev = []; for (let i = 0; i < 60; i++) ev.push(...P.tick(S, 1 / 60));
+  assert.ok(!ev.some(e => e.type === 'spin'), 'no spinner');
+  Object.assign(S.balls[0], { on: 'ramp', s: P.RAMP.total - 1e-4, v: 1 });
+  ev = P.tick(S, 1 / 60);
+  assert.ok(ev.some(e => e.type === 'climb') && !ev.some(e => e.type === 'lock'), 'the ramp holds no ball');
+  // a robot game on the plain table
+  const R = P.newGame(62, 1); R.parts = []; const seen = {};
+  P.launch(R, 0.6);
+  while (!R.over && R.t < 1500) { for (const e of P.tick(R, DT, P.autoKeys(R))) seen[e.type] = (seen[e.type] || 0) + 1; if (R.charted) P.nextWindow(R); if (R.wait) P.launch(R, 0.6); }
+  for (const k of ['mult', 'hurry', 'cometin', 'shower', 'chain', 'lock', 'jacklit']) assert.ok(!seen[k], `no ${k}`);
+  assert.ok(seen.star > 0 && seen.climb > 0 && seen.loop > 0, 'stars, the ramp and the orbit still play');
+});
+
+test('hurry-ups come every third figure and wait their turn on a busy table', () => {
+  const S = P.newGame(63, 1); S.wait = false; S.nextComet = 1e9;
+  const I = P._inner;
+  S.figs = 2; S.ms.on = { i: 0, have: 0, need: 9, until: S.t + 50 };
+  const C = P.chartOf(S.win), sec = C.sections[0];
+  sec.panes.slice(1).forEach(i => { S.lit[i] = 3; });
+  const out = [];
+  S.balls[0].on = 'table';
+  Object.assign(S.balls[0], { x: C.panes[sec.panes[0]].x, y: C.panes[sec.panes[0]].y, vx: 0.001, vy: 0 });
+  out.push(...P.tick(S, 0.0001));
+  assert.ok(out.some(e => e.type === 'constellation') && S.figs === 3);
+  assert.ok(!S.hurry && S.calm.hurry, 'busy: the hurry-up waits');
+  S.ms.on = null;
+  let ev = []; for (let i = 0; i < 60 * 8 && !S.hurry; i++) { if (S.wait) P.launch(S, 0.6); ev.push(...P.tick(S, 1 / 60, P.autoKeys(S))); }
+  assert.ok(S.hurry || ev.some(e => e.type === 'hurry'), 'then it starts, after the quiet gap');
+});
+
+test('chain feats only from the chart that brings star chains', async () => {
+  const G = await import('../js/games/pinballprogress.js'), K = await import('../js/games/pinballsky.js');
+  for (let n = 1; n < K.partAt('chain'); n++) assert.ok(G.featsOf(P.chartOf(n)).every(f => f.kind !== 'chain'), `chart ${n}`);
+  assert.ok(Array.from({ length: 30 }, (_, i) => K.partAt('chain') + i).some(n => G.featsOf(P.chartOf(n)).some(f => f.kind === 'chain')));
 });
