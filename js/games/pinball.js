@@ -17,7 +17,7 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, drawDemo, DEMO_SECS, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, drawDemo, DEMO_SECS, drawTally, TALLY_MS, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
 import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, PARTS, isDaily, tonightN, chartName } from './pinballsky.js';
 import { Juice, PUNCH } from './pinballfx.js';
 import * as G from './pinballprogress.js';
@@ -178,8 +178,10 @@ export default class Pinball {
 
   get rules() {
     return 'Goal: Light the stars. Every star the ball rolls over lights and stays lit. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit glows for a moment and lights stars a little farther away. Each constellation is a figure, faintly drawn from the start. Light all its stars and it’s drawn in. Light every star to finish the chart. Each chart is a different sky. Its biggest stars are worth three times as much. Finishing a chart earns a ball, up to two a game. The chart carries on from game to game.\n' +
+      'Missions: Shoot the sun at the middle of the planets to start one. Each figure on the chart has its own story, told in steps: light the figure, then ride the ramp, loop the orbit and so on, one shot at a time. The pointing hand and the bottom of the table show the next step. There’s no clock, and a mission waits for you across balls and charts, but finishing within a minute earns a speed bonus. Finishing one relights the ball save for 15 seconds (the sun’s grace) and the sun goes dark until you light 12 more stars. Three missions light the sun for the Grand Alignment. After it, each story is a step longer.\n' +
+      'Bonuses: A skill shot brings starlight: for 20 seconds every star lights from twice as far. When a ball drains, its stars, figures and missions are counted as a bonus, times one more for each mission. A tilted ball loses its bonus.\n' +
       'Sky events: Now and then a comet crosses the sky. Catch its head with the ball to light the stars along its tail. Every fourth constellation you draw in a game brings a meteor shower: falling stars light the chart, and stars count double while it lasts. In the Grand Alignment the moon covers the sun.\n' +
-      'Voyage: Charts come in legs of four, each with its own three planets and missions. Later in the voyage, the third chart of each leg asks for something else, such as three named figures or the gold stars, and each chart has a twist. Open Voyage in the menu to see the map.\n' +
+      'Voyage: Charts come in legs of four, each with its own three planets. Later in the voyage, the third chart of each leg asks for something else, such as three named figures or the gold stars, and each chart has a twist. Open Voyage in the menu to see the map.\n' +
       'New parts: The first leg starts with the planets, the slingshots, the ramp, the orbit, the kickback and missions. Each chart after the first brings one more part, such as the moon targets, the spinner or multiball, with a short show-me the first time. A part you have reached stays in every game after.\n' +
       'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
       'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
@@ -260,7 +262,7 @@ export default class Pinball {
     this.S.done = done;
     this.reveal = 0;
     this.picture = null;
-    this.finishing = null; this.nova = null; this.gotBall = false; this.alive = []; this.dust = []; this.lands = [];
+    this.finishing = null; this.nova = null; this.gotBall = false; this.tally = null; this.alive = []; this.dust = []; this.lands = [];
     this.juice.reset(0);
     // Tonight's sky starts fresh each game; the voyage carries on from game to game.
     if (this.mode === 'tonight') { this.S.win = tonightN(); this.S.lit = {}; this.S.done = []; }
@@ -338,10 +340,8 @@ export default class Pinball {
       to = G.isOpen(rec, G.machineOf(sky.n)) ? sky.n : G.nextChart(rec, sky.n - 1, sky.n).n;
       this.mode = 'voyage';
     }
-    const was = G.machineOf(n);
     S.win = to - 1;
     P.nextWindow(S);
-    if (G.machineOf(to) !== was) S.ms = { offer: 0, on: null, done: [false, false, false], round: S.ms.round };
     const k = skyStore();
     if (to === k.n) { S.lit = { ...k.lit }; S.done = [...k.done]; }
     S.parts = G.partsFor(this.reached(), to);
@@ -496,6 +496,7 @@ export default class Pinball {
     if (this.canvas.style.transform !== tf) this.canvas.style.transform = tf;
     const op = this.opening ? (now - this.opening.t0) / OPEN_MS : 1;
     if (op < 1) drawOpening(g, u, op); else this.opening = null;
+    if (this.tally) { const ms = now - this.tally.t0; if (ms > TALLY_MS || S.over) this.tally = null; else drawTally(g, u, this.tally.e, ms, reducedMotion()); }
     const demo = this.demo ? (now - this.demo.t0) / 1000 : 0;
     if (this.demo) drawDemo(g, u, this.demo.part, demo, reducedMotion());
     if (S.tilt) {
@@ -611,7 +612,9 @@ export default class Pinball {
       case 'lock': J.pop(0.22, 0.92, PT.lock, 'Ball held', true); J.burst(0.22, 0.95, GOLD, 18, 0.7, 0.1, still); J.shake(0.4, still); this.punch('boom', 0.3, 0.5); break;
       case 'multi': J.pop(0.47, 0.9, 0, 'Multiball!', true); J.burst(0.22, 0.95, GOLD, 50, 1.1, 0.3, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
       case 'comet': J.pop(e.x, e.y, e.pts || 0, 'Comet', true); J.burst(e.x, e.y, WHITE, 50, 1.0, 0.25, still); J.shake(0.8, still); this.punch('boom', 0.4, 0.5); break;
-      case 'mdone': { const p = P.planetAt(S, e.i); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, e.pts || 0, 'Mission', true); J.burst(p.x, p.y, GOLD, 30, 0.9, 0.18, still); J.shake(0.5, still); break; }
+      case 'mdone': J.pop(P.SUN.x, P.SUN.y - 0.08, (e.pts || 0) + (e.speed || 0), e.speed ? 'Mission · speed bonus' : 'Mission', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 40, 1.0, 0.2, still); J.shake(0.5, still); this.punch('boom', 0.35, 0.5); break;
+      case 'sun': J.burst(P.SUN.x, P.SUN.y, GOLD, 22, 0.8, 0.12, still); J.shake(0.3, still); this.punch('ramp', 0.3, 0.2); break;
+      case 'bonus': this.tally = { e, t0: performance.now() }; break;
       case 'align': J.pop(0.47, 0.5, e.pts || 0, 'Grand Alignment', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 80, 1.2, 0.45, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
       case 'mult': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.12), y + 0.08, 0, `×${e.x}`, true); J.burst(x, y, '122,88,173', 18 + 6 * e.x, 0.8, 0.1, still); J.shake(0.2 + 0.08 * e.x, still); break; }
       case 'jackpot': { const [x, y] = this.ballXY(); J.pop(x, y - 0.05, e.pts, e.n > 1 ? `Jackpot ${e.n}` : 'Jackpot', true); J.burst(x, y, GOLD, 70, 1.2, 0.35, still); J.shake(0.9, still); this.punch('boom', 0.45, 0.5); break; }
@@ -659,13 +662,17 @@ export default class Pinball {
         case 'tilt': sound.play('tilt'); break;
         case 'nudge': if (e.warn) this.note('Careful', 'One more bump tilts it'); break;
         case 'drain': sound.play('drain'); if (!S.over) this.note(`Ball ${S.ball} of ${P.ballsOf(S)}`, `Score ${fmtNum(S.score)}`); break;
-        case 'mstart': { const m = P.missionsOf(S)[e.i]; sound.play('loop'); this.note(`Mission: ${m.name}`, upper1(`${m.kind === 'star' ? `light ${e.need} stars` : m.kind === 'figure' || m.kind === 'bank' ? lower1(m.task) + (e.need > 1 ? ` ${e.need} times` : '') : lower1(m.task) + ' ' + (e.need === 1 ? 'once' : e.need === 2 ? 'twice' : e.need + ' times')}`), 2600); break; }
+        case 'mstart': sound.play('loop'); this.note(e.title, `${e.steps} steps. First: ${lower1(e.text)}`, 2600); this.firstTime('mission', 'Your first mission'); break;
         case 'mstep': if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: 0 }); break;
-        case 'mdone': sound.play('constellation', { n: 3 }); break;
-        case 'mfail': this.note('Out of time', 'Strike the planet again to retry'); break;
-        case 'alignlit': sound.play('bank'); this.note('All three missions done', 'Shoot the ramp for the Grand Alignment'); break;
+        case 'mnext': sound.play('target', { i: 2 }); break;   // the apron shows the next step
+        case 'mdone': sound.play('constellation', { n: 3 }); this.note(`${e.title}: done!`, e.speed ? `Speed bonus ${fmtNum(e.speed)}` : '', 2200); break;
+        case 'grace': this.note('The sun’s grace', `Ball save for ${e.secs} seconds`, 2000); break;
+        case 'sunlit': sound.play('bank'); this.note('The sun is lit', 'Shoot it for a mission', 2200); break;
+        case 'starlight': this.note('Starlight!', `Stars light from twice as far for ${P.STARLIGHT.secs} seconds`, 2400); break;
+        case 'sun': sound.play('loop'); break;
+        case 'alignlit': sound.play('bank'); this.note('Three missions done', 'Shoot the sun for the Grand Alignment'); break;
         case 'align': sound.play('chart'); this.firstTime('align', 'Your first Grand Alignment'); break;
-        case 'alignend': sound.play('constellation', { n: 5 }); this.note('The planets part', 'New missions are open'); break;
+        case 'alignend': sound.play('constellation', { n: 5 }); this.note('The planets part', 'Light stars to light the sun again. Each story is a step longer now.'); break;
         case 'mult': sound.play('loop'); break;
         case 'jacklit': this.note('Jackpot lit', 'Shoot the ramp'); break;
         case 'jackpot': sound.play('chart'); break;   // shown as points that pop
@@ -794,6 +801,7 @@ export default class Pinball {
     if (this.dead || !S || S.over || (e.pointerType === 'mouse' && e.button !== 0)) return;
     try { this.canvas.setPointerCapture(e.pointerId); } catch { /* fine */ }
     if (this.loop.held) return;
+    if (this.tally && performance.now() - this.tally.t0 > 300) this.tally = null;   // a tap skips the bonus count
     const w = this.where(e);
     if (S.wait && w.x > P.LANE - 0.08 && w.y > 1.2) {
       this.ptrs.set(e.pointerId, { side: 'p', y0: e.clientY, t0: performance.now() });
@@ -918,7 +926,7 @@ export default class Pinball {
     const cv = el('canvas', { class: 'pb-voyage', 'aria-label': `Voyage map. You are on ${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}: ${C.title}.` });
     cv.width = w * dpr; cv.height = h * dpr; cv.style.width = '100%'; cv.style.maxWidth = w + 'px'; cv.style.display = 'block'; cv.style.margin = '0 auto';
     drawVoyage(cv.getContext('2d'), w * dpr, h * dpr, Math.max(vn, skyStore().n), vn);   // finished charts up to the voyage's own; the ring where you play
-    sheet.append(cv, el('p', { class: 'pb-empty', text: `${C.leg.name}: ${C.title}. ${goalLine(C)} Planets: ${P.missionsOf({ win: vn }).map(m => `${m.name} (${lower1(m.task)})`).join(', ')}.` }));
+    sheet.append(cv, el('p', { class: 'pb-empty', text: `${C.leg.name}: ${C.title}. ${goalLine(C)} Planets: ${P.missionsOf({ win: vn }).map(m => m.name).join(', ')}.` }));
     // your rank, and each leg's charts with their seals; a finished chart can be played
     // again to chase the seals it still holds
     const rec = progStore(), rank = G.rankOf(rec), front = skyStore().n;
