@@ -784,3 +784,92 @@ test('chain feats only from the chart that brings star chains', async () => {
   for (let n = 1; n < K.partAt('chain'); n++) assert.ok(G.featsOf(P.chartOf(n)).every(f => f.kind !== 'chain'), `chart ${n}`);
   assert.ok(Array.from({ length: 30 }, (_, i) => K.partAt('chain') + i).some(n => G.featsOf(P.chartOf(n)).some(f => f.kind === 'chain')));
 });
+
+// ---------- the real sky (round 3, Jack's picks 2026-12-10) ----------
+import * as Rl from '../js/games/pinballreal.js';
+import * as Sk from '../js/games/pinballsky.js';
+import * as Gp from '../js/games/pinballprogress.js';
+
+test('the real sky: planets where they really are, from the date alone', () => {
+  const at = s => Date.parse(s + 'T12:00:00Z');
+  // oppositions: Saturn 2026-10-04, Jupiter 2027-02-10, Mars 2027-02-19 (opposite the sun)
+  assert.ok(Math.abs(Rl.elongation('Saturn', at('2026-10-04'))) > 170);
+  assert.ok(Math.abs(Rl.elongation('Jupiter', at('2027-02-10'))) > 170);
+  assert.ok(Math.abs(Rl.elongation('Mars', at('2027-02-19'))) > 170);
+  // Venus is the morning star in December 2026, about 45 degrees from the sun
+  assert.equal(Rl.whenToSee('Venus', at('2026-12-10')), 'morning');
+  assert.ok(Math.abs(Math.abs(Rl.elongation('Venus', at('2026-12-10'))) - 45) < 4);
+  assert.equal(Rl.whenToSee('Saturn', at('2026-12-10')), 'evening');
+});
+
+test('the real sky: the moon, showers, solstice and eclipses on their days', () => {
+  // full moon 2026-12-24 and 2027-01-22; new moon 2026-12-09
+  assert.ok(Math.abs(Rl.moonOf(Date.parse('2026-12-24T01:28:00Z')).ph - 0.5) < 0.02);
+  assert.ok(Math.abs(Rl.moonOf(Date.parse('2027-01-22T12:00:00Z')).ph - 0.5) < 0.03);
+  const nw = Rl.moonOf(Date.parse('2026-12-09T00:52:00Z')).ph; assert.ok(nw < 0.02 || nw > 0.98);
+  const kinds = (y, m, d) => Rl.eventsOn(y, m, d).map(e => e.kind);
+  assert.ok(kinds(2026, 11, 14).includes('shower'));
+  assert.ok(kinds(2026, 11, 13).includes('shower'), 'good the night before too');
+  assert.ok(kinds(2026, 11, 21).includes('longest'));
+  assert.ok(kinds(2026, 11, 24).includes('full'));
+  assert.ok(kinds(2027, 7, 2).includes('eclipse'));
+  assert.ok(kinds(2028, 11, 31).includes('blood'));
+  // a full moon about once a month
+  let full = 0; for (let i = 0; i < 365; i++) { const d = new Date(Date.UTC(2027, 0, 1 + i)); if (kinds(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).includes('full')) full++; }
+  assert.ok(full >= 11 && full <= 14, 'full moons ' + full);
+  // tonight's chart number and its calendar day agree
+  const d = new Date(2026, 11, 14), n = Sk.tonightN(d);
+  assert.deepEqual(Rl.dayOfDaily(n), [2026, 11, 14]);
+  assert.equal(Rl.nightOf(n).kind, 'shower');
+  assert.equal(P.chartOf(n).night.name, 'Geminids');
+});
+
+test('real constellations: on every other voyage chart, true to the sky, never turned over', () => {
+  for (let k = 2; k <= 80; k += 2) {
+    const C = P.chartOf(k), R = Rl.realForChart(k), S = C.sections.find(s => s.real);
+    assert.ok(S, `chart ${k} holds ${R.name}`);
+    assert.equal(S.name, R.name); assert.equal(C.real, R.name); assert.equal(S.mir, 1);
+    // set in last, so the chart's own stars keep their places
+    assert.deepEqual(S.panes, C.panes.map((_, i) => i).slice(-S.panes.length));
+    // the same shape: distances between its stars in the same proportions as in the sky
+    const d = (A, i, j) => Math.hypot(A[i][0] - A[j][0], A[i][1] - A[j][1]);
+    const sky = R.p, here = S.panes.map(i => [C.panes[i].x, C.panes[i].y / 1.05]);
+    const ratio = d(here, 0, 1) / d(sky, 0, 1);
+    for (let i = 0; i < sky.length; i++) for (let j = i + 1; j < sky.length; j++) assert.ok(Math.abs(d(here, i, j) / d(sky, i, j) - ratio) < 0.01 * Math.max(1, ratio * 10), `${R.name} keeps its shape`);
+    for (const i of S.panes) { const q = C.panes[i]; assert.ok(P.inField(q.x, q.y) && !P.blocked(q.x, q.y)); }
+  }
+  for (let k = 1; k <= 41; k += 2) assert.ok(!P.chartOf(k).sections.some(s => s.real), `chart ${k} has only Orrery's figures`);
+  // seals don't change: a real constellation never becomes a "draw it first" feat
+  for (let k = 2; k <= 40; k += 2) for (const f of Gp.featsOf(P.chartOf(k))) if (f.kind === 'first') assert.ok(!Rl.REAL.some(c => c.name === f.fig));
+  // Tonight's sky always shows one that is up this month
+  for (let i = 0; i < 60; i++) { const n = Sk.DAILY + 330 + i, C = P.chartOf(n), [, m] = Rl.dayOfDaily(n); if (C.real) assert.ok(Rl.realOf(C.real).months.includes(m)); }
+});
+
+test('Tonight\'s sky follows the calendar: shower nights, the full moon, the longest night', () => {
+  const night = (y, m, d) => Sk.tonightN(new Date(y, m, d));
+  // the Geminids: a shower from the first figure drawn
+  const S = P.newGame(5, night(2026, 11, 14)); S.parts = null;
+  const C = P.chartOf(S.win), sec = C.sections[0];
+  for (const i of sec.panes.slice(1)) S.lit[i] = 0;
+  const b = S.balls[0]; S.wait = false; const q = C.panes[sec.panes[0]]; Object.assign(b, { on: 'table', x: q.x, y: q.y, vx: 0, vy: 0.01 });
+  const ev = P.tick(S, 1 / 60, [false, false]);
+  assert.ok(ev.some(e => e.type === 'constellation'));
+  assert.ok(S.shower || S.calm.shower, 'a shower comes with the first figure');
+  // a full moon: the moon targets pay double
+  const F = P.newGame(5, night(2026, 11, 24)); F.parts = null;
+  assert.ok(P.fullMoon(F));
+  assert.ok(!P.fullMoon(P.newGame(5, night(2026, 11, 20))));
+  // the longest night: a bigger chart than the night before
+  const L = P.chartOf(night(2026, 11, 21));
+  assert.equal(L.night.kind, 'longest');
+  assert.ok(L.panes.length >= 60, 'a long chart: ' + L.panes.length);
+});
+
+test('sky facts: each checked fact once, tonight\'s own first', () => {
+  assert.equal(new Set(Rl.FACTS.map(f => f.id)).size, Rl.FACTS.length);
+  assert.equal(Rl.factFor([], { kind: 'shower' }).id, 'geminids');
+  const seen = [];
+  for (let i = 0; i < Rl.FACTS.length; i++) { const f = Rl.factFor(seen); assert.ok(!seen.includes(f.id)); seen.push(f.id); }
+  assert.ok(Rl.factFor(seen), 'and round again');
+  for (const f of Rl.FACTS) assert.ok(f.text.length < 260, f.id + ' is short enough for a card');
+});

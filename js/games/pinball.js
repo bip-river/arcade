@@ -17,8 +17,9 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, drawDemo, DEMO_SECS, drawTally, TALLY_MS, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
-import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, PARTS, isDaily, tonightN, chartName } from './pinballsky.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, drawDemo, DEMO_SECS, drawTally, TALLY_MS, tablePath, skyNow, whenPaper, INKS, VERM, font, drawAtlasShape, drawPlanetIcon, drawTonightPlate, drawMoon } from './pinballart.js';
+import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, PARTS, FIGURES, STORIES, isDaily, tonightN, chartName } from './pinballsky.js';
+import { REAL, FACTS, factFor, lookUp, PLANETS as SKY_PLANETS, whenToSee, SEE_TEXT } from './pinballreal.js';
 import { Juice, PUNCH } from './pinballfx.js';
 import * as G from './pinballprogress.js';
 
@@ -26,8 +27,18 @@ import * as G from './pinballprogress.js';
 const upper1 = t => t.charAt(0).toUpperCase() + t.slice(1);
 const lower1 = t => t[0].toLowerCase() + t.slice(1);
 const goalLine = C => !C.goal || C.goal.type === 'all' ? GOAL_TEXT.all : C.goal.type === 'figures' ? GOAL_TEXT.figures(C.goal.names) : GOAL_TEXT.gold(C.goal.n);
-const placeLine = C => `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}.${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`;
-const chartLine = C => `${C.leg.daily ? `Tonight’s sky, ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}` : `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}`}. ${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`;
+// The real sky's part in a chart: a night's event (Tonight's sky) and a real constellation.
+const NIGHT_PLAY = {
+  shower: 'Meteor showers come from the first figure you draw, then every other.',
+  full: 'The moon targets glow, and clearing them pays double.',
+  longest: 'A long chart for the longest night.',
+  eclipse: 'The sun on the table is dark.',
+  blood: 'The moon targets turn copper.',
+};
+const nightLine = C => C.night ? ` ${C.night.text}. ${NIGHT_PLAY[C.night.kind] || ''}` : '';
+const realLine = C => !C.real ? '' : C.leg.daily ? ` Up in the evening this month: ${C.real.replace(/^The /, 'the ')}, a real constellation.` : ` A real constellation is on this chart: ${C.real.replace(/^The /, 'the ')}.`;
+const placeLine = C => `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}.${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}${realLine(C)}`;
+const chartLine = C => `${C.leg.daily ? `Tonight’s sky, ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}` : `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}`}.${nightLine(C)} ${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}${realLine(C)}`;
 
 export const NAME = 'Orrery';
 const KEY = 'pinball';
@@ -58,6 +69,20 @@ const progStore = () => {
   return rec;
 };
 const saveProg = rec => store.set('pinball:progress', rec);
+// The star atlas: a page for each figure, real constellation and planet you've met, and the
+// facts you've read ('real:Ori', 'fig:Heron', 'planet:Saturn' -> the day it was added).
+const atlasStore = () => { const a = store.get('pinball:atlas'); return a && a.v === 1 ? a : { v: 1, pages: {}, facts: [] }; };
+function atlasAdd(key) {
+  const a = atlasStore();
+  if (a.pages[key]) return false;
+  a.pages[key] = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  store.set('pinball:atlas', a);
+  return true;
+}
+// what each kind of feat asks, in a few words, for the seals still to earn
+const ATLAS_PLANETS = [...new Map(LEGS.flatMap(L => L.planets).map(m => [m.name, m])).values()];
+const ATLAS_PAGES = REAL.length + ATLAS_PLANETS.length + FIGURES.length;
+const FEAT_HOW = { first: 'before any other figure', balls: 'from the first star', missions: 'shoot the sun to start one', chain: 'stars lit one after another, close together', quick: 'from the first star to the last' };
 // the wax seals of a chart, each with what it asks; `fresh` lists the ones just earned
 function sealsEl(n, fresh = [], note = '') {
   const C = P.chartOf(n), have = G.sealsOf(progStore(), n), feats = G.featsOf(C);
@@ -119,6 +144,7 @@ export default class Pinball {
     this.oneThumb = store.get('opt:pinball:thumb', false);
     this.gentle = store.get('opt:pinball:gentle', false);
     this.full = store.get('opt:pinball:full', true);
+    this.facts = store.get('opt:pinball:facts', true);
     this.juice = new Juice();
     // The atlas's type is drawn on the canvas, which doesn't wait for a web font: load it,
     // then write the chart's names again.
@@ -197,7 +223,9 @@ export default class Pinball {
       'Tonight’s sky: In the menu, a new chart each day, the same for everyone. Each game on it starts fresh; your best score tonight and the nights you’ve played are kept.\n' +
       'Seals: Every chart has three. The first is for its goal, and your lit stars carry over from game to game until you get it. The other two are feats, such as drawing a figure first or finishing on one ball. They count when you light the whole chart within one game. Each leg of the voyage opens once the one before holds enough seals; until then you play on with that leg’s charts. In Voyage, tap Chase seals to play a finished chart again. Seals add up to your rank, and you never lose one.\n' +
       'Help: Until a chart’s first seal, if balls drain quickly, the ball save quietly lasts a little longer, and if the chart stalls for a few games, the ball lights stars from a little farther away.\n' +
-      'Gentle table: In the menu, for a slower ball and a longer ball save.\n\n' +
+      'Gentle table: In the menu, for a slower ball and a longer ball save.\n' +
+      'The real sky: Orrery’s figures are invented, but every other chart of the voyage also holds a real constellation, drawn where its stars truly stand and lettered in red capitals. The compass rose shows tonight’s orrery: the planets round the sun as they really are today. The moon targets show last night’s, tonight’s and tomorrow’s moon. Tonight’s sky follows the real calendar: on a meteor shower’s peak night, showers come sooner; on a full moon, the moon targets pay double; the longest night brings a long chart; an eclipse darkens the sun.\n' +
+      'Star atlas: In the menu. A page for each real constellation you draw in, each planet you strike and each figure, with what to look for outside. Look up tonight, also in the menu, says which planets you can see tonight and what’s coming up. With Sky facts on, one fact about the real sky comes between balls each game.\n\n' +
       'When a game ends, the ball’s whole path is drawn over the chart. Keep the ones you like.';
   }
 
@@ -262,7 +290,7 @@ export default class Pinball {
     this.S.done = done;
     this.reveal = 0;
     this.picture = null;
-    this.finishing = null; this.nova = null; this.gotBall = false; this.tally = null; this.alive = []; this.dust = []; this.lands = [];
+    this.finishing = null; this.nova = null; this.gotBall = false; this.tally = null; this.alive = []; this.dust = []; this.lands = []; this.factShown = false;
     this.juice.reset(0);
     // Tonight's sky starts fresh each game; the voyage carries on from game to game.
     if (this.mode === 'tonight') { this.S.win = tonightN(); this.S.lit = {}; this.S.done = []; }
@@ -318,6 +346,23 @@ export default class Pinball {
     this.demo = { part, t0: performance.now() };
     this.draw();
   }
+
+  // One fact about the real sky a game, when Sky facts is on: between balls, or on the
+  // finished chart's card if that comes first. Read once, kept in the atlas.
+  nextFact() {
+    if (!this.facts || this.factShown) return null;
+    const a = atlasStore(), f = factFor(a.facts, P.chartOf(this.S.win).night);
+    this.factShown = true;
+    if (!a.facts.includes(f.id)) { a.facts.push(f.id); store.set('pinball:atlas', a); }
+    return f;
+  }
+  factBetween() {
+    const f = this.nextFact();
+    if (!f) return;
+    this.loop.hold('fact');
+    this.say(`From the star atlas: ${f.about}`, f.text, 'Tap to play on');
+  }
+  setFacts(on) { this.facts = on; store.set('opt:pinball:facts', on); }
 
   // A first, told once ever (a multiball, a comet, the Grand Alignment).
   firstTime(key, line) {
@@ -396,7 +441,7 @@ export default class Pinball {
     this.pull = 0;
     this.sleep();
     if (this.dead || !this.S) return;
-    if (why !== 'new' && why !== 'done' && !this.S.over && !this.finished) this.say('Paused', 'The ball is waiting.', 'Tap to go on');
+    if (why !== 'new' && why !== 'done' && why !== 'fact' && !this.S.over && !this.finished) this.say('Paused', 'The ball is waiting.', 'Tap to go on');
     this.refresh();
     this.draw();
   }
@@ -635,7 +680,7 @@ export default class Pinball {
     for (const e of events) {
       try { this.show(e); } catch (err) { console.error(err); }
       switch (e.type) {
-        case 'bumper': this.fx.flash[e.i] = 1; if (this.ready('bumper')) sound.play('bumper', { i: e.i }); break;
+        case 'bumper': { this.fx.flash[e.i] = 1; if (this.ready('bumper')) sound.play('bumper', { i: e.i }); const m = P.missionsOf(S)[e.i]; if (m) atlasAdd('planet:' + m.name); break; }
         case 'sling': if (this.ready('sling', 0.15)) sound.play('sling'); break;
         case 'target': if (this.ready('target')) sound.play('target', { i: e.i }); break;
         case 'bank': sound.play('bank'); break;
@@ -645,7 +690,13 @@ export default class Pinball {
         case 'loop': sound.play('loop'); break;
         case 'skill': sound.play('loop'); break;
         case 'star': { chart = true; const n = S.chain ? S.chain.n : this.juice.chainStep(S.t); if (this.ready('twinkle', 0.06)) { if (n >= 3) sound.play('chain', { n: Math.min(8, n - 1) }); else sound.play('twinkle', { c: e.col }); } break; }
-        case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); saveSky(S); sound.progress(P.progress(S)); break;
+        case 'constellation': {
+          chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); saveSky(S); sound.progress(P.progress(S));
+          const F = e.sec != null && P.chartOf(S.win).sections[e.sec];
+          if (F && F.real) { const fresh = atlasAdd('real:' + F.id); this.note(`${F.name}: a real constellation`, fresh ? 'A new page in your star atlas' : 'Look for it outside', 2600); }
+          else if (F) atlasAdd('fig:' + F.figure);
+          break;
+        }
         case 'chart': chart = true; this.chartDone(e.n); break;
         case 'spin': if (this.ready('spin', 0.07)) sound.play('target', { i: 1 }); break;
         case 'lock': sound.play('bank'); if (e.n < 2) this.note('Ball held', 'Hold one more for multiball'); break;
@@ -661,7 +712,7 @@ export default class Pinball {
         case 'kicklit': this.note('Kickback lit', 'The moon in the left outlane'); break;
         case 'tilt': sound.play('tilt'); break;
         case 'nudge': if (e.warn) this.note('Careful', 'One more bump tilts it'); break;
-        case 'drain': sound.play('drain'); if (!S.over) this.note(`Ball ${S.ball} of ${P.ballsOf(S)}`, `Score ${fmtNum(S.score)}`); break;
+        case 'drain': sound.play('drain'); if (!S.over) { this.note(`Ball ${S.ball} of ${P.ballsOf(S)}`, `Score ${fmtNum(S.score)}`); this.factBetween(); } break;
         case 'mstart': sound.play('loop'); this.note(e.title, `${e.steps} steps. First: ${lower1(e.text)}`, 2600); this.firstTime('mission', 'Your first mission'); break;
         case 'mstep': if (this.ready('twinkle', 0.06)) sound.play('twinkle', { c: 0 }); break;
         case 'mnext': sound.play('target', { i: 2 }); break;   // the apron shows the next step
@@ -699,6 +750,7 @@ export default class Pinball {
     this.loop.hold('done');
     const keep = el('button', { class: 'pb-keep', type: 'button', text: 'Keep this chart' });
     keep.addEventListener('click', e => { e.stopPropagation(); this.keep(); keep.disabled = true; keep.textContent = 'Kept'; });
+    const fct = this.nextFact(), fact = fct ? el('small', { class: 'pb-fact', text: `${fct.about}: ${fct.text}` }) : null;
     const got = this.gotBall; this.gotBall = false;
     // the seals this chart has earned, and where the voyage goes next
     let seals = null, next = 'The next chart is waiting.';
@@ -715,7 +767,7 @@ export default class Pinball {
       else if (n < sky.n) next = G.isOpen(rec, G.machineOf(sky.n)) ? 'Next, back to your voyage.' : 'Next, another chart with seals to earn.';
       seals = sealsEl(n, res.seals, cheers.join(' '));
     }
-    const show = () => { if (this.dead || this.S !== S) return; this.say(`${chartName(n)} finished!`, `${P.chartOf(n).goal && P.chartOf(n).goal.type !== 'all' ? 'Goal met!' : 'Every star is lit.'}${got ? ' You’ve earned a ball.' : ''} ${daily ? 'Play on for points. A new sky comes tomorrow.' : next}`, 'Tap to go on', [seals, keep]); };
+    const show = () => { if (this.dead || this.S !== S) return; this.say(`${chartName(n)} finished!`, `${P.chartOf(n).goal && P.chartOf(n).goal.type !== 'all' ? 'Goal met!' : 'Every star is lit.'}${got ? ' You’ve earned a ball.' : ''} ${daily ? 'Play on for points. A new sky comes tomorrow.' : next}`, 'Tap to go on', [seals, fact, keep]); };
     if (reducedMotion()) show();
     else { this.finishing = { t0: performance.now() }; this.draw(); setTimeout(show, FINISH_MS); }
   }
@@ -891,6 +943,9 @@ export default class Pinball {
         ? { label: 'Back to the voyage', hint: P.chartOf(skyStore().n).leg.name, onTap: () => this.playMode('voyage') }
         : { label: 'Tonight’s sky', hint: tonightStore().best ? `Best tonight ${fmtNum(tonightStore().best)}` : 'A new chart each day', onTap: () => this.playMode('tonight') },
       { label: 'Voyage', hint: (r => `${r.name} · ${r.seals} seal${r.seals === 1 ? '' : 's'}`)(G.rankOf(progStore())), onTap: () => this.voyage() },
+      { label: 'Star atlas', hint: `${Object.keys(atlasStore().pages).length} of ${ATLAS_PAGES} pages`, onTap: () => this.atlas() },
+      { label: 'Look up tonight', hint: lookUp(Date.now()).moon.name, onTap: () => this.lookUpSheet() },
+      { label: 'Sky facts between balls', hint: 'One a game, kept in the atlas', checked: this.facts, onTap: () => this.setFacts(!this.facts) },
       { label: 'Kept pictures', hint: kept().length ? `${kept().length} kept` : 'None yet', onTap: () => this.gallery() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('pinball', NAME, this.rules) },
@@ -949,12 +1004,92 @@ export default class Pinball {
           row.append(b);
         } else if (c === front) row.append(el('span', { class: 'pb-here', text: 'Next on the voyage' }));
         box.append(row);
+        // the seals still to earn, and how
+        const feats = G.featsOf(Cc), todo = feats.filter((f, i) => !have[i + 1]);
+        if (have[0] && todo.length) box.append(el('p', { class: 'pb-hint', text: `Still to earn: ${todo.map(f => `${G.featText(f)} (${FEAT_HOW[f.kind]})`).join('; ')}. In one game, lighting the whole chart.` }));
       }
       sheet.append(box);
     }
     scrim.append(sheet);
     scrim.addEventListener('click', e => { if (e.target === scrim) close(); });
     document.body.append(scrim);
+  }
+
+  // A sheet over the game, closed by its button or a tap outside.
+  sheetOf(title) {
+    this.loop.hold('menu');
+    const scrim = el('div', { class: 'scrim pb-gallery' }), sheet = el('div', { class: 'pb-sheet' });
+    const close = () => { scrim.remove(); this.draw(); };
+    sheet.append(el('div', { class: 'pb-head' }, el('b', { text: title }), el('button', { type: 'button', class: 'pb-close', text: 'Close', onclick: close })));
+    scrim.append(sheet);
+    scrim.addEventListener('click', e => { if (e.target === scrim) close(); });
+    document.body.append(scrim);
+    return sheet;
+  }
+  pageCanvas(w, h, draw, label) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1), cv = el('canvas', { class: 'pb-atlascv', role: 'img', 'aria-label': label });
+    cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    try { draw(cv.getContext('2d'), w * dpr, h * dpr); } catch { /* a page that can't draw stays blank */ }
+    return cv;
+  }
+
+  // The star atlas: tonight's plate first, then a page for every real constellation, planet
+  // and figure you've met. A page not yet met waits blank, saying where it will come from.
+  atlas() {
+    const sheet = this.sheetOf('Star atlas'), a = atlasStore(), has = k => a.pages[k];
+    const count = Object.keys(a.pages).length;
+    sheet.append(el('p', { class: 'pb-empty', text: `${count} of ${ATLAS_PAGES} pages. Each real constellation you draw in, each planet you strike and each of Orrery’s figures adds its page.` }));
+    const now = Date.now();
+    sheet.append(el('div', { class: 'pb-page pb-wide' }, this.pageCanvas(150, 150, (g, w, h) => drawTonightPlate(g, w, h, now), 'The planets round the sun tonight'),
+      el('div', {}, el('b', { text: 'The sky tonight' }), el('p', { text: 'The planets round the sun where they really are today, seen from above: Mercury nearest, then Venus, Earth in blue, Mars, Jupiter and Saturn. The same orrery turns in the compass rose on the table.' }),
+        el('button', { type: 'button', class: 'pb-close', text: 'Look up tonight', onclick: () => this.lookUpSheet() }))));
+    const section = (title, line) => { sheet.append(el('h3', { class: 'pb-ah', text: title }), el('p', { class: 'pb-empty', text: line })); const grid = el('div', { class: 'pb-pages' }); sheet.append(grid); return grid; };
+    const months = ms => { const N = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']; return `${N[ms[0]]} to ${N[ms[ms.length - 1]]}`; };
+    let grid = section('The real sky', 'Real constellations, drawn where their stars truly stand. One waits on every other chart of the voyage, and Tonight’s sky shows one that’s up this month.');
+    for (const c of REAL) {
+      const seen = has('real:' + c.id), named = c.stars.filter(Boolean).slice(0, 4);
+      const card = el('div', { class: 'pb-page' + (seen ? '' : ' pb-locked') }, this.pageCanvas(96, 96, (g, w, h) => drawAtlasShape(g, w, h, c, { seen, real: true }), seen ? c.name : 'A page not yet filled'));
+      card.append(seen
+        ? el('div', {}, el('b', { text: c.name }), el('span', { class: 'pb-when', text: c.south ? `Southern sky, evenings ${months(c.months)}` : `Evening sky, ${months(c.months)}` }), el('p', { text: c.know[0] }), el('p', { text: c.know[1] }), el('p', { class: 'pb-stars', text: `Stars: ${named.join(', ')}` }), el('span', { class: 'pb-when', text: `Added ${seen}` }))
+        : el('div', {}, el('b', { text: 'A real constellation' }), el('p', { text: 'Not yet drawn in.' })));
+      grid.append(card);
+    }
+    grid = section('The planets', 'Each leg of the voyage brings three. Strike one to add its page.');
+    const LOOK_REAL = { Mercury: 1, Venus: 1, Mars: 1, Jupiter: 1, Saturn: 1 };
+    for (const m of ATLAS_PLANETS) {
+      const seen = has('planet:' + m.name), facts = FACTS.filter(f => f.about === m.name);
+      const card = el('div', { class: 'pb-page' + (seen ? '' : ' pb-locked') }, this.pageCanvas(96, 96, (g, w, h) => { g.fillStyle = '#efe2c2'; g.fillRect(0, 0, w, h); if (seen) drawPlanetIcon(g, m.look, w / 2, h / 2, w * 0.3); else { g.fillStyle = '#2b1d1033'; g.font = `italic ${h * 0.42}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', w / 2, h / 2); } }, seen ? m.name : 'A page not yet filled'));
+      const tonight = LOOK_REAL[m.name] ? `Tonight: ${SEE_TEXT[whenToSee(m.name, now)]}.` : '';
+      card.append(seen ? el('div', {}, el('b', { text: m.name }), tonight ? el('span', { class: 'pb-when', text: tonight }) : null, ...facts.map(f => el('p', { text: f.text }))) : el('div', {}, el('b', { text: 'A planet' }), el('p', { text: 'Not yet struck.' })));
+      grid.append(card);
+    }
+    grid = section('Orrery’s figures', 'The invented figures of Orrery’s own sky, each with its story.');
+    for (const F of FIGURES) {
+      const seen = has('fig:' + F.name), story = STORIES[F.name];
+      const card = el('div', { class: 'pb-page' + (seen ? '' : ' pb-locked') }, this.pageCanvas(96, 96, (g, w, h) => drawAtlasShape(g, w, h, F, { seen }), seen ? 'The ' + F.name : 'A page not yet filled'));
+      card.append(el('div', {}, el('b', { text: seen ? 'The ' + F.name : 'A figure' }), el('p', { text: seen ? (story ? story[0] : '') : 'Not yet drawn in.' })));
+      grid.append(card);
+    }
+    if (a.facts.length) {
+      sheet.append(el('h3', { class: 'pb-ah', text: 'Facts you’ve read' }));
+      for (const id of a.facts) { const f = FACTS.find(x => x.id === id); if (f) sheet.append(el('p', { class: 'pb-factline', text: `${f.about}: ${f.text}` })); }
+    }
+  }
+
+  // Look up tonight: what to look for outside, from the date alone.
+  lookUpSheet() {
+    const sheet = this.sheetOf('Look up tonight'), L = lookUp(Date.now());
+    const moon = this.pageCanvas(80, 80, (g, w, h) => drawMoon(g, w / 2, h / 2, w * 0.42, L.moon.ph), L.moon.name);
+    sheet.append(el('div', { class: 'pb-page pb-wide' }, moon, el('div', {}, el('b', { text: L.moon.name }), el('p', { text: `${Math.round(L.moon.lit * 100)}% of the moon’s face is lit tonight.${L.moon.ph < 0.5 ? ' Each night more of it, until full.' : ' Each night less of it, until new.'}` }))));
+    sheet.append(el('h3', { class: 'pb-ah', text: 'The planets' }));
+    for (const p of L.planets) sheet.append(el('p', { class: 'pb-factline', text: p.text + '.' }));
+    sheet.append(el('p', { class: 'pb-empty', text: 'Planets don’t twinkle the way stars do. Venus and Jupiter outshine every star.' }));
+    if (L.up.length) { sheet.append(el('h3', { class: 'pb-ah', text: 'Up in the evening this month' })); sheet.append(el('p', { class: 'pb-factline', text: L.up.join(', ') + '.' })); }
+    if (L.coming.length) {
+      sheet.append(el('h3', { class: 'pb-ah', text: 'Coming up' }));
+      for (const e of L.coming) sheet.append(el('p', { class: 'pb-factline', text: `${e.day === 0 ? 'Tonight' : e.day === 1 ? 'Tomorrow' : new Date(e.at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}: ${e.short}.` }));
+    }
+    sheet.append(el('p', { class: 'pb-empty', text: 'Worked out on your phone from today’s date. It doesn’t use your location, so it is right for most of the world, and which way to face may differ where you are.' }));
   }
 
   gallery() {
