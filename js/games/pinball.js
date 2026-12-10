@@ -225,7 +225,7 @@ export default class Pinball {
       'Help: Until a chart’s first seal, if balls drain quickly, the ball save quietly lasts a little longer, and if the chart stalls for a few games, the ball lights stars from a little farther away.\n' +
       'Gentle table: In the menu, for a slower ball and a longer ball save.\n' +
       'The real sky: Orrery’s figures are invented, but every other chart of the voyage also holds a real constellation, drawn where its stars truly stand and lettered in red capitals. The compass rose shows tonight’s orrery: the planets round the sun as they really are today. The moon targets show last night’s, tonight’s and tomorrow’s moon. Tonight’s sky follows the real calendar: on a meteor shower’s peak night, showers come sooner; on a full moon, the moon targets pay double; the longest night brings a long chart; an eclipse darkens the sun.\n' +
-      'Star atlas: In the menu. A page for each real constellation you draw in, each planet you strike and each figure, with what to look for outside. Look up tonight, also in the menu, says which planets you can see tonight and what’s coming up. With Sky facts on, one fact about the real sky comes between balls each game.\n\n' +
+      'Star atlas: In the menu. A page for each real constellation you draw in, each planet you strike and each figure, with what to look for outside. Look up tonight, also in the menu, says which planets you can see tonight and what’s coming up. With Sky facts on, one fact about the real sky comes between balls each game. Some pages are left blank for moments you have yet to find.\n\n' +
       'When a game ends, the ball’s whole path is drawn over the chart. Keep the ones you like.';
   }
 

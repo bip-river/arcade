@@ -2,6 +2,7 @@
 // lesson could settle for certain.
 
 import { scene, arrow } from './sketch.js';
+import { withPuzzles } from './puzzlerun.js';
 
 // How to play, in pictures: the night sky, brass flippers, a steel ball and its stars.
 const SKY = `<rect x="4" y="2" width="92" height="66" rx="3" fill="#0c1530" stroke="#c9a35a" stroke-width="1"/>`;
@@ -44,28 +45,40 @@ export const howto = {
       },
       steps: [{ say: 'Light all its stars to draw a constellation in.' }] }) },
   ],
-  fine: 'Hold the lane at the bottom right and let go to launch. Let go in the gold band for a skill shot.\nFlick a thumb up the screen to bump the table. Three bumps in five seconds tilt it.\nThree balls a game. The chart carries on from game to game, and when a game ends, the ball’s path is drawn over it. Keep the ones you like.',
+  fine: 'Hold the lane at the bottom right and let go to launch. Let go in the gold band for a skill shot.\nShoot the sun in the middle of the planets to start a mission.\nFlick a thumb up the screen to bump the table. Three bumps in five seconds tilt it.\nThree balls a game, and finishing a chart earns one more, up to two. Your lit stars carry over from game to game until the chart’s first seal. When a game ends, the ball’s path is drawn over the chart. Keep the ones you like.',
 };
 
+// Three levels, as every guide has them (Jack, 2026-12-09). No puzzles: this game is about
+// timing and touch. Brought up to date with seals, missions and the real sky (2026-12-10).
 export const guide = {
   game: 'pinball',
   title: 'Playing Orrery well',
-  tips: [
-    { head: 'Catch the ball first.', text: 'Hold a flipper up as the ball comes down and let it roll to a stop. A still ball can be aimed; a moving one only flies off.' },
-    { head: 'Aim with where the ball sits.', text: 'Near the tip of a flipper, the ball goes across the table. Near the middle, it goes straight up. Let it roll a little before you flip to send it farther over.' },
-    { head: 'A glowing ball lights a wider path.', text: 'Any star the ball rolls over lights. Just after it strikes a planet, slingshot, target, the ramp or the orbit, it glows for about a second and lights stars a little farther away too.' },
-    { head: 'The ramp and the orbit reach the top.', text: 'Every chart puts a run of stars along the ramp and up the left orbit lane. One good shot lights them all. The ramp is the way to the stars under the arch.' },
-    { head: 'The last stars reach for you.', text: 'As a chart fills, the rings round the unlit stars grow, and a ball lights them from farther away. The last five glow gold so you can find them.' },
-    { head: 'Save your outlanes.', text: 'A ball down an outlane, either side of the slingshots, drains. The moon at the foot of the left one is a kickback: while it glows it throws the ball back up. Clear the three moon targets to light it again.' },
-    { head: 'Finish what’s close.', text: 'A constellation is drawn in only when every one of its stars is lit. Its faint lines show where they are. Work one figure at a time rather than lighting a star here and there.' },
-    { head: 'Save multiball for the stars you’re missing.', text: 'Two trips up the ramp hold two balls in the cradle; the third sets all three loose. Three lit balls at once is the fastest way to finish a stubborn constellation.' },
-    { head: 'String shots together.', text: 'The ramp, the orbit, all three moons and a hard spin each start or extend a combo if they come within five seconds of the last. A ball off the ramp is often set up for the orbit.' },
-    { head: 'Orbit first, then cash in.', text: 'Each orbit raises the multiplier a step, up to ×5, for 30 seconds. Loop the orbit two or three times, then go for the ramp, a jackpot or a hurry-up while everything counts more.' },
-    { head: 'Build the jackpot before you take it.', text: 'In multiball the ramp is lit for a jackpot, and every planet struck adds 250 to it. A few planet hits first make it worth more. Two jackpots light a super jackpot on the orbit, worth three times the last one.' },
-    { head: 'Sweep the stars.', text: 'Stars the ball lights one right after another make a chain, and every fifth one pays more than the last. A ball that rolls along a line of dark stars, rather than across it, chains the most.' },
-    { head: 'Chase the comet.', text: 'A comet crosses high on the table now and then. Send the ball up through its bright head to light every star along its tail. Then draw in figures: every fourth one in a game brings a meteor shower, when stars count double.' },
-    { head: 'Bump gently, and not too often.', text: 'A flick up the screen can save a ball heading for the gap, but three in five seconds tilts the table and the flippers stop.' },
-    { head: 'Nothing is lost when a game ends.', text: 'Stars stay lit from game to game until the chart is finished, so every game adds to the same picture.' },
-  ],
-  fine: 'Points: 10 a planet, 25 a star, 100 a moon target and 750 for all three, 200 round the orbit, 300 up the ramp, 500 a constellation, 75 a giant star, 40 a half turn of the spinner, 500 a held ball, 750 more for each step of a combo, 1,000 a skill shot, 3,000 a comet, 5,000 times the chart’s number for a finished chart, a jackpot from 5,000 (2,500 more for each after), a hurry-up from 5,000 down to 1,000, and for chains 250, 1,000, 2,250 and so on at every fifth star. The multiplier counts for all of it.',
+  ...withPuzzles([
+    { name: 'Beginner', tips: [
+    { head: 'Catch the ball first.', text: 'Hold a flipper up as the ball comes down and let it roll to a stop, so you can aim it.' },
+    { head: 'Aim with where the ball sits.', text: 'Near the flipper’s tip the ball goes across the table; near the middle, it goes straight up.' },
+    { head: 'A glowing ball lights a wider path.', text: 'Just after the ball strikes a planet, slingshot, target, the ramp or the orbit, it lights stars a little farther away.' },
+    { head: 'Shoot the sun.', text: 'The gold sun among the planets starts a mission, and the pointing hand shows each step, with no clock.' },
+    { head: 'Finish what’s close.', text: 'A figure is drawn in only when all its stars are lit, so work one figure at a time.' },
+    { head: 'Nothing is lost when a game ends.', text: 'Lit stars stay lit from game to game until you earn the chart’s first seal.' },
+    ] },
+    { name: 'Intermediate', tips: [
+    { head: 'The ramp and the orbit reach the top.', text: 'Each lights a run of stars in one shot, and the ramp is the way to the stars under the arch.' },
+    { head: 'The last stars reach for you.', text: 'As a chart fills, unlit stars light from farther away, and the last five are ringed more firmly.' },
+    { head: 'Save your outlanes.', text: 'While the moon in the left outlane glows it throws a ball back up; clear the three moon targets to light it again.' },
+    { head: 'Make the skill shot count.', text: 'Let go in the gold band for 20 seconds of starlight, when stars light from twice as far.' },
+    { head: 'Earn seals 2 and 3 in one game.', text: 'A chart’s two feats count only when you light the whole chart within one game, so read them before the first ball.' },
+    { head: 'Orbit first, then cash in.', text: 'Loop the orbit two or three times to raise the multiplier, then shoot the sun or the ramp while everything counts more.' },
+    { head: 'Red capitals are a real constellation.', text: 'Its page in the star atlas says when to look for it outside.' },
+    ] },
+    { name: 'Advanced', tips: [
+    { head: 'Finish missions within a minute.', text: 'There’s no fail clock, but a quick mission pays a speed bonus. Each mission done also adds one more to the bonus count when the ball drains.' },
+    { head: 'Save multiball for the stars you’re missing.', text: 'Two trips up the ramp hold two balls; the third sets all three loose. Three lit balls at once finish a stubborn figure fastest.' },
+    { head: 'Build the jackpot before you take it.', text: 'In multiball every planet struck adds 250 to the jackpot on the ramp. Two jackpots light a super jackpot on the orbit, worth three times the last.' },
+    { head: 'Sweep the stars.', text: 'Stars lit one right after another make a chain, and every fifth pays more than the last. Roll along a line of dark stars rather than across it.' },
+    { head: 'Chase the comet.', text: 'Send the ball through its bright head to light every star along its tail. Only one comet, shower, hurry-up or mission runs at a time; the next waits its turn.' },
+    { head: 'Bump gently, and not too often.', text: 'A flick up the screen can save a ball heading for the gap. Three in five seconds tilt the table, and that ball loses its bonus.' },
+    ] },
+  ]),
+  fine: 'Points: 5 a slingshot, 10 a planet, 25 a star (75 a giant star), 40 a half turn of the spinner, 100 a moon target and 750 for all three, 200 round the orbit, 250 into the sun, 300 up the ramp, 500 a constellation, 500 a held ball, 1,000 a skill shot, 2,500 a mission (more each round), 3,000 a comet, 10,000 the Grand Alignment (more each round), 5,000 times the chart’s number for a finished chart, a jackpot from 5,000 (2,500 more for each after), a hurry-up from 5,000 down to 1,000, and for chains 250, 1,000, 2,250 and so on at every fifth star. As a ball drains, its bonus counts 10 a star, 250 a figure and 1,000 a mission, times one more for each mission. The multiplier counts for all of it.',
 };
