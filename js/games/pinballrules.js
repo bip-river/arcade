@@ -11,7 +11,7 @@
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
-import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo, isDaily } from './pinballsky.js';
+import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo, isDaily, partAt } from './pinballsky.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
@@ -22,7 +22,6 @@ export const EXTRA_MAX = 2;
 export const ballsOf = S => BALLS + (S.extra || 0);
 export const SAVE_SECS = 10;            // ball save after each launch
 export const GENTLE = { save: 20, speed: 0.85 };   // the gentle table: a longer ball save, and a slower ball (speed is for the UI's clock)
-export const COMBO_SECS = 5;            // big shots this close together make a combo
 export const SPINNER = { x: 0.075, y: 0.5, w: 0.07 };   // the spinner across the left orbit lane
 export const SUB = 8;                   // physics steps to each tick
 export let DRAG = 0.35, VMAX = 5.5;        // rolling loss per second, and the fastest a ball goes
@@ -38,13 +37,13 @@ export const gravity = (f = FEEL) => 9.81 * Math.sin(f.slope * Math.PI / 180) / 
 // ×5, and it falls back to ×1 after `secs` without an orbit or when the ball drains.
 // Jackpots: lit on the ramp whenever two or more balls are in play; planets struck meanwhile
 // add to the value. Two collected light a super jackpot on the orbit for a while.
-// Hurry-ups: drawing a figure lights one shot (orbit and ramp by turns) with a value that
+// Hurry-ups: every third figure drawn lights one shot (orbit and ramp by turns) with a value that
 // counts down; reach it in time to collect. Star chains: stars lit close together run into a
 // chain; every fifth link pays a growing bonus. Stars lit by a comet, a
 // falling star or a nova's burst don't count: a chain is the ball's own sweep.
 export const MULT = { max: 5, secs: 30 };
 export const JACKPOT = { base: 5000, step: 2500, planet: 250, superAfter: 2, superSecs: 20, superX: 3 };
-export const HURRY = { start: 5000, end: 1000, secs: 20, add: 2500, max: 12500 };
+export const HURRY = { start: 5000, end: 1000, secs: 20, add: 2500, max: 12500, figs: 3 };
 export const CHAIN = { gap: 0.6, every: 5, bonus: 250 };
 // One thing at a time (Jack, 2026-12-09: "the game is throwing everything at you at once").
 // A mission, a hurry-up, a comet and a meteor shower each ask something of the player, so
@@ -53,7 +52,7 @@ export const CHAIN = { gap: 0.6, every: 5, bonus: 250 };
 // gives no hurry-up; a shower that comes due waits its turn; so does a comet. A planet
 // offers its mission whenever nothing else is running (the player chooses when, so no
 // quiet gap is needed first).
-export const CALM = { gap: 3 };
+export const CALM = { gap: 6 };
 export function featured(S) {
   if (S.ms && S.ms.on) return 'mission';
   if (S.hurry) return 'hurry';
@@ -66,11 +65,13 @@ export function featured(S) {
 export const isFree = S => !featured(S) && S.t >= ((S.calm && S.calm.until) || 0);
 // the planet offering a mission, or -1 (the art and the shot hands read this)
 export const offering = S => { const M = S.ms; return M && !M.on && S.align === 'off' && M.offer >= 0 && !(M.done || [])[M.offer] && !featured(S) ? M.offer : -1; };
+// The table parts on in this game (see PARTS); a game made without a list has them all.
+export const partOn = (S, id) => !S.parts || S.parts.includes(id);
 export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
 export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
 // Everything scored goes through here, so the multiplier counts for all of it.
 function pay(S, base) { const p = Math.round(base * multOf(S)); S.score += p; return p; }
-export const POINTS = { spin: 40, combo: 750, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000 };
+export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000 };
 
 // ---------- the table ----------
 
@@ -276,10 +277,10 @@ export function kindOf(n) {
   return pool[Math.floor(rnd() * pool.length)];
 }
 export function twistOf(n) {
-  const k = Math.max(1, n | 0);
-  if (k === 1) return null;
-  if (k <= TWISTS.length + 1) return TWISTS[k - 2];
+  const k = Math.max(1, n | 0), at = partAt('twists');
   if (isDaily(k)) return TWISTS[Math.floor(mulberry32(k * 977 + 1)() * TWISTS.length)];
+  if (k < at) return null;
+  if (k < at + TWISTS.length) return TWISTS[k - at];
   const rnd = mulberry32(k * 977 + 1), prev = twistOf(k - 1), pool = TWISTS.filter(x => x !== prev);
   return pool[Math.floor(rnd() * pool.length)];
 }
@@ -381,9 +382,10 @@ export function makeChart(n) {
     stars.forEach((q, i) => { if (q.sec >= 0 || q.aim) return; const m = stars.filter(o => Math.hypot(o.x - q.x, o.y - q.y) < NOVA_R).length; if (m > bn) { bn = m; best = i; } });
     if (best >= 0) Object.assign(stars[best], { nova: true, big: true });
   }
-  // The third chart of each leg asks for something other than every star.
+  // The third chart of each leg asks for something other than every star (once the voyage
+  // has reached the special goals).
   let goal = { type: 'all' }, goalStars = stars.map((_, i) => i);
-  if (k % LEG === 3 && sections.length >= 3) {
+  if (k % LEG === 3 && k >= partAt('gold') && sections.length >= 3) {
     if (legOf(k) % 2 === 0) {
       const pick = sections.map((_, i) => i).sort((a, b) => sections[b].panes.length - sections[a].panes.length).slice(0, 3).sort((a, b) => a - b);
       goal = { type: 'figures', secs: pick, names: pick.map(i => sections[i].name.replace(/^The /, 'the ')) };
@@ -433,7 +435,7 @@ export function newGame(seed = 1, windowN = 1) {
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
     nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
-    spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, calm: { until: 0, was: null, shower: false }, chain: { n: 0, t: -99, best: 0 }, combo: { n: 0, t: -99 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
+    spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, calm: { until: 0, was: null, shower: false, hurry: false }, chain: { n: 0, t: -99, best: 0 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
   };
   newBall(S);
   return S;
@@ -541,13 +543,16 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   return out;
 }
 
-const calmOf = S => S.calm || (S.calm = { until: 0, was: null, shower: false });
-// When the featured thing ends, a few quiet seconds; then a shower that came due starts.
+const calmOf = S => S.calm || (S.calm = { until: 0, was: null, shower: false, hurry: false });
+// When the featured thing ends, a few quiet seconds; then a hurry-up or a shower that came
+// due while the table was busy starts, one at a time.
 function calmStep(S, out) {
   const c = calmOf(S), now = featured(S);
   if (c.was && !now) c.until = S.t + CALM.gap;
   c.was = now;
-  if (c.shower && !S.wait && !S.tilt && isFree(S)) { c.shower = false; startShower(S, out); c.was = 'shower'; }
+  if (S.wait || S.tilt || !isFree(S)) return;
+  if (c.hurry) { c.hurry = false; startHurry(S, out); c.was = 'hurry'; }
+  else if (c.shower) { c.shower = false; startShower(S, out); c.was = 'shower'; }
 }
 
 function rampStep(S, b, h, g, out) {
@@ -563,9 +568,8 @@ function rampStep(S, b, h, g, out) {
     jackpot(S, out);
     hurryShot(S, 'ramp', out);
     mission(S, 'climb', -1, out);
-    combo(S, out);
     if (S.align === 'lit') startAlign(S, out);
-    else if (S.multi === 'off' && S.balls.length === 1 && S.locked < 2) lock(S, b, out);
+    else if (S.multi === 'off' && S.balls.length === 1 && S.locked < 2 && partOn(S, 'lock')) lock(S, b, out);
     else if (S.multi === 'lit') startMulti(S, out);
   } else if (b.s <= 0) {
     b.on = 'table'; b.x = 0.22; b.y = RAMP.mouth.y + 0.01; b.vx = 0; b.vy = Math.max(0.3, -b.v);
@@ -631,19 +635,11 @@ function lock(S, b, out) {
   if (S.locked >= 2) { S.multi = 'lit'; out.push({ type: 'lit' }); }
 }
 
-// A combo: big shots (the ramp, the orbit, the moon bank, the spinner spun hard, a comet)
-// one after another, each within a few seconds of the last.
-function combo(S, out) {
-  const c = S.combo;
-  c.n = S.t - c.t < COMBO_SECS ? c.n + 1 : 1; c.t = S.t;
-  if (c.n >= 2) out.push({ type: 'combo', n: c.n, pts: pay(S, POINTS.combo * (c.n - 1)) });
-}
-
 // The spinner: a ball through the orbit lane sets it turning, faster for a faster ball; each
 // half turn scores.
 function spinHit(S, v, out) {
+  if (!partOn(S, 'spinner')) return;
   S.spin.w = Math.min(14, S.spin.w + v * 5);
-  if (v > 1.4) combo(S, out);
 }
 function spinTurn(S, dt, out) {
   const sp = S.spin;
@@ -669,7 +665,7 @@ function startMulti(S, out) {
 
 // Jackpots, lit whenever two or more balls are in play (multiball, the Grand Alignment).
 function lightJack(S, out) {
-  if (S.jack) return;
+  if (S.jack || !partOn(S, 'jack')) return;
   S.jack = { value: JACKPOT.base, n: 0, superUntil: 0 };
   out.push({ type: 'jacklit', value: S.jack.value });
 }
@@ -749,7 +745,7 @@ function collide(S, b, e, g, f, out) {
       out.push({ type: 'sling', i: s.sling, pts: pay(S, POINTS.sling) });
     }
   }
-  TARGETS.forEach((T, i) => {
+  if (partOn(S, 'moons')) TARGETS.forEach((T, i) => {
     if (!S.targets[i]) return;
     const c = contact(b, T.x, T.y1, T.x, T.y2, R);
     if (!c || c.nx > 0) return;
@@ -759,7 +755,7 @@ function collide(S, b, e, g, f, out) {
       S.targets[i] = false;
       charge(b, COLORS.target);
       out.push({ type: 'target', i, pts: pay(S, POINTS.target) });
-      if (S.targets.every(x => !x)) { S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank', pts: pay(S, POINTS.bank) }); combo(S, out); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
+      if (S.targets.every(x => !x)) { S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank', pts: pay(S, POINTS.bank) }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
   BUMPERS.forEach((B0, i) => {
@@ -818,11 +814,10 @@ function sense(S, b, out) {
     b.orb = 0; S.hits.loop++;
     charge(b, COLORS.loop);
     out.push({ type: 'loop', pts: pay(S, POINTS.loop) });
-    raiseMult(S, out);
+    if (partOn(S, 'mult')) raiseMult(S, out);
     superJackpot(S, out);
     hurryShot(S, 'orbit', out);
     mission(S, 'loop', -1, out);
-    combo(S, out);
   }
   if (b.orb && (b.y > 0.75 || S.t - b.orb > 2.5)) b.orb = 0;
   if (b.x < ORBIT_X && b.ly != null && (b.ly - SPINNER.y) * (b.y - SPINNER.y) < 0) spinHit(S, Math.abs(b.vy), out);
@@ -888,16 +883,17 @@ function lightOne(S, C, i, col, out) {
     S.done.push(q.sec);
     S.figs = (S.figs || 0) + 1;
     out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length, pts: pay(S, POINTS.figure) });
-    // a hurry-up only on a quiet table (or to top up the one running)
-    if (S.hurry || isFree(S)) startHurry(S, out);
+    // every third figure a hurry-up (or a top-up of the one running); on a busy table it waits its turn
+    if (partOn(S, 'hurry') && S.figs % HURRY.figs === 0) { if (S.hurry || isFree(S)) startHurry(S, out); else calmOf(S).hurry = true; }
     mission(S, 'figure', -1, out);
     // every fourth figure drawn in a game brings a meteor shower, when the table is free
-    if (S.figs % SHOWER.figs === 0 && !S.shower) { if (isFree(S)) startShower(S, out); else calmOf(S).shower = true; }
+    if (partOn(S, 'shower') && S.figs % SHOWER.figs === 0 && !S.shower) { if (isFree(S)) startShower(S, out); else calmOf(S).shower = true; }
   }
 }
 
 // A star chain: each star lit within CHAIN.gap seconds of the last adds a link.
 function chainStar(S, out) {
+  if (!partOn(S, 'chain')) return;
   const c = S.chain;
   c.n = S.t - c.t <= CHAIN.gap ? c.n + 1 : 1; c.t = S.t;
   if (c.n > c.best) c.best = c.n;
@@ -934,7 +930,7 @@ export function helpFor(recent = []) {
 // for points and the stars along its tail. Every fourth constellation drawn in a game brings
 // a meteor shower: stars fall onto the chart and light where they land, and stars are worth
 // double while it lasts.
-export const COMET = { every: [40, 70], secs: 9, catchR: 0.075, tail: 0.12, points: 3000 };
+export const COMET = { every: [65, 85], secs: 9, catchR: 0.075, tail: 0.12, points: 3000 };
 export const SHOWER = { secs: 10, every: 2, fall: 0.5, figs: 4 };
 
 // where a point on the table lies among the stars of a turning sky
@@ -959,8 +955,8 @@ function startShower(S, out) {
 function skyEvents(S, out) {
   if (S.wait || S.tilt || S.over) return;
   const C = chartOf(S.win);
-  if (S.nextComet == null) S.nextComet = S.t + COMET.every[0] * 0.5 + rand(S) * 10;
-  if (!S.comet && S.t > S.nextComet && isFree(S)) { S.comet = newComet(S); out.push({ type: 'cometin' }); }
+  if (S.nextComet == null) S.nextComet = S.t + 30 + rand(S) * 10;
+  if (!S.comet && S.t > S.nextComet && isFree(S) && partOn(S, 'comet')) { S.comet = newComet(S); out.push({ type: 'cometin' }); }
   if (S.comet) {
     const h = cometAt(S.comet, S.t);
     if (h.f >= 1) { S.comet = null; S.nextComet = S.t + COMET.every[0] + rand(S) * (COMET.every[1] - COMET.every[0]); out.push({ type: 'cometout' }); }
@@ -972,8 +968,7 @@ function skyEvents(S, out) {
         for (const i of C.near(cx, cy, COMET.tail)) if (S.lit[i] == null) lightOne(S, C, i, 3, out);
       }
       const pts = pay(S, COMET.points);
-      combo(S, out);
-      out.push({ type: 'comet', x: h.x, y: h.y, n: Object.keys(S.lit).length - n0, pts });
+        out.push({ type: 'comet', x: h.x, y: h.y, n: Object.keys(S.lit).length - n0, pts });
       S.comet = null; S.nextComet = S.t + COMET.every[0] + rand(S) * (COMET.every[1] - COMET.every[0]);
       charted(S, C, out);
     }

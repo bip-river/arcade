@@ -25,31 +25,28 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 // What each shot is worth now, and whether it's lit (the best few, up to LOOK.lit).
 export function shotValues(S) {
   const M = S.ms || {}, mis = M.on ? P.missionsOf(S)[M.on.i] : null, needs = k => mis && mis.kind === k;
-  const comboOn = S.combo && S.t - S.combo.t < P.COMBO_SECS && S.combo.n >= 1;
-  const comboPts = comboOn ? P.POINTS.combo * S.combo.n : 0;
   const left = (S.targets || []).filter(Boolean).length;
   const out = [];
   // the ramp
   {
-    let pts = P.POINTS.climb + comboPts, label = '', rank = 0;
+    let pts = P.POINTS.climb, label = '', rank = 0;
     const H = S.hurry, Jk = S.jack && S.balls.length > 1 ? S.jack : null, worth = [];
     if (Jk) worth.push(['Jackpot', Jk.value]);
     if (H && H.at === 'ramp') worth.push(['Hurry-up', P.hurryValue(H, S.t)]);
     if (S.align === 'lit') { label = 'Alignment'; pts += P.POINTS.align * ((M.round || 0) + 1); rank = 9; }
     else if (worth.length) { label = worth[0][0]; pts += worth.reduce((a, w) => a + w[1], 0); rank = 8.5; }
     else if (S.multi === 'lit') { label = 'Multiball'; rank = 8; }
-    else if (S.multi === 'off' && S.balls.length === 1 && (S.locked || 0) < 2) { label = 'Lock'; pts += P.POINTS.lock; rank = 3; }
+    else if (S.multi === 'off' && S.balls.length === 1 && (S.locked || 0) < 2 && P.partOn(S, 'lock')) { label = 'Lock'; pts += P.POINTS.lock; rank = 3; }
     if (needs('climb')) rank = Math.max(rank, 7);
-    if (comboOn) rank = Math.max(rank, 5);
     out.push({ id: 'ramp', pts, label, rank, value: !!worth.length && rank === 8.5 });
   }
   // the orbit, with the spinner in its lane
   {
     const H = S.hurry, J = S.jack, sup = J && J.superUntil && S.t < J.superUntil;
-    let rank = needs('loop') ? 7 : comboOn ? 5 : 1, pts = P.POINTS.loop + comboPts, label = '';
+    let rank = needs('loop') ? 7 : 1, pts = P.POINTS.loop, label = '';
     if (sup) { label = 'Super jackpot'; pts += J.superPts; rank = 9.5; }
     else if (H && H.at === 'orbit') { label = 'Hurry-up'; pts += P.hurryValue(H, S.t); rank = 8.5; }
-    else if (P.multOf(S) < P.MULT.max) label = `×${P.multOf(S) + 1}`;
+    else if (P.partOn(S, 'mult') && P.multOf(S) < P.MULT.max) label = `×${P.multOf(S) + 1}`;
     out.push({ id: 'orbit', pts, label, rank, value: !!(sup || (H && H.at === 'orbit')) });
   }
   // the planets: strike the glowing one for a mission
@@ -59,9 +56,9 @@ export function shotValues(S) {
     out.push({ id: 'planets', pts: P.POINTS.bumper, label: offer ? 'Mission' : '', rank });
   }
   // the three moons, and the kickback they light
-  {
-    let rank = needs('bank') ? 7 : !S.kick ? 4 : comboOn ? 2 : 0;
-    out.push({ id: 'moons', pts: left * P.POINTS.target + P.POINTS.bank + comboPts, label: !S.kick ? 'Kickback' : '', rank });
+  if (P.partOn(S, 'moons')) {
+    const rank = needs('bank') ? 7 : !S.kick ? 4 : 0;
+    out.push({ id: 'moons', pts: left * P.POINTS.target + P.POINTS.bank, label: !S.kick ? 'Kickback' : '', rank });
   }
   // what a shot pays now, with the multiplier
   const m = P.multOf(S);

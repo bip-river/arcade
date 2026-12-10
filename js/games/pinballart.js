@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
@@ -976,13 +976,13 @@ export function drawParts(g, k, S, fx, opts = {}) {
   const lean = opts.lean || { x: 0, y: 0 }, t = opts.t || 0;
   g.save();
   tablePath(g, k); g.clip();
-  TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
+  if (partOn(S, 'moons')) TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
   orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
   ramp(g, k, 0.012 * k);
-  cradle(g, k, S.locked || 0, lean);
-  spinner(g, k, S.spin ? S.spin.a : 0, lean);
+  if (partOn(S, 'lock')) cradle(g, k, S.locked || 0, lean);
+  if (partOn(S, 'spinner')) spinner(g, k, S.spin ? S.spin.a : 0, lean);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t, opts.still);
@@ -1212,6 +1212,48 @@ export function drawEclipse(g, k, t, a, still) {
     g.beginPath();
     for (let j = 0; j <= 10; j++) { const rr = r0 + (len - r0) * j / 10, w = i % 2 ? 0 : Math.sin(j * 0.9) * 0.004 * k; g[j ? 'lineTo' : 'moveTo'](x + Math.cos(ang) * rr - Math.sin(ang) * w, y + Math.sin(ang) * rr + Math.cos(ang) * w); }
     g.stroke();
+  }
+  g.restore();
+}
+
+// A new table part's show-me (PARTS in pinballsky.js): the page dimmed but for the part, a
+// gilt ring round it, and a ghost ball riding the shot that plays it, for DEMO_SECS, then the
+// ring stays. `e` is seconds since it began.
+export const DEMO_SECS = 5;
+const demoPath = D => {
+  if (D.path === 'ramp') { const up = [[0.6, 1.62], [0.36, 1.25], [0.22, 1.02]]; for (let s = 0; s <= 1; s += 0.05) { const p = onRamp(s * RAMP.total); up.push([p.x, p.y]); } return up; }
+  return Array.isArray(D.path) ? D.path : null;
+};
+function along(pts, f) {
+  const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const d = f * L[L.length - 1]; let i = 1; while (i < L.length - 1 && L[i] < d) i++;
+  const u = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1);
+  return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u];
+}
+export function drawDemo(g, k, D, e, still) {
+  const fade = Math.min(1, e / 0.4), live = !still && e < DEMO_SECS;
+  g.save(); tablePath(g, k); g.clip();
+  // the dimmed page, with a clear circle where the part is
+  if (D.spot) {
+    const [x, y, r] = D.spot, gr = g.createRadialGradient(x * k, y * k, r * k, x * k, y * k, (r + 0.05) * k);
+    gr.addColorStop(0, hexA(INK, 0)); gr.addColorStop(1, hexA(INK, 0.55 * fade)); g.fillStyle = gr;
+  } else g.fillStyle = hexA(INK, 0.4 * fade);
+  g.fillRect(0, 0, 1.2 * k, 2.1 * k);
+  if (D.spot) {
+    const pulse = live ? 0.5 + 0.5 * Math.sin(e * 5) : 1, [x, y, r] = D.spot;
+    g.strokeStyle = gold(g, (x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k); g.lineWidth = Math.max(2, k / 260) * (1 + 0.3 * pulse);
+    g.globalAlpha = fade; g.beginPath(); g.arc(x * k, y * k, r * k * (1 + 0.06 * pulse), 0, 7); g.stroke(); g.globalAlpha = 1;
+  }
+  if (live && D.path === 'comet') { const f = (e % 2.5) / 2.5; drawComet(g, k, { comet: { t0: 0, x0: -0.05, x1: 0.86, y0: 0.22, y1: 0.55 }, t: f * COMET.secs }, false); }
+  if (live && D.path === 'shower') drawShowerSky(g, k, e * 1.6, fade);
+  const pts = demoPath(D);
+  if (live && pts) {
+    const f = (e % 1.8) / 1.5;
+    if (f <= 1) {
+      g.fillStyle = INK;
+      for (let j = 1; j <= 8; j++) { const q = along(pts, Math.max(0, f - j * 0.025)); g.globalAlpha = 0.35 * (1 - j / 9); g.beginPath(); g.arc(q[0] * k, q[1] * k, R * k * 0.4, 0, 7); g.fill(); }
+      g.globalAlpha = 0.85; const [x, y] = along(pts, f); drawBall(g, x * k, y * k, R * k); g.globalAlpha = 1;
+    }
   }
   g.restore();
 }

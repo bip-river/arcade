@@ -17,8 +17,8 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
-import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, isDaily, tonightN, chartName } from './pinballsky.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, drawDemo, DEMO_SECS, tablePath, skyNow, whenPaper, INKS, VERM, font } from './pinballart.js';
+import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, PARTS, isDaily, tonightN, chartName } from './pinballsky.js';
 import { Juice, PUNCH } from './pinballfx.js';
 import * as G from './pinballprogress.js';
 
@@ -179,15 +179,16 @@ export default class Pinball {
   get rules() {
     return 'Goal: Light the stars. Every star the ball rolls over lights and stays lit. A ball that has just struck a planet, a slingshot, a target, the ramp or the orbit glows for a moment and lights stars a little farther away. Each constellation is a figure, faintly drawn from the start. Light all its stars and it’s drawn in. Light every star to finish the chart. Each chart is a different sky. Its biggest stars are worth three times as much. Finishing a chart earns a ball, up to two a game. The chart carries on from game to game.\n' +
       'Sky events: Now and then a comet crosses the sky. Catch its head with the ball to light the stars along its tail. Every fourth constellation you draw in a game brings a meteor shower: falling stars light the chart, and stars count double while it lasts. In the Grand Alignment the moon covers the sun.\n' +
-      'Voyage: Charts come in legs of four, each with its own three planets and missions. The third chart of each leg asks for something else, such as three named figures or the gold stars. Open Voyage in the menu to see the map.\n' +
+      'Voyage: Charts come in legs of four, each with its own three planets and missions. Later in the voyage, the third chart of each leg asks for something else, such as three named figures or the gold stars, and each chart has a twist. Open Voyage in the menu to see the map.\n' +
+      'New parts: The first leg starts with the planets, the slingshots, the ramp, the orbit, the kickback and missions. Each chart after the first brings one more part, such as the moon targets, the spinner or multiball, with a short show-me the first time. A part you have reached stays in every game after.\n' +
       'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
       'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
       'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Each of your first two trips up the ramp holds the ball in a cradle at its foot, and a new ball comes to the lane. The third trip lets both go: multiball, once a game.\n' +
-      'Spinner and combos: A ball up the left lane turns the spinner, and every half turn scores. Make big shots one after another (the ramp, the orbit, all three moons, a hard spin, a comet), each within five seconds of the last, for a combo.\n' +
+      'Spinner: A ball up the left lane turns the spinner, and every half turn scores.\n' +
       'Multiplier: Each orbit raises everything you score by one step, up to ×5. It shows under the balls left, and drops back to ×1 after 30 seconds without an orbit or when the ball drains.\n' +
       'Jackpots: While two or more balls are in play, the ramp is lit for a jackpot. Every planet you strike meanwhile adds to it. Two jackpots light a super jackpot on the orbit for 20 seconds.\n' +
-      'Hurry-ups: Each figure you draw lights the orbit or the ramp with a value that counts down. Make the shot before it runs out.\n' +
+      'Hurry-ups: Every third figure you draw lights the orbit or the ramp with a value that counts down. Make the shot before it runs out. On a busy table it waits its turn.\n' +
       'Star chains: Stars the ball lights one right after another make a chain. Every fifth star in a chain pays a bonus, and it grows the longer the chain runs.\n' +
       'Shots: The pointing hands show what each shot is worth right now. The lit ones, up to three, are the best shots to make.\n' +
       'Full screen: While a ball is in play, the buttons slide away. Tap the bar at the top to pause and bring them back. You can turn this off in the menu.\n' +
@@ -263,6 +264,7 @@ export default class Pinball {
     this.juice.reset(0);
     // Tonight's sky starts fresh each game; the voyage carries on from game to game.
     if (this.mode === 'tonight') { this.S.win = tonightN(); this.S.lit = {}; this.S.done = []; }
+    this.S.parts = G.partsFor(this.reached(), this.S.win);
     this.S.help = this.helpHere(this.S.win);
     this.litAtStart = Object.keys(this.S.lit).length;
     this.run = G.newRun(this.S, this.litAtStart === 0);
@@ -275,6 +277,8 @@ export default class Pinball {
     const C = P.chartOf(this.S.win);
     if (isDaily(C.n)) this.say(C.title, `${chartLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start');
     else this.say(C.title, `${placeLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start', sealsEl(C.n, [], [why, this.run.fresh ? '' : 'Seals 2 and 3 count when you light the whole chart in one game.'].filter(Boolean).join(' ')));
+    const part = this.partHere();
+    if (part) this.showDemo(part, 'Tap to start');
     this.refresh();
     if (this.opening) {
       const S = this.S;
@@ -289,6 +293,28 @@ export default class Pinball {
   helpHere(n) {
     if (!isDaily(n) && G.sealsOf(progStore(), n)[0]) return { save: 0, reach: 1 };
     return P.helpFor(store.get('pinball:recent', []) || []);
+  }
+
+  // The voyage's chart as far as it is open: the parts it has brought are on the table.
+  reached() {
+    const sky = skyStore();
+    return G.isOpen(progStore(), G.machineOf(sky.n)) ? sky.n : Math.max(1, sky.n - 1);
+  }
+  // A part this chart brings, not yet shown: on the voyage's own chart, the first time.
+  partHere() {
+    const S = this.S, part = G.partOf(S.win);
+    return part && S.win === this.reached() && !progStore().firsts.includes('part:' + part.id) ? part : null;
+  }
+  // Its show-me: the table dimmed but for the part, a ghost ball riding its shot, and its
+  // words on a card away from it (low on the page, or high for a part low on the table).
+  // Told once ever.
+  showDemo(part, tap) {
+    const rec = progStore();
+    if (G.first(rec, 'part:' + part.id)) saveProg(rec);
+    this.say(`New: ${part.name}`, part.teach, tap);
+    this.banner.classList.add(part.spot && part.spot[1] > 0.9 ? 'pb-high' : 'pb-low');
+    this.demo = { part, t0: performance.now() };
+    this.draw();
   }
 
   // A first, told once ever (a multiball, a comet, the Grand Alignment).
@@ -318,6 +344,7 @@ export default class Pinball {
     if (G.machineOf(to) !== was) S.ms = { offer: 0, on: null, done: [false, false, false], round: S.ms.round };
     const k = skyStore();
     if (to === k.n) { S.lit = { ...k.lit }; S.done = [...k.done]; }
+    S.parts = G.partsFor(this.reached(), to);
     S.help = this.helpHere(to);
     this.run = G.newRun(S, Object.keys(S.lit).length === 0);
   }
@@ -327,6 +354,7 @@ export default class Pinball {
     const kids = [el('b', { text: title }), el('span', { text: line }), extra ? el('span', { class: 'pb-go', text: tap }) : el('i', { text: tap })];
     if (extra) kids.push(...[].concat(extra).filter(Boolean));
     this.banner.replaceChildren(...kids);
+    this.banner.classList.remove('pb-low', 'pb-high');
     this.banner.hidden = false;
   }
 
@@ -336,7 +364,15 @@ export default class Pinball {
     const S = this.S;
     if (S.over) { this.newGame(); return; }
     if (this.finished && isDaily(S.win)) this.finished = false;
-    if (this.finished) { this.finished = false; this.advance(); this.paintBase(); this.paintChart(); this.refresh(); const C = P.chartOf(S.win); if (C.n === C.leg.first) this.note(`${C.leg.name}: new planets`, P.missionsOf(S).map(m => m.name).join(', '), 3200); else this.note(C.title, `${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`, 3200); }
+    if (this.demo) { this.demo = null; if (this.demoNote) { this.note(...this.demoNote); this.demoNote = null; } }
+    else if (this.finished) {
+      this.finished = false; this.advance(); this.paintBase(); this.paintChart(); this.refresh();
+      const C = P.chartOf(S.win), say = C.n === C.leg.first ? [`${C.leg.name}: new planets`, P.missionsOf(S).map(m => m.name).join(', '), 3200] : [C.title, `${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`, 3200];
+      // a part this chart brings is shown first; the chart's own notice follows
+      const part = this.partHere();
+      if (part) { this.demoNote = say; this.showDemo(part, 'Tap to play'); return; }
+      this.note(...say);
+    }
     this.going = true;
     try {
       if (!this.asked) {
@@ -354,6 +390,7 @@ export default class Pinball {
   }
 
   onHold(why) {
+    if (why !== 'new') { this.demo = null; if (this.demoNote) { this.note(...this.demoNote); this.demoNote = null; } }
     this.ptrs.clear();
     this.keys = [false, false];
     this.pull = 0;
@@ -459,11 +496,13 @@ export default class Pinball {
     if (this.canvas.style.transform !== tf) this.canvas.style.transform = tf;
     const op = this.opening ? (now - this.opening.t0) / OPEN_MS : 1;
     if (op < 1) drawOpening(g, u, op); else this.opening = null;
+    const demo = this.demo ? (now - this.demo.t0) / 1000 : 0;
+    if (this.demo) drawDemo(g, u, this.demo.part, demo, reducedMotion());
     if (S.tilt) {
       g.font = font('', u * 0.08); g.textAlign = 'center'; g.fillStyle = VERM;
       g.fillText('Tilt', 0.46 * u, 1.2 * u);
     }
-    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt || fin < 1 || op < 1)) {
+    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt || fin < 1 || op < 1 || (this.demo && demo < DEMO_SECS + 0.1))) {
       if (!this.still) this.still = requestAnimationFrame(() => { this.still = 0; this.redrawHeld(); });
     }
   }
@@ -571,7 +610,6 @@ export default class Pinball {
       case 'chart': J.pop(0.47, 0.5, e.pts || 0, 'Chart finished', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 90, 1.3, 0.5, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); break;
       case 'lock': J.pop(0.22, 0.92, PT.lock, 'Ball held', true); J.burst(0.22, 0.95, GOLD, 18, 0.7, 0.1, still); J.shake(0.4, still); this.punch('boom', 0.3, 0.5); break;
       case 'multi': J.pop(0.47, 0.9, 0, 'Multiball!', true); J.burst(0.22, 0.95, GOLD, 50, 1.1, 0.3, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
-      case 'combo': { const [x, y] = this.ballXY(); J.pop(x, y - 0.06, e.pts || 0, `Combo ×${e.n}`, true); J.shake(0.3 + 0.1 * Math.min(5, e.n), still); break; }
       case 'comet': J.pop(e.x, e.y, e.pts || 0, 'Comet', true); J.burst(e.x, e.y, WHITE, 50, 1.0, 0.25, still); J.shake(0.8, still); this.punch('boom', 0.4, 0.5); break;
       case 'mdone': { const p = P.planetAt(S, e.i); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, e.pts || 0, 'Mission', true); J.burst(p.x, p.y, GOLD, 30, 0.9, 0.18, still); J.shake(0.5, still); break; }
       case 'align': J.pop(0.47, 0.5, e.pts || 0, 'Grand Alignment', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 80, 1.2, 0.45, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
@@ -608,7 +646,6 @@ export default class Pinball {
         case 'chart': chart = true; this.chartDone(e.n); break;
         case 'spin': if (this.ready('spin', 0.07)) sound.play('target', { i: 1 }); break;
         case 'lock': sound.play('bank'); if (e.n < 2) this.note('Ball held', 'Hold one more for multiball'); break;
-        case 'combo': sound.play('constellation', { n: Math.min(6, e.n + 1) }); break;   // shown as points that pop
         case 'cometin': sound.play('loop'); this.note('A comet!', 'Catch its head with the ball'); break;
         case 'comet': chart = true; sound.play('constellation', { n: 5 }); this.firstTime('comet', 'Your first comet caught'); break;
         case 'shower': sound.play('bank'); this.note('Meteor shower', 'Stars count double'); break;
@@ -885,7 +922,9 @@ export default class Pinball {
     // your rank, and each leg's charts with their seals; a finished chart can be played
     // again to chase the seals it still holds
     const rec = progStore(), rank = G.rankOf(rec), front = skyStore().n;
-    sheet.append(el('p', { class: 'pb-rank' }, el('b', { text: rank.name }), el('span', { text: ` · ${rank.seals} seal${rank.seals === 1 ? '' : 's'}${rank.next ? `. ${rank.next.need} more for ${rank.next.name}.` : '.'}` })));
+    const parts = G.partsFor(this.reached(), this.reached()).length, nextPart = PARTS.find(p => p.at > this.reached());
+    const partsLine = el('p', { class: 'pb-empty', text: `On the table: ${parts} of ${PARTS.length} new parts.${nextPart ? ` Next: ${nextPart.name.replace(/^The /, 'the ')}, with chart ${nextPart.at}.` : ' The whole table is yours.'}` });
+    sheet.append(el('p', { class: 'pb-rank' }, el('b', { text: rank.name }), el('span', { text: ` · ${rank.seals} seal${rank.seals === 1 ? '' : 's'}${rank.next ? `. ${rank.next.need} more for ${rank.next.name}.` : '.'}` })), partsLine);
     for (let m = G.machineOf(front); m >= 0; m--) {
       const has = G.machineSeals(rec, m), need = G.needToOpen(m), here = G.isOpen(rec, m);
       const line = !here ? `Opens when ${G.machineName(m - 1)} holds ${G.needToOpen(m - 1)} seals` : `${has} of ${G.chartsOf(m).length * 3} seals${G.isOpen(rec, m + 1) ? '' : ` · the next leg opens at ${need}`}`;

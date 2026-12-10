@@ -11,7 +11,7 @@
 // No screen here, so the tests and the robot can use it. A chart is named by an id,
 // 'orrery:12' (machine id, then the chart's number), so machines can come later.
 
-import { LEG, LEGS, legInfo, isDaily } from './pinballsky.js';
+import { LEG, LEGS, legInfo, isDaily, partAt, partsAt, partNew } from './pinballsky.js';
 
 export const OPEN = 7 / 15;            // share of a machine's seals that opens the next
 export const MACHINE = 'orrery';
@@ -21,6 +21,18 @@ export const LEG_CHARTS = LEG;
 export const chartsOf = m => Array.from({ length: LEG_CHARTS }, (_, i) => m * LEG_CHARTS + i + 1);
 export const needToOpen = m => Math.ceil(chartsOf(m).length * 3 * OPEN);
 export const machineName = m => legInfo(m * LEG + 1).name;
+
+// ---------- table parts ----------
+// The parts on in a game: those the voyage has reached (`frontier`, the voyage's chart), and
+// any that the chart's own missions need (Tonight's sky can bring a leg's planets early).
+const NEEDS = { bank: 'moons' };
+export function partsFor(frontier, n) {
+  const have = partsAt(Math.max(1, frontier | 0));
+  for (const m of LEGS[legInfo(n).index % LEGS.length].planets) if (NEEDS[m.kind] && !have.includes(NEEDS[m.kind])) have.push(NEEDS[m.kind]);
+  return have;
+}
+// The part a chart brings, to show in its demo the first time the voyage reaches it.
+export const partOf = n => (isDaily(n) ? null : partNew(n));
 
 // ---------- feats ----------
 // Two per chart, chosen by the chart's number so they never change: seal 2 from the
@@ -40,16 +52,18 @@ function pick(n, salt) { let t = (n * 2654435761 + salt * 40503) >>> 0; t ^= t >
 export function featsOf(C) {
   const n = C.n, figs = (C.sections || []).map(s => s.name);
   const stars = (C.goalStars || C.panes || []).length;
+  // a chain feat only on charts from the one that brings star chains
+  const chains = isDaily(n) || n >= partAt('chain');
   const two = [
     figs.length ? { kind: 'first', fig: figs[Math.floor(pick(n, 1) * figs.length)] } : { kind: 'balls', max: 2 },
     { kind: 'balls', max: 2 },
     { kind: 'missions', n: 1 },
-    { kind: 'chain', n: 10 },
+    chains ? { kind: 'chain', n: 10 } : { kind: 'balls', max: 2 },
   ];
   const three = [
     { kind: 'balls', max: 1 },
     { kind: 'quick', secs: Math.round(Math.max(60, stars * 2.4) / 15) * 15 },
-    { kind: 'chain', n: 15 },
+    chains ? { kind: 'chain', n: 15 } : { kind: 'missions', n: 2 },
   ];
   const a = two[Math.floor(pick(n, 2) * two.length)];
   let b = three[Math.floor(pick(n, 3) * three.length)];
