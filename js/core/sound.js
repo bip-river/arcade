@@ -690,7 +690,46 @@ let ambience = null, touched = 0, played = 0, ticker = null;
 function readAmbience() { if (ambience == null) { const v = Number(store.get('opt:ambience', AMB_DEFAULT)); ambience = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : AMB_DEFAULT; } return ambience; }
 const ambGain = () => readAmbience() / AMB_DEFAULT;
 const nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+// ---- keeping the audio alive (0.44.1; Jack, 2026-12-10: after the 0.44.0 update every
+// game was silent until the app was closed and opened again) ----
+// iOS can leave an audio context that will not play again: one that says "running" while its
+// clock has stopped, one whose resume() never finishes, or one "interrupted" (a call, Siri,
+// another app's audio). Nothing could replace such a context but a relaunch, because a touch
+// replaced it only when it had been to the background and said it was not running. Now:
+//   - while the app is in view, every quarter second, a running context's clock must move;
+//     if it has stood still for most of a second, the context is dead;
+//   - a touch that asks a stopped context to resume, and finds it still stopped on a touch
+//     more than half a second later, gives up on it;
+//   - an "interrupted" context (Safari's own state) is replaced at the next touch.
+// A dead context is closed and a new one made on the next touch (audio may only start from
+// one); the music starts again from its beginning, which is better than silence.
+let dead = false, seenWall = 0, seenClock = 0, askedAt = 0;
+// On an iPhone or iPad a context can also come back from the background saying "running", its
+// clock moving, and play nothing (WebKit bugs 263627, 276687): that cannot be seen from the page.
+// So there, once the app has been put away, the first touch back makes a new context and the
+// music starts afresh, rather than fading back in where it was (which is kept elsewhere).
+const IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+function watch() {
+  if (!ctx || gone()) { seenWall = 0; return; }
+  const w = nowS(), t = ctx.currentTime;
+  if (ctx.state === 'running') {
+    if (seenWall && w - seenWall > 0.9 && t - seenClock < 0.05) dead = true;
+    if (t - seenClock >= 0.05 || !seenWall) { seenWall = w; seenClock = t; }
+  } else seenWall = 0;
+}
+function hear(ac) {
+  const was = ac.onstatechange;
+  ac.onstatechange = () => {
+    if (ac !== ctx) return;
+    if (ac.state === 'running') askedAt = 0;
+    else if (ac.state === 'interrupted') stale = true;
+    seenWall = 0;
+  };
+  return was;
+}
+
 function tick() {
+  watch();
   if (!ctx || ctx.state !== 'running' || gone()) return;
   // With the sound Off, or a single instrument and no Score (so no ambience), there is
   // nothing to play on between moves: the audio rests once the last notes have rung out,
@@ -748,6 +787,8 @@ function build() {
     ctx = new AC({ latencyHint: 'interactive' });
     ctx.fader = ctx.createGain();
     ctx.fader.connect(ctx.destination);
+    hear(ctx);
+    dead = false; askedAt = 0; seenWall = 0;
     aim = 1;
     live = rig(ctx, readInstrument(), LEVELS[readLevel()]);
     warm();
@@ -965,11 +1006,19 @@ export const sound = {
     away = false;
     // Back from the background: a context that came back to life by itself (see focus())
     // keeps playing where it was; one iOS left stopped is replaced.
-    if (ctx && stale && ctx.state !== 'running') { try { ctx.close(); } catch { /* already closed */ } ctx = null; live = null; band = null; }
+    // A context that cannot play again is let go (see watch() above), and a new one made.
+    const stuck = ctx && ctx.state !== 'running' && askedAt && nowS() - askedAt > 0.5;
+    if (ctx && (dead || ctx.state === 'closed' || ctx.state === 'interrupted' || stuck || (stale && (IOS || ctx.state !== 'running')))) {
+      try { ctx.close(); } catch { /* already closed */ }
+      ctx = null; live = null; band = null; dead = false; askedAt = 0;
+    }
     stale = false;
     if (ctx && ctx.fader && aim !== 1) fadeTo(1, FADE_IN);
     if (!ctx) build();
-    if (ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* try again on the next touch */ } }
+    if (ctx && ctx.state !== 'running') {
+      if (!askedAt) askedAt = nowS();
+      try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* try again on the next touch */ }
+    }
   },
 
   // The app has been left (another app, the Home Screen, the screen locked, or on a
@@ -988,6 +1037,7 @@ export const sound = {
   focus() {
     if (!away) return;
     away = false;
+    if (IOS && stale) return;              // (iPhone: the first touch makes a fresh context, see IOS above)
     if (!ctx || !resumeOnReturn || readLevel() === 'off') return;
     const p = (() => { try { return ctx.resume(); } catch { return null; } })();
     const after = () => { if (away || !ctx) return; if (ctx.state === 'running') stale = false; fadeTo(1, FADE_IN); };
@@ -1019,7 +1069,8 @@ export const sound = {
     store.set('opt:silenced', !!on);
     session();
     // The session is set before sound starts, so the next touch starts afresh under it.
-    if (ctx) stale = true;
+    // (`dead`, not `stale`: a running context used to be kept, so the change waited for a relaunch)
+    if (ctx) dead = true;
   },
 
   // ---- Scores ----
