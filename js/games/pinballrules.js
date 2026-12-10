@@ -46,6 +46,26 @@ export const MULT = { max: 5, secs: 30 };
 export const JACKPOT = { base: 5000, step: 2500, planet: 250, superAfter: 2, superSecs: 20, superX: 3 };
 export const HURRY = { start: 5000, end: 1000, secs: 20, add: 2500, max: 12500 };
 export const CHAIN = { gap: 0.6, every: 5, bonus: 250 };
+// One thing at a time (Jack, 2026-12-09: "the game is throwing everything at you at once").
+// A mission, a hurry-up, a comet and a meteor shower each ask something of the player, so
+// only one of them runs at once, and never during multiball or the Grand Alignment. After
+// one ends the table is quiet for CALM.gap seconds. A figure drawn while the table is busy
+// gives no hurry-up; a shower that comes due waits its turn; so does a comet. A planet
+// offers its mission whenever nothing else is running (the player chooses when, so no
+// quiet gap is needed first).
+export const CALM = { gap: 3 };
+export function featured(S) {
+  if (S.ms && S.ms.on) return 'mission';
+  if (S.hurry) return 'hurry';
+  if (S.comet) return 'comet';
+  if (S.shower) return 'shower';
+  if (S.align === 'on') return 'align';
+  if (S.multi === 'on') return 'multi';
+  return null;
+}
+export const isFree = S => !featured(S) && S.t >= ((S.calm && S.calm.until) || 0);
+// the planet offering a mission, or -1 (the art and the shot hands read this)
+export const offering = S => { const M = S.ms; return M && !M.on && S.align === 'off' && M.offer >= 0 && !(M.done || [])[M.offer] && !featured(S) ? M.offer : -1; };
 export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
 export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
 // Everything scored goes through here, so the multiplier counts for all of it.
@@ -413,7 +433,7 @@ export function newGame(seed = 1, windowN = 1) {
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
     nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
-    spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, chain: { n: 0, t: -99, best: 0 }, combo: { n: 0, t: -99 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
+    spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, calm: { until: 0, was: null, shower: false }, chain: { n: 0, t: -99, best: 0 }, combo: { n: 0, t: -99 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: { offer: 0, on: null, done: [false, false, false], round: 0 }, align: 'off', alignUntil: 0,
   };
   newBall(S);
   return S;
@@ -515,9 +535,19 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     trace(S, b);
   }
   spinTurn(S, dt, out);
+  calmStep(S, out);
   skyEvents(S, out);
   drains(S, out);
   return out;
+}
+
+const calmOf = S => S.calm || (S.calm = { until: 0, was: null, shower: false });
+// When the featured thing ends, a few quiet seconds; then a shower that came due starts.
+function calmStep(S, out) {
+  const c = calmOf(S), now = featured(S);
+  if (c.was && !now) c.until = S.t + CALM.gap;
+  c.was = now;
+  if (c.shower && !S.wait && !S.tilt && isFree(S)) { c.shower = false; startShower(S, out); c.was = 'shower'; }
 }
 
 function rampStep(S, b, h, g, out) {
@@ -547,7 +577,7 @@ function mission(S, kind, i, out) {
   const M = S.ms;
   if (S.tilt || S.align === 'on') return;
   if (!M.on) {
-    if (kind === 'bumper' && i === M.offer && !M.done[i]) {
+    if (kind === 'bumper' && i === offering(S)) {
       M.on = { i, have: 0, need: Math.ceil(missionsOf(S)[i].need * (1 + 0.5 * M.round)), until: S.t + MISSION_SECS };
       out.push({ type: 'mstart', i, need: M.on.need });
     }
@@ -858,10 +888,11 @@ function lightOne(S, C, i, col, out) {
     S.done.push(q.sec);
     S.figs = (S.figs || 0) + 1;
     out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length, pts: pay(S, POINTS.figure) });
-    startHurry(S, out);
+    // a hurry-up only on a quiet table (or to top up the one running)
+    if (S.hurry || isFree(S)) startHurry(S, out);
     mission(S, 'figure', -1, out);
-    // every fourth figure drawn in a game brings a meteor shower
-    if (S.figs % SHOWER.figs === 0 && !(S.shower && S.t < S.shower.until)) startShower(S, out);
+    // every fourth figure drawn in a game brings a meteor shower, when the table is free
+    if (S.figs % SHOWER.figs === 0 && !S.shower) { if (isFree(S)) startShower(S, out); else calmOf(S).shower = true; }
   }
 }
 
@@ -929,7 +960,7 @@ function skyEvents(S, out) {
   if (S.wait || S.tilt || S.over) return;
   const C = chartOf(S.win);
   if (S.nextComet == null) S.nextComet = S.t + COMET.every[0] * 0.5 + rand(S) * 10;
-  if (!S.comet && S.t > S.nextComet && S.align !== 'on') { S.comet = newComet(S); out.push({ type: 'cometin' }); }
+  if (!S.comet && S.t > S.nextComet && isFree(S)) { S.comet = newComet(S); out.push({ type: 'cometin' }); }
   if (S.comet) {
     const h = cometAt(S.comet, S.t);
     if (h.f >= 1) { S.comet = null; S.nextComet = S.t + COMET.every[0] + rand(S) * (COMET.every[1] - COMET.every[0]); out.push({ type: 'cometout' }); }

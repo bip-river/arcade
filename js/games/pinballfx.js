@@ -54,7 +54,7 @@ export function shotValues(S) {
   }
   // the planets: strike the glowing one for a mission
   {
-    const offer = !M.on && S.align === 'off' && M.offer >= 0 && !(M.done || [])[M.offer];
+    const offer = P.offering(S) >= 0;
     const rank = offer ? 6 : mis && mis.kind === 'bumper' ? 7 : 0;
     out.push({ id: 'planets', pts: P.POINTS.bumper, label: offer ? 'Mission' : '', rank });
   }
