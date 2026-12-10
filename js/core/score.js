@@ -291,7 +291,9 @@ export class ScorePlayer {
       // (`barsPer`: how many bars each chord lasts, section by section)
       const per = (S.barsPer || [])[this.sec] || 1;
       if (this.ambTurn == null) { this.ambTurn = t0; fresh = true; }
-      else if (!this.ended && idle < (S.drop ?? 60) && t0 - this.ambTurn >= (per - 0.1) * len) { const was = this.sec; moved = this.turn(this.c < S.sections[this.sec].length - 1);   // (a new section waits for the end of the chords' round: a song's form)
+      // (a Score may wait for the player, `waits()`: nothing played since the chord came (a move,
+      // or a touch of the pond), and the band stays on it, in time)
+      else if (!this.ended && idle < (S.drop ?? 60) && t0 - this.ambTurn >= (per - 0.1) * len && !(this.me.waits?.() && played < this.ambTurn - 0.01)) { const was = this.sec; moved = this.turn(this.c < S.sections[this.sec].length - 1);   // (a new section waits for the end of the chords' round: a song's form)
         this.ambTurn = t0; fresh = true; if (moved && was === this.sec) moved = false; }
     }
     else if (t0 - since >= 4 * len - 0.01 && t0 - (this.last ?? -99) >= 2 * len) { this.turn(); this.ambTurn = t0; }
@@ -384,6 +386,8 @@ export class ScorePlayer {
     const self = this, me = this.me;
     const x = { t, G: this.G, moves: this.moves, homes: this.homes, p: this.far, stage: this.stage, crest: this.far >= 0.85, rush: this.rush, wrapped: false,
       add: (part, when, pitch, vel, dur) => self.add(now, t, part, when, pitch, vel, dur), room: () => true,
+      // the band steps back for a moment under what the player plays (its own beat keeps going)
+      duck: (depth, hold, at = t) => self.out.duck?.(at, depth, hold),
       // a moment between this move and the next, on an eighth note when the player is timed
       grid: self.timed ? w => Math.max(t + self.E, self.near(w)) : null,
       // the next bar line after this move (a waltz's low note falls there), and the length of an eighth note

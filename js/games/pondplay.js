@@ -15,6 +15,7 @@ import { FROG, KINGFISHER, MAPLE, PETAL, DRAGONFLY } from './pondart.js';
 
 export function extend(Pond, Koi, H) {
   const { svg, rand, pick, wrap, TAU, SQ, f1, KING_OF_HEARTS } = H;
+  const CALM = 180;            // seconds at rest, undisturbed, before the dragonfly lays its eggs
   const now = () => performance.now() / 1000;
 
   // How each koi tends to answer: curious (comes to look), shy (hides, dives), greedy (begs,
@@ -161,7 +162,7 @@ export function extend(Pond, Koi, H) {
       if (this.striders.length) this.striderStep(dt, time);
       if (this.fireflies.length) this.fireflyStep(dt, time);
       if (this.shards) this.shardStep(dt, time);
-      if (this.fly) this.flyStep(dt, time);
+      if (this.fly || this.mate || (this.leavers && this.leavers.length)) this.flyStep(dt, time);     // (one sent off still has to fly away)
       // calm: no rings, no strokes, no whirlpool
       if (this.waves.length || this.flows.length || this.whirl || this.raining) this.calmSince = time;
     },
@@ -849,6 +850,105 @@ export function extend(Pond, Koi, H) {
       if (Math.random() < 0.5) F.q.push({ to: [px + rand(-70, 70), py - rand(40, 90)], hover: rand(0.3, 0.6) }, { to: 'over', hover: 0.4 });
       F.q.push({ to: 'perch', settle: true });
       this.flyPlace(F);
+      const pair = store.get('pond:flyPair', 0);
+      if (pair > 0) { store.set('pond:flyPair', pair - 1); this.later(() => { if (this.fly === F) this.mateCome(); }, rand(1500, 4000)); }
+    },
+
+    // The second dragonfly (hatched from eggs laid in an earlier deal). It keeps to the open
+    // water: darts and hovers, rests on a lily pad for a while, and goes when the first goes.
+    // A touch near it sends it darting off to another place.
+    mateCome() {
+      if (this.mate || this.mateGone || this.still || this.isNight || !this.fly) return;
+      const [W, H] = this.size(), top = this.openTop();
+      const d = el('div', { class: 'pond-fly pond-fly-mate flying', html: '<svg viewBox="-26 -16 52 50">' + DRAGONFLY + '</svg>' });
+      d.style.left = '0px'; d.style.top = '0px';
+      this.top.append(d);
+      const M = this.mate = { el: d, mate: true, x: Math.random() < 0.5 ? -40 : W + 40, y: top + rand(0, 80), a: 0, aw: 0, mode: 'roam', q: [], t: 0, hover: 0, z: 1, next: 0, dips: 0 };
+      const pad = () => { const ps = this.lilies.filter(p => p.y > top + 10 && p.y < H - 20 && !(this.frog && this.frog.pad === p)); return ps.length ? pick(ps) : null; };      // (never the frog's pad)
+      M.spot = pad();
+      M.perch = () => (M.spot ? [M.spot.x + 4, M.spot.y - 2] : [W * 0.5, (top + H) / 2]);
+      M.roam = () => {
+        M.mode = 'roam'; M.el.classList.add('flying');
+        for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) M.q.push({ to: [rand(0.1, 0.9) * W, rand(top + 10, H - 30)], hover: rand(0.3, 1.1) });
+        M.spot = pad();
+        if (M.spot) M.q.push({ to: 'over', hover: rand(0.3, 0.6) }, { to: 'perch', settle: true });
+      };
+      M.roam();
+      this.flyPlace(M);
+    },
+
+    // The second dragonfly, touched (Jack, 2026-12-10): it leaves, and does not come back this deal.
+    mateOff(forDeal = false) {
+      const M = this.mate;
+      if (forDeal) this.mateGone = true;
+      if (!M) return;
+      this.mate = null; M.link = null;
+      const [W] = this.size(), out = M.x < W / 2 ? -60 : W + 60;
+      M.q = [{ to: [M.x + rand(-60, 60), M.y - rand(40, 90)], hover: rand(0.05, 0.2) }, { to: [out, M.y - rand(150, 300)], hover: 0, gone: true }];
+      M.mode = 'leave'; M.seg = null; M.hover = 0; M.el.classList.add('flying');
+      (this.leavers || (this.leavers = [])).push(M);
+    },
+
+    // A near miss (Jack, 2026-12-10, "startled by near misses"): a touch or a card landing
+    // right beside the resting dragonfly. It hops up, hovers, and settles again; it does not
+    // leave, and it is no more shy for it. Its quiet time starts over.
+    flyHop() {
+      const F = this.fly;
+      if (!F || F.mode !== 'rest' || F.seg) return false;
+      const [px, py] = F.perch();
+      F.mode = 'hop'; F.calm = 0; F.el.classList.add('flying');
+      F.q = [{ to: [px + rand(-26, 26), py - rand(30, 52)], hover: rand(0.5, 1.1) }, { to: 'over', hover: rand(0.3, 0.6) }, { to: 'perch', settle: true }];
+      this.later(() => this.mateStartle(), rand(120, 320));
+      return true;
+    },
+
+    // The first hops, and a moment later the second startles too (Jack, 2026-12-10): up off
+    // its pad, a hover, and down again; in the air, a quick dart aside. It does not leave.
+    mateStartle() {
+      const M = this.mate;
+      if (!M || M.link || M.mode === 'join') return false;
+      const up = { to: [M.x + rand(-34, 34), M.y - rand(28, 56)], hover: rand(0.4, 0.9) };
+      if (M.mode === 'rest') {
+        M.mode = 'roam'; M.next = 0; M.el.classList.add('flying');
+        M.q = this.frog && this.frog.pad === M.spot ? [up] : [up, { to: 'over', hover: rand(0.3, 0.6) }, { to: 'perch', settle: true }];
+      } else M.q.unshift(up);
+      M.startled = (M.startled || 0) + 1;
+      return true;
+    },
+
+    // Now and then the two fly in tandem (Jack, 2026-12-10), as a pair of real ones does: the
+    // second comes to the first on the king, the first lifts off, and they cross the open
+    // water a few darts together, one close behind the other; then the first goes back to the
+    // king and the second to the water. A touch on either ends it as a touch always does.
+    mateTandem() {
+      const F = this.fly, M = this.mate;
+      if (!F || !M || M.link || F.mode !== 'rest' || F.seg || this.ending || this.still) return false;
+      const [px, py] = F.perch();
+      M.mode = 'join'; M.next = 0; M.el.classList.add('flying');
+      M.q = [{ to: [px - 12, py - 22], hover: 0.35, join: true }];
+      return true;
+    },
+    tandemGo() {
+      const F = this.fly, M = this.mate;
+      if (!M) return;
+      if (!F || F.mode !== 'rest' || F.seg) { M.roam(); return; }      // (the first has gone or is busy: never mind)
+      const [W, H] = this.size(), top = this.openTop();
+      F.mode = 'tandem'; F.el.classList.add('flying');
+      F.q = [{ to: 'over', hover: 0.3 }];
+      for (let i = 0; i < 3 + Math.floor(Math.random() * 2); i++) F.q.push({ to: [rand(0.12, 0.88) * W, rand(top + 10, Math.max(top + 11, H - 40))], hover: rand(0.25, 0.7), slow: true });
+      F.q.push({ to: 'over', hover: 0.45, part: true }, { to: 'perch', settle: true });
+      M.link = F; M.q = []; M.seg = null; M.hover = 0; M.mode = 'tandem';
+      this.tandems = (this.tandems || 0) + 1;
+    },
+    tandemEnd() {
+      const M = this.mate;
+      if (!M || !M.link) return;
+      M.link = null; M.roam();
+    },
+    // Whether a point on the table is right beside the dragonfly (within about a card and a half), but not on it.
+    flyNear(x, y) {
+      const F = this.fly, L = this.table.L;
+      return !!(F && L && F.mode === 'rest' && Math.hypot(x - F.x, y - F.y) < L.cw * 1.5);
     },
 
     flyOff(scared = false) {
@@ -865,7 +965,8 @@ export function extend(Pond, Koi, H) {
       F.q = [{ to: [F.x + rand(-80, 80), F.y - rand(40, 90)], hover: rand(0.05, 0.2) }, { to: [out, F.y - rand(150, 300)], hover: 0, gone: true }];
       F.mode = 'leave'; F.seg = null; F.hover = 0;
       F.el.classList.add('flying');
-      this.leaving = F;
+      (this.leavers || (this.leavers = [])).push(F);
+      this.mateOff();
     },
 
     // Places the dragonfly: where it is, which way it faces, how high (bigger when high).
@@ -876,14 +977,31 @@ export function extend(Pond, Koi, H) {
 
     flyStep(dt, time) {
       const F = this.fly;
-      this.flyMove(F, dt, time);
-      if (this.leaving && this.leaving !== F) this.flyMove(this.leaving, dt, time);
+      if (F) {
+        this.flyMove(F, dt, time);
+        // left in peace (Jack, 2026-12-10, "reward patience"): three quiet minutes at rest on the
+        // king and it lays its eggs; the next three dragonflies to come bring a second with them
+        if (F.mode === 'rest') { F.calm = (F.calm || 0) + dt; if (F.calm > CALM && !F.laid && !this.ending) { F.laid = true; F.lay = true; this.flyEggs(F); } }
+      }
+      if (this.mate) this.flyMove(this.mate, dt, time);
+      for (const L of this.leavers || []) this.flyMove(L, dt, time);
     },
 
     // One dragonfly, one frame: a dart to the next point (quick, a sharp turn first, an
     // abrupt stop), then a hover, trembling a little.
     flyMove(F, dt, time) {
       if (!F.el.isConnected) return;
+      if (F.link) {                                      // in tandem: close behind the first, facing as it faces
+        const L = F.link;
+        if (this.fly !== L || L.mode !== 'tandem') { F.link = null; F.roam(); }
+        else {
+          const r = (L.a - 90) * Math.PI / 180, k = Math.min(1, dt * 16);
+          F.x += (L.x - Math.cos(r) * 15 - F.x) * k; F.y += (L.y - Math.sin(r) * 15 - F.y) * k;
+          F.a += wrap((L.a - F.a) * Math.PI / 180) * 180 / Math.PI * k; F.z = L.z;
+          this.flyPlace(F);
+          return;
+        }
+      }
       if (F.seg) {
         const S = F.seg;
         S.t += dt;
@@ -896,8 +1014,10 @@ export function extend(Pond, Koi, H) {
         if (u >= 1) {
           F.seg = null; F.hover = S.hover;
           if (S.touch) { F.el.classList.remove('flying'); F.touchT = 0.45; }
-          if (S.gone) { F.el.remove(); if (this.leaving === F) this.leaving = null; return; }
+          if (S.gone) { F.el.remove(); this.leavers = (this.leavers || []).filter(L => L !== F); return; }
           if (S.dip) this.flyDip(F, S.dip);
+          if (S.join) this.tandemGo();
+          if (S.part) this.tandemEnd();
           if (S.settle) { F.mode = 'rest'; F.el.classList.remove('flying'); F.hover = 0; F.z = 0; sound.water.fly(F.x / this.size()[0]); }
         }
       } else if (F.touchT > 0) {
@@ -911,12 +1031,15 @@ export function extend(Pond, Koi, H) {
         let [tx, ty] = n.to === 'perch' ? [px, py] : n.to === 'over' ? [px + rand(-6, 6), py - rand(14, 24)] : n.to;
         const d = Math.hypot(tx - F.x, ty - F.y), a1 = Math.atan2(ty - F.y, tx - F.x) * 180 / Math.PI + 90;
         F.el.classList.add('flying');
-        F.seg = { t: 0, x0: F.x, y0: F.y, x1: tx, y1: ty, a0: F.a, a1: n.to === 'perch' && n.settle ? -24 + rand(-10, 10) : a1, dur: Math.max(0.16, d / rand(420, 650)), hover: n.hover || 0, touch: n.touch, settle: n.settle, gone: n.gone, dip: n.dip, z1: n.to === 'perch' ? 0 : n.dip ? 0.15 : 1 };
+        F.seg = { t: 0, x0: F.x, y0: F.y, x1: tx, y1: ty, a0: F.a, a1: n.to === 'perch' && n.settle ? -24 + rand(-10, 10) : a1, dur: Math.max(0.16, d / (n.slow ? rand(240, 330) : rand(420, 650))), hover: n.hover || 0, join: n.join, part: n.part, touch: n.touch, settle: n.settle, gone: n.gone, dip: n.dip, z1: n.to === 'perch' ? 0 : n.dip ? 0.15 : 1 };
+      } else if (F.mate && F.mode === 'roam') {
+        F.roam();                                       // (no pad to rest on: it keeps to the air)
       } else if (F.mode === 'rest') {
         // at rest on the king: now and then it goes to dip its tail on the water
         const [px, py] = F.perch();
         F.x = px; F.y = py;
-        if (time > F.next) {
+        if (F.mate) { if (!F.next) F.next = time + rand(4, 10); else if (this.frog && this.frog.pad === F.spot) { F.next = 0; F.roam(); } else if (time > F.next) { F.next = 0; if (!(Math.random() < 0.3 && this.mateTandem())) F.roam(); } }      // (the frog lands on its pad: it is off at once)
+        else if (time > F.next) {
           F.next = time + rand(25, 60);
           if (Math.random() < 0.5 && !this.ending) this.flyEggs(F);
         }
@@ -934,6 +1057,7 @@ export function extend(Pond, Koi, H) {
     },
 
     flyDip(F, [x, y]) {
+      if (F.lay) { F.lay = false; store.set('pond:flyPair', 3); this.later(() => this.tag(x, y - 18, 'Eggs'), 700); }
       const n = 2 + Math.floor(Math.random() * 2);
       for (let i = 0; i < n; i++) this.later(() => this.ring(this.water, x + rand(-4, 4) + i * 7, y + rand(-2, 2), 'rain'), i * 280);
       F.hover = n * 0.3;
