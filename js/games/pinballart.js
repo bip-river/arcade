@@ -13,8 +13,9 @@
 // (no canvas blur filter, which older iPhones lack). Effects are ink and gold drawn over the
 // paper, never added light: light added to a pale page only washes it out.
 
+import { LOOKS as MLOOKS, lookPage, lookFlipper, lookBall } from './pinballlooks.js';
 import {
-  cometAt, COMET, SPINNER, MACHINE, BUMPERS, RING, DRUM, BEAM, ringGap, beamAngle, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn,
+  cometAt, COMET, SPINNER, MACHINE, word, BUMPERS, RING, DRUM, BEAM, ringGap, beamAngle, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
@@ -412,6 +413,8 @@ function cartouche(g, k, cx, cy) {
 // The table: the cached page, then the rails and slingshots, their soft shadows following
 // the phone's tilt (`lean`), so the inked parts stand a little off the paper.
 export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
+  const L = MLOOKS[MACHINE.look];
+  if (L) { g.drawImage(lookPage(L, k), 0, 0); return; }
   g.drawImage(page(k, sky, chart), 0, 0);
   g.save(); tablePath(g, k); g.clip();
   const sh = [(0.004 + lean.x * 0.004) * k, (0.006 + lean.y * 0.004) * k];
@@ -435,7 +438,8 @@ export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
 // The chart: every star engraved (lit ones in gold leaf over a dab of their color), each
 // figure's lines dotted while it waits and inked in once drawn, with its name and a wash.
 export function drawChart(g, k, n, lit, done, opts = {}) {
-  const C = chartOf(n, opts.v || 2), hair = Math.max(0.8, k / 1100), thick = Math.max(1, k / 900);
+  const C = chartOf(n, opts.v || 2), hair = Math.max(0.8, k / 1100), thick = Math.max(1, k / 900), L = MLOOKS[MACHINE.look];
+  if (L && opts.v !== 1) { g.save(); tablePath(g, k); g.clip(); L.stars(g, k, C, lit, done); g.restore(); return; }
   g.save();
   tablePath(g, k); g.clip();
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -809,6 +813,7 @@ export function drawHud(g, k, S, lit, all, t, still, note = null) {
   let alpha = 1;
   if (note) { line = note.line; sub = note.sub || ''; frac = -1; urgent = false; alpha = still ? 1 : Math.min(1, note.f * 8, (1 - note.f) * 6); }
   if (!line) return;
+  line = word(line); sub = word(sub);
   g.save(); g.globalAlpha = alpha;
   g.textAlign = 'center';
   const fit = (txt, px, max) => { g.font = font(px[0], k * px[1]); const w = g.measureText(txt).width; if (w > max) g.font = font(px[0], k * px[1] * max / w); };
@@ -1051,17 +1056,21 @@ export function drawParts(g, k, S, fx, opts = {}) {
   tablePath(g, k); g.clip();
   if (partOn(S, 'moons')) TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
   if (MACHINE.decor) decor(g, k, MACHINE.decor);
-  if (RING) ringPart(g, k, S, t, opts.still);
-  if (DRUM) drumPart(g, k, S, t, opts.still);
-  if (BEAM) beamPart(g, k, S, t, opts.still);
-  orrery(g, k, S, fx, lean, t, opts.still);
+  const L = MLOOKS[MACHINE.look];
+  if (L) L.parts(g, k, S, (fx && fx.flash) || []);
+  else {
+    if (RING) ringPart(g, k, S, t, opts.still);
+    if (DRUM) drumPart(g, k, S, t, opts.still);
+    if (BEAM) beamPart(g, k, S, t, opts.still);
+    orrery(g, k, S, fx, lean, t, opts.still);
+  }
   // balls under the ramp first, then the ramp, then balls riding it
-  for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
+  for (const b of S.balls) if (b.on !== 'ramp') { if (L) lookBall(g, k, b, L); else ball(g, k, b, lean, 0, opts.outline !== false); }
   if (RAMP) ramp(g, k, 0.012 * k);
   if (RAMP && partOn(S, 'lock')) cradle(g, k, S.locked || 0, lean);
   if (partOn(S, 'spinner')) spinner(g, k, S.spin ? S.spin.a : 0, lean);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
-  FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
+  FLIPPERS.forEach((F, i) => (L ? lookFlipper : flipper)(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t, opts.still);
   // the plunger, drawn back as it is pulled, and the skill band washed in red on the scale
   const pull = opts.pull || 0, x0 = (LANE + 0.016) * k, w = (0.96 - LANE - 0.032) * k;

@@ -69,7 +69,11 @@ export const offering = S => { const M = S.ms; return M && M.sun && !M.on && S.a
 // The sun takes a shot: to start a mission, as a mission's step, or for the Grand Alignment.
 export const sunOpen = S => !S.tilt && (S.align === 'lit' || offering(S) >= 0 || !!(S.ms.on && S.ms.on.steps[S.ms.on.k].ev === 'sun'));
 // The table parts on in this game (see PARTS); a game made without a list has them all.
-export const partOn = (S, id) => !S.parts || S.parts.includes(id);
+// A part counts when the machine has it and, on a voyage, when it has arrived.
+const HAS = { moons: () => TARGETS.length > 0, lock: () => !!RAMP, spinner: () => !!SPINNER };
+export const partOn = (S, id) => (!HAS[id] || HAS[id]()) && (!S.parts || S.parts.includes(id));
+// A machine's own words for the shared ones (the Astrolabe's hub is Orrery's sun).
+export const word = t => (MACHINE && MACHINE.words && t ? MACHINE.words.reduce((s, [a, b]) => s.split(a).join(b), t) : t);
 export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
 export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
 // Everything scored goes through here, so the multiplier counts for all of it.

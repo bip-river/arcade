@@ -95,3 +95,17 @@ test('Carillon: a wrong bell does not undo the tune', () => {
   assert.ok(out.some(e => e.type === 'tune'));
   P.useMachine('orrery');
 });
+
+test('Astrolabe: every chart keeps one figure inside the ring, and no part it lacks is asked for', () => {
+  P.useMachine('astrolabe');
+  const R = P.RING;
+  for (let n = 1; n <= 8; n++) {
+    const C = P.chartOf(n), fig = C.sections[0];
+    assert.ok(fig && fig.panes.every(i => Math.hypot(C.panes[i].x - R.x, C.panes[i].y - R.y) < R.r), `chart ${n}`);
+  }
+  const S = P.newGame(1); S.parts = null;
+  assert.equal(P.partOn(S, 'moons'), false); assert.equal(P.partOn(S, 'lock'), false); assert.equal(P.partOn(S, 'spinner'), true);
+  assert.equal(P.word('Shoot the sun'), 'Shoot the hub');
+  P.useMachine('orrery');
+  assert.equal(P.partOn(S, 'moons'), true); assert.equal(P.word('Shoot the sun'), 'Shoot the sun');
+});

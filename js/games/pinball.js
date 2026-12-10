@@ -526,6 +526,7 @@ export default class Pinball {
   // Notices: written one at a time in the cartouche on the apron, below the flippers, never
   // over the planets; a few wait their turn, and the mission shows again when they're done.
   note(line, sub = '', ms = 2200) {
+    line = P.word(line); sub = P.word(sub);
     const q = this.notes || (this.notes = []);
     if (q.some(n => n.line === line && n.sub === sub)) return;
     q.push({ line, sub, ms, t0: 0 });
