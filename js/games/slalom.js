@@ -558,7 +558,7 @@ export default class Slalom {
         else sound.play('invalid');
         sound.progress(progress(S));
       }
-      if (e.jump) { sound.play('jump'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
+      if (e.jump) { sound.play('ramp'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.finish || e.out) this.end();
     }

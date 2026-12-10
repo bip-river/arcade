@@ -30,8 +30,8 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
-  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'flip', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
-  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
+  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
+  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', move: 'place', bear: 'home', dice: 'flip',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
@@ -237,8 +237,9 @@ export const SOUNDS = {
   // course's last gate, reach higher. A fall: two low notes, close together.
   gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
   spill: () => [[0, 2, 0.3, 1.4, 0], [0.11, 0, 0.3, 1.8, 0]],
-  // Off a ramp: two quick notes going up.
-  jump: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
+  // Off a ramp: two quick notes going up. (Was named 'jump' until 0.44.0, which Checkers'
+  // jump below overwrote, so a ramp played a Checkers capture.)
+  ramp: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
 
   // Powder: a new turn, heard on the side it goes to; a close pass, one bright note;
   // a landmark down the hill, two.
@@ -341,7 +342,7 @@ export const CATALOG = [
   ['Bubbles: ceiling comes down', 'lower'],
   ['Slalom: gate made', 'gate'],
   ['Slalom: a fall', 'spill'],
-  ['Slalom: off a ramp', 'jump'],
+  ['Slalom: off a ramp', 'ramp'],
   ['Powder: a new turn', 'carve'],
   ['Powder: close pass', 'close'],
   ['Powder: landmark', 'milepost'],
@@ -684,13 +685,21 @@ function strike_up() {
 // touch. Nothing plays while the app is in the background or the sound is off, and once
 // it has faded the audio is paused altogether until the next touch, to spare the battery.
 export const AMB_DEFAULT = 70;
-const IDLE = 12, MENU_IDLE = 180, AHEAD = 0.9;
+const IDLE = 12, MENU_IDLE = 180, AHEAD = 0.9, RING_OUT = 8;
 let ambience = null, touched = 0, played = 0, ticker = null;
 function readAmbience() { if (ambience == null) { const v = Number(store.get('opt:ambience', AMB_DEFAULT)); ambience = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : AMB_DEFAULT; } return ambience; }
 const ambGain = () => readAmbience() / AMB_DEFAULT;
 const nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
 function tick() {
-  if (!ctx || !band || ctx.state !== 'running' || readLevel() === 'off' || gone()) return;
+  if (!ctx || ctx.state !== 'running' || gone()) return;
+  // With the sound Off, or a single instrument and no Score (so no ambience), there is
+  // nothing to play on between moves: the audio rests once the last notes have rung out,
+  // as it does after a Score's fade. Through 0.44.0 it ran, silent, for as long as the app
+  // was open. The next touch, or a sound a game plays, wakes it.
+  if (readLevel() === 'off' || !band) {
+    if (nowS() - Math.max(touched, played) > (readLevel() === 'off' ? 1 : RING_OUT)) { try { const p = ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch { /* leave it running */ } }
+    return;
+  }
   // A move counts as much as a touch: a game steered by one long slide of a thumb, or by
   // tilting, goes a whole run without a new touch.
   // (a Score with a beat that plays on between moves says how long, `rest`, in seconds)
