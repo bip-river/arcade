@@ -16,7 +16,8 @@
 import {
   cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn,
 } from './pinballrules.js';
-import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
+import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
+import { PLANETS, planetPos, moonOf } from './pinballreal.js';
 
 // The light of the sky by the hour, and a touch of the season.
 export function skyNow(d = new Date()) {
@@ -250,7 +251,7 @@ function washes(g, k, C, sky, R) {
 // never moves or leans. Up to three pages are kept (the game, and a picture or two).
 const PAGES = new Map();
 function page(k, sky, C) {
-  const key = `${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}|${JSON.stringify(STYLE)}`;
+  const key = `${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}|${JSON.stringify(STYLE)}|${new Date().toDateString()}`;
   if (PAGES.has(key)) return PAGES.get(key);
   const cv = canvas(k, 2 * k), g = cv.getContext('2d'), R = mulberry(C ? C.n * 31 + 5 : 5), hair = Math.max(0.8, k / 1100);
   // the binding round the page: dark leather, faintly grained
@@ -336,14 +337,35 @@ if (typeof Image !== 'undefined') {
 export function whenPaper(fn) { if (SHEET.ok) fn(); else SHEET.wait.push(fn); }
 // The lower table: a compass rose engraved between the slingshots, the way a sea chart fills
 // open water, and medallions on the slingshots, a crescent and a sun.
+// Tonight's orrery, in the compass rose: the planets round the sun as they really stand
+// today (pinballreal.js), seen from above with the vernal point at the top, Earth in blue.
+// Engraved small, as an atlas plate's corner diagram; it moves a little each day.
+const ORBIT_R = { Mercury: 0.47, Venus: 0.56, Earth: 0.65, Mars: 0.74, Jupiter: 0.83, Saturn: 0.92 };
+const PLANET_INK = { Mercury: '#8a7a66', Venus: '#d9b45a', Earth: '#3f6fa8', Mars: '#b5482f', Jupiter: '#c98f4e', Saturn: '#d8c07a' };
+export function tonightOrrery(g, k, cx, cy, r, ms) {
+  const hair = Math.max(0.8, k / 1100);
+  g.save();
+  g.strokeStyle = sep(0.45); g.lineWidth = hair * 0.7; g.setLineDash([hair, 2.5 * hair]);
+  for (const n of PLANETS) { g.beginPath(); g.arc(cx, cy, r * ORBIT_R[n], 0, 7); g.stroke(); }
+  g.setLineDash([]);
+  for (const n of PLANETS) {
+    const P = planetPos(n, ms), a = -Math.PI / 2 - P.lon, x = cx + Math.cos(a) * r * ORBIT_R[n], y = cy + Math.sin(a) * r * ORBIT_R[n];
+    const pr = r * (n === 'Jupiter' || n === 'Saturn' ? 0.06 : 0.045);
+    g.fillStyle = PLANET_INK[n]; g.strokeStyle = INK; g.lineWidth = hair;
+    g.beginPath(); g.arc(x, y, pr, 0, 7); g.fill(); g.stroke();
+    if (n === 'Saturn') { g.beginPath(); g.ellipse(x, y, pr * 1.9, pr * 0.6, -0.4, 0, 7); g.stroke(); }
+  }
+  g.restore();
+}
 function lowerOrnament(g, k, a) {
   const cx = 0.458 * k, cy = 1.48 * k, r = 0.12 * k, hair = Math.max(0.8, k / 1100);
   g.save(); g.globalAlpha = 0.35 + 0.45 * a;
   g.strokeStyle = INK; g.lineWidth = hair;
   for (const rr of [1, 0.93, 0.42]) { g.beginPath(); g.arc(cx, cy, r * rr, 0, 7); g.stroke(); }
   for (let i = 0; i < 64; i++) { const t = i * Math.PI / 32, l = i % 4 ? 0.035 : 0.07; g.beginPath(); g.moveTo(cx + Math.cos(t) * r * 0.93, cy + Math.sin(t) * r * 0.93); g.lineTo(cx + Math.cos(t) * r * (0.93 - l), cy + Math.sin(t) * r * (0.93 - l)); g.stroke(); }
+  // the rose's points, kept short inside its inner ring; tonight's orrery turns round them
   for (let i = 0; i < 16; i++) {
-    const t = -Math.PI / 2 + i * Math.PI / 8, L = r * (i % 4 === 0 ? 0.86 : i % 2 ? 0.42 : 0.62), w = r * (i % 4 === 0 ? 0.1 : 0.07);
+    const t = -Math.PI / 2 + i * Math.PI / 8, L = r * (i % 4 === 0 ? 0.4 : i % 2 ? 0.2 : 0.3), w = r * (i % 4 === 0 ? 0.06 : 0.04);
     for (const side of [-1, 1]) {
       g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t + side * Math.PI / 2) * w, cy + Math.sin(t + side * Math.PI / 2) * w); g.lineTo(cx + Math.cos(t) * L, cy + Math.sin(t) * L); g.closePath();
       if (side < 0 && i % 2 === 0) { g.fillStyle = gold(g, cx - r, cy - r, cx + r, cy + r); g.fill(); } else if (side < 0) { g.fillStyle = sep(0.5); g.fill(); }
@@ -351,6 +373,7 @@ function lowerOrnament(g, k, a) {
     }
   }
   g.font = font('', k * 0.026); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', cx, cy - r * 1.12);
+  tonightOrrery(g, k, cx, cy, r, Date.now());
   g.restore();
   // the slingshots' medallions
   SLINGS.forEach((t, i) => {
@@ -462,9 +485,11 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
     if (fin && !opts.noNames) {
       const xs = S.panes.map(i => C.panes[i].x), ys = S.panes.map(i => C.panes[i].y);
       const x = Math.max(0.14, Math.min(0.78, xs.reduce((a, v) => a + v, 0) / xs.length)) * k, y = Math.min(1.6, Math.max(...ys) + 0.045) * k;
-      g.font = font('italic', k * 0.034); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-      g.lineWidth = k * 0.008; g.strokeStyle = 'rgba(239,226,194,.85)'; g.strokeText(S.name, x, y);
-      g.fillStyle = INK; g.fillText(S.name, x, y);
+      // a real constellation is lettered in capitals, as atlases letter them; Orrery's own figures in italic
+      const word = S.real ? S.name.replace(/^The /, '').toUpperCase().split('').join(String.fromCharCode(8202)) : S.name;
+      g.font = S.real ? font('', k * 0.03) : font('italic', k * 0.034); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.lineWidth = k * 0.008; g.strokeStyle = 'rgba(239,226,194,.85)'; g.strokeText(word, x, y);
+      g.fillStyle = S.real ? VERM : INK; g.fillText(word, x, y);
     }
   });
   // How near a ball must pass to light a star; near the end of a chart the reach grows and
@@ -478,7 +503,7 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
   });
   // the brightest stars named, small, as an atlas does
   if (STYLE.names > 0 && !opts.noNames) {
-    const bright = C.panes.map((q, i) => [q, i]).filter(([q]) => q.mag > 0.86 || q.big).sort((a, b) => b[0].mag - a[0].mag).slice(0, Math.round(3 + 5 * STYLE.names));
+    const bright = C.panes.map((q, i) => [q, i]).filter(([q]) => !q.real && (q.mag > 0.86 || q.big)).sort((a, b) => b[0].mag - a[0].mag).slice(0, Math.round(3 + 5 * STYLE.names));
     g.font = font('italic', k * 0.019); g.textAlign = 'left'; g.textBaseline = 'middle';
     for (const [q, i] of bright) {
       const nm = STAR_NAMES[(C.n * 7 + i * 13) % STAR_NAMES.length], x = q.x * k + starSize(q) * k * 2.1, y = q.y * k + k * 0.012;
@@ -697,7 +722,7 @@ function orrery(g, k, S, fx, lean, t, still) {
   g.beginPath();
   for (let i = 0; i < teeth * 2; i++) { const a = a0 + i * Math.PI / teeth, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
   g.closePath(); g.fillStyle = gold(g, sx - r1, sy - r1, sx + r1, sy + r1); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.lineJoin = 'round'; g.stroke();
-  sunDisc(g, sx, sy, 0.02 * k, align, hair);
+  sunDisc(g, sx, sy, 0.02 * k, align || (isDaily(S.win) && (chartOf(S.win).night || {}).kind === 'eclipse'), hair);   // a total eclipse of the sun on its real day
   // the missions done toward the Alignment: studs above the hub
   for (let j = 0; j < MISSIONS_TO_ALIGN; j++) {
     const a = -Math.PI / 2 + (j - 1) * 0.5, x = sx + Math.cos(a) * 0.043 * k, y = sy + Math.sin(a) * 0.043 * k, r = 0.0065 * k;
@@ -821,17 +846,29 @@ export function drawHud(g, k, S, lit, all, t, still, note = null) {
 // ---------- the parts ----------
 
 // The three moon targets: small cartouches with the moon's phases; a target down leaves only its outline.
-function target(g, k, T, up, i) {
+function target(g, k, T, up, i, moon) {
   const x = (T.x - 0.016) * k, y = T.y1 * k + 2, w = 0.03 * k, h = (T.y2 - T.y1) * k - 4, hair = Math.max(0.8, k / 1100);
   if (!up) { g.setLineDash([hair * 2, hair * 3]); g.strokeStyle = sep(0.45); g.lineWidth = hair; g.strokeRect(x, y, w, h); g.setLineDash([]); return; }
   g.fillStyle = sep(0.18); g.fillRect(x + 0.004 * k, y + 0.005 * k, w, h);
   g.fillStyle = PAPER; g.fillRect(x, y, w, h); g.strokeStyle = INK; g.lineWidth = 1.5 * hair; g.strokeRect(x, y, w, h);
   g.lineWidth = 0.6 * hair; g.strokeRect(x + 0.004 * k, y + 0.004 * k, w - 0.008 * k, h - 0.008 * k);
   const cx = x + w / 2, cy = y + h / 2, r = w * 0.3;
+  // the real moon: last night, tonight and tomorrow night, top to bottom; on a full moon's
+  // night (Tonight's sky) they glow, and in a total eclipse of the moon they turn copper
+  const ph = moonOf(Date.now() + (i - 1) * 864e5).ph, night = moon || {};
+  if (night.kind === 'full') { const gl = g.createRadialGradient(cx, cy, r, cx, cy, r * 2.6); gl.addColorStop(0, 'rgba(240,200,90,.75)'); gl.addColorStop(1, 'rgba(240,200,90,0)'); g.fillStyle = gl; g.fillRect(cx - r * 3, cy - r * 3, r * 6, r * 6); }
   g.fillStyle = INK; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip();
-  g.fillStyle = gold(g, cx - r, cy - r, cx + r, cy + r); g.beginPath(); g.arc(cx + r * (0.9 - i * 0.6) * 1.1, cy, r, 0, 7); g.fill();
-  g.restore();
+  g.fillStyle = night.kind === 'blood' ? '#a2482a' : gold(g, cx - r, cy - r, cx + r, cy + r);
+  moonLit(g, cx, cy, r * 0.96, ph); g.fill();
+}
+// The lit part of a moon of phase ph (0 new, 0.5 full): a limb half-circle and the terminator,
+// an ellipse; waxing lit on the right, as seen from the north.
+export function moonLit(g, cx, cy, r, ph) {
+  const wax = ph < 0.5, c = Math.cos(2 * Math.PI * ph);
+  g.beginPath();
+  g.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, !wax);
+  g.ellipse(cx, cy, Math.max(0.001, Math.abs(c) * r), r, 0, Math.PI / 2, -Math.PI / 2, wax ? c > 0 : c <= 0);
+  g.closePath();
 }
 
 // The ramp: a band of paper with ties across it and two inked rails, standing off the page.
@@ -987,7 +1024,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
   const lean = opts.lean || { x: 0, y: 0 }, t = opts.t || 0;
   g.save();
   tablePath(g, k); g.clip();
-  if (partOn(S, 'moons')) TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
+  if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night)); }
   orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
@@ -1294,4 +1331,45 @@ export function drawTally(g, k, e, ms, still) {
   rows.slice(0, shown).forEach(([l, r], i) => { const yy = y + lh * (1.75 + i); g.textAlign = 'left'; g.fillText(l, x + 0.04 * k, yy); g.textAlign = 'right'; g.fillText(r, x + w - 0.04 * k, yy); });
   if (total && !e.tilt) { g.font = font('', k * 0.036); g.fillStyle = VERM; g.textAlign = 'center'; g.fillText(e.pts.toLocaleString('en-US'), 0.47 * k, y + lh * (1.75 + rows.length)); }
   g.restore();
+}
+
+// ---------- the star atlas (pinball.js) ----------
+
+// A figure or constellation as an atlas page draws it: the shape on parchment, its stars
+// sized by brightness (mag, when given), its lines inked; unseen, only a faint frame.
+export function drawAtlasShape(g, w, h, F, opts = {}) {
+  const hair = Math.max(0.8, w / 300);
+  g.fillStyle = PAPER; g.fillRect(0, 0, w, h);
+  g.strokeStyle = INK; g.lineWidth = hair * 1.4; g.strokeRect(hair, hair, w - 2 * hair, h - 2 * hair);
+  g.lineWidth = hair * 0.6; g.strokeRect(hair * 4, hair * 4, w - 8 * hair, h - 8 * hair);
+  if (!opts.seen) {
+    g.font = font('italic', h * 0.42); g.fillStyle = sep(0.25); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', w / 2, h / 2);
+    return;
+  }
+  const m = Math.min(w, h) * 0.36, cx = w / 2, cy = h / 2, at = j => [cx + F.p[j][0] * m, cy + F.p[j][1] * m];
+  g.strokeStyle = opts.real ? VERM : INK; g.lineWidth = hair * 1.2; g.lineCap = 'round'; g.beginPath();
+  for (const [a, b] of F.l) { const [x1, y1] = at(a), [x2, y2] = at(b); g.moveTo(x1, y1); g.lineTo(x2, y2); }
+  g.stroke();
+  F.p.forEach((_, j) => {
+    const [x, y] = at(j), mag = F.mag ? F.mag[j] : 2, r = Math.max(1.6, (4.2 - Math.min(4.5, mag)) * 1.25) * hair;
+    goldStar(g, x, y, r * 1.4, mag < 1 ? 8 : 6, hair * 0.8);
+  });
+}
+// A planet's portrait for its atlas page.
+export function drawPlanetIcon(g, look, x, y, r) { planet(g, look, x, y, r, 0, 0); }
+// The sky tonight, as the atlas's first plate: tonight's orrery in a ring, with the moon.
+export function drawTonightPlate(g, w, h, ms) {
+  g.fillStyle = PAPER; g.fillRect(0, 0, w, h);
+  const r = Math.min(w, h) * 0.44, cx = w / 2, cy = h / 2, hair = Math.max(0.8, w / 300);
+  g.strokeStyle = INK; g.lineWidth = hair; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+  g.beginPath(); g.arc(cx, cy, r * 0.42, 0, 7); g.stroke();
+  for (let i = 0; i < 72; i++) { const t = i * Math.PI / 36, l = i % 6 ? 0.03 : 0.06; g.beginPath(); g.moveTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); g.lineTo(cx + Math.cos(t) * r * (1 - l), cy + Math.sin(t) * r * (1 - l)); g.stroke(); }
+  g.fillStyle = '#c98a1e'; g.beginPath(); g.arc(cx, cy, r * 0.12, 0, 7); g.fill(); g.stroke();
+  tonightOrrery(g, w, cx, cy, r, ms);
+}
+// Tonight's moon, for the "Look up tonight" card.
+export function drawMoon(g, cx, cy, r, ph) {
+  g.fillStyle = '#5e4d33'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  g.fillStyle = '#f3e6bf'; moonLit(g, cx, cy, r, ph); g.fill();
+  g.strokeStyle = INK; g.lineWidth = Math.max(1, r / 20); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
 }

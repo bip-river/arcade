@@ -12,6 +12,7 @@
 
 import { mulberry32 } from '../core/util.js';
 import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo, isDaily, partAt, STEPS, STORIES, STORY_NONE } from './pinballsky.js';
+import { realForChart, realForNight, nightOf, realStories } from './pinballreal.js';
 
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
@@ -311,7 +312,9 @@ export function makeChart(n) {
   const stars = [];
   // The last chart of each leg is a grand one, the first after it a little smaller.
   const grand = k % LEG === 0;
-  const size = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round((K.size + (rnd() - 0.5) * 8) * (grand ? 1.3 : 1))));
+  // Tonight's sky follows the real calendar (pinballreal.js): the longest night brings a long chart.
+  const night = isDaily(k) ? nightOf(k) : null;
+  const size = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round((K.size + (rnd() - 0.5) * 8) * (grand ? 1.3 : 1)))) + (night && night.kind === 'longest' ? 24 : 0);
   const big = kind === 'giants';
   const okAt = (x, y, d0) => inField(x, y) && y <= 1.58 && !blocked(x, y) && density(x, y) >= d0;
   const clear = (x, y, gap, skip) => !stars.some((q, i) => (skip == null || q.fig !== skip) && Math.hypot(q.x - x, q.y - y) < gap);
@@ -427,11 +430,48 @@ export function makeChart(n) {
     }
     if (best) { q.x = best[0]; q.y = best[1]; }
   }
+  // A real constellation (pinballreal.js), on every other voyage chart and every night's:
+  // its stars where they stand in the sky, never turned over, set in after everything else
+  // so the chart's own stars keep their places (a saved chart's lit stars stay lit). A loose
+  // star in its way steps aside; a figure in its way means another spot.
+  const R = isDaily(k) ? realForNight(k) : realForChart(k);
+  if (R) placeReal(R, stars, sections, put, mulberry32(k * 1777 + 41));
   return {
-    n: k, v: 2, kind, title: K.title, grand, shape, twist, goal, goalStars, leg: legInfo(k), backdrop: BACKDROP[kind], palette: pal, col: pal.col,
+    n: k, v: 2, kind, title: K.title, grand, shape, twist, goal, goalStars, night, real: R ? R.name : null, leg: legInfo(k), backdrop: BACKDROP[kind], palette: pal, col: pal.col,
     panes: stars, sections,
     near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { const rr = q.big ? r * 1.5 : r; if (Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr && Math.hypot(q.x - x, q.y - y) < rr) out.push(i); }); return out; },
   };
+}
+// Where a real constellation goes: a spot, tried at random, where every star of it is on the
+// field, off the fixed parts, and clear of every figure's stars; then loose stars too near
+// one of its stars move just clear (keeping their places in the chart).
+export const REAL_SCALE = 0.2;
+function placeReal(R, stars, sections, put, rnd) {
+  const okAt = (x, y) => inField(x, y) && y <= 1.58 && !blocked(x, y) && density(x, y) >= 4 && SPOTS.every(([sx, sy, r]) => Math.hypot(x - sx, y - sy) >= r);
+  let best = null, bestBump = Infinity;
+  for (let t = 0; t < 400; t++) {
+    const cx = 0.14 + rnd() * 0.6, cy = 0.2 + rnd() * 1.25, rot = (rnd() - 0.5) * 0.5, sc = REAL_SCALE * (1 - Math.min(0.4, t * 0.0012));
+    const pts = R.p.map(([px, py]) => { const X = px * Math.cos(rot) - py * Math.sin(rot), Y = px * Math.sin(rot) + py * Math.cos(rot); return [cx + X * sc, cy + Y * sc * 1.05]; });
+    if (!pts.every(([x, y]) => okAt(x, y))) continue;
+    if (stars.some(q => (q.fig != null || q.aim) && pts.some(([x, y]) => Math.hypot(q.x - x, q.y - y) < 0.05))) continue;
+    const bump = stars.filter(q => pts.some(([x, y]) => Math.hypot(q.x - x, q.y - y) < 0.05)).length;
+    if (bump < bestBump) { best = { pts, rot }; bestBump = bump; if (!bump) break; }
+  }
+  if (!best) return;
+  const sec = sections.length, idx = [];
+  best.pts.forEach(([x, y], j) => { idx.push(stars.length); put(x, y, { sec, fig: sec, real: true, tp: [R.p[j][0], R.p[j][1]], mag: Math.max(0.45, 1.05 - (R.mag[j] || 3) * 0.13), big: false }); });
+  sections.push({ name: R.name, figure: R.name, real: true, id: R.id, move: 'glow', rot: best.rot, mir: 1, panes: idx, lines: R.l.map(([a, b]) => [idx[a], idx[b]]), col: sec % 6 });
+  const mine = new Set(idx);
+  for (let i = 0; i < stars.length; i++) {
+    const q = stars[i];
+    if (mine.has(i) || q.fig != null || q.aim || !best.pts.some(([x, y]) => Math.hypot(q.x - x, q.y - y) < 0.05)) continue;
+    let to = null;
+    for (let d = 0.02; d < 0.2 && !to; d += 0.01) for (let a = 0; a < 16 && !to; a++) {
+      const x = q.x + Math.cos(a * Math.PI / 8) * d, y = q.y + Math.sin(a * Math.PI / 8) * d;
+      if (okAt(x, y) && best.pts.every(([px, py]) => Math.hypot(px - x, py - y) >= 0.05) && stars.every((o, j) => j === i || Math.hypot(o.x - x, o.y - y) >= 0.04)) to = [x, y];
+    }
+    if (to) { q.x = to[0]; q.y = to[1]; }
+  }
 }
 const charts = new Map(), charts1 = new Map();
 const cache = (m, f, n) => { if (!m.has(n)) { m.set(n, f(n)); if (m.size > 6) m.delete(m.keys().next().value); } return m.get(n); };
@@ -608,7 +648,7 @@ function storyFig(S) {
 // for a part not yet on the table gives way to one that is; lighting a figure already drawn
 // becomes lighting stars anywhere.
 export function storyOf(S, sec) {
-  const C = chartOf(S.win), F = C.sections[sec], [title, raw] = (F && STORIES[F.figure]) || STORY_NONE;
+  const C = chartOf(S.win), F = C.sections[sec], [title, raw] = (F && (STORIES[F.figure] || realStories[F.figure])) || STORY_NONE;
   const steps = raw.slice(0, S.ms.round >= 1 ? 4 : 3).map(([kind, text]) => {
     let K = STEPS[kind];
     if (K.part && !partOn(S, K.part)) { kind = K.or; text = STEPS[kind].text; K = STEPS[kind]; }
@@ -831,7 +871,7 @@ function collide(S, b, e, g, f, out) {
       S.targets[i] = false;
       charge(b, COLORS.target);
       out.push({ type: 'target', i, pts: pay(S, POINTS.target) });
-      if (S.targets.every(x => !x)) { S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank', pts: pay(S, POINTS.bank) }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
+      if (S.targets.every(x => !x)) { S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank', pts: pay(S, POINTS.bank * (fullMoon(S) ? 2 : 1)) }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
   BUMPERS.forEach((B0, i) => {
@@ -965,7 +1005,7 @@ function lightOne(S, C, i, col, out) {
     if (partOn(S, 'hurry') && S.figs % HURRY.figs === 0) { if (S.hurry || isFree(S)) startHurry(S, out); else calmOf(S).hurry = true; }
     if (S.tally) S.tally.figs++;
     // every fourth figure drawn in a game brings a meteor shower, when the table is free
-    if (partOn(S, 'shower') && S.figs % SHOWER.figs === 0 && !S.shower) { if (isFree(S)) startShower(S, out); else calmOf(S).shower = true; }
+    if (partOn(S, 'shower') && showerDue(S) && !S.shower) { if (isFree(S)) startShower(S, out); else calmOf(S).shower = true; }
   }
 }
 
@@ -1009,7 +1049,11 @@ export function helpFor(recent = []) {
 // a meteor shower: stars fall onto the chart and light where they land, and stars are worth
 // double while it lasts.
 export const COMET = { every: [65, 85], secs: 9, catchR: 0.075, tail: 0.12, points: 3000 };
-export const SHOWER = { secs: 10, every: 2, fall: 0.5, figs: 4 };
+// A full moon on Tonight's sky: clearing the moon targets pays double.
+export const fullMoon = S => { const N = chartOf(S.win).night; return !!N && N.kind === 'full'; };
+export const SHOWER = { secs: 10, every: 2, fall: 0.5, figs: 4, peak: 2 };
+// On a real shower's peak night, Tonight's sky has showers from the first figure, then every other.
+const showerDue = S => { const N = chartOf(S.win).night; return N && N.kind === 'shower' ? S.figs === 1 || S.figs % SHOWER.peak === 0 : S.figs % SHOWER.figs === 0; };
 
 // where a point on the table lies among the stars of a turning sky
 function toChart(S, C, x, y) {

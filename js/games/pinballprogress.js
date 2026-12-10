@@ -50,7 +50,7 @@ export const featText = f => FEATS[f.kind].text(f);
 // players on a good try, seal 3 for a good run.
 function pick(n, salt) { let t = (n * 2654435761 + salt * 40503) >>> 0; t ^= t >>> 15; t = Math.imul(t, 2246822519) >>> 0; t = (t ^ (t >>> 13)) >>> 0; return t / 4294967296; }
 export function featsOf(C) {
-  const n = C.n, figs = (C.sections || []).map(s => s.name);
+  const n = C.n, figs = (C.sections || []).filter(s => !s.real).map(s => s.name);   // a real constellation came later; seals stay as they were
   const stars = (C.goalStars || C.panes || []).length;
   // a chain feat only on charts from the one that brings star chains
   const chains = isDaily(n) || n >= partAt('chain');
