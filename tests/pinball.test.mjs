@@ -830,7 +830,8 @@ test('real constellations: on every other voyage chart, true to the sky, never t
     assert.ok(S, `chart ${k} holds ${R.name}`);
     assert.equal(S.name, R.name); assert.equal(C.real, R.name); assert.equal(S.mir, 1);
     // set in last, so the chart's own stars keep their places
-    assert.deepEqual(S.panes, C.panes.map((_, i) => i).slice(-S.panes.length));
+    const after = C.sections.filter(s => s.hidden).reduce((n, s) => n + s.panes.length, 0);
+    assert.deepEqual(S.panes, C.panes.map((_, i) => i).slice(-S.panes.length - after, C.panes.length - after));
     // the same shape: distances between its stars in the same proportions as in the sky
     const d = (A, i, j) => Math.hypot(A[i][0] - A[j][0], A[i][1] - A[j][1]);
     const sky = R.p, here = S.panes.map(i => [C.panes[i].x, C.panes[i].y / 1.05]);
@@ -872,4 +873,89 @@ test('sky facts: each checked fact once, tonight\'s own first', () => {
   for (let i = 0; i < Rl.FACTS.length; i++) { const f = Rl.factFor(seen); assert.ok(!seen.includes(f.id)); seen.push(f.id); }
   assert.ok(Rl.factFor(seen), 'and round again');
   for (const f of Rl.FACTS) assert.ok(f.text.length < 260, f.id + ' is short enough for a card');
+});
+
+// ---------- moments of wonder (round 3, build 2) ----------
+test('hidden figures: now and then a figure in no list, undotted, never offered or sealed', () => {
+  const with_ = [];
+  for (let k = 1; k <= 120; k++) {
+    const C = P.chartOf(k), H = C.sections.filter(s => s.hidden);
+    assert.ok(H.length <= 1);
+    if (!H.length) continue;
+    with_.push(k);
+    const h = H[0], sec = C.sections.indexOf(h);
+    assert.ok(['Whale', 'Lighthouse'].includes(h.figure) && !h.real && h.name === 'The ' + h.figure);
+    // set in last, after any real constellation, so saved stars keep their places
+    assert.deepEqual(h.panes, C.panes.map((_, i) => i).slice(-h.panes.length));
+    for (const i of h.panes) { const q = C.panes[i]; assert.ok(P.inField(q.x, q.y) && !P.blocked(q.x, q.y) && !q.real); }
+    assert.ok(!Gp.featsOf(C).some(f => f.fig === h.name), 'never a seal');
+    // a mission never asks for it
+    for (let i = 0; i < 30; i++) { const S = P.newGame(i + 1, k); S.ms = { used: [] }; const f = P._inner.storyFig(S); assert.notEqual(f, sec); }
+    // drawing it in is a moment of wonder
+    const S = P.newGame(3, k); S.parts = null;
+    for (const i of h.panes.slice(1)) S.lit[i] = 0;
+    const b = S.balls[0], q = C.panes[h.panes[0]]; S.wait = false; Object.assign(b, { on: 'table', x: q.x, y: q.y, vx: 0, vy: 0.01 });
+    const ev = P.tick(S, 1 / 60, [false, false]);
+    assert.ok(ev.some(e => e.type === 'wonder' && e.id === h.figure.toLowerCase()), `chart ${k}: ${h.figure}`);
+  }
+  assert.ok(with_.length >= 6 && with_.length <= 14, 'about one chart in twelve: ' + with_.join(' '));
+  assert.ok(with_.some(k => P.chartOf(k).sections.some(s => s.figure === 'Whale')) && with_.some(k => P.chartOf(k).sections.some(s => s.figure === 'Lighthouse')));
+});
+
+test('moments of wonder: the secret shot, three orbits, the beast of the margin', () => {
+  // straight from the lane into the sun, touching nothing
+  const S = P.newGame(4, 1); S.parts = null;
+  P.launch(S, 0.5);
+  const b = S.balls[0];
+  assert.equal(b.clean, true);
+  Object.assign(b, { on: 'table', x: P.SUN.x, y: P.SUN.y, vx: 0, vy: 0 });
+  let ev = P.tick(S, 1 / 60, [false, false]);
+  assert.ok(ev.some(e => e.type === 'wonder' && e.id === 'plunger'));
+  const T = P.newGame(4, 1); T.parts = null; P.launch(T, 0.5); T.balls[0].clean = false;
+  Object.assign(T.balls[0], { on: 'table', x: P.SUN.x, y: P.SUN.y, vx: 0, vy: 0 });
+  assert.ok(!P.tick(T, 1 / 60, [false, false]).some(e => e.type === 'wonder'));
+  // a ball that touched a bumper on the way is no longer clean
+  const U = P.newGame(4, 1); P.launch(U, 0.5); P._inner.wonders(U, 0.01, [false, false], [{ type: 'bumper', i: 0 }]); assert.equal(U.balls[0].clean, false);
+  // three orbits within ten seconds: a comet comes
+  const O = P.newGame(4, 1); O.wait = false; O.comet = null;
+  for (const t of [1, 4, 7]) { O.t = t; const out = [{ type: 'loop' }]; P._inner.wonders(O, 0.01, [false, false], out); if (t === 7) { assert.ok(out.some(e => e.type === 'wonder' && e.id === 'orbits')); assert.ok(O.comet && out.some(e => e.type === 'cometin')); } else assert.ok(!out.some(e => e.type === 'wonder')); }
+  const O2 = P.newGame(4, 1); O2.wait = false;
+  for (const t of [1, 6, 12]) { O2.t = t; const out = [{ type: 'loop' }]; P._inner.wonders(O2, 0.01, [false, false], out); assert.ok(!out.some(e => e.type === 'wonder'), 'too slow'); }
+  // three strikes on the left slingshot, and nothing else between
+  const M = P.newGame(4, 1); M.wait = false;
+  for (const t of [1, 2, 3]) { M.t = t; const out = [{ type: 'sling', i: 0 }]; P._inner.wonders(M, 0.01, [false, false], out); if (t === 3) assert.ok(out.some(e => e.id === 'monster') && M.monster === 3); }
+  const M2 = P.newGame(4, 1); M2.wait = false;
+  for (const [t, e] of [[1, { type: 'sling', i: 0 }], [1.5, { type: 'bumper', i: 1 }], [2, { type: 'sling', i: 0 }], [3, { type: 'sling', i: 0 }]]) { M2.t = t; const out = [e]; P._inner.wonders(M2, 0.01, [false, false], out); assert.ok(!out.some(x => x.type === 'wonder')); }
+});
+
+test('moments of wonder: the idle orrery, the sun at rest, a fireball on a shower night', () => {
+  // a ball left waiting in the lane: after a while the orrery turns by itself, once a game
+  const S = P.newGame(4, 1); S.parts = null;
+  let got = [];
+  for (let i = 0; i < 60 * 25; i++) got.push(...P.tick(S, 1 / 60, [false, false]).filter(e => e.type === 'wonder'));
+  assert.deepEqual(got.map(e => e.id), ['idle']);
+  assert.ok(S.spinUntil > S.t);
+  const turn0 = S.turn; P.tick(S, 0.1, [false, false]); const fast = (S.turn - turn0 + 2 * Math.PI) % (2 * Math.PI);
+  const Q = P.newGame(4, 1); Q.parts = null; const q0 = Q.turn; P.tick(Q, 0.1, [false, false]); const slow = (Q.turn - q0 + 2 * Math.PI) % (2 * Math.PI);
+  assert.ok(fast > slow * 4, 'it spins');
+  // a flipper or the plunger in hand keeps it from happening
+  for (const [keys, pull] of [[[true, false], false], [[false, false], true]]) {
+    const I = P.newGame(4, 1); I.parts = null; I.pulling = pull; let n = 0;
+    for (let i = 0; i < 60 * 25; i++) n += P.tick(I, 1 / 60, keys).filter(e => e.type === 'wonder').length;
+    assert.equal(n, 0);
+  }
+  // a solstice: the sun rests on the apron as the game starts
+  const R = P.newGame(4, 1); R.parts = null; R.sky = { solstice: true }; got = [];
+  for (let i = 0; i < 60; i++) got.push(...P.tick(R, 1 / 60, [true, false]).filter(e => e.type === 'wonder'));
+  assert.deepEqual(got.map(e => e.id), ['restsun']); assert.ok(R.restUntil > R.t);
+  // a shower's peak night: one fireball a game, sometime in the first minute of play
+  const F = P.newGame(4, 1); F.parts = null; F.sky = { shower: true }; F.wait = false; got = [];
+  for (let i = 0; i < 60 * 70; i++) { F.balls.forEach(b => Object.assign(b, { on: 'table', x: 0.3, y: 0.5, vx: 0, vy: 0 })); got.push(...P.tick(F, 1 / 60, [false, false]).filter(e => e.type === 'wonder')); }
+  assert.deepEqual(got.map(e => e.id), ['fireball']); assert.ok(F.fireball >= 20 && F.fireball <= 50);
+  // no shower, no fireball
+  const N = P.newGame(4, 1); N.parts = null; N.wait = false; let n = 0;
+  for (let i = 0; i < 60 * 70; i++) { N.balls.forEach(b => Object.assign(b, { on: 'table', x: 0.3, y: 0.5, vx: 0, vy: 0 })); n += P.tick(N, 1 / 60, [false, false]).filter(e => e.type === 'wonder').length; }
+  assert.equal(n, 0);
+  // every moment has its atlas page; three carry riddles
+  assert.equal(Sk.WONDERS.length, 8); assert.equal(Sk.WONDERS.filter(w => w.riddle).length, 3);
 });

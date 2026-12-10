@@ -17,9 +17,9 @@ import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import * as P from './pinballrules.js';
-import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, drawDemo, DEMO_SECS, drawTally, TALLY_MS, tablePath, skyNow, whenPaper, INKS, VERM, font, drawAtlasShape, drawPlanetIcon, drawTonightPlate, drawMoon } from './pinballart.js';
-import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, PARTS, FIGURES, STORIES, isDaily, tonightN, chartName } from './pinballsky.js';
-import { REAL, FACTS, factFor, lookUp, PLANETS as SKY_PLANETS, whenToSee, SEE_TEXT } from './pinballreal.js';
+import { drawTable, drawChart, drawParts, drawPath, drawPicture, drawHud, drawTwists, drawFinish, drawVoyage, drawAlive, drawDust, drawOpening, drawComet, drawMeteor, drawLanding, drawShowerSky, drawEclipse, drawDemo, DEMO_SECS, drawTally, TALLY_MS, tablePath, skyNow, whenPaper, INKS, VERM, font, drawAtlasShape, drawPlanetIcon, drawTonightPlate, drawMoon, drawFireball, FIREBALL_SECS, drawRestingSun, drawMonster, MONSTER_SECS, drawWonderPage } from './pinballart.js';
+import { TWIST_TEXT, GOAL_TEXT, LEG, LEGS, PARTS, FIGURES, STORIES, isDaily, tonightN, chartName, WONDERS, HIDDEN } from './pinballsky.js';
+import { REAL, FACTS, factFor, lookUp, PLANETS as SKY_PLANETS, whenToSee, SEE_TEXT, eventsOn } from './pinballreal.js';
 import { Juice, PUNCH } from './pinballfx.js';
 import * as G from './pinballprogress.js';
 
@@ -81,7 +81,7 @@ function atlasAdd(key) {
 }
 // what each kind of feat asks, in a few words, for the seals still to earn
 const ATLAS_PLANETS = [...new Map(LEGS.flatMap(L => L.planets).map(m => [m.name, m])).values()];
-const ATLAS_PAGES = REAL.length + ATLAS_PLANETS.length + FIGURES.length;
+const ATLAS_PAGES = REAL.length + ATLAS_PLANETS.length + FIGURES.length + WONDERS.length;
 const FEAT_HOW = { first: 'before any other figure', balls: 'from the first star', missions: 'shoot the sun to start one', chain: 'stars lit one after another, close together', quick: 'from the first star to the last' };
 // the wax seals of a chart, each with what it asks; `fresh` lists the ones just earned
 function sealsEl(n, fresh = [], note = '') {
@@ -285,6 +285,9 @@ export default class Pinball {
     }
     if (this.mode === 'chase' && !(this.chaseN && this.chaseN < sky.n)) this.mode = 'voyage';
     this.S = P.newGame((Math.random() * 2147483646) | 0, n);
+    // the real date's sky, for the moments of wonder (a fireball on a shower's peak night,
+    // the sun at rest on a solstice)
+    { const d = new Date(), ev = eventsOn(d.getFullYear(), d.getMonth(), d.getDate()); this.S.sky = { shower: ev.some(e => e.kind === 'shower' && e.peak), solstice: ev.some(e => e.kind === 'longest' || e.kind === 'shortest') }; }
     this.S.lit = lit;
     this.S.gentle = this.gentle;
     this.S.done = done;
@@ -363,6 +366,19 @@ export default class Pinball {
     this.say(`From the star atlas: ${f.about}`, f.text, 'Tap to play on');
   }
   setFacts(on) { this.facts = on; store.set('opt:pinball:facts', on); }
+
+  // A moment of wonder: nothing to win, only the moment and its page in the star atlas.
+  wonder(id) {
+    const W = WONDERS.find(w => w.id === id);
+    if (!W) return;
+    const fresh = atlasAdd('wonder:' + id);
+    this.note(W.name, fresh ? 'A moment of wonder, and a new page in your star atlas' : 'A moment of wonder', 3200);
+    if (id === 'idle') {
+      // the clockwork plays a little tune as it turns
+      const S = this.S, tune = [0, 2, 4, 1, 3, 5, 4, 2, 0];
+      tune.forEach((c, i) => setTimeout(() => { if (!this.dead && this.S === S) sound.play('twinkle', { c }); }, 300 + i * 340));
+    } else if (id === 'fireball' || id === 'monster' || id === 'restsun') sound.play('constellation', { n: 4 });
+  }
 
   // A first, told once ever (a multiball, a comet, the Grand Alignment).
   firstTime(key, line) {
@@ -511,6 +527,10 @@ export default class Pinball {
     if (S.align === 'on') drawEclipse(g, u, S.t, Math.min(1, (S.t - S.alignUntil + P.ALIGN_SECS) / 1.5, (S.alignUntil - S.t) / 1.5), still);
     drawDust(g, u, this.dust);
     drawComet(g, u, S, still);
+    // moments of wonder drawn on the table (see wonders() in the rules)
+    if (S.fireball != null && !still && S.t - S.fireball < FIREBALL_SECS) drawFireball(g, u, (S.t - S.fireball) / FIREBALL_SECS);
+    if (S.monster != null && S.t - S.monster < MONSTER_SECS) drawMonster(g, u, (S.t - S.monster) / MONSTER_SECS);
+    if (S.restUntil && S.t < S.restUntil) drawRestingSun(g, u, Math.max(0, Math.min(1, (S.restUntil - S.t) / 1.2, (S.t - S.restUntil + 5) / 0.8)), S.t);
     const fin = this.finishing ? (performance.now() - this.finishing.t0) / FINISH_MS : 1;
     if (fin < 1) drawFinish(g, u, C, fin);
     if (this.reveal > 0) drawPath(g, u, S.path, Math.min(1, this.reveal));
@@ -585,6 +605,7 @@ export default class Pinball {
     // a moment of slow motion as multiball or the Grand Alignment begins
     const slow = this.slowAt ? Math.min(1, (performance.now() - this.slowAt) / 900) : 1;
     if (slow >= 1) this.slowAt = 0;
+    S.pulling = !!this.pullAt;   // pulling the plunger is not sitting idle
     const events = P.tick(S, dt * SPEED * (S.gentle ? P.GENTLE.speed : 1) * (0.35 + 0.65 * slow * slow), this.keys);
     for (let i = 0; i < 3; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
     if (events.length) this.happened(events);
@@ -669,6 +690,7 @@ export default class Pinball {
       case 'saved': case 'kickback': { const [x, y] = this.ballXY(); J.burst(x, y, BLUE, 16, 0.7, 0.08, still); break; }
       case 'drain': this.punch('drain', 0.2, 0.5); break;
       case 'tilt': J.shake(1, still); break;
+      case 'wonder': if (e.id === 'plunger') { J.pop(P.SUN.x, P.SUN.y - 0.1, 0, 'Straight to the sun', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 120, 1.5, 0.7, still); J.shake(0.6, still); this.punch('boom', 0.4, 0.5); if (!still) this.slowAt = performance.now(); } break;
       default: break;
     }
   }
@@ -694,7 +716,7 @@ export default class Pinball {
           chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); saveSky(S); sound.progress(P.progress(S));
           const F = e.sec != null && P.chartOf(S.win).sections[e.sec];
           if (F && F.real) { const fresh = atlasAdd('real:' + F.id); this.note(`${F.name}: a real constellation`, fresh ? 'A new page in your star atlas' : 'Look for it outside', 2600); }
-          else if (F) atlasAdd('fig:' + F.figure);
+          else if (F && !F.hidden) atlasAdd('fig:' + F.figure);
           break;
         }
         case 'chart': chart = true; this.chartDone(e.n); break;
@@ -732,6 +754,7 @@ export default class Pinball {
         case 'hurry': sound.play('bank'); this.note('Hurry-up!', `Shoot the ${e.at} before it runs down`); break;
         case 'hurrygot': sound.play('constellation', { n: 6 }); break;
         case 'chain': sound.play('constellation', { n: Math.min(6, 2 + e.n / 5) }); break;
+        case 'wonder': this.wonder(e.id); break;
         case 'over': this.over(); break;
         default: break;
       }
@@ -794,7 +817,7 @@ export default class Pinball {
         rows: [
           ['Score', fmtNum(S.score)],
           ['Stars lit', `${lit} of ${all}`],
-          ['Constellations', `${S.done.length} of ${P.chartOf(S.win).sections.length}`],
+          ['Constellations', (secs => `${S.done.filter(i => secs[i] && !secs[i].hidden).length} of ${secs.filter(x => !x.hidden).length}`)(P.chartOf(S.win).sections)],
           ...(night ? [['Tonight’s best', fmtNum(night.best)], ['Nights played', fmtNum(night.nights)]] : [['Best score', fmtNum(rec.stats.bestScore || 0)], ['Rank', `${rank.name} · ${rank.seals} seal${rank.seals === 1 ? '' : 's'}`]]),
         ],
         actions: [{ label: 'Keep this picture', onTap: () => this.keep() }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
@@ -1038,7 +1061,7 @@ export default class Pinball {
   atlas() {
     const sheet = this.sheetOf('Star atlas'), a = atlasStore(), has = k => a.pages[k];
     const count = Object.keys(a.pages).length;
-    sheet.append(el('p', { class: 'pb-empty', text: `${count} of ${ATLAS_PAGES} pages. Each real constellation you draw in, each planet you strike and each of Orrery’s figures adds its page.` }));
+    sheet.append(el('p', { class: 'pb-empty', text: `${count} of ${ATLAS_PAGES} pages. Each real constellation you draw in, each planet you strike, each of Orrery’s figures and each moment of wonder adds its page.` }));
     const now = Date.now();
     sheet.append(el('div', { class: 'pb-page pb-wide' }, this.pageCanvas(150, 150, (g, w, h) => drawTonightPlate(g, w, h, now), 'The planets round the sun tonight'),
       el('div', {}, el('b', { text: 'The sky tonight' }), el('p', { text: 'The planets round the sun where they really are today, seen from above: Mercury nearest, then Venus, Earth in blue, Mars, Jupiter and Saturn. The same orrery turns in the compass rose on the table.' }),
@@ -1068,6 +1091,15 @@ export default class Pinball {
       const seen = has('fig:' + F.name), story = STORIES[F.name];
       const card = el('div', { class: 'pb-page' + (seen ? '' : ' pb-locked') }, this.pageCanvas(96, 96, (g, w, h) => drawAtlasShape(g, w, h, F, { seen }), seen ? 'The ' + F.name : 'A page not yet filled'));
       card.append(el('div', {}, el('b', { text: seen ? 'The ' + F.name : 'A figure' }), el('p', { text: seen ? (story ? story[0] : '') : 'Not yet drawn in.' })));
+      grid.append(card);
+    }
+    grid = section('Moments of wonder', 'Things that happen now and then, for no points at all. Some pages carry a riddle; the rest are a surprise.');
+    for (const W of WONDERS) {
+      const seen = has('wonder:' + W.id), H = HIDDEN.find(f => f.name.toLowerCase() === W.id);
+      const card = el('div', { class: 'pb-page' + (seen ? '' : ' pb-locked') }, this.pageCanvas(96, 96, (g, w, h) => drawWonderPage(g, w, h, W, !!seen, H), seen ? W.name : 'A page left blank'));
+      card.append(seen
+        ? el('div', {}, el('b', { text: W.name }), el('p', { text: W.told }), el('span', { class: 'pb-when', text: `Seen ${seen}` }))
+        : W.riddle ? el('div', {}, el('b', { text: 'A riddle' }), el('p', { class: 'pb-riddle', text: W.riddle })) : el('div', {}, el('b', { text: 'A page left blank' }), el('p', { text: 'Something waits for this page.' })));
       grid.append(card);
     }
     if (a.facts.length) {
