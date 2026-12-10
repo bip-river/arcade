@@ -80,10 +80,11 @@ export function scoreRig(ac, S, volume, ambience = 1) {
   const trim = ac.createGain();
   trim.gain.value = 1 / LIMITER_LIFT;
   input.connect(out); input.connect(send); send.connect(room); room.connect(out);
-  const amb = ac.createGain();
-  amb.gain.value = ambience; amb.connect(input);
+  // The band can step back a little while the player plays (`duck`): its own gain, after the Ambience slider's.
+  const amb = ac.createGain(), duck = ac.createGain();
+  amb.gain.value = ambience; amb.connect(duck); duck.connect(input);
   out.connect(limit); limit.connect(trim); trim.connect(ac.fader || ac.destination);       // (ac.fader: sound.js fades everything out when the app is left)
-  const r = { ac, S, input, out, send, amb, voices: [], started: 0 };
+  const r = { ac, S, input, out, send, amb, duck, voices: [], started: 0 };
   r.speaker = speaker(r);
   r.player = new ScorePlayer(S, r.speaker, { endings: ENDINGS, timed: true });          // the game's music
   r.preview = new ScorePlayer(S, r.speaker, { endings: ENDINGS, timed: true });         // "hear each game sound": the same instruments, without disturbing the game's music
@@ -105,6 +106,11 @@ function speaker(r) {
   };
   return {
     now: () => ac.currentTime + 0.004,
+    // The band (the ambience bus) dips to `depth` at t and comes back after `hold` seconds.
+    duck(t, depth, hold) {
+      const g = r.duck.gain, at = Math.max(t, ac.currentTime);
+      try { g.cancelScheduledValues(at); g.setTargetAtTime(depth, at, 0.03); g.setTargetAtTime(1, at + hold, 0.3); } catch { /* the context is closed */ }
+    },
     start(n) {
       const now = ac.currentTime, when = Math.max(n.t, now);
       r.voices = r.voices.filter(v => v.end > now);

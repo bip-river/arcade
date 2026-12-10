@@ -45,6 +45,10 @@ function sing(x, part, fig, vel, held, { shift = 0, top = 99 } = {}) {
 }
 const T = (...figs) => figs;
 const C = (root, bed, high, a, b) => ({ root, bed, high, phrases: [a, b] });
+// What the band leaves out when the player pauses (CONTROL.steer): two quiet bars take the top
+// off; fifteen seconds without a move leaves the kick (softer) and the bass.
+const RESTING = new Set(['hat', 'clap', 'tamb']);
+const STUCK = new Set(['hat', 'clap', 'tamb', 'snare', 'shaker', 'drive', 'tom', 'cymbal', 'taiko']);
 const drum = (bank, level) => hit(bank, { level, release: 0.25 });
 
 
@@ -86,6 +90,25 @@ function plan(sec, r, c) {
   return sing ? { line: id, harm: r >= 1, choir: r >= 1 ? 'ah' : null } : { line: null, choir: part === 'bridge' ? 'oo' : k === 2 ? 'ah' : null };
 }
 
+// How much the player's moves lead the music (Jack, 2026-12-09: late in the game "the card
+// action notes have little effect on the score... I do want the user to have more meaningful
+// control over the music"). Each can be switched off, to compare in the preview:
+//   voice: the move's notes come up through the song as it builds, with a glockenspiel an
+//          octave over them in the anthem, and the band dips under each one for a moment;
+//   room:  from the build on, the band's piano no longer plays the tune's register in
+//          steady eighths: it marks the chord, low, and the player's moves are the tune;
+//   steer: the band follows the play: a run of moves brings in the full kit, a card home
+//          lifts it with a swell, a pause of two bars takes the top off, and fifteen
+//          seconds without a move pulls it back to kick and bass (pond touches keep the
+//          song going, as before; only card moves drive it);
+//   wait:  the song moves on with the player: a chord gives way to the next only if a card
+//          has moved (or the pond been touched) while it played; otherwise the band stays on it, in time, until one does;
+//   call:  moves call in players: a card home brings the strings in under the next bars, a
+//          card turned over gets an answer on the piano, the stock turned a soft drum.
+// (Jack, 2026-12-09: "the user is essentially the conductor but the band/orchestra is
+// forgiving of conductor's mistakes and inexperience so it doesn't ruin the song")
+export const CONTROL = { voice: true, room: true, steer: true, wait: true, call: true };
+
 export const Anthem = {
   id: 'anthem', game: 'klondike', bpm: 76, name: 'Golden Koi', collection: 'Klondike', players: 'piano, strings, band', leadName: 'Grand piano', leadIcon: 'piano', leads: ['violins', 'epiano'],
   touch: { part: 'keys', vel: 0.1, len: 0.5 }, amb: { level: 1, hold: 'pad', notes: 'bed', arp: null, low: null, holdVel: 0.18 },
@@ -112,17 +135,27 @@ export const Anthem = {
     cymbal: { ...hit('cymbal', { level: 0.5, release: 1.5 }), len: 7, most: 2, pan: 0.2 },
   },
   sections: SECTIONS,
-  state: () => ({ under: still(), n: 0, koi: 0, rounds: [-1, -1, -1], now: null }),
+  state: () => ({ under: still(), n: 0, koi: 0, rounds: [-1, -1, -1], now: null, played: [], homed: -9 }),
+  waits() { return CONTROL.wait; },
   pads(x) { if (x.sec >= 1) pad(x, this.under, 'bed', voices(x, x.C.bed), 0.1 + 0.04 * x.sec, 8); },
   // The band and the voices, a bar at a time.
   groove({ add: add0, t0, len, E, s, n, C, c, sec, idle, ended, fresh, moved }) {
     if (ended) return;
     const dark = night();
-    const add = !dark ? add0 : (p, t, m, v, l) => {
+    // How the player is playing (CONTROL.steer): card moves in the last two bars, and how long since the last.
+    this.played = this.played.filter(w => w > t0 - 2 * len);
+    const steer = CONTROL.steer && sec >= 1, last = this.played.length ? this.played[this.played.length - 1] : -9;
+    const busy = steer && this.played.length >= 4, stuck = steer && t0 - Math.max(last, this.lastMove ?? -9) >= 15;
+    const resting = steer && !stuck && t0 - Math.max(last, this.lastMove ?? -9) >= 2 * len;
+    const off = stuck ? STUCK : resting ? RESTING : null;
+    const add1 = !dark ? add0 : (p, t, m, v, l) => {
       if (p === 'glock' || (p === 'shaker' && s < 4)) return;                     // (the night still builds, later)
       if (p === 'keys' && s < 3 && Math.round((t - t0) / E) % 2) return;          // the piano on the beat, until the game builds
       add0(p, t, m, v * (KIT.has(p) ? 0.72 : p === 'keys' ? 0.85 : 1), l);
     };
+    const add = !off ? add1 : (p, t, m, v, l) => { if (!off.has(p)) add1(p, t, m, v * (stuck && p === 'kick' ? 0.7 : 1), l); };
+    // a card home in the last bar: the band lifts, a swell into the bar and a deep drum on it
+    if (steer && !stuck && this.homed > t0 - len) { add('cymbal', t0 - 1.2, { which: 0 }, 0.16, 3); add('taiko', t0, { which: 0 }, 0.22); }
     const beat = k => t0 + k * 2 * E, low = C.root - 12 < 33 ? C.root : C.root - 12, per = this.barsPer[sec];
     const heart = v => { add('kick', beat(0), { which: 0 }, v); add('kick', beat(0) + 0.3, { which: 0 }, v * 0.6); };
     if (idle >= this.drop) { heart(0.16); return; }                // a minute without a move: a heartbeat, until the next
@@ -152,7 +185,8 @@ export const Anthem = {
     }
     // build and anthem: the kick on every beat (half time in the bridge), the bass in eighths
     const keys = [C.bed[1], C.bed[2], C.bed[3], C.bed[2]];
-    for (let k = 0; k < 8; k++) add('keys', t0 + k * E, keys[k % 4] + (sec === 2 ? 12 : 0), (k % 2 ? 0.07 : 0.1) * (1 + 0.06 * s));
+    if (CONTROL.room) [0, 4].forEach(k => [C.bed[0], C.bed[1]].forEach((m, j) => add('keys', t0 + k * E + j * 0.02, m, (k ? 0.06 : 0.08) * (1 + 0.06 * s), 3 * E)));   // the chord marked low, twice a bar: the tune is the player's
+    else for (let k = 0; k < 8; k++) add('keys', t0 + k * E, keys[k % 4] + (sec === 2 ? 12 : 0), (k % 2 ? 0.07 : 0.1) * (1 + 0.06 * s));
     for (let k = 0; k < 4; k++) if (!bridge || k % 2 === 0) add('kick', beat(k), { which: 0 }, 0.24 + 0.04 * (s - 2) + (k === 0 ? 0.06 : 0));
     for (let k = 0; k < 8; k++) add('bass', t0 + k * E, low, (k % 2 ? 0.15 : 0.19) + 0.02 * s, 0.9 * E);
     for (let k = 1; k < 8; k += 2) add('shaker', t0 + k * E, { which: k % 4 === 1 ? 0 : 1 }, 0.1 + 0.02 * s);
@@ -168,8 +202,9 @@ export const Anthem = {
       if (c === 11) add('cymbal', t0 + len - 2.0, { which: 0 }, 0.34, 4);
       return;
     }
-    for (const k of [1, 3]) { add('snare', beat(k), { which: s >= 5 ? 1 : 0 }, 0.3); add('tamb', beat(k), { which: 0 }, 0.16); if (s >= 5 || r >= 1) add('clap', beat(k), { which: k === 1 ? 0 : 1 }, 0.14); }
-    const hats = s >= 5 && !dark ? 16 : 8;
+    for (const k of [1, 3]) { add('snare', beat(k), { which: s >= 5 ? 1 : 0 }, 0.3); add('tamb', beat(k), { which: 0 }, 0.16); if (s >= 5 || r >= 1 || busy) add('clap', beat(k), { which: k === 1 ? 0 : 1 }, 0.14); }
+    if (busy && s < 5) for (const k of [0, 2]) add('tamb', beat(k), { which: 0 }, 0.1);           // a run of moves: the tambourine on every beat
+    const hats = (s >= 5 || busy) && !dark ? 16 : 8;
     for (let k = 0; k < hats; k++) add('hat', t0 + k * len / hats, { which: k % 2 }, k % 2 ? 0.08 : 0.13);
     if (c === 7) for (let k = 4; k < 8; k++) add('tom', t0 + k * E, { which: k % 2 ? 1 : 2 }, 0.2 + 0.04 * (k - 4));
   },
@@ -195,11 +230,18 @@ export const Anthem = {
   lead(x, note, held, fig) {
     const n = this.n++;
     const dark = night();
-    sing(x, 'lead', fig, ([0.46, 0.4, 0.43, 0.4][n % 4] + 0.04 * x.sec) * (dark ? 0.85 : 1), held, { shift: dark ? -12 : 0 });
+    this.played.push(x.t); this.lastMove = x.t;
+    const up = CONTROL.voice ? 0.1 : 0.04;                         // (voice: the tune grows with the band)
+    sing(x, 'lead', fig, ([0.46, 0.4, 0.43, 0.4][n % 4] + up * x.sec) * (dark ? 0.85 : 1), held, { shift: dark ? -12 : 0 });
     if (x.sec >= 1) sing(x, 'violins', fig, 0.22 + 0.05 * x.sec, held, { shift: x.sec === 2 ? 0 : -12 });
+    if (CONTROL.voice && x.sec >= 1) {
+      // the band steps back under the move's notes, and in the anthem a glockenspiel rings the tune an octave up
+      x.duck(0.62, 0.35 + x.E * Math.max(...fig.map((f, j) => (Array.isArray(f) ? f[1] : j))));
+      if (x.sec === 2 && !x.crest && !dark) sing(x, 'bells', fig.slice(0, 1), 0.09, 1.2, { shift: 12, top: 96 });
+    }
   },
   change(x) { this.pads(x); },
-  stock(x) { if (x.sec >= 1) [0, 1].forEach(j => x.add('tom', x.t + j * x.E, { which: 1 + j }, 0.14)); },
+  stock(x) { if (x.sec >= 1) [0, 1].forEach(j => x.add('tom', x.t + j * x.E, { which: 1 + j }, 0.14)); else if (CONTROL.call) x.add('tom', x.t, { which: 1 }, 0.08); },
   answer(x, kind) {
     this.pads(x);
     if (kind !== 'stock' && x.sec === 0 && x.moves % 3 === 2 && !night()) at(x, 0.5, w => x.add('glock', w, x.C.high[x.moves % 3], 0.1));
@@ -207,12 +249,17 @@ export const Anthem = {
   // a card home: a koi leaps. A soft drum on the beat and the chord thrown up high.
   home(x, tone) {
     const k = this.koi++, h = x.C.high;
+    this.homed = x.t; this.lastMove = x.t;
     x.add('kick', x.t, { which: 1 }, 0.16 + 0.04 * x.sec);
     if (x.sec === 0) { if (!night()) x.add('glock', x.t + 0.02, tone, 0.14); x.add('lead', x.t + 0.02, tone - 12, 0.2, 1.4); }
     else [h[0] - 12, h[1] - 12, h[2] - 12].forEach((m, j) => x.add('violins', x.t + j * 0.05, m, 0.16 + 0.03 * x.sec, 1.2));
     if (k % 3 === 2) x.add('cymbal', x.t, { which: 1 }, 0.12, 4);
+    if (CONTROL.call) x.C.bed.forEach((m, j) => x.add('bed', x.t + 0.1 + j * 0.04, m < 52 ? m + 12 : m, 0.12 + 0.03 * x.sec, 8 * x.E * 2));   // the strings, called in for two bars
   },
-  flip(x, tone) { x.add('keys', x.t, tone, 0.12, 0.8); },
+  flip(x, tone) {
+    x.add('keys', x.t, tone, 0.12, 0.8);
+    if (CONTROL.call) { const h = x.C.high, w = x.grid ? x.grid(x.t + x.E) : x.t + x.E; x.add('keys', w, h[1] - 12, 0.1, 0.8); x.add('keys', w + x.E, h[0] - 12, 0.09, 1.2); }   // and the piano answers
+  },
   invalid(x) { x.add('bass', x.t, x.C.root - 12, 0.18, 0.4); },
   // the win: a swell and a run of toms to the next bar line, then "Rise, golden koi, we're
   // home" over the whole band and choir, on D
