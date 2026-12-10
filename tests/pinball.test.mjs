@@ -167,6 +167,7 @@ test('three missions light the Grand Alignment; a ramp climb starts it with thre
   assert.ok(run(S, 1).some(e => e.type === 'alignend'));
   assert.equal(S.align, 'off'); assert.equal(S.ms.round, 1);
   assert.deepEqual(S.ms.done, [false, false, false]);
+  S.comet = null; S.shower = null; S.hurry = null;   // nothing else running, so the planet offers its mission
   P._inner.mission(S, 'bumper', 0, []);
   assert.equal(S.ms.on.need, Math.ceil(P.MISSIONS[0].need * 1.5), 'the next round asks half as much again');
 });
@@ -539,4 +540,62 @@ test('a new chart starts with one ball back in the lane, not the old chart\'s ba
 
 test('no star sits under a fixed part (the spinner, a pointing hand or its words)', () => {
   for (let n = 1; n <= 60; n++) for (const q of P.chartOf(n).panes) for (const [x, y, r] of P.SPOTS) assert.ok(Math.hypot(q.x - x, q.y - y) >= r - 1e-9, `chart ${n} star at ${q.x.toFixed(3)},${q.y.toFixed(3)}`);
+});
+
+// ---------- one thing at a time ----------
+// play on for n seconds with the robot, relaunching any ball that drains
+const play = (S, n) => { const end = S.t + n; while (S.t < end && !S.over) { if (S.wait) P.launch(S, 0.6); P.tick(S, DT, P.autoKeys(S)); } };
+test('one timed thing at a time: no mission while a hurry-up runs, and the planet stops offering', () => {
+  const S = P.newGame(21); S.wait = false; S.nextComet = 1e9;
+  P._inner.startHurry(S, []);
+  assert.equal(P.featured(S), 'hurry');
+  assert.equal(P.offering(S), -1, 'no planet offers a mission while the hurry-up runs');
+  P._inner.mission(S, 'bumper', S.ms.offer, []);
+  assert.equal(S.ms.on, null);
+  S.hurry = null;
+  assert.equal(P.offering(S), S.ms.offer, 'free again: the planet offers');
+  P._inner.mission(S, 'bumper', S.ms.offer, []);
+  assert.ok(S.ms.on, 'and striking it starts the mission');
+});
+
+test('one timed thing at a time: a comet waits for a mission, then the table is quiet a moment', () => {
+  const S = P.newGame(22); S.wait = false;
+  P._inner.mission(S, 'bumper', S.ms.offer, []);
+  S.ms.on.until = 1e9; S.ms.on.need = 1e9;   // a mission that lasts
+  S.nextComet = S.t; S.hurry = null;
+  play(S, 2);
+  assert.ok(!S.comet, 'no comet during the mission');
+  S.ms.on = null; S.hurry = null; S.calm.until = 0; S.calm.was = 'mission';
+  play(S, P.CALM.gap - 1);
+  assert.ok(!S.comet, 'none in the quiet seconds after it');
+  S.hurry = null; play(S, 2);
+  assert.ok(S.comet, 'then the comet comes');
+});
+
+test('one timed thing at a time: a shower that comes due waits its turn', () => {
+  const S = P.newGame(23); S.wait = false; S.nextComet = 1e9;
+  P._inner.mission(S, 'bumper', S.ms.offer, []);
+  S.ms.on.until = 1e9; S.ms.on.need = 1e9;
+  S.calm.shower = true;
+  play(S, 1);
+  assert.ok(!S.shower);
+  S.ms.on = null; S.hurry = null; S.calm.was = 'mission';
+  for (let k = 0; k < 20 && !S.shower; k++) { S.hurry = null; play(S, 0.5); }
+  assert.ok(S.shower, 'the shower starts once the table is free');
+});
+
+test('one timed thing at a time: in robot games, two never run together', () => {
+  let both = 0, busy = 0, t = 0;
+  for (let g = 0; g < 4; g++) {
+    const S = P.newGame(500 + g, 1);
+    while (!S.over && S.t < 900) {
+      if (S.wait) P.launch(S, 0.3 + P.rand(S) * 0.6);
+      P.tick(S, DT, P.autoKeys(S));
+      const n = (S.ms.on ? 1 : 0) + (S.hurry ? 1 : 0) + (S.comet ? 1 : 0) + (S.shower ? 1 : 0);
+      if (n > 1) both++; if (n) busy++; t++;
+      if (S.charted) P.nextWindow(S);
+    }
+  }
+  assert.equal(both, 0);
+  assert.ok(busy / t < 0.85, `the table is busy ${Math.round(busy / t * 100)}% of the time`);
 });

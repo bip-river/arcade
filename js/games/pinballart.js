@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
@@ -701,7 +701,7 @@ function orrery(g, k, S, fx, lean, t, still) {
   Ps.forEach((P, i) => {
     const x = P.x * k, y = P.y * k, r = P.r * k;
     g.fillStyle = sep(0.18); g.beginPath(); g.arc(x + (0.007 + lean.x * 0.005) * k, y + (0.011 + lean.y * 0.005) * k, r, 0, 7); g.fill();
-    const on = M.on && M.on.i === i, offer = !M.on && !align && S.align !== 'lit' && M.offer === i && !M.done[i];
+    const on = M.on && M.on.i === i, offer = !align && S.align !== 'lit' && offering(S) === i;
     planet(g, looks[i], x, y, r, still ? 0 : fx.flash[i] || 0, t);
     if (offer || align) {
       const turn = still ? 0 : t * 0.8, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4);
@@ -785,7 +785,11 @@ export function drawHud(g, k, S, lit, all, t, still, note = null) {
   if (S.align === 'on') { line = 'Grand Alignment!'; sub = `${Math.max(0, Math.ceil(S.alignUntil - S.t))}`; frac = Math.max(0, (S.alignUntil - S.t) / ALIGN_SECS); urgent = true; }
   else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; urgent = true; }
   else if (M && M.on) { const m = missionsOf(S)[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); urgent = true; }
-  else if (M) { line = `Strike ${missionsOf(S)[M.offer].name}`; sub = 'for a mission'; }
+  else if (S.hurry) { line = `Hurry-up on the ${S.hurry.at}`; sub = hurryValue(S.hurry, S.t).toLocaleString('en-US'); frac = Math.max(0, 1 - (S.t - S.hurry.t0) / HURRY.secs); urgent = true; }
+  else if (S.comet) { line = 'Catch the comet'; sub = 'with the ball'; frac = Math.max(0, 1 - cometAt(S.comet, S.t).f); urgent = true; }
+  else if (S.shower) { line = 'Meteor shower'; sub = 'stars count double'; frac = Math.max(0, (S.shower.until - S.t) / SHOWER.secs); }
+  else if (S.multi === 'on') { line = 'Multiball'; sub = S.jack ? 'jackpot on the ramp' : ''; }
+  else if (M && offering(S) >= 0) { line = `Strike ${missionsOf(S)[M.offer].name}`; sub = 'for a mission'; }
   // a notice takes the cartouche for a moment, fading in and out; then the mission is back
   let alpha = 1;
   if (note) { line = note.line; sub = note.sub || ''; frac = -1; urgent = false; alpha = still ? 1 : Math.min(1, note.f * 8, (1 - note.f) * 6); }
