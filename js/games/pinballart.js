@@ -334,6 +334,8 @@ if (typeof Image !== 'undefined') {
   SHEET.img.src = 'assets/img/orrery/paper.webp';
 }
 export function whenPaper(fn) { if (SHEET.ok) fn(); else SHEET.wait.push(fn); }
+// The painted sheet itself, once it has loaded (for the printed plates in pinballpaint.js).
+export const paperSheet = () => (SHEET.ok ? SHEET.img : null);
 // The lower table: a compass rose engraved between the slingshots, the way a sea chart fills
 // open water, and medallions on the slingshots, a crescent and a sun.
 function lowerOrnament(g, k, a) {

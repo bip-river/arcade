@@ -1,6 +1,6 @@
 // Orrery in the browser at phone size: the table fits, the game waits for a tap, a held
-// lane launches the ball, a robot on the flippers lights stars, a drained last ball traces
-// the path and offers to keep the picture, and the kept picture shows under Kept.
+// lane launches the ball, a robot on the flippers lights stars, a drained last ball ends it:
+// the painting blooms and offers to keep the plate, and the kept plate shows under Kept.
 import { launch, phone, BASE, SHOTS } from './lib.mjs';
 const browser = await launch();
 const { page, errors } = await phone(browser);
@@ -46,13 +46,13 @@ await page.screenshot({ path: `${SHOTS}/pinball-play.png` });
 const lit = await G(() => Object.keys(window.arcade.game.S.lit).length);
 console.log('stars lit in 12 s:', lit);
 ok(lit > 0, 'stars are lit in play');
-// The last ball drains: the path is traced, then the end dialog.
+// The last ball drains: the painting blooms, then the end dialog.
 await G(() => { clearInterval(window.__bot); const S = window.arcade.game.S; S.ball = 3; S.saveUntil = 0; S.multi = 'done'; S.balls = [S.balls[0]]; S.balls[0].x = 0.46; S.balls[0].y = 2.09; S.balls[0].on = 'table'; S.wait = false; });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${SHOTS}/pinball-trace.png` });
-await page.waitForSelector('text=Keep this picture', { timeout: 6000 });
+await page.waitForSelector('text=Keep this plate', { timeout: 6000 });
 await page.screenshot({ path: `${SHOTS}/pinball-over.png` });
-await page.click('text=Keep this picture');
+await page.click('text=Keep this plate');
 await page.waitForTimeout(300);
 ok(await G(() => JSON.parse(localStorage.getItem('arcade:pinball:kept') || '[]').length === 1), 'the picture is kept');
 await page.click('.tool >> text=Kept');

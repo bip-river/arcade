@@ -44,7 +44,7 @@ export const howto = {
       },
       steps: [{ say: 'Light all its stars to draw a constellation in.' }] }) },
   ],
-  fine: 'Hold the lane at the bottom right and let go to launch. Let go in the gold band for a skill shot.\nFlick a thumb up the screen to bump the table. Three bumps in five seconds tilt it.\nThree balls a game. The chart carries on from game to game, and when a game ends, the ball’s path is drawn over it. Keep the ones you like.',
+  fine: 'Hold the lane at the bottom right and let go to launch. Let go in the gold band for a skill shot.\nFlick a thumb up the screen to bump the table. Three bumps in five seconds tilt it.\nThree balls a game. The chart carries on from game to game, and your play paints it: each thing the ball strikes gives it a color to paint with. Keep the plates you like.',
 };
 
 export const guide = {
