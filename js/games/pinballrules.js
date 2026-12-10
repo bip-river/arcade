@@ -506,7 +506,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   if (S.bankAt && S.t > S.bankAt) { S.targets = TARGETS.map(() => true); S.bankAt = 0; out.push({ type: 'reset' }); }
   for (const b of S.balls) {
     if (b.on === 'table') sense(S, b, out);
-    if (b.on === 'table' && S.t > (b.sunCool || 0) && Math.hypot(b.x - SUN.x, b.y - SUN.y) < SUN_R && sunOpen(S)) sunCatch(S, b, out);
+    if (b.on === 'table' && S.t > (b.sunCool || 0) && Math.hypot(b.x - SUN.x, b.y - SUN.y) < (MACHINE.sunCatch || SUN_R) && sunOpen(S)) sunCatch(S, b, out);
     trace(S, b);
   }
   spinTurn(S, dt, out);
@@ -627,7 +627,14 @@ function sunCatch(S, b, out) {
   else { const f = offering(S); if (f >= 0) startMission(S, f, out); }
 }
 function sunEject(S, b) {
-  const left = rand(S) < 0.5, tx = left ? 0.3 : 0.64, ty = 1.45, dx = tx - SUN.x, dy = ty - SUN.y, d = Math.hypot(dx, dy), v = 1.3 * Math.sqrt(gravity() / 2.07);
+  let tx = rand(S) < 0.5 ? 0.3 : 0.64, ty = 1.45;
+  // inside a ring, the hub sends the ball out through the gate lowest on the table
+  if (RING && Math.hypot(SUN.x - RING.x, SUN.y - RING.y) < RING.r) {
+    const step = 2 * Math.PI / RING.gaps; let best = 0;
+    for (let i = 0; i < RING.gaps; i++) { const a = (S.ring || 0) + i * step + step * 0; if (Math.sin(a) > Math.sin((S.ring || 0) + best * step)) best = i; }
+    const a = (S.ring || 0) + best * step + 0.12; tx = SUN.x + Math.cos(a); ty = SUN.y + Math.sin(a);
+  }
+  const dx = tx - SUN.x, dy = ty - SUN.y, d = Math.hypot(dx, dy), v = 1.3 * Math.sqrt(gravity() / 2.07);
   Object.assign(b, { on: 'table', vx: dx / d * v, vy: dy / d * v, sunCool: S.t + 0.8, charge: 1, col: 0 });
 }
 
@@ -843,7 +850,11 @@ function ringHit(S, b, e, out) {
 // Crossing the rim through a gap, inward: the shot into the dial.
 function ringCross(S, b, out) {
   const inside = Math.hypot(b.x - RING.x, b.y - RING.y) < RING.r;
-  if (b.inRing === false && inside) { S.hits.dial = (S.hits.dial || 0) + 1; charge(b, COLORS.climb); out.push({ type: 'dial', pts: pay(S, POINTS.dial) }); hurryShot(S, 'ramp', out); jackpot(S, out); mission(S, 'climb', -1, out); }
+  if (b.inRing === false && inside) { S.hits.dial = (S.hits.dial || 0) + 1; charge(b, COLORS.climb); out.push({ type: 'dial', pts: pay(S, POINTS.dial) }); hurryShot(S, 'ramp', out); jackpot(S, out); mission(S, 'climb', -1, out);
+    // every third pass through a gate starts a mission, if one is on offer, as the hub would
+    S.gates = (S.gates || 0) + 1;
+    if (S.gates >= 3 && !S.ms.on) { const f = offering(S); if (f >= 0) { S.gates = 0; startMission(S, f, out); } }
+  }
   b.inRing = inside;
 }
 // The Carillon's drum: a turning barrel set with pins. It throws the ball along its length,

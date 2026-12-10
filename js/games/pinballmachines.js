@@ -158,7 +158,7 @@ export const MACHINES = {
   astrolabe: finish(base({
     id: 'astrolabe', lesson: 'Shoot through a gate in the turning ring. Inside are the hub, where missions start, and one figure of every chart.', name: 'Astrolabe', order: 2, teaches: 'timing a moving gate', salt: 100003, sketch: true,
     parts: ['ring', 'spinner', 'mult', 'hurry', 'jack', 'chain', 'comet'],
-    turn: true, turnSecs: 14, look: 'brass',
+    turn: true, turnSecs: 14, look: 'brass', sunCatch: 0.055,
     words: [['Ride the ramp', 'Shoot through a gate'], ['on the ramp', 'in the ring'], ['the ramp', 'the ring'], ['Shoot the sun', 'Shoot the hub'], ['the sun', 'the hub'], ['Strike the planets', 'Strike the pointers'], ['the planets', 'the pointers']],
     planets: [{ x: 0.465, y: 0.245, r: 0.045, fixed: true }, { x: 0.465, y: 0.495, r: 0.028 }, { x: 0.573, y: 0.6825, r: 0.028 }, { x: 0.357, y: 0.6825, r: 0.028 }],
     sun: { x: 0.465, y: 0.62 },
