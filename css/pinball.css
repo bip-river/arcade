@@ -1,33 +1,60 @@
-/* Orrery: pinball on a brass model of the night sky. The table is drawn on a canvas. */
+/* Orrery: pinball on a hand-colored star atlas. The table is drawn on a canvas; the page
+   sits in a dark leather binding. IM Fell English (OFL, assets/fonts/OFL.txt) is
+   the atlas's type. */
+
+@font-face {
+  font-family: "IM Fell English";
+  src: url("../assets/fonts/im-fell-english-latin-400-normal.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "IM Fell English";
+  src: url("../assets/fonts/im-fell-english-latin-400-italic.woff2") format("woff2");
+  font-weight: 400; font-style: italic; font-display: swap;
+}
 
 .pb-wrap {
   position: absolute; inset: 0; overflow: hidden; padding: 4px;
   display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(120% 90% at 50% 0%, #1a1f33 0%, #0b0e18 70%, #05070d 100%);
+  background: radial-gradient(120% 90% at 50% 20%, #3a2616 0%, #23170c 60%, #140c06 100%);
 }
 .pb-board { position: relative; flex: none; }
 .pb-field {
   display: block; border-radius: 10px;
-  box-shadow: 0 0 0 2px #7c5a24, 0 0 0 4px #2b2012, 0 8px 26px #000a;
+  box-shadow: 0 0 0 1px #b8862a, 0 0 0 4px #2a1a0e, 0 0 0 5px #6b4a1e, 0 8px 26px #000a;
   touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
 }
 .pb-banner { font: inherit; border: 0; }
-.pb-keep {
-  margin-top: 6px; align-self: center; font: inherit; font-size: 15px; min-height: 40px; padding: 0 16px;
-  border-radius: 10px; border: 1px solid var(--brass); background: transparent; color: var(--ivory); cursor: pointer;
+/* the "Tap to start" card, as a printed label pasted on the atlas page */
+.rt-banner.pb-banner {
+  font-family: "IM Fell English", var(--serif); background: #f1e5c6f2; color: #2b1d10; border-radius: 4px;
+  box-shadow: 0 0 0 1px #2b1d10, 0 0 0 4px #f1e5c6f2, 0 0 0 5px #2b1d10, 0 8px 24px #0006;
 }
-.pb-keep:disabled { opacity: .6; }
+.rt-banner.pb-banner b { font-weight: 400; font-size: 24px; letter-spacing: .02em; }
+.rt-banner.pb-banner span { font-size: 16px; }
+.rt-banner.pb-banner i { color: #9c2f1c; font-size: 16px; }
+.rt-banner.pb-banner .pb-go {
+  margin-top: 8px; align-self: center; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 26px; border-radius: 6px; font-size: 18px;
+  background: #9c2f1c; color: #f6ecd2; box-shadow: 0 0 0 1px #2b1d10, inset 0 0 0 2px #c4853a66;
+}
+.pb-keep {
+  margin-top: 2px; align-self: center; font: inherit; font-size: 15px; min-height: 40px; padding: 0 14px;
+  border: 0; background: transparent; color: #2b1d10; cursor: pointer;
+  text-decoration: underline; text-decoration-color: #2b1d1066; text-underline-offset: 3px;
+}
+.pb-keep:disabled { opacity: .55; text-decoration: none; }
 
 .pb-gallery { display: flex; align-items: center; justify-content: center; }
 .pb-sheet {
   width: min(560px, 94vw); max-height: 86vh; overflow: auto; padding: 14px 14px 18px;
-  background: #121828; color: #f3ecd8; border-radius: 16px; box-shadow: 0 0 0 1px #7c5a24, 0 10px 40px #000a;
+  background: #24170d; color: #f3ecd8; border-radius: 16px; box-shadow: 0 0 0 1px #7c5a24, 0 10px 40px #000a;
 }
 .pb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .pb-head b { font-size: 20px; }
 .pb-close {
   font: inherit; font-size: 15px; min-height: 40px; padding: 0 14px; border-radius: 10px;
-  border: 1px solid #7c5a24; background: #1d2540; color: #f3ecd8; cursor: pointer;
+  border: 1px solid #7c5a24; background: #3a2616; color: #f3ecd8; cursor: pointer;
 }
 .pb-empty { color: #c9c2ad; margin: 6px 2px; }
 .pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
@@ -35,8 +62,36 @@
 .pb-thumb { width: 96px; height: 192px; border-radius: 6px; box-shadow: 0 0 0 1px #7c5a24; }
 .pb-big {
   position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  background: #05070df2; padding: 12px;
+  background: #140c06f2; padding: 12px;
 }
 .pb-bigpic { border-radius: 8px; box-shadow: 0 0 0 1px #7c5a24; }
 .pb-bigline { color: #f3ecd8; font-size: 14px; text-align: center; }
 .pb-bigbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; color: #f3ecd8; font-size: 14px; }
+
+/* Full screen while playing: the bars above and below lie over the table and slide away
+   while a ball is in play, so the table can use the whole screen. A tap on the tab at the
+   top pauses and brings them back. */
+.play.pb-full { position: relative; }
+.play.pb-full .bar, .play.pb-full .tools {
+  position: absolute; left: 0; right: 0; z-index: 4;
+  transition: transform .28s cubic-bezier(.3,.7,.3,1), opacity .28s;
+}
+.play.pb-full .bar { top: 0; }
+.play.pb-full .tools { bottom: 0; }
+.play.pb-full:not(.pb-bars) .bar { transform: translateY(-105%); opacity: 0; pointer-events: none; }
+.play.pb-full:not(.pb-bars) .tools { transform: translateY(105%); opacity: 0; pointer-events: none; }
+.play.pb-full .pb-wrap { padding: calc(var(--sat) + 4px) 4px calc(var(--sab) + 4px); }
+.pb-peek {
+  position: absolute; top: 0.6%; left: 1.2%; z-index: 3;
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+  background: #efe2c2; box-shadow: 0 0 0 1px #2b1d10, 0 0 0 3px #b8862a, 0 2px 6px #0007;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer;
+}
+.pb-peek::before, .pb-peek::after {
+  content: ""; position: absolute; top: 12px; width: 5px; height: 16px; border-radius: 1px; background: #2b1d10;
+}
+.pb-peek::before { left: 13px; }
+.pb-peek::after { right: 13px; }
+.pb-peek:active { background: #e2cf9f; }
+.play:not(.pb-full) .pb-peek, .play.pb-bars .pb-peek { display: none; }
+@media (prefers-reduced-motion: reduce) { .play.pb-full .bar, .play.pb-full .tools { transition: none; } }

@@ -389,3 +389,154 @@ test('the spinner turns and scores; the gentle table saves a ball longer', () =>
   const G = P.newGame(13, 1); G.gentle = true; P.launch(G, 0.6);
   assert.equal(Math.round(G.saveUntil - G.t), P.GENTLE.save);
 });
+
+test('tonight’s sky is one chart a day, outside the voyage, with first-lap planets', async () => {
+  const K = await import('../js/games/pinballsky.js');
+  const a = K.tonightN(new Date(2026, 11, 9, 1)), b = K.tonightN(new Date(2026, 11, 9, 23)), c = K.tonightN(new Date(2026, 11, 10, 1));
+  assert.equal(a, b); assert.equal(c, a + 1);
+  const C = P.chartOf(a);
+  assert.ok(C.leg.daily && C.panes.length >= K.SIZE_MIN);
+  for (const m of P.missionsOf({ win: a })) assert.ok(m.need <= 12, `${m.name} ${m.need}`);
+  assert.notDeepEqual(P.chartOf(a).panes.map(q => q.x), P.chartOf(c).panes.map(q => q.x));
+});
+
+test('quiet help: quick drains lengthen the ball save; a stalled chart reaches farther', () => {
+  assert.deepEqual(P.helpFor([]), { save: 0, reach: 1 });
+  assert.equal(P.helpFor([{ lives: [12, 9, 15], gained: 10 }, { lives: [8, 14, 11], gained: 9 }]).save, 10);
+  assert.equal(P.helpFor([{ lives: [25, 22, 28], gained: 10 }, { lives: [20, 26], gained: 9 }]).save, 5);
+  assert.equal(P.helpFor([{ lives: [90, 60, 70], gained: 1 }, { lives: [80], gained: 0 }, { lives: [70], gained: 2 }]).reach, 1.2);
+  const S = P.newGame(3, 1); S.help = { save: 10, reach: 1 }; P.launch(S, 0.5);
+  assert.equal(Math.round(S.saveUntil - S.t), P.SAVE_SECS + 10);
+});
+
+test('shot arrows: values, a lit lock at the start, never more than three lit', async () => {
+  const { shotValues, LOOK, PUNCH } = await import('../js/games/pinballfx.js');
+  const S = P.newGame(42, 1);
+  let v = shotValues(S);
+  assert.equal(v.length, 4);
+  const ramp = v.find(s => s.id === 'ramp');
+  assert.equal(ramp.label, 'Lock');
+  assert.equal(ramp.pts, P.POINTS.climb + P.POINTS.lock);
+  S.multi = 'lit'; S.combo = { n: 2, t: S.t }; S.kick = false;
+  v = shotValues(S);
+  assert.equal(v.find(s => s.id === 'ramp').label, 'Multiball');
+  assert.ok(v.filter(s => s.lit).length <= LOOK.lit);
+  // the punchy sounds start and end silent (no clicks)
+  for (const f of Object.values(PUNCH)) { const a = f(44100); assert.ok(Math.abs(a[0]) < 1e-3 && Math.abs(a[a.length - 1]) < 1e-3); }
+});
+
+test('points carried on events for the pops', () => {
+  const S = P.newGame(7, 1);
+  P.launch(S, 0.8);
+  const seen = [];
+  for (let i = 0; i < 60 * 40 && !S.over; i++) for (const e of P.tick(S, 1 / 60, [i % 50 < 6, i % 50 > 25 && i % 50 < 31])) if (e.type === 'star') seen.push(e);
+  assert.ok(seen.length > 0);
+  assert.ok(seen.every(e => e.pts >= P.POINTS.pane));
+});
+
+test('the multiplier: each orbit raises it a step up to the most, for everything scored, and it runs out', () => {
+  const S = P.newGame(21); S.wait = false;
+  const I = P._inner, out = [];
+  assert.equal(P.multOf(S), 1);
+  for (let k = 0; k < P.MULT.max + 2; k++) I.raiseMult(S, out);
+  assert.equal(P.multOf(S), P.MULT.max, 'never past the most');
+  const before = S.score, got = I.pay(S, 100);
+  assert.equal(got, 100 * P.MULT.max); assert.equal(S.score - before, got);
+  S.t = S.mult.until + 0.01;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'multend')); assert.equal(P.multOf(S), 1);
+  I.raiseMult(S, []); P.newBall(S);
+  assert.equal(P.multOf(S), 1, 'a new ball starts at ×1');
+});
+
+test('jackpots: lit with multiball, grown by planets, collected on the ramp; two light a super jackpot', () => {
+  const S = P.newGame(22); S.wait = false;
+  const I = P._inner, out = [];
+  I.jackpot(S, out);
+  assert.equal(out.length, 0, 'no jackpot with one ball');
+  I.startMulti(S, out);
+  assert.ok(out.some(e => e.type === 'jacklit') && S.jack.value === P.JACKPOT.base);
+  // planets struck in multiball add to it (one bumper hit, placed by hand)
+  const b = S.balls[0], p = P.planetAt(S, 0);
+  b.x = p.x + p.r + P.R * 0.5; b.y = p.y; b.vx = -1; b.vy = 0; b.on = 'table';
+  run(S, 1);
+  assert.ok(S.jack.value >= P.JACKPOT.base + P.JACKPOT.planet, 'a planet adds to the jackpot');
+  const v = S.jack.value, s0 = S.score, o1 = [];
+  I.jackpot(S, o1);
+  const j = o1.find(e => e.type === 'jackpot');
+  assert.ok(j && j.pts === v * P.multOf(S) && S.score - s0 === j.pts);
+  assert.equal(S.jack.value, P.JACKPOT.base + P.JACKPOT.step, 'the next is worth more');
+  const o2 = []; I.jackpot(S, o2);
+  assert.ok(o2.some(e => e.type === 'superlit'));
+  const o3 = []; I.superJackpot(S, o3);
+  assert.ok(o3.some(e => e.type === 'superjack' && e.pts > 0));
+  const o4 = []; I.superJackpot(S, o4);
+  assert.equal(o4.length, 0, 'a super jackpot is collected once');
+});
+
+test('jackpots go out when only one ball is left', () => {
+  const S = P.newGame(23); S.wait = false;
+  P._inner.startMulti(S, []);
+  S.balls = S.balls.slice(0, 1);
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'jackend')); assert.equal(S.jack, null);
+});
+
+test('hurry-ups: a figure lights a shot, its value counts down, and it can be collected or run out', () => {
+  const S = P.newGame(24); S.wait = false;
+  const I = P._inner, out = [];
+  I.startHurry(S, out);
+  const h = S.hurry;
+  assert.ok(h && out.some(e => e.type === 'hurry'));
+  assert.equal(P.hurryValue(h, h.t0), P.HURRY.start);
+  assert.ok(P.hurryValue(h, h.t0 + P.HURRY.secs / 2) < P.HURRY.start);
+  assert.equal(P.hurryValue(h, h.t0 + P.HURRY.secs), P.HURRY.end);
+  const other = h.at === 'orbit' ? 'ramp' : 'orbit', o1 = [];
+  I.hurryShot(S, other, o1);
+  assert.equal(o1.length, 0, 'only the lit shot collects');
+  I.hurryShot(S, h.at, o1);
+  assert.ok(o1.some(e => e.type === 'hurrygot' && e.pts === P.HURRY.start) && S.hurry === null);
+  I.startHurry(S, []);
+  assert.notEqual(S.hurry.at, h.at, 'the next hurry-up is on the other shot');
+  I.startHurry(S, []);
+  assert.equal(S.hurry.value, P.HURRY.start + P.HURRY.add, 'a figure drawn while one runs adds to it');
+  S.t = S.hurry.t0 + P.HURRY.secs + 0.01;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.type === 'hurryend')); assert.equal(S.hurry, null);
+});
+
+test('star chains: stars close together build a chain that pays at every fifth link', () => {
+  const S = P.newGame(25); S.wait = false;
+  const I = P._inner, out = [];
+  for (let k = 0; k < 10; k++) { I.chainStar(S, out); S.t += P.CHAIN.gap * 0.5; }
+  const pays = out.filter(e => e.type === 'chain');
+  assert.deepEqual(pays.map(e => e.n), [5, 10]);
+  assert.deepEqual(pays.map(e => e.pts), [P.CHAIN.bonus, P.CHAIN.bonus * 4]);
+  S.t += P.CHAIN.gap * 2; I.chainStar(S, out);
+  assert.equal(S.chain.n, 1, 'a pause breaks the chain'); assert.equal(S.chain.best, 10);
+});
+
+test('a robot game still finishes, and the new things to chase come up', () => {
+  const seen = {};
+  for (let g = 0; g < 4; g++) {
+    const S = P.newGame(900 + g, 1); P.launch(S, 0.6);
+    while (!S.over && S.t < 3000) { for (const e of P.tick(S, DT, P.autoKeys(S))) seen[e.type] = (seen[e.type] || 0) + 1; if (S.charted) P.nextWindow(S); if (S.wait) P.launch(S, 0.6); }
+    assert.ok(S.over, 'the game ends');
+  }
+  for (const k of ['mult', 'hurry', 'chain']) assert.ok(seen[k] > 0, `${k} happens in play`);
+});
+
+test('a new chart starts with one ball back in the lane, not the old chart\'s balls', () => {
+  const S = P.newGame(31); P.launch(S, 0.6);
+  run(S, 120, P.autoKeys);
+  P._inner.startMulti(S, []);
+  assert.ok(S.balls.length > 1 && !S.wait);
+  P.nextWindow(S);
+  assert.equal(S.balls.length, 1); assert.ok(S.wait, 'the ball waits for the plunger');
+  assert.ok(S.balls[0].x > P.LANE && S.balls[0].y > 1.8);
+  assert.equal(S.jack, null); assert.notEqual(S.multi, 'on');
+});
+
+test('no star sits under a fixed part (the spinner, a pointing hand or its words)', () => {
+  for (let n = 1; n <= 60; n++) for (const q of P.chartOf(n).panes) for (const [x, y, r] of P.SPOTS) assert.ok(Math.hypot(q.x - x, q.y - y) >= r - 1e-9, `chart ${n} star at ${q.x.toFixed(3)},${q.y.toFixed(3)}`);
+});
