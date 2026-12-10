@@ -26,7 +26,7 @@ import * as G from './pinballprogress.js';
 const upper1 = t => t.charAt(0).toUpperCase() + t.slice(1);
 const lower1 = t => t[0].toLowerCase() + t.slice(1);
 const goalLine = C => !C.goal || C.goal.type === 'all' ? GOAL_TEXT.all : C.goal.type === 'figures' ? GOAL_TEXT.figures(C.goal.names) : GOAL_TEXT.gold(C.goal.n);
-const placeLine = C => `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}.${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`;
+const placeLine = C => `${C.leg.name}${P.MACHINE.sketch ? ' (sketch)' : ''}, chart ${C.n - C.leg.first + 1} of ${C.leg.last - C.leg.first + 1}.${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`;
 const chartLine = C => `${C.leg.daily ? `Tonight’s sky, ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}` : `${C.leg.name}, chart ${C.n - C.leg.first + 1} of ${LEG}`}. ${goalLine(C)}${C.twist ? ' ' + TWIST_TEXT[C.twist] : ''}`;
 
 export const NAME = 'Orrery';
@@ -43,8 +43,14 @@ const FINISH_MS = 2600;          // a chart’s own finish plays before its bann
 
 // Charts were remade on 2026-12-09 (figures, kinds, painted skies): a sky saved before
 // then keeps its chart number but starts that chart fresh.
-const skyStore = () => { const s = store.get('pinball:sky'); return s && s.n ? (s.v === 2 ? s : { n: s.n, lit: {}, done: [] }) : { n: 1, lit: {}, done: [] }; };
-const saveSky = S => { if (!isDaily(S.win) && S.win >= skyStore().n) store.set('pinball:sky', { v: 2, n: S.win, lit: S.lit, done: S.done }); };   // a chart chased again isn't the voyage's own
+// The machine on the table (pinballmachines.js). Orrery is the voyage's own; the others are
+// plain-ink sketches to try by feel, each with its own charts played in turn, outside the
+// voyage, its seals and its kept pictures until they are built in full.
+const machineId = () => store.get('opt:pinball:machine', 'orrery');
+const sketching = () => !!P.MACHINE.sketch;
+const sketchStore = () => store.get('pinball:sketch:' + P.MACHINE.id) || { v: 2, n: 1, lit: {}, done: [] };
+const skyStore = () => { if (sketching()) return sketchStore(); const s = store.get('pinball:sky'); return s && s.n ? (s.v === 2 ? s : { n: s.n, lit: {}, done: [] }) : { n: 1, lit: {}, done: [] }; };
+const saveSky = S => { if (sketching()) { store.set('pinball:sketch:' + P.MACHINE.id, { v: 2, n: S.win, lit: S.lit, done: S.done }); return; } if (!isDaily(S.win) && S.win >= skyStore().n) store.set('pinball:sky', { v: 2, n: S.win, lit: S.lit, done: S.done }); };   // a chart chased again isn't the voyage's own
 // Tonight's sky: today's chart, the day's best, and how many days in a row it has been played.
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const tonightStore = () => { const t = store.get('pinball:tonight') || {}; return t.day === dayKey() ? t : { day: dayKey(), best: 0, stars: 0, done: false, streak: t.streak || 0, last: t.last || null }; };
@@ -114,7 +120,8 @@ export default class Pinball {
     this.ptrs = new Map();
     this.pull = 0;
     this.pullAt = 0;
-    this.fx = { flash: [0, 0, 0] };
+    this.fx = { flash: [0, 0, 0, 0, 0, 0] };
+    P.useMachine(machineId());
     this.lean = { x: 0, y: 0 };
     this.oneThumb = store.get('opt:pinball:thumb', false);
     this.gentle = store.get('opt:pinball:gentle', false);
@@ -250,7 +257,7 @@ export default class Pinball {
     // before it with the most seals still to earn.
     let n = sky.n, lit = { ...sky.lit }, done = [...sky.done], why = '';
     if (this.mode === 'chase' && this.chaseN && this.chaseN < sky.n) { n = this.chaseN; lit = {}; done = []; }
-    else if (this.mode !== 'tonight' && !G.isOpen(rec, G.machineOf(n))) {
+    else if (!sketching() && this.mode !== 'tonight' && !G.isOpen(rec, G.machineOf(n))) {
       const m = G.machineOf(n);
       n = G.nextChart(rec, n - 1, n).n; lit = {}; done = [];
       why = `${G.machineName(m)} opens at ${G.needToOpen(m - 1)} seals from ${G.machineName(m - 1)}. You have ${G.machineSeals(rec, m - 1)}.`;
@@ -266,7 +273,7 @@ export default class Pinball {
     this.juice.reset(0);
     // Tonight's sky starts fresh each game; the voyage carries on from game to game.
     if (this.mode === 'tonight') { this.S.win = tonightN(); this.S.lit = {}; this.S.done = []; }
-    this.S.parts = G.partsFor(this.reached(), this.S.win);
+    this.S.parts = sketching() ? null : G.partsFor(this.reached(), this.S.win);
     this.S.help = this.helpHere(this.S.win);
     this.litAtStart = Object.keys(this.S.lit).length;
     this.run = G.newRun(this.S, this.litAtStart === 0);
@@ -278,6 +285,7 @@ export default class Pinball {
     this.fit();
     const C = P.chartOf(this.S.win);
     if (isDaily(C.n)) this.say(C.title, `${chartLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start');
+    else if (sketching()) this.say(C.title, `${placeLine(C)} ${P.MACHINE.lesson} Hold the lane at the bottom right, then let go.`, 'Tap to start');
     else this.say(C.title, `${placeLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start', sealsEl(C.n, [], [why, this.run.fresh ? '' : 'Seals 2 and 3 count when you light the whole chart in one game.'].filter(Boolean).join(' ')));
     const part = this.partHere();
     if (part) this.showDemo(part, 'Tap to start');
@@ -293,7 +301,7 @@ export default class Pinball {
 
   // The quiet help, only until a chart's first seal: chasing seals 2 and 3 is all your own.
   helpHere(n) {
-    if (!isDaily(n) && G.sealsOf(progStore(), n)[0]) return { save: 0, reach: 1 };
+    if (!sketching() && !isDaily(n) && G.sealsOf(progStore(), n)[0]) return { save: 0, reach: 1 };
     return P.helpFor(store.get('pinball:recent', []) || []);
   }
 
@@ -304,6 +312,7 @@ export default class Pinball {
   }
   // A part this chart brings, not yet shown: on the voyage's own chart, the first time.
   partHere() {
+    if (sketching()) return null;
     const S = this.S, part = G.partOf(S.win);
     return part && S.win === this.reached() && !progStore().firsts.includes('part:' + part.id) ? part : null;
   }
@@ -333,6 +342,13 @@ export default class Pinball {
     const S = this.S, rec = progStore(), sky = skyStore(), n = S.win;
     let to;
     if (isDaily(n)) return;
+    if (sketching()) {
+      to = n % P.MACHINE.charts + 1;
+      store.set('pinball:sketch:' + P.MACHINE.id, { v: 2, n: to, lit: {}, done: [] });
+      S.win = to - 1; P.nextWindow(S); S.parts = null; S.help = this.helpHere(to); S.tune = 0;
+      this.run = G.newRun(S, true);
+      return;
+    }
     if (n >= sky.n) {
       store.set('pinball:sky', { v: 2, n: n + 1, lit: {}, done: [] });
       to = G.isOpen(rec, G.machineOf(n + 1)) ? n + 1 : G.nextChart(rec, n, n + 1).n;
@@ -541,7 +557,7 @@ export default class Pinball {
     const slow = this.slowAt ? Math.min(1, (performance.now() - this.slowAt) / 900) : 1;
     if (slow >= 1) this.slowAt = 0;
     const events = P.tick(S, dt * SPEED * (S.gentle ? P.GENTLE.speed : 1) * (0.35 + 0.65 * slow * slow), this.keys);
-    for (let i = 0; i < 3; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
+    for (let i = 0; i < this.fx.flash.length; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
     if (events.length) this.happened(events);
     this.juice.step(dt, S);
     this.stardust(dt);
@@ -605,6 +621,9 @@ export default class Pinball {
       case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
       case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, e.pts || PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
       case 'spin': J.pop(P.SPINNER.x, P.SPINNER.y, e.pts || PT.spin); break;
+      case 'dial': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || 0); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); this.punch('ramp', 0.3, 0.2); break; }
+      case 'tune': J.pop(P.SUN.x, P.SUN.y - 0.2, e.pts || 0, 'The tune', true); J.burst(P.SUN.x, P.SUN.y - 0.25, GOLD, 40, 1.0, 0.3, still); J.shake(0.5, still); break;
+      case 'drum': { const [x, y] = this.ballXY(); J.burst(x, y, '156,47,28', 6, 0.5, 0, still); break; }
       case 'star': { const [x, y] = this.starXY(e.i); J.pop(x, y, e.pts || PT.pane); J.burst(x, y, e.col != null ? rgbOf(e.col) : WHITE, 5, 0.35, 0, still); break; }
       case 'meteor': case 'nova': { const [x, y] = this.starXY(e.i); J.burst(x, y, WHITE, 14, 0.6, 0.1, still); break; }
       case 'constellation': { const [x, y] = e.sec != null ? this.sectionXY(e.sec) : this.ballXY(); J.pop(x, y, e.pts || PT.figure, e.name, true); J.burst(x, y, GOLD, 40, 0.9, 0.16, still); J.shake(0.4, still); break; }
@@ -643,6 +662,11 @@ export default class Pinball {
         case 'lit': this.note('Two balls held', 'Take the ramp again for multiball'); break;
         case 'multi': sound.play('climb', { n: 6 }); this.firstTime('multi', 'Your first multiball'); break;
         case 'loop': sound.play('loop'); break;
+        case 'dial': sound.play('climb', { n: 2 }); break;
+        case 'beam': sound.play('climb', { n: 4 }); break;
+        case 'note': this.fx.flash[e.i] = 1; break;
+        case 'tune': sound.play('constellation', { n: 5 }); break;
+        case 'drum': if (this.ready('drum', 0.15)) sound.play('target', { i: 0 }); break;
         case 'skill': sound.play('loop'); break;
         case 'star': { chart = true; const n = S.chain ? S.chain.n : this.juice.chainStep(S.t); if (this.ready('twinkle', 0.06)) { if (n >= 3) sound.play('chain', { n: Math.min(8, n - 1) }); else sound.play('twinkle', { c: e.col }); } break; }
         case 'constellation': chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); saveSky(S); sound.progress(P.progress(S)); break;
@@ -702,7 +726,7 @@ export default class Pinball {
     const got = this.gotBall; this.gotBall = false;
     // the seals this chart has earned, and where the voyage goes next
     let seals = null, next = 'The next chart is waiting.';
-    if (!daily) {
+    if (!daily && !sketching()) {
       const rec = progStore(), C = P.chartOf(n), was = G.rankOf(rec), res = G.earn(rec, G.chartResult(S, C, this.run), C);
       const now = G.rankOf(rec), cheers = [];
       if (now.index > was.index) cheers.push(`New rank: ${now.name}!`);
@@ -745,7 +769,7 @@ export default class Pinball {
           ['Constellations', `${S.done.length} of ${P.chartOf(S.win).sections.length}`],
           ...(night ? [['Tonight’s best', fmtNum(night.best)], ['Nights played', fmtNum(night.nights)]] : [['Best score', fmtNum(rec.stats.bestScore || 0)], ['Rank', `${rank.name} · ${rank.seals} seal${rank.seals === 1 ? '' : 's'}`]]),
         ],
-        actions: [{ label: 'Keep this picture', onTap: () => this.keep() }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
+        actions: [...(sketching() ? [] : [{ label: 'Keep this picture', onTap: () => this.keep() }]), { label: 'New game', primary: true, onTap: () => this.newGame() }],
       });
     }, reducedMotion() ? 300 : 2800);
   }
@@ -881,9 +905,36 @@ export default class Pinball {
   setGentle(on) { this.gentle = on; store.set('opt:pinball:gentle', on); if (this.S) this.S.gentle = on; }
   setThumb(on) { this.oneThumb = on; store.set('opt:pinball:thumb', on); }
 
+  // The machines, for trying the sketches: a tap puts one on the table and starts a game.
+  machines() {
+    this.shell.dialog({
+      title: 'Machines',
+      text: 'Orrery is the voyage. The others are plain-ink sketches, to try how each plays before any art goes in. Each has 8 charts.',
+      actions: P.MACHINE_ORDER.map(id => { const M = P.MACHINES[id]; return { label: `${M.order}. ${M.name}${M.id === P.MACHINE.id ? ' (playing)' : ''}`, primary: M.id === P.MACHINE.id, onTap: () => this.useMachine(id) }; }),
+    });
+  }
+  useMachine(id) {
+    if (this.S && !this.S.over && this.S.t > 2) this.record(this.S);
+    store.set('opt:pinball:machine', id);
+    P.useMachine(id);
+    this.mode = 'voyage';
+    this.fx.flash.fill(0);
+    this.S = null;
+    this.newGame();
+    this.paintBase(); this.paintChart(); this.refresh();
+  }
+
   menu() {
     this.loop.hold('menu');
+    if (sketching()) return [
+      { label: 'Machine', hint: `${P.MACHINE.name} (sketch)`, onTap: () => this.machines() },
+      { label: 'Both flippers with any tap', hint: 'One-thumb play', checked: this.oneThumb, onTap: () => this.setThumb(!this.oneThumb) },
+      { label: 'Gentle table', hint: 'A slower ball and a longer ball save', checked: this.gentle, onTap: () => this.setGentle(!this.gentle) },
+      { label: 'Full screen while playing', hint: 'Tap the top edge to pause', checked: this.full, onTap: () => this.setFull(!this.full) },
+      { label: 'How to play', onTap: () => this.shell.howto('pinball', NAME, this.rules) },
+    ];
     return [
+      { label: 'Machine', hint: P.MACHINE.name, onTap: () => this.machines() },
       { label: 'Both flippers with any tap', hint: 'One-thumb play', checked: this.oneThumb, onTap: () => this.setThumb(!this.oneThumb) },
       { label: 'Gentle table', hint: 'A slower ball and a longer ball save', checked: this.gentle, onTap: () => this.setGentle(!this.gentle) },
       { label: 'Full screen while playing', hint: 'Tap the top edge to pause', checked: this.full, onTap: () => this.setFull(!this.full) },
