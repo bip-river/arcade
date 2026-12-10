@@ -44,6 +44,10 @@ const at = await P(KH => { const r = window.arcade.game.table.cards.get(KH).el.g
 await page.mouse.move(at[0], at[1]); await page.mouse.down(); await page.mouse.up();
 await page.waitForTimeout(100);
 ok(await P(() => !window.arcade.game.pond.fly), 'a press on the king sends it off');
+// and it is seen to go: within a few seconds no dragonfly is left on the table (it used to
+// stay on the card, still, once sent off: nothing moved it after `pond.fly` was cleared)
+await page.waitForTimeout(3500);
+ok(await P(() => document.querySelectorAll('.pond-fly').length === 0), 'and it is seen to fly away (none left on the table)');
 ok(await P(() => window.arcade.game.pond.shy.scares === 2), 'it counts how often it was sent off');
 
 // shy enough, it is gone for the deal; a new deal starts it fresh

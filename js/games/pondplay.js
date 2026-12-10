@@ -161,7 +161,7 @@ export function extend(Pond, Koi, H) {
       if (this.striders.length) this.striderStep(dt, time);
       if (this.fireflies.length) this.fireflyStep(dt, time);
       if (this.shards) this.shardStep(dt, time);
-      if (this.fly) this.flyStep(dt, time);
+      if (this.fly || this.leaving) this.flyStep(dt, time);     // (one sent off still has to fly away)
       // calm: no rings, no strokes, no whirlpool
       if (this.waves.length || this.flows.length || this.whirl || this.raining) this.calmSince = time;
     },
@@ -865,6 +865,7 @@ export function extend(Pond, Koi, H) {
       F.q = [{ to: [F.x + rand(-80, 80), F.y - rand(40, 90)], hover: rand(0.05, 0.2) }, { to: [out, F.y - rand(150, 300)], hover: 0, gone: true }];
       F.mode = 'leave'; F.seg = null; F.hover = 0;
       F.el.classList.add('flying');
+      if (this.leaving && this.leaving !== F) this.leaving.el.remove();      // (one still on its way out makes room)
       this.leaving = F;
     },
 
@@ -876,7 +877,7 @@ export function extend(Pond, Koi, H) {
 
     flyStep(dt, time) {
       const F = this.fly;
-      this.flyMove(F, dt, time);
+      if (F) this.flyMove(F, dt, time);
       if (this.leaving && this.leaving !== F) this.flyMove(this.leaving, dt, time);
     },
 
