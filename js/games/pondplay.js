@@ -882,7 +882,7 @@ export function extend(Pond, Koi, H) {
       const M = this.mate;
       if (forDeal) this.mateGone = true;
       if (!M) return;
-      this.mate = null;
+      this.mate = null; M.link = null;
       const [W] = this.size(), out = M.x < W / 2 ? -60 : W + 60;
       M.q = [{ to: [M.x + rand(-60, 60), M.y - rand(40, 90)], hover: rand(0.05, 0.2) }, { to: [out, M.y - rand(150, 300)], hover: 0, gone: true }];
       M.mode = 'leave'; M.seg = null; M.hover = 0; M.el.classList.add('flying');
@@ -898,7 +898,52 @@ export function extend(Pond, Koi, H) {
       const [px, py] = F.perch();
       F.mode = 'hop'; F.calm = 0; F.el.classList.add('flying');
       F.q = [{ to: [px + rand(-26, 26), py - rand(30, 52)], hover: rand(0.5, 1.1) }, { to: 'over', hover: rand(0.3, 0.6) }, { to: 'perch', settle: true }];
+      this.later(() => this.mateStartle(), rand(120, 320));
       return true;
+    },
+
+    // The first hops, and a moment later the second startles too (Jack, 2026-12-10): up off
+    // its pad, a hover, and down again; in the air, a quick dart aside. It does not leave.
+    mateStartle() {
+      const M = this.mate;
+      if (!M || M.link || M.mode === 'join') return false;
+      const up = { to: [M.x + rand(-34, 34), M.y - rand(28, 56)], hover: rand(0.4, 0.9) };
+      if (M.mode === 'rest') {
+        M.mode = 'roam'; M.next = 0; M.el.classList.add('flying');
+        M.q = this.frog && this.frog.pad === M.spot ? [up] : [up, { to: 'over', hover: rand(0.3, 0.6) }, { to: 'perch', settle: true }];
+      } else M.q.unshift(up);
+      M.startled = (M.startled || 0) + 1;
+      return true;
+    },
+
+    // Now and then the two fly in tandem (Jack, 2026-12-10), as a pair of real ones does: the
+    // second comes to the first on the king, the first lifts off, and they cross the open
+    // water a few darts together, one close behind the other; then the first goes back to the
+    // king and the second to the water. A touch on either ends it as a touch always does.
+    mateTandem() {
+      const F = this.fly, M = this.mate;
+      if (!F || !M || M.link || F.mode !== 'rest' || F.seg || this.ending || this.still) return false;
+      const [px, py] = F.perch();
+      M.mode = 'join'; M.next = 0; M.el.classList.add('flying');
+      M.q = [{ to: [px - 12, py - 22], hover: 0.35, join: true }];
+      return true;
+    },
+    tandemGo() {
+      const F = this.fly, M = this.mate;
+      if (!M) return;
+      if (!F || F.mode !== 'rest' || F.seg) { M.roam(); return; }      // (the first has gone or is busy: never mind)
+      const [W, H] = this.size(), top = this.openTop();
+      F.mode = 'tandem'; F.el.classList.add('flying');
+      F.q = [{ to: 'over', hover: 0.3 }];
+      for (let i = 0; i < 3 + Math.floor(Math.random() * 2); i++) F.q.push({ to: [rand(0.12, 0.88) * W, rand(top + 10, Math.max(top + 11, H - 40))], hover: rand(0.25, 0.7), slow: true });
+      F.q.push({ to: 'over', hover: 0.45, part: true }, { to: 'perch', settle: true });
+      M.link = F; M.q = []; M.seg = null; M.hover = 0; M.mode = 'tandem';
+      this.tandems = (this.tandems || 0) + 1;
+    },
+    tandemEnd() {
+      const M = this.mate;
+      if (!M || !M.link) return;
+      M.link = null; M.roam();
     },
     // Whether a point on the table is right beside the dragonfly (within about a card and a half), but not on it.
     flyNear(x, y) {
@@ -946,6 +991,17 @@ export function extend(Pond, Koi, H) {
     // abrupt stop), then a hover, trembling a little.
     flyMove(F, dt, time) {
       if (!F.el.isConnected) return;
+      if (F.link) {                                      // in tandem: close behind the first, facing as it faces
+        const L = F.link;
+        if (this.fly !== L || L.mode !== 'tandem') { F.link = null; F.roam(); }
+        else {
+          const r = (L.a - 90) * Math.PI / 180, k = Math.min(1, dt * 16);
+          F.x += (L.x - Math.cos(r) * 15 - F.x) * k; F.y += (L.y - Math.sin(r) * 15 - F.y) * k;
+          F.a += wrap((L.a - F.a) * Math.PI / 180) * 180 / Math.PI * k; F.z = L.z;
+          this.flyPlace(F);
+          return;
+        }
+      }
       if (F.seg) {
         const S = F.seg;
         S.t += dt;
@@ -960,6 +1016,8 @@ export function extend(Pond, Koi, H) {
           if (S.touch) { F.el.classList.remove('flying'); F.touchT = 0.45; }
           if (S.gone) { F.el.remove(); this.leavers = (this.leavers || []).filter(L => L !== F); return; }
           if (S.dip) this.flyDip(F, S.dip);
+          if (S.join) this.tandemGo();
+          if (S.part) this.tandemEnd();
           if (S.settle) { F.mode = 'rest'; F.el.classList.remove('flying'); F.hover = 0; F.z = 0; sound.water.fly(F.x / this.size()[0]); }
         }
       } else if (F.touchT > 0) {
@@ -973,14 +1031,14 @@ export function extend(Pond, Koi, H) {
         let [tx, ty] = n.to === 'perch' ? [px, py] : n.to === 'over' ? [px + rand(-6, 6), py - rand(14, 24)] : n.to;
         const d = Math.hypot(tx - F.x, ty - F.y), a1 = Math.atan2(ty - F.y, tx - F.x) * 180 / Math.PI + 90;
         F.el.classList.add('flying');
-        F.seg = { t: 0, x0: F.x, y0: F.y, x1: tx, y1: ty, a0: F.a, a1: n.to === 'perch' && n.settle ? -24 + rand(-10, 10) : a1, dur: Math.max(0.16, d / rand(420, 650)), hover: n.hover || 0, touch: n.touch, settle: n.settle, gone: n.gone, dip: n.dip, z1: n.to === 'perch' ? 0 : n.dip ? 0.15 : 1 };
+        F.seg = { t: 0, x0: F.x, y0: F.y, x1: tx, y1: ty, a0: F.a, a1: n.to === 'perch' && n.settle ? -24 + rand(-10, 10) : a1, dur: Math.max(0.16, d / (n.slow ? rand(240, 330) : rand(420, 650))), hover: n.hover || 0, join: n.join, part: n.part, touch: n.touch, settle: n.settle, gone: n.gone, dip: n.dip, z1: n.to === 'perch' ? 0 : n.dip ? 0.15 : 1 };
       } else if (F.mate && F.mode === 'roam') {
         F.roam();                                       // (no pad to rest on: it keeps to the air)
       } else if (F.mode === 'rest') {
         // at rest on the king: now and then it goes to dip its tail on the water
         const [px, py] = F.perch();
         F.x = px; F.y = py;
-        if (F.mate) { if (!F.next) F.next = time + rand(4, 10); else if (time > F.next || (this.frog && this.frog.pad === F.spot)) { F.next = 0; F.roam(); } }      // (the frog lands on its pad: it is off at once)
+        if (F.mate) { if (!F.next) F.next = time + rand(4, 10); else if (this.frog && this.frog.pad === F.spot) { F.next = 0; F.roam(); } else if (time > F.next) { F.next = 0; if (!(Math.random() < 0.3 && this.mateTandem())) F.roam(); } }      // (the frog lands on its pad: it is off at once)
         else if (time > F.next) {
           F.next = time + rand(25, 60);
           if (Math.random() < 0.5 && !this.ending) this.flyEggs(F);
