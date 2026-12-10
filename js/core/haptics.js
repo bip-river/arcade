@@ -22,36 +22,17 @@
 //
 // On Android, navigator.vibrate works and is used directly, at the moment of the move.
 import { store } from './store.js';
+import { FEEL, tapped, feelOf } from './feel.js';
 
 const KEY = 'opt:haptics';
 
-// Which of a game's sounds are felt. Decided game by game: a tick means "that tap set
-// something down", so picking a piece up, a move that is not allowed, hints and undo stay
-// still, and the absence of a tick tells the player something too.
-export const FELT = {
-  klondike: ['card', 'home', 'flip', 'draw', 'gather', 'water'],      // water: a tap on the pond (Jack, 2026-12-09, 7a)
-  freecell: ['card', 'home'],
-  golf: ['chain', 'draw'],
-  pyramid: ['pair', 'single', 'draw', 'gather'],
-  mines: ['dig', 'clear', 'boom', 'flag', 'unflag'],
-  mahjong: ['match'],
-  pipes: ['lay'],
-  blocks: ['turn'],
-  bubbles: ['shoot'],
-  tictactoe: ['mark'],
-  catmouse: ['push', 'pen'],
-  dominoes: ['domino', 'draw'],
-  checkers: ['step', 'jump', 'crown'],
-  chess: ['chess'],
-  go: ['stone'],
-  backgammon: ['move', 'bear'],
-  liarsdice: ['deal', 'draw'],
-  // Orrery: only the launch. It is the one move that ends in a finger lifting; a flipper's
-  // tick would come when it drops, which is the wrong moment.
-  pinball: ['plunge'],
-  // Swiped, dragged or tilted, so a web page cannot tick for them:
-  // 2048, Sliding blocks, Walls, Slalom, Labyrinth, Marble run, Powder, Escape.
-};
+// Which of a game's sounds are felt: the tap entries of the one table of feels (core/feel.js),
+// which also holds what an App Store build would feel. Decided game by game: a tick means
+// "that tap set something down", so picking a piece up, a move that is not allowed, hints and
+// undo stay still, and the absence of a tick tells the player something too. Swiped, dragged
+// or tilted games (2048, Sliding blocks, Walls, Slalom, Labyrinth, Marble run, Powder,
+// Escape) have none: a web page cannot tick for them.
+export const FELT = Object.fromEntries(Object.keys(FEEL).map(g => [g, tapped(g)]).filter(([, l]) => l.length));
 
 // Pieces that are buttons, which need a label of their own.
 export const COVERED = {
@@ -197,6 +178,9 @@ export const haptics = {
   // Lets a button outside the game area tick when tapped (the setting's own row). Call it
   // after the button's own click listener is added, and call tick() from that listener.
   cover(b) { if (mode() === 'switch') { cover(b); b.addEventListener('click', onClick); } },
+
+  // What an App Store build would feel for a sound in the open game (core/feel.js), or ''.
+  feel(name) { return feelOf(game, name); },
 
   get count() { return count; },
 };
