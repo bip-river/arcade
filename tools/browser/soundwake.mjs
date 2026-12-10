@@ -10,6 +10,10 @@ import assert from 'node:assert/strict';
 const browser = await launch();
 const { ctx, page, errors } = await phone(browser);
 await ctx.addInitScript(() => {
+  let hidden = false;
+  Object.defineProperty(document, 'hidden', { get: () => hidden, configurable: true });
+  Object.defineProperty(document, 'visibilityState', { get: () => (hidden ? 'hidden' : 'visible'), configurable: true });
+  window.__hide = h => { hidden = h; document.dispatchEvent(new Event('visibilitychange')); };
   const AC = window.AudioContext;
   window.__made = 0;
   window.AudioContext = class extends AC { constructor(...a) { super(...a); window.__ac = this; window.__made++; } };
@@ -45,6 +49,13 @@ ok(true, 'one that has not resumed by the next touch is replaced');
 await P(() => { const ac = window.__ac; Object.defineProperty(ac, 'state', { get: () => 'interrupted', configurable: true }); ac.dispatchEvent(new Event('statechange')); });
 await touch(); await live(4);
 ok(true, 'an interrupted context is replaced at the next touch');
+
+// 4. on an iPhone, back from the background: silent until the first touch, which starts afresh
+await P(() => window.__hide(true)); await page.waitForTimeout(1200);
+await P(() => window.__hide(false)); await page.waitForTimeout(800);
+ok(await P(() => window.__made === 4 && window.__ac.state === 'suspended'), 'back from the background (iPhone), the old context is not woken');
+await touch(); await live(5);
+ok(true, 'the first touch back makes a fresh one');
 
 // and the new one makes sound: listened to at its fader over a few touches
 await P(() => { const an = window.__ac.createAnalyser(); an.fftSize = 2048; window.__ac.fader.connect(an); window.__peak = 0; const b = new Float32Array(2048); setInterval(() => { an.getFloatTimeDomainData(b); for (const v of b) window.__peak = Math.max(window.__peak, Math.abs(v)); }, 40); });
