@@ -736,6 +736,15 @@ export class Pond {
     this.top.remove();
   }
 
+  // Real water on or off (the preview's switch, to compare by feel; off is the drawn rings).
+  realWater(on) {
+    if (on && !this.real && !this.still) {
+      this.real = PondWater.make(this);
+      if (this.real) { this.real.mount(this.water, this.svg); this.real.paint(this.isNight); }
+    } else if (!on && this.real) { this.real.unmount(); this.real = null; }
+    return !!this.real;
+  }
+
   later(fn, ms) {
     const t = setTimeout(() => { this.timers.delete(t); if (!this.dead) fn(); }, ms);
     this.timers.add(t);
