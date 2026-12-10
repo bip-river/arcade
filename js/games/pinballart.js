@@ -760,13 +760,21 @@ export function scoreBanner(g, k, text, rolling) {
 
 // The corners of the binding carry the stars and the balls left; the cartouche on the apron
 // carries the mission. The score is in its banner (pinballfx).
-export function drawHud(g, k, S, lit, all, t, still, note = null) {
+export function drawHud(g, k, S, lit, all, t, still, note = null, gutter = 0) {
   const hair = Math.max(0.8, k / 1100);
   g.textBaseline = 'middle';
   g.fillStyle = '#e9d6a6'; g.textAlign = 'left';
-  // (the pause button sits in the corner, so the count starts past it)
-  g.font = font('', k * 0.032); g.fillText(`✦ ${lit} of ${all}`, 0.125 * k, 0.05 * k);
-  g.font = font('italic', k * 0.026); g.fillStyle = 'rgba(233,214,166,.8)'; g.fillText(chartName(S.win), 0.125 * k, 0.1 * k);
+  // (the pause button sits in the corner and is a fixed size, so on a small table the count starts past it)
+  const x0 = Math.max(0.125 * k, gutter);
+  // ...and stops short of the score banner's ribbon, shrinking to fit if it must
+  const room = 0.268 * k - x0;
+  g.font = font('', k * 0.032);
+  let count = `✦ ${lit} of ${all}`;
+  if (g.measureText(count).width > room) count = `✦ ${lit}/${all}`;
+  const cw = g.measureText(count).width;
+  if (cw > room) g.font = font('', k * 0.032 * Math.max(0.75, room / cw));
+  g.fillText(count, x0, 0.05 * k);
+  g.font = font('italic', k * 0.026); g.fillStyle = 'rgba(233,214,166,.8)'; g.fillText(chartName(S.win), x0, 0.1 * k);
   // balls left: a gilt ball for each still to play
   const nb = ballsOf(S), left = S.over ? 0 : nb - S.ball + 1;
   for (let i = 0; i < Math.max(BALLS, left); i++) {

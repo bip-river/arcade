@@ -414,6 +414,9 @@ export default class Pinball {
     const k = Math.floor(Math.min(W - pad('Left') - pad('Right'), (H - pad('Top') - pad('Bottom')) / 2));
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     this.k = k; this.u = k * dpr; this.dpr = dpr;
+    // the pause button shrinks a little on a small table, and the star count starts past it
+    const pk = Math.max(32, Math.min(40, Math.round(k * 0.105)));
+    this.peek.style.setProperty('--pk', pk + 'px'); this.peekEnd = 0.012 * k + pk + 12;
     for (const cv of [this.canvas, this.base, this.chart]) { cv.width = Math.round(this.u); cv.height = Math.round(2 * this.u); }
     this.canvas.style.width = k + 'px';
     this.canvas.style.height = 2 * k + 'px';
@@ -489,7 +492,7 @@ export default class Pinball {
     drawParts(g, u, S, this.fx, { lean: this.lean, t: S.t, pull, still: reducedMotion() });
     if (this.reveal <= 0) this.juice.drawOver(g, u, S, S.t, still);
     const gl = P.goalOf(S);
-    drawHud(g, u, S, gl.lit, gl.all, S.t, reducedMotion(), this.noteNow());
+    drawHud(g, u, S, gl.lit, gl.all, S.t, reducedMotion(), this.noteNow(), this.full ? this.peekEnd * this.dpr : 0);
     this.juice.drawScore(g, u, S);
     // a light shake on big moments (moves the whole table in its frame)
     const [sx, sy] = this.juice.shakeOffset(), tf = sx || sy ? `translate(${(sx * this.k).toFixed(1)}px,${(sy * this.k).toFixed(1)}px)` : '';
