@@ -697,8 +697,11 @@ export class Pond {
       const onFly = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
       const king = card && +card.dataset.id === KING_OF_HEARTS;
       if (king) this.king = null;                                    // touched: its wait starts again
+      const M = this.mate;
+      if (M && Math.hypot(wx - M.x, wy - M.y) < 34) { M.q = []; M.seg = null; M.hover = 0; M.next = 0; M.roam(); }     // the second dragonfly, touched: off to another place
       if (!F || !e) return;
       if (onFly || king) this.flyOff(true);
+      else if (this.flyNear(wx, wy)) this.flyHop();                  // a near miss: it hops up and settles again
     };
     board.addEventListener('pointerdown', this.woke, true);
     this.frame = this.frame.bind(this);
@@ -1187,6 +1190,7 @@ export class Pond {
       else if (L.piles[to]) { x = L.piles[to].x + L.cw / 2; y = L.piles[to].y + L.ch / 2; }
       else return;
       this.ring(this.top, x, y);
+      if (id !== KING_OF_HEARTS && this.flyNear(x, y)) this.flyHop();     // a card landing right beside the dragonfly
       if (to && to[0] === 'f') {
         // a king home finishes a suit: a koi leaps for it. Otherwise one comes up to see,
         // and once in a while it leaps too

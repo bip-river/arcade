@@ -391,3 +391,5 @@
    The drawn wakes give way to the simulation's own. */
 .pond-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pond-real .pond-rings .ring, .pond-real .wake { display: none; }
+.pond-fly-mate { transform-origin: 26px 20px; }
+.pond-fly-mate svg { transform: scale(0.82); filter: hue-rotate(-38deg) saturate(1.15); }
