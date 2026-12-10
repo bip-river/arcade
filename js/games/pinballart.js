@@ -473,29 +473,8 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
   const half = opts.half || {};
   const seqSec = C.sections.find(S2 => S2.seq), next = seqSec ? seqSec.seq.find(j => lit[j] == null) : null;
   C.panes.forEach((q, i) => {
-    const x = q.x * k, y = q.y * k, on = lit[i] != null, r = starSize(q) * k;
-    if (!on && (q.vary || q.nova) && !opts.still) return;      // drawn each frame (drawTwists)
-    if (STYLE.spread > 0.4 && (q.big || q.mag > 0.88)) { g.strokeStyle = sep(0.6); g.lineWidth = hair * 0.8; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.stroke(); }
-    if (on) { goldStar(g, x, y, r * 1.35, q.big || (STYLE.spread > 0.4 && q.mag > 0.88) ? 8 : 6, hair); return; }
-    if (q.ord != null) {
-      // join the dots: small numbers, the next one ringed in red
-      g.font = font('', k * 0.03); g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.fillStyle = i === next ? VERM : INK; g.fillText(String(q.ord + 1), x + k * 0.014, y - k * 0.014);
-      if (i === next) { g.strokeStyle = VERM; g.lineWidth = 1.4 * hair; g.beginPath(); g.arc(x, y, k * 0.02, 0, 7); g.stroke(); }
-    }
-    g.strokeStyle = last ? sep(0.55) : sep(0.16); g.lineWidth = hair; g.setLineDash(last ? [] : [hair, 3 * hair]);
-    g.beginPath(); g.arc(x, y, k * ringR * (q.big ? 1.5 : 1), 0, 7); g.stroke(); g.setLineDash([]);
-    if (q.dbl) {
-      // a double star: two points; the first pass lights one of them
-      const d = k * 0.008;
-      engravedStar(g, x - d, y, r * 0.8); g.strokeStyle = sep(0.8); g.lineWidth = hair; g.stroke();
-      if (half[i] != null) goldStar(g, x + d, y, r, 6, hair); else { engravedStar(g, x + d, y, r * 0.8); g.stroke(); }
-      return;
-    }
-    if (q.gold) { g.strokeStyle = '#a0721c'; g.lineWidth = 1.6 * hair; g.beginPath(); g.arc(x, y, k * 0.017 * (q.big ? 1.5 : 1), 0, 7); g.stroke(); }
-    engravedStar(g, x, y, r, q.big ? 8 : 6);
-    g.fillStyle = 'rgba(243,232,204,.7)'; g.fill();
-    g.strokeStyle = q.sec >= 0 || C.v !== 2 ? sep(0.85) : sep(0.55); g.lineWidth = hair; g.stroke();
+    if (lit[i] == null && (q.vary || q.nova) && !opts.still) return;      // drawn each frame (drawTwists)
+    starMark(g, k, C, q, i, lit, { half, ringR, last, next, ring: true });
   });
   // the brightest stars named, small, as an atlas does
   if (STYLE.names > 0 && !opts.noNames) {
@@ -508,6 +487,43 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
   }
   g.restore();
 }
+// One star as the chart shows it. Lit: a gilt star with a burst of engraved rays, clearly
+// done. Not yet lit: a hollow ink star on bare paper (its reach ring round it when `ring`).
+function starMark(g, k, C, q, i, lit, o) {
+  const hair = Math.max(0.8, k / 1100), x = q.x * k, y = q.y * k, on = lit[i] != null, r = starSize(q) * k;
+  const bright = q.big || (STYLE.spread > 0.4 && q.mag > 0.88);
+  if (STYLE.spread > 0.4 && bright) { g.strokeStyle = sep(0.6); g.lineWidth = hair * 0.8; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.stroke(); }
+  if (on) {
+    const R0 = r * 1.75;
+    g.strokeStyle = INK; g.lineWidth = hair * 0.9; g.lineCap = 'round'; g.beginPath();
+    for (let j = 0; j < 12; j++) { const a = j * Math.PI / 6 + Math.PI / 12, l = j % 2 ? 1.25 : 1.6; g.moveTo(x + Math.cos(a) * R0 * 0.95, y + Math.sin(a) * R0 * 0.95); g.lineTo(x + Math.cos(a) * R0 * l, y + Math.sin(a) * R0 * l); }
+    g.stroke();
+    goldStar(g, x, y, R0, bright ? 8 : 6, hair * 1.2);
+    return;
+  }
+  if (q.ord != null) {
+    // join the dots: small numbers, the next one ringed in red
+    g.font = font('', k * 0.03); g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillStyle = i === o.next ? VERM : INK; g.fillText(String(q.ord + 1), x + k * 0.014, y - k * 0.014);
+    if (i === o.next) { g.strokeStyle = VERM; g.lineWidth = 1.4 * hair; g.beginPath(); g.arc(x, y, k * 0.02, 0, 7); g.stroke(); }
+  }
+  if (o.ring) {
+    g.strokeStyle = o.last ? sep(0.55) : sep(0.16); g.lineWidth = hair; g.setLineDash(o.last ? [] : [hair, 3 * hair]);
+    g.beginPath(); g.arc(x, y, k * o.ringR * (q.big ? 1.5 : 1), 0, 7); g.stroke(); g.setLineDash([]);
+  }
+  if (q.dbl) {
+    // a double star: two points; the first pass lights one of them
+    const d = k * 0.008;
+    engravedStar(g, x - d, y, r * 0.8); g.strokeStyle = sep(0.85); g.lineWidth = hair; g.stroke();
+    if (o.half && o.half[i] != null) goldStar(g, x + d, y, r, 6, hair); else { engravedStar(g, x + d, y, r * 0.8); g.stroke(); }
+    return;
+  }
+  if (q.gold) { g.strokeStyle = '#a0721c'; g.lineWidth = 1.6 * hair; g.beginPath(); g.arc(x, y, k * 0.017 * (q.big ? 1.5 : 1), 0, 7); g.stroke(); }
+  engravedStar(g, x, y, r, q.big ? 8 : 6);
+  g.fillStyle = 'rgba(246,238,216,.95)'; g.fill();
+  g.strokeStyle = sep(0.85); g.lineWidth = hair * 1.1; g.stroke();
+}
+
 // A star's engraved size: brighter stars much larger when the spread is wide, as atlases show magnitude.
 const starSize = q => { const m = Math.max(0, Math.min(1, (q.mag - 0.55) / 0.4)); return q.big ? 0.016 + 0.006 * STYLE.spread : (0.0085 + q.mag * 0.004) * (1 - STYLE.spread) + (0.0045 + m * m * 0.013) * STYLE.spread; };
 // Invented star names (none borrowed from a real catalog), for the brightest on each chart.
@@ -739,12 +755,13 @@ export function scoreBanner(g, k, text, rolling) {
 
 // The corners of the binding carry the stars and the balls left; the cartouche on the apron
 // carries the mission. The score is in its banner (pinballfx).
-export function drawHud(g, k, S, lit, all, t, still) {
+export function drawHud(g, k, S, lit, all, t, still, note = null) {
   const hair = Math.max(0.8, k / 1100);
   g.textBaseline = 'middle';
   g.fillStyle = '#e9d6a6'; g.textAlign = 'left';
-  g.font = font('', k * 0.034); g.fillText(`✦ ${lit} of ${all}`, 0.03 * k, 0.05 * k);
-  g.font = font('italic', k * 0.026); g.fillStyle = 'rgba(233,214,166,.8)'; g.fillText(chartName(S.win), 0.03 * k, 0.1 * k);
+  // (the pause button sits in the corner, so the count starts past it)
+  g.font = font('', k * 0.032); g.fillText(`✦ ${lit} of ${all}`, 0.125 * k, 0.05 * k);
+  g.font = font('italic', k * 0.026); g.fillStyle = 'rgba(233,214,166,.8)'; g.fillText(chartName(S.win), 0.125 * k, 0.1 * k);
   // balls left: a gilt ball for each still to play
   const nb = ballsOf(S), left = S.over ? 0 : nb - S.ball + 1;
   for (let i = 0; i < Math.max(BALLS, left); i++) {
@@ -769,10 +786,16 @@ export function drawHud(g, k, S, lit, all, t, still) {
   else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; urgent = true; }
   else if (M && M.on) { const m = missionsOf(S)[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); urgent = true; }
   else if (M) { line = `Strike ${missionsOf(S)[M.offer].name}`; sub = 'for a mission'; }
+  // a notice takes the cartouche for a moment, fading in and out; then the mission is back
+  let alpha = 1;
+  if (note) { line = note.line; sub = note.sub || ''; frac = -1; urgent = false; alpha = still ? 1 : Math.min(1, note.f * 8, (1 - note.f) * 6); }
   if (!line) return;
+  g.save(); g.globalAlpha = alpha;
   g.textAlign = 'center';
-  g.font = font('', k * 0.032); g.fillStyle = urgent ? hexA(VERM, 0.75 + 0.25 * pulse) : INK; g.fillText(line, cx, 1.902 * k);
-  if (sub) { g.font = font('italic', k * 0.025); g.fillStyle = INK; g.fillText(sub, cx, 1.947 * k); }
+  const fit = (txt, px, max) => { g.font = font(px[0], k * px[1]); const w = g.measureText(txt).width; if (w > max) g.font = font(px[0], k * px[1] * max / w); };
+  fit(line, ['', 0.032], 0.33 * k); g.fillStyle = urgent ? hexA(VERM, 0.75 + 0.25 * pulse) : note ? VERM : INK; g.fillText(line, cx, 1.902 * k);
+  if (sub) { fit(sub, ['italic', 0.025], 0.36 * k); g.fillStyle = INK; g.fillText(sub, cx, 1.947 * k); }
+  g.restore();
   if (frac >= 0) {
     const w = 0.26 * k, x0 = cx - w / 2, y = 1.973 * k, h = Math.max(2, k / 260);
     g.strokeStyle = INK; g.lineWidth = hair; g.strokeRect(x0, y, w, h);
@@ -801,15 +824,18 @@ function ramp(g, k, lift) {
   const hair = Math.max(0.8, k / 1100);
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
   const up = STYLE.ramp;
-  g.save(); g.translate(lift * (0.5 + 1.4 * up), lift * (0.8 + 1.6 * up)); rampPath(g, k); g.strokeStyle = sep(0.16 + 0.08 * up); g.lineWidth = k * 0.05; g.stroke(); g.restore();
+  // A ramp of clear glass: its shadow faint, its body a pale tint, so the stars under it show.
+  g.save(); g.translate(lift * (0.5 + 1.4 * up), lift * (0.8 + 1.6 * up)); rampPath(g, k); g.strokeStyle = sep(0.06 + 0.04 * up); g.lineWidth = k * 0.05; g.stroke(); g.restore();
   if (up > 0) {
     // the ramp's side wall, hatched where it turns from the light
     rampPath(g, k, 0.03); g.strokeStyle = sep(0.5); g.lineWidth = k * 0.009 * up; g.setLineDash([hair, hair * 1.6]); g.stroke(); g.setLineDash([]);
   }
-  rampPath(g, k); g.strokeStyle = 'rgba(236,222,186,.9)'; g.lineWidth = k * 0.048; g.stroke();
-  if (up > 0) { rampPath(g, k, -0.006); g.strokeStyle = `rgba(252,246,228,${0.6 * up})`; g.lineWidth = k * 0.014; g.stroke(); }
-  g.strokeStyle = sep(0.55); g.lineWidth = hair; g.beginPath();
-  for (let s = 0.02; s < RAMP.total; s += 0.018) { const p = onRamp(s); g.moveTo((p.x - p.ty * 0.022) * k, (p.y + p.tx * 0.022) * k); g.lineTo((p.x + p.ty * 0.022) * k, (p.y - p.tx * 0.022) * k); }
+  rampPath(g, k); g.strokeStyle = 'rgba(214,226,222,.22)'; g.lineWidth = k * 0.048; g.stroke();
+  // light caught along the glass: a bright streak near one rail, a fainter one by the other
+  rampPath(g, k, -0.012); g.strokeStyle = 'rgba(255,252,240,.55)'; g.lineWidth = k * 0.004; g.stroke();
+  rampPath(g, k, 0.013); g.strokeStyle = 'rgba(255,252,240,.3)'; g.lineWidth = k * 0.002; g.stroke();
+  g.strokeStyle = sep(0.22); g.lineWidth = hair * 0.8; g.beginPath();
+  for (let s = 0.02; s < RAMP.total; s += 0.018) { const p = onRamp(s); for (const [a, b] of [[0.022, 0.015], [-0.015, -0.022]]) { g.moveTo((p.x - p.ty * a) * k, (p.y + p.tx * a) * k); g.lineTo((p.x - p.ty * b) * k, (p.y + p.tx * b) * k); } }
   g.stroke();
   for (const o of [-0.023, 0.023]) rail(g, () => rampPath(g, k, o), k * 0.008 * (1 + 0.4 * up));
   g.restore();
