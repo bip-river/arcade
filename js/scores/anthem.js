@@ -118,7 +118,7 @@ export const Anthem = {
   cast: { keys: [50, 50, 50], chord: [['pad'], ['bed', 0.8]], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['bed', 0, 0.9], ['violins', 7, 0.6]], top: 93 },
   rest: 180, drop: 60, onBar: 0, barsPer: [2, 1, 1],
   // (hall: a closer, drier room. A/B round 1: Jack chose dry (wet 0.12) over a big hall (0.5), clearly; this is a step from 0.3)
-  loud: 0.15, gain: 0.72, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.45, wet: 0.2 }, most: 14,
+  loud: 0.15, gain: 0.84, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.45, wet: 0.2 }, most: 14,
   parts: {
     lead: { ...rec('grand', { release: 0.4, level: 1.1, soften: 4200 }), len: 2.4, pan: -0.05, most: 8 },
     keys: { ...rec('grand', { release: 0.3, level: 0.9, soften: 3000 }), len: 0.6, pan: -0.2, most: 14 },
