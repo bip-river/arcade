@@ -69,10 +69,11 @@ const SECTIONS = [
     D(T(69, [74, 73], 74, [76, 74]), T(74, [76, 78], 76, [74, 73])), A(T(73, [71, 69], 71, [73, 76]), T(76, [73, 71], 69, [71, 73]))],
   [G(T(71, [74, 76], 78, [76, 74]), T(74, [76, 78], 79, [78, 76])), DF(T(74, [76, 78], 81, [78, 76]), T(78, [81, 83], 81, [78, 74])),
     Em(T(76, [78, 79], 83, [81, 79]), T(79, [81, 83], 86, [83, 81])), A(T(81, [79, 78], 76, [78, 81]), T(81, [83, 85], 88, [85, 81]))],
-  [D(T(69, [74, 73], 74, 78), T(78, [76, 74], 73, 74)), A(T(76, 76, [73, 76], 73), T(76, [73, 71], 69, 73)),
-    Bm(T(78, [76, 74], 74, [71, 69]), T(74, [76, 78], 76, 74)), G(T(71, [74, 74], 76, 74), T(74, [71, 74], 76, 74)),
-    D(T(69, [74, 73], 74, 78), T(81, [78, 76], 74, 78)), A(T(76, [76, 73], 76, 73), T(73, [76, 78], 76, 73)),
-    Bm(T(78, [76, 74], [74, 71], 69), T(71, [74, 78], 76, 74)), G(T(71, [74, 76], 74, 74), T(79, [76, 74], 74, 71)),
+  // (the anthem's tune moves in wide leaps: Jack's ear, A/B round 1, 2026-12-09)
+  [D(T([66, 74], 78, [69, 78], 74), T([74, 81], 78, [66, 78], 74)), A(T([69, 76], [73, 81], 76, 73), T([64, 76], 81, [73, 69], 76)),
+    Bm(T([66, 78], 74, [71, 83], 78), T([62, 74], [78, 71], 74, 78)), G(T([67, 79], [74, 71], 79, 74), T([62, 74], [79, 83], 79, 74)),
+    D(T([74, 81], 78, [66, 78], 74), T([66, 74], 78, [69, 78], 74)), A(T([64, 76], 81, [73, 69], 76), T([69, 76], [73, 81], 76, 73)),
+    Bm(T([62, 74], [78, 71], 74, 78), T([66, 78], 74, [71, 83], 78)), G(T([62, 74], [79, 83], 79, 74), T([67, 79], [74, 71], 79, 74)),
     Em(T(71, [74, 76], 76, 74), T(71, 74, 76, 79)), DF(T(69, [74, 78], 74, 78), T(78, 76, 74, 73)),
     G(T(71, [74, 76], 74, 74), T(79, [76, 74], 74, 71)), A(T(73, [76, 76], 76, 73), T(73, 76, [79, 78], 76))],
 ];
@@ -116,7 +117,8 @@ export const Anthem = {
   // the four endings every Score shares (endings.js), on this band: all in D
   cast: { keys: [50, 50, 50], chord: [['pad'], ['bed', 0.8]], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['bed', 0, 0.9], ['violins', 7, 0.6]], top: 93 },
   rest: 180, drop: 60, onBar: 0, barsPer: [2, 1, 1],
-  loud: 0.15, gain: 0.72, sectionAt: THIRDS, hall: { room: 0.88, damp: 0.4, wet: 0.3 }, most: 14,
+  // (hall: a closer, drier room. A/B round 1: Jack chose dry (wet 0.12) over a big hall (0.5), clearly; this is a step from 0.3)
+  loud: 0.15, gain: 0.72, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.45, wet: 0.2 }, most: 14,
   parts: {
     lead: { ...rec('grand', { release: 0.4, level: 1.1, soften: 4200 }), len: 2.4, pan: -0.05, most: 8 },
     keys: { ...rec('grand', { release: 0.3, level: 0.9, soften: 3000 }), len: 0.6, pan: -0.2, most: 14 },
@@ -188,7 +190,9 @@ export const Anthem = {
     if (CONTROL.room) [0, 4].forEach(k => [C.bed[0], C.bed[1]].forEach((m, j) => add('keys', t0 + k * E + j * 0.02, m, (k ? 0.06 : 0.08) * (1 + 0.06 * s), 3 * E)));   // the chord marked low, twice a bar: the tune is the player's
     else for (let k = 0; k < 8; k++) add('keys', t0 + k * E, keys[k % 4] + (sec === 2 ? 12 : 0), (k % 2 ? 0.07 : 0.1) * (1 + 0.06 * s));
     for (let k = 0; k < 4; k++) if (!bridge || k % 2 === 0) add('kick', beat(k), { which: 0 }, 0.24 + 0.04 * (s - 2) + (k === 0 ? 0.06 : 0));
-    for (let k = 0; k < 8; k++) add('bass', t0 + k * E, low, (k % 2 ? 0.15 : 0.19) + 0.02 * s, 0.9 * E);
+    // (A/B round 1: in the anthem the bass holds one long note to the bar, and the strings hold the chord where they chugged)
+    if (sec === 2) add('bass', t0, low, (0.19 + 0.02 * s) * 1.15, len);
+    else for (let k = 0; k < 8; k++) add('bass', t0 + k * E, low, (k % 2 ? 0.15 : 0.19) + 0.02 * s, 0.9 * E);
     for (let k = 1; k < 8; k += 2) add('shaker', t0 + k * E, { which: k % 4 === 1 ? 0 : 1 }, 0.1 + 0.02 * s);
     if (sec === 1) {
       if (s >= 3 || r % 2 === 1) for (let k = 0; k < 8; k++) add('drive', t0 + k * E, k % 4 === 0 ? C.root : C.bed[0], 0.16 + 0.03 * s);
@@ -196,7 +200,7 @@ export const Anthem = {
       return;
     }
     // the anthem: snare and claps on two and four, hats (doubled near the end), tambourine
-    for (let k = 0; k < 8; k++) add('drive', t0 + k * E, k % 4 === 0 ? C.root : C.bed[0], 0.2 + 0.02 * s);
+    C.bed.forEach((m, j) => add('bed', t0 + j * 0.03, m, 0.13, len + 0.6));
     if (bridge) {                                                    // the bridge holds back, then gathers into the chorus
       for (let k = 0; k < 8; k++) if (c === 11 || k % 2 === 0) add('tom', t0 + k * E, { which: k % 2 ? 1 : 2 }, 0.12 + 0.015 * k + (c - 8) * 0.03);
       if (c === 11) add('cymbal', t0 + len - 2.0, { which: 0 }, 0.34, 4);
