@@ -285,7 +285,7 @@ export default class Pinball {
     this.fit();
     const C = P.chartOf(this.S.win);
     if (isDaily(C.n)) this.say(C.title, `${chartLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start');
-    else if (sketching()) this.say(C.title, `${placeLine(C)} ${P.MACHINE.lesson} Hold the lane at the bottom right, then let go.`, 'Tap to start');
+    else if (sketching()) this.say(C.title, `${placeLine(C)} ${C.rule || P.MACHINE.lesson} Hold the lane at the bottom right, then let go.`, 'Tap to start');
     else this.say(C.title, `${placeLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start', sealsEl(C.n, [], [why, this.run.fresh ? '' : 'Seals 2 and 3 count when you light the whole chart in one game.'].filter(Boolean).join(' ')));
     const part = this.partHere();
     if (part) this.showDemo(part, 'Tap to start');
@@ -667,6 +667,7 @@ export default class Pinball {
         case 'beam': sound.play('climb', { n: 4 }); break;
         case 'note': this.fx.flash[e.i] = 1; break;
         case 'tune': sound.play('constellation', { n: 5 }); break;
+        case 'shown': sound.play('constellation', { n: 3 }); this.note('The hidden stars appear'); break;
         case 'drum': if (this.ready('drum', 0.15)) sound.play('target', { i: 0 }); break;
         case 'skill': sound.play('loop'); break;
         case 'star': { chart = true; const n = S.chain ? S.chain.n : this.juice.chainStep(S.t); if (this.ready('twinkle', 0.06)) { if (n >= 3) sound.play('chain', { n: Math.min(8, n - 1) }); else sound.play('twinkle', { c: e.col }); } break; }

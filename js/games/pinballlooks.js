@@ -68,6 +68,13 @@ const brass = {
     g.strokeRect(0.33 * k, 1.12 * k, 0.27 * k, 0.27 * k);
     for (let i = 1; i < 12; i++) { g.beginPath(); g.moveTo(0.33 * k + i * 0.0225 * k, 1.12 * k); g.lineTo(0.33 * k + i * 0.0225 * k, 1.14 * k); g.stroke(); g.beginPath(); g.moveTo(0.33 * k, 1.12 * k + i * 0.0225 * k); g.lineTo(0.35 * k, 1.12 * k + i * 0.0225 * k); g.stroke(); }
     g.beginPath(); g.moveTo(0.33 * k, 1.39 * k); g.lineTo(0.6 * k, 1.12 * k); g.stroke();
+    const PL = P.MACHINE.plate;
+    if (PL) {
+      const nums = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+      g.fillStyle = 'rgba(30,18,6,0.7)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `${0.026 * k}px 'IM Fell English', Georgia, serif`;
+      g.fillText(`PLATE ${nums[(+String(P.MACHINE.v).slice(1) || 1) - 1]}  ·  ${PL.title.toUpperCase()}`, 0.465 * k, 0.135 * k);
+    }
     g.restore();
     // the walls, gilt and engraved
     g.lineCap = 'round';
@@ -82,16 +89,35 @@ const brass = {
     g.beginPath(); g.ellipse(px, py, pw / 2, ph / 2, 0, 0, TAU); g.fillStyle = '#f3e8cc'; g.fill(); g.stroke();
   },
   stars(g, k, C, lit, done) {
+    // a figure still to draw: its lines engraved faintly, so its shape is there to aim for
+    C.sections.forEach((sec, si) => { if (done.includes(si)) return; g.beginPath(); for (const [a, b] of sec.lines) { const A = C.panes[a], B = C.panes[b]; if (A.rete || B.rete || A.ptr != null || B.ptr != null) continue; g.moveTo(A.x * k, A.y * k); g.lineTo(B.x * k, B.y * k); } g.strokeStyle = 'rgba(30,18,6,0.6)'; g.lineWidth = Math.max(1, k / 450); g.setLineDash([0.006 * k, 0.007 * k]); g.stroke(); g.setLineDash([]); });
     C.sections.forEach((sec, si) => { if (!done.includes(si)) return; g.beginPath(); for (const [a, b] of sec.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } g.strokeStyle = 'rgba(255,236,170,0.85)'; g.lineWidth = 0.004 * k; g.stroke(); });
-    C.panes.forEach((q, i) => {
+    C.panes.forEach((q, i) => { if (!(q.rete || q.ptr != null || q.hide)) brassStar(g, k, q, lit[i] != null); });
+    // stars to light in order: the next one ringed
+    C.sections.forEach(sec => { if (!sec.seq) return; const j = sec.seq.find(i => lit[i] == null); if (j == null) return; const q = C.panes[j]; g.beginPath(); g.arc(q.x * k, q.y * k, 0.026 * k, 0, TAU); g.strokeStyle = '#7d2a1a'; g.lineWidth = Math.max(1.2, k / 400); g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]); });
+  },
+  // stars on moving parts, and hidden ones once shown, drawn every frame
+  moving(g, k, S, C) {
+    C.panes.forEach((q, i) => { if (q.rete || q.ptr != null || (q.hide && S.shown)) brassStar(g, k, q, S.lit[i] != null); });
+  },
+  parts(g, k, S, fl) {
+    const C = P.chartOf(S.win);
+    this.parts0(g, k, S, fl);
+    this.moving(g, k, S, C);
+  },
+  _: 0,
+};
+function brassStar(g, k, q, on) {
+  {
       const x = q.x * k, y = q.y * k, r = (0.009 + 0.006 * q.mag) * k;
-      if (lit[i] != null) {
+      if (on) {
         g.save(); g.shadowColor = 'rgba(255,220,120,0.9)'; g.shadowBlur = 0.03 * k; star(g, x, y, r * 1.3); g.fillStyle = '#ffe08a'; g.fill(); g.restore();
         g.strokeStyle = '#5a3a10'; g.lineWidth = 0.7; g.stroke();
       } else { star(g, x, y, r); g.fillStyle = 'rgba(255,240,200,0.35)'; g.fill(); g.strokeStyle = 'rgba(25,15,5,0.95)'; g.lineWidth = 1.2; g.stroke(); }
-    });
-  },
-  parts(g, k, S, fl) {
+  }
+}
+Object.assign(brass, {
+  parts0(g, k, S, fl) {
     const R = P.RING;
     if (R) {
       ringArcs(S, (a, b) => {
@@ -100,6 +126,12 @@ const brass = {
         g.fillStyle = gr; g.fill(); g.strokeStyle = '#3a2508'; g.lineWidth = 1; g.stroke();
         for (let t = a; t < b; t += 0.09) { g.beginPath(); g.moveTo(R.x * k + Math.cos(t) * (R.r + 0.012) * k, R.y * k + Math.sin(t) * (R.r + 0.012) * k); g.lineTo(R.x * k + Math.cos(t) * (R.r + 0.004) * k, R.y * k + Math.sin(t) * (R.r + 0.004) * k); g.stroke(); }
       });
+      // one gate open: the shut ones barred with a grille, the open one lit
+      if (R.shut) for (let i = 0; i < R.gaps; i++) {
+        const c = (S.ring || 0) + i * TAU / R.gaps, a0 = c - R.gap / 2, a1 = c + R.gap / 2, open = i === (S.gate || 0);
+        g.beginPath(); g.arc(R.x * k, R.y * k, R.r * k, a0, a1);
+        g.strokeStyle = open ? 'rgba(255,226,140,0.9)' : '#3a2508'; g.lineWidth = (open ? 0.004 : 0.008) * k; g.setLineDash(open ? [2, 4] : [5, 3]); g.stroke(); g.setLineDash([]);
+      }
     }
     const hx = P.SUN.x * k, hy = P.SUN.y * k;
     P.BUMPERS.forEach((B, i) => {
@@ -116,7 +148,7 @@ const brass = {
     star(g, hx, hy, 0.022 * k, 8, 0.5, (S.turn || 0)); g.fillStyle = '#8c6322'; g.fill();
   },
   ball: ['#ffffff', '#9aa0a6', '#3b3f44'],
-};
+});
 
 
 export const LOOKS = { brass };

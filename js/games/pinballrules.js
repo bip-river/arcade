@@ -96,6 +96,13 @@ export const TURN = 100;
 export function useMachine(id = 'orrery', again = false) {
   const M = MACHINES[id] || MACHINES.orrery;
   if (M === MACHINE && !again) return M;
+  return setTable(M);
+}
+// A machine's chart may change its moving parts (Jack, 2026-12-10: "alter the machine a bit
+// for each chart"): each hand-made chart (a plate) has its own version of the machine.
+export const plateOf = n => { const B = MACHINES[MACHINE.id]; return B && B.variants ? B.variants[(Math.max(1, n | 0) - 1) % B.variants.length] : B; };
+export function usePlate(n) { const V = plateOf(n); if (V && V !== MACHINE) setTable(V); return MACHINE; }
+function setTable(M) {
   MACHINE = M;
   RAMP = rampOf(M.ramp);
   BUMPERS = M.planets; SUN = M.sun; TARGETS = M.targets; FLIPPERS = M.flippers; SPINNER = M.spinner;
@@ -244,12 +251,12 @@ export const chartAngle = (C, t) => C.twist === 'turn' ? 0.3 * Math.sin(t * 2 * 
 export const NOVA_R = 0.17;
 
 export function makeChart(n) {
-  const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3 + MACHINE.salt), kind = kindOf(k), K = KINDS[kind];
+  const k = Math.max(1, n | 0), rnd = mulberry32(k * 7919 + 3 + MACHINE.salt), PL = MACHINE.plate, kind = (PL && PL.kind) || kindOf(k), K = KINDS[kind];
   const gauss = () => { let a = 0; for (let i = 0; i < 4; i++) a += rnd(); return (a - 2) / 0.577; };
   const stars = [];
   // The last chart of each leg is a grand one, the first after it a little smaller.
   const grand = k % LEG === 0;
-  const size = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round((K.size + (rnd() - 0.5) * 8) * (grand ? 1.3 : 1))));
+  const size0 = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round((K.size + (rnd() - 0.5) * 8) * (grand ? 1.3 : 1)))), size = PL && PL.size ? PL.size : size0;
   const big = kind === 'giants';
   const okAt = (x, y, d0) => inField(x, y) && y <= 1.58 && !blocked(x, y) && density(x, y) >= d0;
   const clear = (x, y, gap, skip) => !stars.some((q, i) => (skip == null || q.fig !== skip) && Math.hypot(q.x - x, q.y - y) < gap);
@@ -287,11 +294,12 @@ export function makeChart(n) {
   }
 
   // The figures: each placed whole, turned a little, near its anchor.
+  if (PL && PL.figures != null) anchors = anchors.slice(0, PL.figures);
   const pool = FIGURES.slice(), sections = [];
   const scale = big ? 0.17 : kind === 'clusters' ? 0.11 : 0.13;
   // A machine may ask for a least number of figures: where the kind's anchors fall short (a
   // crowded table), more anchors are tried where the ball goes often, away from the figures.
-  const least = MACHINE.figures || 0, spare = () => {
+  const least = Math.min(MACHINE.figures || 0, PL && PL.figures != null ? PL.figures : 99), spare = () => {
     const cand = [];
     for (let y = 0.15; y < 1.5; y += 0.05) for (let x = 0.1; x < LANE - 0.05; x += 0.05) if (okAt(x, y, 5) && clear(x, y, 0.16)) cand.push([x, y]);
     return cand.length ? cand[Math.floor(rnd() * cand.length)] : [0.47, 0.6];
@@ -315,6 +323,8 @@ export function makeChart(n) {
     placed.forEach(([x, y], j) => { idx.push(stars.length); put(x, y, { sec, fig: sec, tp: [F.p[j][0] * placedMir, F.p[j][1]] }); });
     sections.push({ name: 'The ' + F.name, figure: F.name, move: F.move || 'glow', rot: placedRot, mir: placedMir, panes: idx, lines: F.l.map(([a, b]) => [idx[a], idx[b]]), col: sec % 6 });
   }
+  // A hand-made chart adds its own stars (circles, stars riding a part, hidden ones).
+  if (PL && PL.make) PL.make({ stars, sections, put, clear, okAt, rnd, gauss, RING, SUN, BUMPERS, inField, blocked, density });
   // Stars for aimed shots: up the ramp, and up the orbit lane.
   const start = 0.1 + rnd() * 0.05;
   for (let f = start, n2 = 0; RAMP && f < 0.96 && n2 < 6; f += 0.12 + rnd() * 0.03) {
@@ -329,9 +339,10 @@ export function makeChart(n) {
     if (!okAt(x, y, 4) || (d < 5 && rnd() < 0.5) || !clear(x, y, big ? 0.1 : 0.065)) continue;
     put(x, y);
   }
+  if (PL && PL.after) PL.after({ stars, sections, rnd });
   const pal = PALETTES[(k * 5 + (kind.length)) % PALETTES.length];
   // The chart's twist.
-  const twist = twistOf(k), rt = mulberry32(k * 613 + 9);
+  const twist = PL ? PL.twist || null : twistOf(k), rt = mulberry32(k * 613 + 9);
   if (twist === 'variable') stars.forEach(q => { if (!q.aim && rt() < 0.4) q.vary = [3.5 + rt() * 2, rt() * 6.283]; });
   if (twist === 'double') stars.forEach(q => { if (!q.aim && rt() < 0.4) q.dbl = true; });
   if (twist === 'order' && sections.length) {
@@ -378,7 +389,7 @@ export function makeChart(n) {
     if (best) { q.x = best[0]; q.y = best[1]; }
   }
   return {
-    n: k, v: 2, kind, title: K.title, grand, shape, twist, goal, goalStars, machine: MACHINE.id, tune: MACHINE.bells ? tuneOf(k, BUMPERS.length) : null,
+    n: k, v: 2, kind, title: PL ? PL.title : K.title, rule: PL ? PL.rule : null, grand, shape, twist, goal, goalStars, machine: MACHINE.id, tune: MACHINE.bells ? tuneOf(k, BUMPERS.length) : null,
     leg: MACHINE.sketch ? { ...LEGS[0], index: 0, lap: 0, name: MACHINE.name, first: 1, last: MACHINE.charts } : legInfo(k), backdrop: BACKDROP[kind], palette: pal, col: pal.col,
     panes: stars, sections,
     near: (x, y, r = NEAR) => { const out = []; stars.forEach((q, i) => { const rr = q.big ? r * 1.5 : r; if (Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr && Math.hypot(q.x - x, q.y - y) < rr) out.push(i); }); return out; },
@@ -386,7 +397,8 @@ export function makeChart(n) {
 }
 const charts = new Map(), charts1 = new Map();
 const cache = (m, f, n, id = '') => { const key = id + ':' + n; if (!m.has(key)) { m.set(key, f(n)); if (m.size > 6) m.delete(m.keys().next().value); } return m.get(key); };
-export const chartOf = (n, v = 2) => v === 1 ? cache(charts1, makeChart1, n) : cache(charts, makeChart, n, MACHINE.id + (MACHINE.v || ''));
+const madeOnPlate = n => { const was = MACHINE, V = plateOf(n); if (V === was) return makeChart(n); setTable(V); try { return makeChart(n); } finally { setTable(was); } };
+export const chartOf = (n, v = 2) => v === 1 ? cache(charts1, makeChart1, n) : cache(charts, madeOnPlate, n, MACHINE.id + ':' + (plateOf(n).v || ''));
 export const windowOf = chartOf;
 
 // ---------- a game ----------
@@ -394,6 +406,7 @@ export const windowOf = chartOf;
 const LANE_X = 0.9225, LANE_Y = 1.965 - R;
 
 export function newGame(seed = 1, windowN = 1) {
+  usePlate(windowN);
   const S = {
     seed: seed | 0, r: seed | 0, t: 0, score: 0, ball: 1, over: false,
     win: windowN, lit: {}, half: {}, done: [], windows: 0, extra: 0,
@@ -496,6 +509,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   }
   S.turn = (S.turn + dt * 2 * Math.PI / (MACHINE.turnSecs || TURN) * (S.align === 'on' ? 3 : 1)) % (2 * Math.PI);
   if (RING) S.ring = ((S.ring || 0) + dt * 2 * Math.PI / RING.period) % (2 * Math.PI);
+  if (MACHINE.plate && MACHINE.plate.moving) moveStars(S, chartOf(S.win));
   if (BEAM && S.beam) beamStep(S, out);
   sunTimer(S, out);
   if (S.align === 'on' && (S.t > S.alignUntil || (S.balls.length < 2 && S.t > S.alignUntil - ALIGN_SECS + 4))) endAlign(S, out);
@@ -620,12 +634,21 @@ function sunTimer(S, out) {
 }
 // The sun holds a ball a moment, then sends it back toward a flipper.
 function sunCatch(S, b, out) {
+  if (!S.shown) { S.shown = true; if (chartOf(S.win).panes.some(q => q.hide)) out.push({ type: 'shown' }); }
   Object.assign(b, { on: 'sun', x: SUN.x, y: SUN.y, vx: 0, vy: 0, until: S.t + SUN_HOLD });
   out.push({ type: 'sun', pts: pay(S, POINTS.sun) });
   if (S.align === 'lit') startAlign(S, out);
   else if (S.ms.on) mission(S, 'sun', -1, out);
   else { const f = offering(S); if (f >= 0) startMission(S, f, out); }
 }
+// Stars that ride a moving part: on the ring (rete) or a pointer's tip (ptr).
+function moveStars(S, C) {
+  for (const q of C.panes) {
+    if (q.rete) { const a = q.rete.a + (S.ring || 0); q.x = RING.x + Math.cos(a) * q.rete.r; q.y = RING.y + Math.sin(a) * q.rete.r; }
+    else if (q.ptr != null) { const p = planetAt(S, q.ptr), a = Math.atan2(p.y - SUN.y, p.x - SUN.x), d = p.r + 0.045; q.x = p.x + Math.cos(a) * d; q.y = p.y + Math.sin(a) * d; }
+  }
+}
+export { moveStars };
 function sunEject(S, b) {
   let tx = rand(S) < 0.5 ? 0.3 : 0.64, ty = 1.45;
   // inside a ring, the hub sends the ball out through the gate lowest on the table
@@ -811,6 +834,7 @@ function collide(S, b, e, g, f, out) {
     if (MACHINE.bells) bell(S, i, out);
     if (S.jack && S.balls.length > 1) S.jack.value += JACKPOT.planet;
     mission(S, 'bumper', i, out);
+    { const C = chartOf(S.win); C.panes.forEach((q, j) => { if (q.ptr === i && S.lit[j] == null) { lightOne(S, C, j, null, out); charted(S, C, out); } }); }
   });
   FLIPPERS.forEach((F, i) => {
     const st = S.flip[i], L = F.len || FLIP_LEN, ex = Math.cos(st.a) * L, ey = Math.sin(st.a) * L;
@@ -837,7 +861,10 @@ function collide(S, b, e, g, f, out) {
 
 // The Astrolabe's ring: a brass rim turning round its dial, open at its gaps. A ball meets
 // the rim from inside or out unless it is passing through a gap.
-export const ringGap = (S, x, y) => { const a = Math.atan2(y - RING.y, x - RING.x) - (S.ring || 0), step = 2 * Math.PI / RING.gaps, d = ((a % step) + step) % step; return d < RING.gap / 2 || d > step - RING.gap / 2; };
+// Which gate an angle (from the ring's own start) is nearest: gate i is centered at i * step.
+const gateAt = (a, step) => ((Math.round(a / step) % RING.gaps) + RING.gaps) % RING.gaps;
+export const gateOpen = (S, i) => !RING.shut || i === (S.gate || 0);
+export const ringGap = (S, x, y) => { const a = Math.atan2(y - RING.y, x - RING.x) - (S.ring || 0), step = 2 * Math.PI / RING.gaps, d = ((a % step) + step) % step; if (RING.shut && gateAt(a, step) !== (S.gate || 0)) return false; return d < RING.gap / 2 || d > step - RING.gap / 2; };
 function ringHit(S, b, e, out) {
   const dx = b.x - RING.x, dy = b.y - RING.y, d = Math.hypot(dx, dy), w = R + RING.w;
   if (Math.abs(d - RING.r) >= w || d < 1e-9) return;
@@ -852,6 +879,8 @@ function ringCross(S, b, out) {
   const inside = Math.hypot(b.x - RING.x, b.y - RING.y) < RING.r;
   if (b.inRing === false && inside) { S.hits.dial = (S.hits.dial || 0) + 1; charge(b, COLORS.climb); out.push({ type: 'dial', pts: pay(S, POINTS.dial) }); hurryShot(S, 'ramp', out); jackpot(S, out); mission(S, 'climb', -1, out);
     // every third pass through a gate starts a mission, if one is on offer, as the hub would
+    if (RING.shut) S.gate = ((S.gate || 0) + 1) % RING.gaps;
+    if (!S.shown) { S.shown = true; if (chartOf(S.win).panes.some(q => q.hide)) out.push({ type: 'shown' }); }
     S.gates = (S.gates || 0) + 1;
     if (S.gates >= 3 && !S.ms.on) { const f = offering(S); if (f >= 0) { S.gates = 0; startMission(S, f, out); } }
   }
@@ -960,6 +989,7 @@ function light(S, b, out) {
   for (const i of C.near(bx, by, reach(S, b) * (gold ? 1.5 : 1))) {
     if (S.lit[i] != null) continue;
     const q = C.panes[i];
+    if (q.hide && !S.shown) continue;
     if (!gold) {
       if (q.vary && !varOn(q, S.t)) continue;
       if (q.dbl) {
@@ -1140,6 +1170,7 @@ function drains(S, out) {
 // Moves on to the next window (after one is finished). The lit panes start again.
 export function nextWindow(S) {
   S.win++;
+  usePlate(S.win); S.shown = false; S.gate = 0;
   S.charted = false;
   S.half = {};
   if (S.shower) S.shower.aim = null;     // a star falling on the old chart falls no more

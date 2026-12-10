@@ -131,8 +131,53 @@ const finish = M => {
   M.walls.slice(0, 32).forEach(s => { s.arch = true; });
   M.spots = M.spots || spotsOf(M.shots);
   M.blocked = M.blocked || blockedBy(M);
+  // hand-made charts: the machine as each one sets it
+  if (M.plates) M.variants = M.plates.map((pl, i) => finish(base({ ...M.spec, ...(pl.set || {}), plates: null, plate: pl, v: 'p' + (i + 1) })));
   return M;
 };
+
+// ---------- the Astrolabe's eight plates (hand-made charts, Jack 2026-12-10) ----------
+// Each plate keeps the table and changes the moving parts, as an astrolabe takes a new plate
+// for each latitude, and asks one thing of its own, a little harder each time.
+const A_RING = { x: 0.465, y: 0.62, r: 0.215, w: 0.01, gaps: 2, gap: 0.6, period: 14 };
+const A_POINTERS = [{ x: 0.465, y: 0.495, r: 0.028 }, { x: 0.573, y: 0.6825, r: 0.028 }, { x: 0.357, y: 0.6825, r: 0.028 }];
+const A_THRONE = { x: 0.465, y: 0.245, r: 0.045, fixed: true };
+// Stars round a circle, as one figure whose lines join them in turn.
+function circleFig(kit, cx, cy, r, n, name, o = {}) {
+  const { stars, sections, put, blocked, inField } = kit, sec = sections.length, idx = [];
+  for (let i = 0; i < n; i++) {
+    const a = (o.a0 || -Math.PI / 2) + i * (o.span ? o.span / (n - 1) : 2 * Math.PI / n), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    if (!inField(x, y) || blocked(x, y) || y > 1.58 || stars.some(q => Math.hypot(q.x - x, q.y - y) < 0.045)) continue;
+    idx.push(stars.length); put(x, y, { sec, fig: sec, big: false, mag: 0.8 });
+  }
+  const lines = idx.map((a, j) => [a, idx[(j + 1) % idx.length]]).slice(0, o.open ? idx.length - 1 : idx.length);
+  sections.push({ name, figure: name.replace(/^The /, ''), move: 'glow', rot: 0, mir: 1, panes: idx, lines, col: sec % 6 });
+  if (o.order) { sections[sec].seq = idx.slice(); idx.forEach((i, j) => { stars[i].ord = j; }); }
+  return idx;
+}
+const ASTROLABE_PLATES = [
+  { title: 'First Light', figures: 2, rule: 'A slow ring with wide gates. Light the figure inside it.', size: 26, kind: 'scatter',
+    set: { ring: { ...A_RING, gap: 0.95, period: 20 }, turnSecs: 20 } },
+  { title: 'The Rete', figures: 2, rule: 'Some stars ride the ring and turn with it. Catch them as they come round.', size: 30, kind: 'clusters', moving: true,
+    set: { inner: null },
+    make: kit => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2, r = i % 2 ? 0.255 : 0.17; kit.put(0.465 + Math.cos(a) * r, 0.62 + Math.sin(a) * r, { rete: { r, a }, mag: 0.9 }); } } },
+  { title: 'Almucantars', figures: 0, rule: 'Stars lie on three circles round the hub. Light a whole circle to draw it.', size: 34, kind: 'scatter',
+    set: { inner: null },
+    make: kit => { circleFig(kit, 0.465, 0.62, 0.115, 6, 'The Inner Circle'); circleFig(kit, 0.465, 0.62, 0.29, 12, 'The Middle Circle', { a0: -1.3 }); circleFig(kit, 0.465, 0.62, 0.37, 14, 'The Outer Circle', { a0: -1.4 }); } },
+  { title: 'Pointers', figures: 2, rule: 'Each pointer carries a star. Strike the pointers as they turn to light them.', size: 30, kind: 'band', moving: true,
+    set: { planets: [A_THRONE, { x: 0.465, y: 0.495, r: 0.028 }, { x: 0.59, y: 0.62, r: 0.028 }, { x: 0.465, y: 0.745, r: 0.028 }, { x: 0.34, y: 0.62, r: 0.028 }] },
+    make: kit => { [1, 2, 3, 4].forEach(i => { const p = kit.BUMPERS[i], a = Math.atan2(p.y - 0.62, p.x - 0.465); kit.put(p.x + Math.cos(a) * 0.073, p.y + Math.sin(a) * 0.073, { ptr: i, mag: 1 }); }); } },
+  { title: 'One Gate Open', figures: 3, rule: 'Only the lit gate lets you in, and it moves to the other side each time you pass.', size: 34, kind: 'spiral',
+    set: { ring: { ...A_RING, gap: 0.75, period: 12, shut: true }, turnSecs: 12 } },
+  { title: 'The Ecliptic', figures: 2, rule: 'Light the stars along the sun\'s path in order, from the bright one.', size: 32, kind: 'scatter',
+    set: { inner: null },
+    make: kit => { const idx = circleFig(kit, 0.465, 0.62, 0.34, 9, 'The Ecliptic', { a0: 2.85, span: -2.55, open: true, order: true }); if (idx.length) Object.assign(kit.stars[idx[0]], { mag: 1, big: true }); } },
+  { title: 'Hidden Plate', figures: 3, rule: 'Some stars stay hidden until you shoot through a gate into the ring.', size: 40, kind: 'clusters',
+    after: ({ stars, rnd }) => { stars.forEach(q => { if (q.sec < 0 && !q.aim && rnd() < 0.45) q.hide = true; }); } },
+  { title: 'Night Sky', figures: 5, rule: 'The whole sky, and the ring turns faster.', size: 54, kind: 'spiral',
+    set: { ring: { ...A_RING, gap: 0.55, period: 10 }, turnSecs: 10 } },
+];
+
 
 export const MACHINES = {
   // Today's table: planets turning on brass arms round the sun, a ramp up and over the top,
@@ -158,7 +203,7 @@ export const MACHINES = {
   astrolabe: finish(base({
     id: 'astrolabe', lesson: 'Shoot through a gate in the turning ring. Inside are the hub, where missions start, and one figure of every chart.', name: 'Astrolabe', order: 2, teaches: 'timing a moving gate', salt: 100003, sketch: true,
     parts: ['ring', 'spinner', 'mult', 'hurry', 'jack', 'chain', 'comet'],
-    turn: true, turnSecs: 14, look: 'brass', sunCatch: 0.055,
+    turn: true, turnSecs: 14, look: 'brass', sunCatch: 0.055, plates: ASTROLABE_PLATES,
     words: [['Ride the ramp', 'Shoot through a gate'], ['on the ramp', 'in the ring'], ['the ramp', 'the ring'], ['Shoot the sun', 'Shoot the hub'], ['the sun', 'the hub'], ['Strike the planets', 'Strike the pointers'], ['the planets', 'the pointers']],
     planets: [{ x: 0.465, y: 0.245, r: 0.045, fixed: true }, { x: 0.465, y: 0.495, r: 0.028 }, { x: 0.573, y: 0.6825, r: 0.028 }, { x: 0.357, y: 0.6825, r: 0.028 }],
     sun: { x: 0.465, y: 0.62 },

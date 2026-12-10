@@ -36,8 +36,9 @@ test('every chart on every machine: stars on the field, off blocked parts and sp
     for (let n = 1; n <= P.MACHINE.charts; n++) {
       const C = P.chartOf(n);
       assert.ok(C.panes.length >= 25, `${id} chart ${n} has ${C.panes.length} stars`);
-      if (id !== 'orrery') assert.ok(C.sections.length >= 3, `${id} chart ${n} has ${C.sections.length} figures`);
+      if (id !== 'orrery') assert.ok(C.sections.length >= (P.plateOf(n).plate ? 2 : 3), `${id} chart ${n} has ${C.sections.length} figures`);
       for (const q of C.panes) {
+        if (q.rete || q.ptr != null) continue;   // stars riding a moving part
         assert.ok(P.inField(q.x, q.y) && !P.blocked(q.x, q.y), `${id} chart ${n} star at ${q.x.toFixed(3)},${q.y.toFixed(3)}`);
         for (const [x, y, r] of P.SPOTS) assert.ok(Math.hypot(q.x - x, q.y - y) >= r - 1e-9, `${id} chart ${n} star under a spot`);
       }
@@ -100,6 +101,7 @@ test('Astrolabe: every chart keeps one figure inside the ring, and no part it la
   P.useMachine('astrolabe');
   const R = P.RING;
   for (let n = 1; n <= 8; n++) {
+    if (!P.plateOf(n).inner) continue;
     const C = P.chartOf(n), fig = C.sections[0];
     assert.ok(fig && fig.panes.every(i => Math.hypot(C.panes[i].x - R.x, C.panes[i].y - R.y) < R.r), `chart ${n}`);
   }
@@ -108,4 +110,26 @@ test('Astrolabe: every chart keeps one figure inside the ring, and no part it la
   assert.equal(P.word('Shoot the sun'), 'Shoot the hub');
   P.useMachine('orrery');
   assert.equal(P.partOn(S, 'moons'), true); assert.equal(P.word('Shoot the sun'), 'Shoot the sun');
+});
+
+test('Astrolabe plates: each chart changes the moving parts and asks its own thing', () => {
+  P.useMachine('astrolabe');
+  const titles = [1, 2, 3, 4, 5, 6, 7, 8].map(n => P.chartOf(n).title);
+  assert.equal(new Set(titles).size, 8);
+  // the table follows the chart: a slow ring on plate 1, a fast one on plate 8
+  let S = P.newGame(3, 1); assert.equal(P.RING.period, 20);
+  S = P.newGame(3, 8); assert.equal(P.RING.period, 10);
+  P.nextWindow(S); assert.equal(P.RING.period, 20, 'after 8 comes 1 again');
+  // stars ride the ring on The Rete
+  S = P.newGame(3, 2); const C = P.chartOf(2), q = C.panes.find(o => o.rete), x0 = q.x;
+  for (let i = 0; i < 60; i++) P.tick(S, 1 / 60, [false, false]);
+  assert.notEqual(q.x, x0);
+  // hidden stars stay dark until the hub is hit
+  S = P.newGame(3, 7); const H = P.chartOf(7), h = H.panes.findIndex(o => o.hide);
+  assert.ok(h >= 0 && !S.shown);
+  // one gate open: only gate 0 is a gap at first
+  S = P.newGame(3, 5); S.ring = 0;
+  assert.equal(P.ringGap(S, P.RING.x + P.RING.r, P.RING.y), true);
+  assert.equal(P.ringGap(S, P.RING.x - P.RING.r, P.RING.y), false);
+  P.useMachine('orrery');
 });
