@@ -451,7 +451,7 @@ export function launch(S, p, f = FEEL) {
   S.wait = false;
   S.launchedAt = S.t;
   S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS) + (S.help ? S.help.save : 0);
-  b.charge = 1; b.col = 5;                 // the launch lights the ball for its trip over the top
+  b.charge = 1; b.col = 5; b.pig = 'o';     // the launch lights the ball for its trip over the top
   const out = [{ type: 'plunge', p }];
   if (Math.abs(p - S.skill) <= SKILL_BAND / 2) {
     out.push({ type: 'skill', pts: pay(S, POINTS.skill) });
@@ -472,7 +472,9 @@ export function nudge(S) {
 
 const COLORS = { bumper: [0, 2, 4], sling: 3, target: 1, climb: 4, loop: 5, lane: 5 };
 
-function charge(b, col) { b.charge = 1; b.col = col; }
+// What lit the ball, for the painting (pinballpaint.js): 'a', 'b', 'c' the planets, 's' a
+// slingshot, 't' the moon targets, 'r' the ramp, 'o' the orbit, plunger and kickback.
+function charge(b, col, pig) { b.charge = 1; b.col = col; b.pig = pig; }
 
 // One fixed step of play. `keys` is [left held, right held]. Returns what happened.
 export function tick(S, dt, keys = [false, false], f = FEEL) {
@@ -528,7 +530,7 @@ function rampStep(S, b, h, g, out) {
     const end = onRamp(RAMP.total - 1e-6);
     b.on = 'table'; b.x = end.x; b.y = end.y; b.vx = end.tx * b.v; b.vy = end.ty * b.v;
     S.climbs++; S.hits.climb++;
-    charge(b, COLORS.climb);
+    charge(b, COLORS.climb, 'r');
     out.push({ type: 'climb', n: S.climbs, pts: pay(S, POINTS.climb) });
     jackpot(S, out);
     hurryShot(S, 'ramp', out);
@@ -714,7 +716,7 @@ function collide(S, b, e, g, f, out) {
     if (s.sling != null && vn < -0.15 && !S.tilt) {
       const k = 1.1 * kickScale;
       b.vx += c.nx * k; b.vy += c.ny * k;
-      charge(b, COLORS.sling);
+      charge(b, COLORS.sling, 's');
       S.hits.sling++; mission(S, 'sling', -1, out);
       out.push({ type: 'sling', i: s.sling, pts: pay(S, POINTS.sling) });
     }
@@ -727,7 +729,7 @@ function collide(S, b, e, g, f, out) {
     const vn = bounce(b, c.nx, c.ny, e);
     if (vn < -0.25 && !S.tilt) {
       S.targets[i] = false;
-      charge(b, COLORS.target);
+      charge(b, COLORS.target, 't');
       out.push({ type: 'target', i, pts: pay(S, POINTS.target) });
       if (S.targets.every(x => !x)) { S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank', pts: pay(S, POINTS.bank) }); combo(S, out); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
@@ -741,7 +743,7 @@ function collide(S, b, e, g, f, out) {
     if (S.tilt) return;
     const k = 1.5 * kickScale;
     b.vx += nx * k; b.vy += ny * k;
-    charge(b, COLORS.bumper[i]);
+    charge(b, COLORS.bumper[i], 'abc'[i]);
     S.hits.bumper++;
     out.push({ type: 'bumper', i, pts: pay(S, POINTS.bumper) });
     if (S.jack && S.balls.length > 1) S.jack.value += JACKPOT.planet;
@@ -783,10 +785,10 @@ function ballsMeet(balls, e) {
 
 // The orbit: up the left lane and over the top. The lane itself lights the ball.
 function sense(S, b, out) {
-  if (b.x < ORBIT_X && b.y < 0.62 && b.y > 0.45 && b.vy < 0) { if (!b.orb) charge(b, COLORS.lane); b.orb = S.t; }
+  if (b.x < ORBIT_X && b.y < 0.62 && b.y > 0.45 && b.vy < 0) { if (!b.orb) charge(b, COLORS.lane, 'o'); b.orb = S.t; }
   if (b.orb && b.y < 0.14 && b.x > 0.62 && S.t - b.orb < 2.5) {
     b.orb = 0; S.hits.loop++;
-    charge(b, COLORS.loop);
+    charge(b, COLORS.loop, 'o');
     out.push({ type: 'loop', pts: pay(S, POINTS.loop) });
     raiseMult(S, out);
     superJackpot(S, out);
@@ -800,7 +802,7 @@ function sense(S, b, out) {
   // The kickback: a lit crescent at the foot of the left outlane throws the ball back up.
   if (S.kick && !S.tilt && b.x < OUT_L && b.y > 1.74 && b.vy > 0) {
     S.kick = false; b.y = 1.74; b.vx = 0; b.vy = -2.6 * Math.sqrt(gravity() / 2.07);
-    charge(b, COLORS.lane);
+    charge(b, COLORS.lane, 'o');
     out.push({ type: 'kickback' });
   }
   if (S.wait && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.05) { b.vx = 0; b.vy = 0; }
