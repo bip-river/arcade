@@ -7,7 +7,9 @@ import { launch, phone, BASE } from './lib.mjs';
 import assert from 'node:assert/strict';
 
 const browser = await launch();
-const { ctx, page, errors } = await phone(browser);
+// (as an Android phone: on an iPhone the first touch back starts the sound afresh instead,
+// 0.44.1; tools/browser/soundwake.mjs checks that)
+const { ctx, page, errors } = await phone(browser, { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
 await ctx.addInitScript(() => {
   // Hidden on demand: Playwright cannot put a page in the background.
   let hidden = false;
