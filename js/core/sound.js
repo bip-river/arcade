@@ -753,8 +753,13 @@ const nowS = () => (typeof performance !== 'undefined' ? performance.now() : Dat
 let dead = false, seenWall = 0, seenClock = 0, askedAt = 0;
 // On an iPhone or iPad a context can also come back from the background saying "running", its
 // clock moving, and play nothing (WebKit bugs 263627, 276687): that cannot be seen from the page.
-// So there, once the app has been put away, the first touch back makes a new context and the
-// music starts afresh, rather than fading back in where it was (which is kept elsewhere).
+// 0.44.1 therefore made the first touch back on an iPhone start a new context afresh. Jack,
+// 2026-12-10: "I don't like having to tap ... I'd rather have it start going on its own", and
+// he chose (card) to have the music fade back in by itself on return again, as from 0.29.1.
+// FRESH keeps the 0.44.1 way one switch away. A context that comes back silent is still
+// caught by the stall check and the stuck-resume check above, and Settings > Help > Restart
+// sound covers the case nothing can see.
+const FRESH = false;
 const IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 function watch() {
   if (!ctx || gone()) { seenWall = 0; return; }
@@ -1096,7 +1101,7 @@ export const sound = {
     // keeps playing where it was; one iOS left stopped is replaced.
     // A context that cannot play again is let go (see watch() above), and a new one made.
     const stuck = ctx && ctx.state !== 'running' && askedAt && nowS() - askedAt > 0.5;
-    if (ctx && (dead || ctx.state === 'closed' || ctx.state === 'interrupted' || stuck || (stale && (IOS || ctx.state !== 'running')))) {
+    if (ctx && (dead || ctx.state === 'closed' || ctx.state === 'interrupted' || stuck || (stale && ((IOS && FRESH) || ctx.state !== 'running')))) {
       try { ctx.close(); } catch { /* already closed */ }
       ctx = null; live = null; band = null; dead = false; askedAt = 0;
     }
@@ -1125,7 +1130,7 @@ export const sound = {
   focus() {
     if (!away) return;
     away = false;
-    if (IOS && stale) return;              // (iPhone: the first touch makes a fresh context, see IOS above)
+    if (IOS && FRESH && stale) return;     // (FRESH: the first touch makes a fresh context, see IOS above)
     if (!ctx || !resumeOnReturn || readLevel() === 'off') return;
     const p = (() => { try { return ctx.resume(); } catch { return null; } })();
     const after = () => { if (away || !ctx) return; if (ctx.state === 'running') stale = false; fadeTo(1, FADE_IN); };
