@@ -40,6 +40,7 @@ import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { DEFS, TURTLE, PETAL, LOTUS, LANTERN, MOON, PAD } from './pondart.js';
 import { extend } from './pondplay.js';
+import { PondWater, STYLE } from './pondwater.js';
 import { extend as lifeExtend } from './pondlife.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -386,12 +387,16 @@ class Koi {
       shw.style.opacity = ((this.pond.isNight ? 0.13 : 0.24) * (0.45 + 0.55 * z) * this.fade).toFixed(3);
     }
 
+    // under real water, a koi wobbles as waves pass over it (light bends: more for a deep one)
+    const R = this.pond.real, wob = R && !this.leap ? R.slope(this.x, this.y) : null, wk = 0.4 + 0.8 * z;
+    const wo = wob && (Math.abs(wob[0]) + Math.abs(wob[1]) > 0.05) ? `translate(${f(wob[0] * wk)} ${f(wob[1] * wk)}) ` : '';
     if (lift > 0.001 || rise > 0) {
       const [mx, my] = sp[Math.round(SEG * 0.4)], sc2 = 1 + 0.5 * lift + rise;
-      this.g.setAttribute('transform', `translate(${f(mx)} ${f(my)}) scale(${sc2.toFixed(3)}) translate(${f(-mx)} ${f(-my)})`);
+      this.g.setAttribute('transform', wo + `translate(${f(mx)} ${f(my)}) scale(${sc2.toFixed(3)}) translate(${f(-mx)} ${f(-my)})`);
       this.g.style.filter = lift > 0.001 ? `drop-shadow(${f(10 * lift)}px ${f(26 * lift)}px ${f(2 + 5 * lift)}px rgba(8,24,32,${(0.35 - 0.12 * lift).toFixed(2)}))` : '';
       this.lifted = true;
-    } else if (this.lifted) { this.g.removeAttribute('transform'); this.g.style.filter = ''; this.lifted = false; }
+    } else if (wo) { this.g.setAttribute('transform', wo); this.g.style.filter = ''; this.lifted = true; }
+    else if (this.lifted) { this.g.removeAttribute('transform'); this.g.style.filter = ''; this.lifted = false; }
   }
 
   // Grows a little with all it has eaten, up to a third longer (Jack's "koi grow").
@@ -643,6 +648,12 @@ export class Pond {
     board.prepend(this.water);
     board.append(this.top);
     this.still = reducedMotion();
+    // real water (Jack's "Real water, inked", 2026-12-09): a wave simulation drawn with
+    // WebGL, the floor bent under the koi and the light over them (pondwater.js). Without
+    // WebGL, with motion reduced, or on a phone too slow for it, the drawn rings stay.
+    // (pond:flat keeps the drawn rings: for the timing checks, whose test browser draws WebGL in software)
+    this.real = this.still || store.get('pond:flat', false) ? null : PondWater.make(this);
+    if (this.real) { this.real.mount(this.water, this.svg); this.real.paint(this.isNight); }
     this.timers = new Set();
     this.dead = false;
     this.last = 0;
@@ -720,6 +731,7 @@ export class Pond {
     this.table.board.removeEventListener('pointerdown', this.woke, true);
     if (this.sizer) this.sizer.disconnect();
     if (this.pressing) this.pressing.end();
+    if (this.real) this.real.unmount();
     this.water.remove();
     this.top.remove();
   }
@@ -828,6 +840,14 @@ export class Pond {
     const r = p.r, off = 7 + 3 * p.dip;
     p.shade.setAttribute('cx', f1(p.x + off * 0.5)); p.shade.setAttribute('cy', f1(p.y + off));
     p.shade.setAttribute('rx', f1(r * 1.08)); p.shade.setAttribute('ry', f1(r * SQ * 1.08));
+    // under real water, lit by its light as it rocks, and its shadow as dark as the look asks
+    const R = this.real;
+    if (R && (STYLE.padLight > 0 || STYLE.padShadow !== 1)) {
+      p.g.style.filter = STYLE.padLight > 0 ? `brightness(${R.lightAt(p.x, p.y).toFixed(3)})` : '';
+      p.shade.style.opacity = Math.min(1, STYLE.padShadow).toFixed(2);
+      if (STYLE.padShadow > 1) p.shade.setAttribute('rx', f1(r * (1.08 + 0.1 * (STYLE.padShadow - 1))));
+      p.styled = true;
+    } else if (p.styled) { p.g.style.filter = ''; p.shade.style.opacity = ''; p.styled = false; }
   }
 
   // Each frame: the water moves the pads, and anything at the surface pushes them.
@@ -1060,6 +1080,12 @@ export class Pond {
     this.playStep(dt, time);
     this.padStep(dt, time);
     this.moonStep(dt, time);
+    if (this.real) {
+      const R = this.real;
+      R.size(this.water.clientWidth || this.size()[0], this.water.clientHeight || this.size()[1]);
+      R.paint(this.isNight);
+      R.step(dt); R.draw(this.isNight);
+    }
     // the deeper koi are drawn first, so one passing over another is seen over it
     const order = this.koi.filter(k => k.g.parentNode === this.school).sort((a, b) => b.z - a.z);
     if (order.some((k, i) => this.school.children[i] !== k.g)) for (const k of order) this.school.append(k.g);
@@ -1078,6 +1104,13 @@ export class Pond {
   ring(layer, x, y, cls = '') {
     if (this.still) return;
     const kind = cls.split(' ').find(c => RINGS[c]) || '', K = RINGS[kind];
+    // real water: the drop goes into the simulation, which makes its own rings. The
+    // floats still feel it (this.waves), and rings over the cards are still drawn.
+    if (this.real) {
+      const s = this.tapPower ?? 0.6; this.tapPower = null;
+      this.real.drop(x, y, s, kind);
+      if (layer !== this.top) { if (this.waves.length < 40) this.waves.push({ x, y, t: 0, life: K.life, max: K.r, amp: K.amp }); return; }
+    }
     const g = svg('g', { class: 'ring ' + cls }), parts = [];
     for (let i = 0; i < (K.twin ? 2 : 1); i++) {
       const crest = svg('ellipse', { class: 'crest' }), trough = svg('ellipse', { class: 'trough' });
@@ -1298,6 +1331,8 @@ export class Pond {
     if (this.dead || this.still) return;
     const now = performance.now() / 1000;
     this.wake();
+    // a quick, firm tap drops a bigger train of rings than a slow touch (Jack's pick)
+    this.tapPower = force != null ? Math.min(1, 0.2 + 0.8 * force) : ms != null ? Math.max(0.15, Math.min(1, 1.3 - ms / 350)) : 0.6;
     this.ring(this.water, x, y);
     this.hearTap(x, y, force, ms);
     this.learn(x, y);

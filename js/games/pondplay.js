@@ -142,6 +142,13 @@ export function extend(Pond, Koi, H) {
       for (const f of this.flows) f.t += dt;
       this.flows = this.flows.filter(f => f.t < f.life);
       this.wakeStep(time);
+      // a finger held in real water: a dimple, and slow rings spreading from it (Jack's pick)
+      const S = this.pressing;
+      if (this.real && S && S.hold && S.pts && S.pts.length) {
+        const [hx, hy] = S.pts[S.pts.length - 1];
+        this.real.poke(hx, hy, 2.4, 0.05);
+        if (time > (S.ringAt || 0)) { S.ringAt = time + 0.9; this.real.drop(hx, hy, 0.25, 'rain'); }
+      }
       if (this.whirl) this.whirlStep(dt, time);
       // the water carries a koi just under the surface along with it
       if (this.flows.length) for (const k of this.koi) {
@@ -239,6 +246,8 @@ export function extend(Pond, Koi, H) {
         this.flows.push({ x, y, vx: dx / d * m, vy: dy / d * m, m, r: S.hold ? 14 : 24, t: 0, life: 1.3 });
       }
       if (S.nib) S.nib.at = [x, y];
+      // real water: the finger parts it, and a V-shaped wake opens behind (Jack's pick)
+      if (this.real && !S.pad && !S.frog) this.real.stroke(q[0], q[1], x, y, S.hold ? v * 0.35 : v);
       // turning: for the whirlpool, as it is drawn
       const a = Math.atan2(dy, dx);
       if (S.lastA != null) S.turns.push({ t, da: wrap(a - S.lastA), x, y, v });
@@ -639,6 +648,7 @@ export function extend(Pond, Koi, H) {
     },
     glint(x, y, delay) {
       if (this.still) return;
+      if (this.real) { this.real.bloom(x, y, delay); return; }       // a glint of the sun blooms in the water itself
       const g = svg('ellipse', { class: 'glint', rx: 0, ry: 0, cx: f1(x), cy: f1(y) });
       g.style.opacity = '0';
       this.rip.append(g);
@@ -1520,6 +1530,8 @@ export function extend(Pond, Koi, H) {
           for (const F of this.fireflies) { F.g.remove(); F.glow.remove(); }
           this.fireflies = [];
           this.lite = true;
+          // and real water gives way to the drawn rings (Jack's pick)
+          if (this.real) { this.real.unmount(); this.real = null; }
           for (const s of this.striders) s.g.remove();
           this.striders = [];
         }

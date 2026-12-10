@@ -62,7 +62,7 @@ ok(delay <= beat.eighth * 1.6 + 0.05, 'the note comes by the next eighth note (e
 await page.waitForTimeout(500);
 const heard = loudest(await peaks());
 ok(heard > 0.02, 'the tap is heard (peak ' + heard.toFixed(3) + ')');
-ok(await P(async () => { const p = window.arcade.game.pond, [W, H] = p.size(); p.glint(W / 2, H * 0.7, 0.1); await new Promise(r => setTimeout(r, 250)); const g = document.querySelector('.glint'); return !!g && Number(g.style.opacity) > 0; }), 'a glint of light runs over the ring as the note sounds');
+ok(await P(async () => { const p = window.arcade.game.pond, [W, H] = p.size(); p.glint(W / 2, H * 0.7, 0.1); await new Promise(r => setTimeout(r, 250)); const g = document.querySelector('.glint'); return (!!g && Number(g.style.opacity) > 0) || !!(p.real && p.real.blooms.length); }), 'a glint of light runs over the ring as the note sounds (or blooms in real water)');
 
 // 2. a swipe and a whirlpool
 await P(() => { window.__calls = []; });
