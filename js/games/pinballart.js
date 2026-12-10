@@ -1016,8 +1016,8 @@ export const EMBLEM = () =>
 
 // The voyage map: a sea chart on parchment. A dotted route runs down the page past each
 // leg's island, a star for each chart (gilt once passed), the chart you're on ringed in red.
-export function drawVoyage(g, w, h, n) {
-  const cur = legInfo(n), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7), hair = Math.max(0.8, w / 400);
+export function drawVoyage(g, w, h, n, at = n) {
+  const cur = legInfo(Math.max(n, at)), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7), hair = Math.max(0.8, w / 400);
   const pg = g.createRadialGradient(w / 2, h * 0.45, w * 0.1, w / 2, h / 2, Math.max(w, h) * 0.75);
   pg.addColorStop(0, '#f3e8cc'); pg.addColorStop(0.7, '#e7d5ac'); pg.addColorStop(1, '#c9ad78');
   g.fillStyle = pg; g.fillRect(0, 0, w, h);
@@ -1046,7 +1046,7 @@ export function drawVoyage(g, w, h, n) {
   g.setLineDash([hair, w / 60]); g.strokeStyle = INK; g.lineWidth = hair * 1.4; g.lineCap = 'round';
   g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); g.setLineDash([]);
   pts.forEach(([x, y, , m]) => {
-    const done = m < n, here = m === n, r = w * (here ? 0.028 : 0.018);
+    const done = m < n, here = m === at, r = w * (here ? 0.028 : 0.018);
     if (done || here) goldStar(g, x, y, r, 6, hair);
     else { engravedStar(g, x, y, r * 0.8); g.fillStyle = 'rgba(243,232,204,.8)'; g.fill(); g.strokeStyle = 'rgba(70,45,20,.6)'; g.lineWidth = hair; g.stroke(); }
     if (here) { g.strokeStyle = VERM; g.lineWidth = hair * 1.6; g.beginPath(); g.arc(x, y, r * 1.6, 0, 7); g.stroke(); }

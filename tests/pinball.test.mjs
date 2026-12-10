@@ -599,3 +599,80 @@ test('one timed thing at a time: in robot games, two never run together', () => 
   assert.equal(both, 0);
   assert.ok(busy / t < 0.85, `the table is busy ${Math.round(busy / t * 100)}% of the time`);
 });
+
+// ---------- seals, ranks and the voyage's legs (pinballprogress.js) ----------
+import * as G from '../js/games/pinballprogress.js';
+
+test('seals: every chart has two feats of different kinds, fixed by its number, in words', () => {
+  for (let n = 1; n <= 40; n++) {
+    const C = P.chartOf(n), [a, b] = G.featsOf(C), again = G.featsOf(P.chartOf(n));
+    assert.notEqual(a.kind, b.kind, `chart ${n}`);
+    assert.deepEqual([a, b], again);
+    for (const f of [a, b]) { const t = G.featText(f); assert.ok(t.length > 6 && !/undefined|NaN/.test(t), t); }
+    if (a.kind === 'first') assert.ok(C.sections.some(s => s.name === a.fig));
+  }
+});
+
+test('seals: the goal earns seal 1 on any game; feats only on a run within one game; nothing is lost', () => {
+  const rec = G.emptyRecord(), C = P.chartOf(2), [a] = G.featsOf(C);
+  const S = { t: 100, score: 9000, help: { save: 0, reach: 1 } };
+  // carried over from an earlier game: seal 1 only
+  let got = G.earn(rec, G.chartResult(S, C, null), C);
+  assert.deepEqual(got.seals, [0]);
+  // a run that meets every feat
+  const run = { n: 2, fresh: true, t0: 0, score0: 0, drains: 0, firstFig: a.fig || null, missions: 9, chain: 30, comets: 1 };
+  got = G.earn(rec, G.chartResult(S, C, run), C);
+  assert.deepEqual(got.seals, [1, 2]); assert.ok(got.three);
+  // a poor run takes nothing away
+  got = G.earn(rec, G.chartResult(S, C, { ...run, drains: 3, missions: 0, chain: 0, firstFig: 'none', t0: -999 }), C);
+  assert.deepEqual(got.seals, []); assert.deepEqual(G.sealsOf(rec, 2), [true, true, true]);
+  assert.equal(G.sealCount(rec), 3);
+  // Tonight's sky earns no seals
+  assert.deepEqual(G.earn(rec, { id: 'x', n: 1000001, run: null }, C).seals, []);
+});
+
+test('seals: a run tracks drains, the first figure, missions and the longest chain', () => {
+  const S = { win: 3, t: 0, score: 0, chain: { n: 0, t: 0 } }, run = G.newRun(S, true);
+  G.track(run, [{ type: 'constellation', name: 'The Fox' }, { type: 'constellation', name: 'The Owl' }, { type: 'drain' }, { type: 'mdone' }], S);
+  S.chain = { n: 12, t: 0 }; G.track(run, [], S);
+  S.chain = { n: 2, t: 0 }; G.track(run, [], S);
+  assert.equal(run.firstFig, 'The Fox'); assert.equal(run.drains, 1); assert.equal(run.missions, 1); assert.equal(run.chain, 12);
+});
+
+test('the voyage: the next leg opens at 7 of 15 seals (6 of a four-chart leg); until then, chase seals here', () => {
+  const rec = G.emptyRecord();
+  assert.equal(G.needToOpen(0), Math.ceil(G.LEG_CHARTS * 3 * 7 / 15));
+  assert.ok(G.isOpen(rec, 0)); assert.ok(!G.isOpen(rec, 1));
+  for (const c of G.chartsOf(0)) rec.seals[G.chartId(c)] = [true, false, false];
+  rec.seals[G.chartId(2)] = [true, true, false];
+  const last = G.chartsOf(0).at(-1);
+  const nx = G.nextChart(rec, last, last + 1);
+  assert.ok(nx.chase && G.machineOf(nx.n) === 0 && nx.n !== 2, 'a chart of the first leg with the most seals left');
+  assert.equal(nx.need, G.needToOpen(0) - G.machineSeals(rec, 0));
+  assert.equal(G.nextChart(rec, 1, 2).n, 2, 'within a leg, the next chart');
+  rec.seals[G.chartId(3)] = [true, true, true];
+  assert.ok(G.isOpen(rec, 1));
+  assert.equal(G.nextChart(rec, last, last + 1).n, last + 1);
+});
+
+test('ranks come from seals alone, and tell how far the next is', () => {
+  const rec = G.emptyRecord();
+  assert.equal(G.rankOf(rec).name, 'Deckhand');
+  for (let n = 1; n <= 6; n++) rec.seals[G.chartId(n)] = [true, true, true];
+  const r = G.rankOf(rec);
+  assert.equal(r.seals, 18); assert.equal(r.name, 'Navigator'); assert.equal(r.next.name, 'Cartographer'); assert.equal(r.next.need, 12);
+});
+
+test('seals: on the robot, both feats are reachable', () => {
+  const won = [[0, 0], [0, 0]];
+  for (let n = 1; n <= 8; n++) for (let k = 0; k < 4; k++) {
+    const S = P.newGame(7000 + n * 13 + k, n), C = P.chartOf(n), run = G.newRun(S, true);
+    while (!S.over && !S.charted) { if (S.wait) P.launch(S, 0.3 + P.rand(S) * 0.6); G.track(run, P.tick(S, DT, P.autoKeys(S)), S); }
+    if (!S.charted) continue;
+    const res = G.chartResult(S, C, run);
+    G.featsOf(C).forEach((f, i) => { won[i][1]++; if (G.FEATS[f.kind].met(f, res.run)) won[i][0]++; });
+  }
+  const two = won[0][0] / won[0][1], three = won[1][0] / won[1][1];
+  assert.ok(two > 0.2, `seal 2 on ${Math.round(two * 100)}% of robot runs`);
+  assert.ok(three > 0.05, `seal 3 on ${Math.round(three * 100)}% of robot runs`);
+});
