@@ -49,6 +49,7 @@ const C = (root, bed, high, a, b) => ({ root, bed, high, phrases: [a, b] });
 // off; fifteen seconds without a move leaves the kick (softer) and the bass.
 const RESTING = new Set(['hat', 'clap', 'tamb']);
 const STUCK = new Set(['hat', 'clap', 'tamb', 'snare', 'shaker', 'drive', 'tom', 'cymbal', 'taiko']);
+const AIR = new Set(['bed', 'bass', 'pad', 'cymbal', 'counter']);
 const drum = (bank, level) => hit(bank, { level, release: 0.25 });
 
 
@@ -122,7 +123,7 @@ export const Anthem = {
   cast: { keys: [50, 50, 50], chord: [['pad'], ['bed', 0.8]], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['bed', 0, 0.9], ['violins', 7, 0.6]], top: 93 },
   rest: 180, drop: 60, onBar: 0, barsPer: [2, 1, 1],
   // (hall: a closer, drier room. A/B round 1: Jack chose dry (wet 0.12) over a big hall (0.5), clearly; this is a step from 0.3)
-  loud: 0.15, gain: 0.84, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.45, wet: 0.2 }, most: 14,
+  loud: 0.15, gain: 0.69, sectionAt: THIRDS, hall: { room: 0.82, damp: 0.45, wet: 0.2 }, most: 14,
   parts: {
     lead: { ...rec('grand', { release: 0.4, level: 1.1, soften: 4200 }), len: 2.4, pan: -0.05, most: 8 },
     keys: { ...rec('grand', { release: 0.3, level: 0.9, soften: 3000 }), len: 0.6, pan: -0.2, most: 14 },
@@ -133,6 +134,12 @@ export const Anthem = {
     violins: { ...rec('violins', { attack: 0.08, release: 0.35, level: 0.9, soften: 3400 }), len: 2.4, pan: 0.15, most: 6 },
     drive: { ...rec('low strings', { attack: 0.01, release: 0.1, level: 1.1, soften: 2600 }), len: 0.28, pan: -0.15, most: 8 },
     glock: { ...rec('glock', { release: 0.3, level: 0.3, soften: 4000 }), len: 2, pan: 0.3, most: 6 },
+    // (A/B round 2, Jack's ear, 2026-12-10: a flute softly shadows the piano tune; the glockenspiel
+    // an octave up is to be heard, where at 0.09 of a part at 0.3 it was not; violins play a slow
+    // second tune above. Each "slightly": kept soft.)
+    flute: { ...rec('flute', { attack: 0.05, release: 0.35, level: 1.3 }), len: 1.4, pan: 0.2, most: 3 },
+    spark: { ...rec('glock', { release: 0.3, level: 1.3, soften: 4000 }), len: 2, pan: 0.25, most: 4 },
+    counter: { ...rec('violins', { attack: 0.25, release: 0.6, level: 1.5, soften: 3200 }), len: 4, pan: 0.2, most: 2 },
     bells: { ...rec('glock', { release: 0.3, level: 0.3, soften: 4000 }), len: 2, pan: 0.25, most: 12 },
     kick: { ...drum('kick', 1.3), len: 1.4, most: 6 }, taiko: { ...drum('taiko', 1.2), len: 1.4, most: 6, pan: -0.05 },
     tom: { ...drum('tom', 1), len: 1.2, most: 8, pan: 0.15 }, snare: { ...drum('snare', 0.8), len: 1, most: 4, pan: 0.05 },
@@ -159,7 +166,10 @@ export const Anthem = {
       if (p === 'keys' && s < 3 && Math.round((t - t0) / E) % 2) return;          // the piano on the beat, until the game builds
       add0(p, t, m, v * (KIT.has(p) ? 0.72 : p === 'keys' ? 0.85 : 1), l);
     };
-    const add = (p, t, m, v, l) => { if (!off || !off.has(p)) add1(p, t, m, v * LEAD.band * (stuck && p === 'kick' ? 0.7 : 1), l); };
+    // (A/B round 2: the band breathes. In the anthem's second pass the band drops out for two
+    // bars, leaving the strings, the bass and the tunes, then returns; a run of moves keeps it in.)
+    const breath = sec === 2 && (c === 4 || c === 5) && !busy;
+    const add = (p, t, m, v, l) => { if (breath && !AIR.has(p)) return; if (!off || !off.has(p)) add1(p, t, m, v * LEAD.band * (stuck && p === 'kick' ? 0.7 : 1), l); };
     // a card home in the last bar: the band lifts, a swell into the bar and a deep drum on it
     if (steer && !stuck && this.homed > t0 - len) { add('cymbal', t0 - 1.2, { which: 0 }, 0.16, 3); add('taiko', t0, { which: 0 }, 0.22); }
     const beat = k => t0 + k * 2 * E, low = C.root - 12 < 33 ? C.root : C.root - 12, per = this.barsPer[sec];
@@ -205,6 +215,7 @@ export const Anthem = {
     }
     // the anthem: snare and claps on two and four, hats (doubled near the end), tambourine
     C.bed.forEach((m, j) => add('bed', t0 + j * 0.03, m, 0.13, len + 0.6));
+    if (!bridge) add('counter', t0, [78, 76, 74, 71][c % 4] - (dark ? 12 : 0), 0.2, len + 0.3);   // the violins' slow second tune: one note to the bar, stepping down
     if (bridge) {                                                    // the bridge holds back, then gathers into the chorus
       for (let k = 0; k < 8; k++) if (c === 11 || k % 2 === 0) add('tom', t0 + k * E, { which: k % 2 ? 1 : 2 }, 0.12 + 0.015 * k + (c - 8) * 0.03);
       if (c === 11) add('cymbal', t0 + len - 2.0, { which: 0 }, 0.34, 4);
@@ -239,13 +250,16 @@ export const Anthem = {
     const n = this.n++;
     const dark = night();
     this.played.push(x.t); this.lastMove = x.t;
+    // (A/B round 2, "clearly": in the anthem each card move plays one note, not a flourish)
+    if (x.sec === 2 && fig.length > 1) fig = fig.slice(0, 1);
     const up = CONTROL.voice ? 0.1 : 0.04;                         // (voice: the tune grows with the band)
     sing(x, 'lead', fig, Math.min(1, ([0.46, 0.4, 0.43, 0.4][n % 4] + up * x.sec) * (dark ? 0.85 : 1) * LEAD.tune), held, { shift: dark ? -12 : 0 });
     if (x.sec >= 1) sing(x, 'violins', fig, 0.22 + 0.05 * x.sec, held, { shift: x.sec === 2 ? 0 : -12 });
+    if (x.sec === 2) sing(x, 'flute', fig.slice(0, 1), 0.3, 1.3, { shift: dark ? -12 : 0, top: 84 });
     if (CONTROL.voice && x.sec >= 1) {
       // the band steps back under the move's notes, and in the anthem a glockenspiel rings the tune an octave up
       x.duck(1 - LEAD.dip, 0.35 + x.E * Math.max(...fig.map((f, j) => (Array.isArray(f) ? f[1] : j))));
-      if (x.sec === 2 && !x.crest && !dark) sing(x, 'bells', fig.slice(0, 1), 0.09, 1.2, { shift: 12, top: 96 });
+      if (x.sec === 2 && !x.crest && !dark) sing(x, 'spark', fig.slice(0, 1), 0.29, 1.2, { shift: 12, top: 96 });
     }
   },
   change(x) { this.pads(x); },
