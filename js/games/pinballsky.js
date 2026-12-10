@@ -55,8 +55,75 @@ export const PALETTES = [
 // The backdrop each kind paints, dim enough that the ball always reads over it.
 export const BACKDROP = { scatter: 'aurora', band: 'band', spiral: 'spiral', clusters: 'nebula', giants: 'moon' };
 
-// Twists: one rule change a chart, each taught by itself before the next arrives. Chart 1
-// has none; charts 2 to 6 bring one new twist each; after that charts mix them.
+// Table parts, one at a time (Jack's picks, 2026-12-10). The first leg starts with the
+// flippers, planets, slingshots, the orbit, the ramp, stars and figures, missions, the ball
+// save, the kickback, the skill shot and the Grand Alignment. Each chart after the first adds
+// one part, shown once in a short demo when the player reaches it: the whole table by chart
+// 12. A part comes with the voyage: once reached it stays, in every game after (chasing
+// seals on an old chart and Tonight's sky included). Twists and special goals belong to the
+// chart itself, so they follow the chart's number. `spot` and `path` (table units) are for
+// the demo: where to look, and the shot a ghost ball rides.
+export const PARTS = [
+  { id: 'moons', at: 2, name: 'The moon targets', teach: 'Knock down all three moons to relight the kickback.', spot: [0.79, 1.07, 0.1], path: [[0.6, 1.62], [0.68, 1.4], [0.765, 1.08], [0.66, 1.2]] },
+  { id: 'spinner', at: 3, name: 'The spinner', teach: 'Shoot up the left lane to set it turning. Every half turn scores.', spot: [0.075, 0.5, 0.08], path: [[0.32, 1.62], [0.16, 1.2], [0.077, 0.85], [0.077, 0.4]] },
+  { id: 'lock', at: 4, name: 'Ball lock and multiball', teach: 'Ride the ramp to hold a ball in the cradle. Hold two, ride it once more: three balls at once.', spot: [0.83, 1.46, 0.09], path: 'ramp' },
+  { id: 'mult', at: 5, name: 'The multiplier', teach: 'Each loop of the orbit raises every score a step, up to ×5, for 30 seconds.', spot: [0.077, 0.62, 0.09], path: [[0.3, 1.62], [0.077, 0.9], [0.077, 0.4], [0.2, 0.13], [0.5, 0.06], [0.72, 0.13]] },
+  { id: 'hurry', at: 6, name: 'Hurry-ups', teach: 'Every third figure you draw lights a shot worth more the sooner you make it.', spot: [0.215, 0.98, 0.08], path: 'ramp' },
+  { id: 'jack', at: 7, name: 'Jackpots', teach: 'With two balls or more, ride the ramp for a jackpot. Two light a super jackpot on the orbit.', spot: [0.215, 0.98, 0.08], path: 'ramp' },
+  { id: 'comet', at: 8, name: 'Comets', teach: 'Now and then a comet crosses the sky. Touch its head with the ball to catch it.', spot: null, path: 'comet' },
+  { id: 'chain', at: 9, name: 'Star chains', teach: 'Light stars one right after another: every fifth in a row pays a chain bonus.', spot: null, path: [[0.12, 1.3], [0.3, 0.95], [0.5, 0.75], [0.7, 0.5], [0.55, 0.3]] },
+  { id: 'shower', at: 10, name: 'Meteor showers', teach: 'Every fourth figure brings a shower: stars fall and light, and count double.', spot: null, path: 'shower' },
+  { id: 'gold', at: 11, name: 'Special goals', teach: 'The third chart of a leg asks for named figures or gold stars instead of every star.', spot: null, path: null },
+  { id: 'twists', at: 12, name: 'Chart twists', teach: 'From here each chart has a twist: one rule about its stars.', spot: null, path: null },
+];
+export const partAt = id => (PARTS.find(p => p.id === id) || { at: 1 }).at;
+export const partsAt = n => PARTS.filter(p => p.at <= n).map(p => p.id);
+export const partNew = n => PARTS.find(p => p.at === n) || null;
+
+// Missions (Jack's picks, 2026-12-10): each figure brings its own, told as a short story in
+// steps, one clear shot at a time. Shoot the sun to start one; there's no clock, and finishing
+// fast earns a speed bonus. The first round of a game tells three steps; later rounds add the
+// fourth. A step's kind says what counts (STEPS); a part not yet on the table stands aside
+// for one that is.
+export const STEPS = {
+  fig: { ev: 'star', n: 3 },             // stars of the story's own figure
+  stars: { ev: 'star', n: 6, text: 'Light stars' },
+  ramp: { ev: 'climb', n: 1, text: 'Ride the ramp' },
+  orbit: { ev: 'loop', n: 1, text: 'Loop the orbit' },
+  planet: { ev: 'bumper', n: 3, text: 'Strike the planets' },
+  sling: { ev: 'sling', n: 4, text: 'Strike the slingshots' },
+  sun: { ev: 'sun', n: 1, text: 'Shoot the sun' },
+  moons: { ev: 'bank', n: 1, part: 'moons', or: 'sling', text: 'Clear the moon targets' },
+  spinner: { ev: 'spin', n: 8, part: 'spinner', or: 'orbit', text: 'Spin the spinner' },
+};
+export const STORIES = {
+  Heron: ['The Heron’s flight', [['fig', 'Light the Heron'], ['ramp', 'Ride the ramp to lift it'], ['orbit', 'Loop the orbit to land it'], ['planet', 'Strike the planets to stir the wind']]],
+  Lantern: ['The lamplighter', [['fig', 'Light the Lantern'], ['sling', 'Strike the slingshots for a spark'], ['ramp', 'Ride the ramp to hang it high'], ['stars', 'Light stars by its glow']]],
+  Kite: ['The kite', [['fig', 'Light the Kite'], ['orbit', 'Loop the orbit to catch the wind'], ['ramp', 'Ride the ramp to climb'], ['spinner', 'Spin the spinner to tug the string']]],
+  Sailboat: ['The crossing', [['fig', 'Light the Sailboat'], ['moons', 'Clear the moons for a fair tide'], ['orbit', 'Loop the orbit round the cape'], ['ramp', 'Ride the ramp into harbor']]],
+  Key: ['The locked door', [['fig', 'Light the Key'], ['planet', 'Strike the planets to find the lock'], ['ramp', 'Ride the ramp to turn it'], ['sun', 'Shoot the sun to open the door']]],
+  Bell: ['The bell tower', [['fig', 'Light the Bell'], ['planet', 'Strike the planets to ring it'], ['sling', 'Strike the slingshots for the echo'], ['orbit', 'Loop the orbit as it fades']]],
+  Swan: ['The swan’s lake', [['fig', 'Light the Swan'], ['sling', 'Strike the slingshots to ripple the water'], ['orbit', 'Loop the orbit to glide'], ['ramp', 'Ride the ramp to take wing']]],
+  Hourglass: ['Turning the hourglass', [['fig', 'Light the Hourglass'], ['spinner', 'Spin the spinner to turn it'], ['stars', 'Light stars as the sand runs'], ['sun', 'Shoot the sun at the last grain']]],
+  Fox: ['The fox’s chase', [['fig', 'Light the Fox'], ['orbit', 'Loop the orbit after it'], ['moons', 'Clear the moons where it hides'], ['ramp', 'Ride the ramp to its den']]],
+  Teapot: ['Tea at midnight', [['fig', 'Light the Teapot'], ['planet', 'Strike the planets to warm it'], ['ramp', 'Ride the ramp to pour'], ['sling', 'Strike the slingshots to clink the cups']]],
+  Anchor: ['Weighing anchor', [['fig', 'Light the Anchor'], ['ramp', 'Ride the ramp to haul it up'], ['moons', 'Clear the moons for the tide'], ['orbit', 'Loop the orbit to set sail']]],
+  Windmill: ['The windmill', [['fig', 'Light the Windmill'], ['spinner', 'Spin the spinner to turn its sails'], ['orbit', 'Loop the orbit for the wind'], ['stars', 'Light stars to grind the grain']]],
+  Fish: ['The catch', [['fig', 'Light the Fish'], ['sling', 'Strike the slingshots to cast'], ['ramp', 'Ride the ramp to reel it in'], ['planet', 'Strike the planets to land it']]],
+  Owl: ['The owl’s watch', [['fig', 'Light the Owl'], ['stars', 'Light stars to open its eyes'], ['orbit', 'Loop the orbit as it hunts'], ['sun', 'Shoot the sun at dawn']]],
+  Harp: ['The harp', [['fig', 'Light the Harp'], ['planet', 'Strike the planets to pluck its strings'], ['spinner', 'Spin the spinner for a trill'], ['ramp', 'Ride the ramp for the last chord']]],
+  Acorn: ['The acorn', [['fig', 'Light the Acorn'], ['sling', 'Strike the slingshots to shake it loose'], ['stars', 'Light stars to grow the oak'], ['ramp', 'Ride the ramp up its trunk']]],
+  Hare: ['The hare’s leap', [['fig', 'Light the Hare'], ['ramp', 'Ride the ramp to leap'], ['orbit', 'Loop the orbit to race'], ['moons', 'Clear the moons it jumps']]],
+  Crown: ['The crowning', [['fig', 'Light the Crown'], ['moons', 'Clear the moons for its jewels'], ['ramp', 'Ride the ramp to raise it'], ['planet', 'Strike the planets to cheer']]],
+  Moth: ['The moth and the flame', [['fig', 'Light the Moth'], ['orbit', 'Loop the orbit round the flame'], ['planet', 'Strike the planets to flutter'], ['stars', 'Light stars by its wings']]],
+  Candle: ['The vigil', [['fig', 'Light the Candle'], ['sun', 'Shoot the sun to light the wick'], ['stars', 'Light stars by its flame'], ['orbit', 'Loop the orbit to keep it burning']]],
+};
+// a chart with no figures still has a story
+export const STORY_NONE = ['A night’s work', [['stars', 'Light stars'], ['ramp', 'Ride the ramp'], ['orbit', 'Loop the orbit'], ['planet', 'Strike the planets']]];
+
+// Twists: one rule change a chart, each taught by itself before the next arrives. They begin
+// when the voyage reaches the twists part: that chart and the four after it bring one new
+// twist each; after that charts mix them. Tonight's sky always has one.
 export const TWISTS = ['variable', 'double', 'order', 'nova', 'turn'];
 export const TWIST_TEXT = {
   variable: 'Pulsing stars light only while they’re bright.',

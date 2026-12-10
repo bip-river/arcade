@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
@@ -680,11 +680,12 @@ function planet(g, look, x, y, r, flash, t) {
 }
 
 // The working orrery: inked arms from the sun carry the planets round; a gilt wheel at the
-// hub. The planet offering a mission has a gilt ring turning round it; one on a mission
-// shows its time as a red arc; a finished one wears a solid gold ring. In the Grand
-// Alignment the arms are gilded and the moon covers the sun.
+// hub. When the sun takes a shot (to start a mission, a mission's step, the Grand Alignment)
+// rays turn round it; studs by the hub count the missions toward the Alignment. A step
+// that asks for the planets rings them in gilt. In the Grand Alignment the arms are gilded
+// and the moon covers the sun.
 function orrery(g, k, S, fx, lean, t, still) {
-  const sx = SUN.x * k, sy = SUN.y * k, Ps = [0, 1, 2].map(i => planetAt(S, i)), M = S.ms || { done: [], offer: -1 }, hair = Math.max(0.8, k / 1100);
+  const sx = SUN.x * k, sy = SUN.y * k, Ps = [0, 1, 2].map(i => planetAt(S, i)), M = S.ms || {}, hair = Math.max(0.8, k / 1100);
   const align = S.align === 'on', sh = [(0.005 + lean.x * 0.004) * k, (0.008 + lean.y * 0.004) * k];
   const arms = () => { g.beginPath(); for (const P of Ps) { g.moveTo(sx, sy); g.lineTo(P.x * k, P.y * k); } };
   g.lineCap = 'round';
@@ -697,13 +698,30 @@ function orrery(g, k, S, fx, lean, t, still) {
   for (let i = 0; i < teeth * 2; i++) { const a = a0 + i * Math.PI / teeth, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
   g.closePath(); g.fillStyle = gold(g, sx - r1, sy - r1, sx + r1, sy + r1); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.lineJoin = 'round'; g.stroke();
   sunDisc(g, sx, sy, 0.02 * k, align, hair);
+  // the missions done toward the Alignment: studs above the hub
+  for (let j = 0; j < MISSIONS_TO_ALIGN; j++) {
+    const a = -Math.PI / 2 + (j - 1) * 0.5, x = sx + Math.cos(a) * 0.043 * k, y = sy + Math.sin(a) * 0.043 * k, r = 0.0065 * k;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = (M.count || 0) > j || align || S.align === 'lit' ? gold(g, x - r, y - r, x + r, y + r) : PAPER; g.fill();
+    g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+  }
+  // the sun calling for a shot: rays turning round it (red for the Alignment)
+  if (!align && sunOpen(S)) {
+    const pulse = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 4), turn = still ? 0 : t * 0.6, red = S.align === 'lit';
+    g.save(); g.translate(sx, sy); g.rotate(turn);
+    for (let j = 0; j < 12; j++) {
+      const a = j * Math.PI / 6, r0 = 0.052 * k, r1 = (0.07 + (j % 2 ? 0 : 0.012) + 0.006 * pulse) * k;
+      g.beginPath(); g.moveTo(Math.cos(a - 0.09) * r0, Math.sin(a - 0.09) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.lineTo(Math.cos(a + 0.09) * r0, Math.sin(a + 0.09) * r0); g.closePath();
+      g.fillStyle = red ? hexA(VERM, 0.5 + 0.4 * pulse) : gold(g, -r1, -r1, r1, r1); g.fill(); g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+    }
+    g.restore();
+  }
   const looks = missionsOf(S).map(m => m.look);
   Ps.forEach((P, i) => {
     const x = P.x * k, y = P.y * k, r = P.r * k;
     g.fillStyle = sep(0.18); g.beginPath(); g.arc(x + (0.007 + lean.x * 0.005) * k, y + (0.011 + lean.y * 0.005) * k, r, 0, 7); g.fill();
-    const on = M.on && M.on.i === i, offer = !M.on && !align && S.align !== 'lit' && M.offer === i && !M.done[i];
+    const step = M.on && M.on.steps[M.on.k], ask = !!step && step.ev === 'bumper';
     planet(g, looks[i], x, y, r, still ? 0 : fx.flash[i] || 0, t);
-    if (offer || align) {
+    if (ask || align) {
       const turn = still ? 0 : t * 0.8, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4);
       g.save(); g.translate(x, y); g.rotate(turn);
       g.setLineDash([0.012 * k, 0.008 * k]); g.lineCap = 'butt';
@@ -712,20 +730,7 @@ function orrery(g, k, S, fx, lean, t, still) {
       g.restore(); g.setLineDash([]); g.lineCap = 'round';
       g.strokeStyle = hexA(INK, 0.25 + 0.35 * pulse); g.lineWidth = hair; g.beginPath(); g.arc(x, y, r * (1.48 + 0.06 * pulse), 0, 7); g.stroke();
     }
-    if (M.done[i]) { g.strokeStyle = INK; g.lineWidth = 0.007 * k; g.beginPath(); g.arc(x, y, r * 1.2, 0, 7); g.stroke(); g.strokeStyle = gold(g, x - r, y - r, x + r, y + r); g.lineWidth = 0.004 * k; g.stroke(); }
-    if (on) {
-      const left = Math.max(0, (M.on.until - S.t) / MISSION_SECS);
-      g.strokeStyle = sep(0.4); g.lineWidth = hair; g.beginPath(); g.arc(x, y, r * 1.3, 0, 7); g.stroke();
-      g.strokeStyle = VERM; g.lineWidth = Math.max(2, k * 0.007);
-      g.beginPath(); g.arc(x, y, r * 1.3, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI); g.stroke();
-    }
   });
-  // the ramp's mouth is marked in red while the Grand Alignment waits for a shot
-  if (S.align === 'lit') {
-    const m = RAMP.mouth, pulse = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 5), cx = (m.x1 + m.x2) / 2 * k, cy = (m.y + 0.03) * k;
-    g.beginPath(); g.moveTo(cx, cy - 0.05 * k); g.lineTo(cx - 0.03 * k, cy); g.lineTo(cx + 0.03 * k, cy); g.closePath();
-    g.fillStyle = hexA(VERM, 0.45 + 0.45 * pulse); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.stroke();
-  }
 }
 function sunDisc(g, x, y, r, eclipse, hair) {
   if (!eclipse) {
@@ -783,9 +788,19 @@ export function drawHud(g, k, S, lit, all, t, still, note = null) {
   const M = S.ms, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4), cx = 0.458 * k;
   let line = '', sub = '', frac = -1, urgent = false;
   if (S.align === 'on') { line = 'Grand Alignment!'; sub = `${Math.max(0, Math.ceil(S.alignUntil - S.t))}`; frac = Math.max(0, (S.alignUntil - S.t) / ALIGN_SECS); urgent = true; }
-  else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; urgent = true; }
-  else if (M && M.on) { const m = missionsOf(S)[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); urgent = true; }
-  else if (M) { line = `Strike ${missionsOf(S)[M.offer].name}`; sub = 'for a mission'; }
+  else if (S.align === 'lit') { line = 'Shoot the sun'; sub = 'for the Grand Alignment'; urgent = true; }
+  else if (M && M.on) {
+    // the step, the story and where it stands; the rule is the speed bonus running down (no clock)
+    const st = M.on.steps[M.on.k];
+    line = st.text; sub = `${M.on.title} · step ${M.on.k + 1} of ${M.on.steps.length}${st.need > 1 ? ` · ${M.on.have} of ${st.need}` : ''}`;
+    frac = Math.max(0, 1 - (S.t - M.on.t0) / SPEED.secs); if (!frac) frac = -1;
+  }
+  else if (S.hurry) { line = `Hurry-up on the ${S.hurry.at}`; sub = hurryValue(S.hurry, S.t).toLocaleString('en-US'); frac = Math.max(0, 1 - (S.t - S.hurry.t0) / HURRY.secs); urgent = true; }
+  else if (S.comet) { line = 'Catch the comet'; sub = 'with the ball'; frac = Math.max(0, 1 - cometAt(S.comet, S.t).f); urgent = true; }
+  else if (S.shower) { line = 'Meteor shower'; sub = 'stars count double'; frac = Math.max(0, (S.shower.until - S.t) / SHOWER.secs); }
+  else if (S.multi === 'on') { line = 'Multiball'; sub = S.jack ? 'jackpot on the ramp' : ''; }
+  else if (M && offering(S) >= 0) { line = 'Shoot the sun'; sub = 'to start a mission'; }
+  else if (S.t < (S.starlight || 0)) { line = 'Starlight'; sub = 'stars light from twice as far'; frac = Math.max(0, (S.starlight - S.t) / STARLIGHT.secs); }
   // a notice takes the cartouche for a moment, fading in and out; then the mission is back
   let alpha = 1;
   if (note) { line = note.line; sub = note.sub || ''; frac = -1; urgent = false; alpha = still ? 1 : Math.min(1, note.f * 8, (1 - note.f) * 6); }
@@ -972,13 +987,13 @@ export function drawParts(g, k, S, fx, opts = {}) {
   const lean = opts.lean || { x: 0, y: 0 }, t = opts.t || 0;
   g.save();
   tablePath(g, k); g.clip();
-  TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
+  if (partOn(S, 'moons')) TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i));
   orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
   ramp(g, k, 0.012 * k);
-  cradle(g, k, S.locked || 0, lean);
-  spinner(g, k, S.spin ? S.spin.a : 0, lean);
+  if (partOn(S, 'lock')) cradle(g, k, S.locked || 0, lean);
+  if (partOn(S, 'spinner')) spinner(g, k, S.spin ? S.spin.a : 0, lean);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t, opts.still);
@@ -1012,8 +1027,8 @@ export const EMBLEM = () =>
 
 // The voyage map: a sea chart on parchment. A dotted route runs down the page past each
 // leg's island, a star for each chart (gilt once passed), the chart you're on ringed in red.
-export function drawVoyage(g, w, h, n) {
-  const cur = legInfo(n), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7), hair = Math.max(0.8, w / 400);
+export function drawVoyage(g, w, h, n, at = n) {
+  const cur = legInfo(Math.max(n, at)), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7), hair = Math.max(0.8, w / 400);
   const pg = g.createRadialGradient(w / 2, h * 0.45, w * 0.1, w / 2, h / 2, Math.max(w, h) * 0.75);
   pg.addColorStop(0, '#f3e8cc'); pg.addColorStop(0.7, '#e7d5ac'); pg.addColorStop(1, '#c9ad78');
   g.fillStyle = pg; g.fillRect(0, 0, w, h);
@@ -1042,7 +1057,7 @@ export function drawVoyage(g, w, h, n) {
   g.setLineDash([hair, w / 60]); g.strokeStyle = INK; g.lineWidth = hair * 1.4; g.lineCap = 'round';
   g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); g.setLineDash([]);
   pts.forEach(([x, y, , m]) => {
-    const done = m < n, here = m === n, r = w * (here ? 0.028 : 0.018);
+    const done = m < n, here = m === at, r = w * (here ? 0.028 : 0.018);
     if (done || here) goldStar(g, x, y, r, 6, hair);
     else { engravedStar(g, x, y, r * 0.8); g.fillStyle = 'rgba(243,232,204,.8)'; g.fill(); g.strokeStyle = 'rgba(70,45,20,.6)'; g.lineWidth = hair; g.stroke(); }
     if (here) { g.strokeStyle = VERM; g.lineWidth = hair * 1.6; g.beginPath(); g.arc(x, y, r * 1.6, 0, 7); g.stroke(); }
@@ -1209,5 +1224,74 @@ export function drawEclipse(g, k, t, a, still) {
     for (let j = 0; j <= 10; j++) { const rr = r0 + (len - r0) * j / 10, w = i % 2 ? 0 : Math.sin(j * 0.9) * 0.004 * k; g[j ? 'lineTo' : 'moveTo'](x + Math.cos(ang) * rr - Math.sin(ang) * w, y + Math.sin(ang) * rr + Math.cos(ang) * w); }
     g.stroke();
   }
+  g.restore();
+}
+
+// A new table part's show-me (PARTS in pinballsky.js): the page dimmed but for the part, a
+// gilt ring round it, and a ghost ball riding the shot that plays it, for DEMO_SECS, then the
+// ring stays. `e` is seconds since it began.
+export const DEMO_SECS = 5;
+const demoPath = D => {
+  if (D.path === 'ramp') { const up = [[0.6, 1.62], [0.36, 1.25], [0.22, 1.02]]; for (let s = 0; s <= 1; s += 0.05) { const p = onRamp(s * RAMP.total); up.push([p.x, p.y]); } return up; }
+  return Array.isArray(D.path) ? D.path : null;
+};
+function along(pts, f) {
+  const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const d = f * L[L.length - 1]; let i = 1; while (i < L.length - 1 && L[i] < d) i++;
+  const u = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1);
+  return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u];
+}
+export function drawDemo(g, k, D, e, still) {
+  const fade = Math.min(1, e / 0.4), live = !still && e < DEMO_SECS;
+  g.save(); tablePath(g, k); g.clip();
+  // the dimmed page, with a clear circle where the part is
+  if (D.spot) {
+    const [x, y, r] = D.spot, gr = g.createRadialGradient(x * k, y * k, r * k, x * k, y * k, (r + 0.05) * k);
+    gr.addColorStop(0, hexA(INK, 0)); gr.addColorStop(1, hexA(INK, 0.55 * fade)); g.fillStyle = gr;
+  } else g.fillStyle = hexA(INK, 0.4 * fade);
+  g.fillRect(0, 0, 1.2 * k, 2.1 * k);
+  if (D.spot) {
+    const pulse = live ? 0.5 + 0.5 * Math.sin(e * 5) : 1, [x, y, r] = D.spot;
+    g.strokeStyle = gold(g, (x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k); g.lineWidth = Math.max(2, k / 260) * (1 + 0.3 * pulse);
+    g.globalAlpha = fade; g.beginPath(); g.arc(x * k, y * k, r * k * (1 + 0.06 * pulse), 0, 7); g.stroke(); g.globalAlpha = 1;
+  }
+  if (live && D.path === 'comet') { const f = (e % 2.5) / 2.5; drawComet(g, k, { comet: { t0: 0, x0: -0.05, x1: 0.86, y0: 0.22, y1: 0.55 }, t: f * COMET.secs }, false); }
+  if (live && D.path === 'shower') drawShowerSky(g, k, e * 1.6, fade);
+  const pts = demoPath(D);
+  if (live && pts) {
+    const f = (e % 1.8) / 1.5;
+    if (f <= 1) {
+      g.fillStyle = INK;
+      for (let j = 1; j <= 8; j++) { const q = along(pts, Math.max(0, f - j * 0.025)); g.globalAlpha = 0.35 * (1 - j / 9); g.beginPath(); g.arc(q[0] * k, q[1] * k, R * k * 0.4, 0, 7); g.fill(); }
+      g.globalAlpha = 0.85; const [x, y] = along(pts, f); drawBall(g, x * k, y * k, R * k); g.globalAlpha = 1;
+    }
+  }
+  g.restore();
+}
+
+// The bonus count as a ball ends: a label on the page, its lines written one after another,
+// then the total; it fades after TALLY_MS (a tap clears it sooner).
+export const TALLY_MS = 3600;
+export function drawTally(g, k, e, ms, still) {
+  const rows = [];
+  if (e.tilt) rows.push(['Tilted', 'no bonus']);
+  else {
+    if (e.stars) rows.push([`${e.stars} star${e.stars === 1 ? '' : 's'}`, (e.stars * 10).toLocaleString('en-US')]);
+    if (e.figs) rows.push([`${e.figs} figure${e.figs === 1 ? '' : 's'}`, (e.figs * 250).toLocaleString('en-US')]);
+    if (e.missions) rows.push([`${e.missions} mission${e.missions === 1 ? '' : 's'}`, (e.missions * 1000).toLocaleString('en-US')]);
+    if (e.x > 1) rows.push(['Bonus ×', String(e.x)]);
+  }
+  const step = still ? 0 : 420, shown = Math.min(rows.length, Math.floor(ms / Math.max(1, step)) + 1), total = still || ms > rows.length * step;
+  const a = Math.min(1, ms / 200, (TALLY_MS - ms) / 400);
+  if (a <= 0) return;
+  const w = 0.5 * k, lh = 0.045 * k, h = (rows.length + 2.2) * lh, x = 0.47 * k - w / 2, y = 1.0 * k - h / 2, hair = Math.max(0.8, k / 1100);
+  g.save(); g.globalAlpha = a;
+  g.fillStyle = 'rgba(241,229,198,.95)'; g.fillRect(x, y, w, h);
+  g.strokeStyle = INK; g.lineWidth = 1.5 * hair; g.strokeRect(x, y, w, h); g.lineWidth = hair; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
+  g.textBaseline = 'middle'; g.fillStyle = INK;
+  g.font = font('', k * 0.034); g.textAlign = 'center'; g.fillText('Bonus', 0.47 * k, y + lh * 0.75);
+  g.font = font('italic', k * 0.028);
+  rows.slice(0, shown).forEach(([l, r], i) => { const yy = y + lh * (1.75 + i); g.textAlign = 'left'; g.fillText(l, x + 0.04 * k, yy); g.textAlign = 'right'; g.fillText(r, x + w - 0.04 * k, yy); });
+  if (total && !e.tilt) { g.font = font('', k * 0.036); g.fillStyle = VERM; g.textAlign = 'center'; g.fillText(e.pts.toLocaleString('en-US'), 0.47 * k, y + lh * (1.75 + rows.length)); }
   g.restore();
 }
