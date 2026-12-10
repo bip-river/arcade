@@ -473,6 +473,7 @@ export function drawChart(g, k, n, lit, done, opts = {}) {
   C.sections.forEach((S, sec) => {
     const fin = done.includes(sec), asked = C.goal && C.goal.type === 'figures' && C.goal.secs.includes(sec);
     if (!fin && !asked && C.v !== 2) return;
+    if (!fin && S.hidden) return;   // a hidden figure shows no dotted lines until it is drawn
     g.strokeStyle = fin ? INK : asked ? hexA(VERM, 0.75) : sep(0.45);
     g.lineWidth = (fin ? 1.8 : asked ? 1.3 : 1) * hair * thick;
     if (!fin) g.setLineDash([hair, (asked ? 4 : 5) * hair * thick]);
@@ -608,7 +609,7 @@ export function drawFinish(g, k, C, e) {
   g.lineCap = 'round'; g.lineJoin = 'round';
   C.sections.forEach((S2, i) => {
     const w = Math.max(0, 1 - Math.abs(e * (C.sections.length + 1) - i - 0.5));
-    if (!w) return;
+    if (!w || S2.hidden) return;
     const path = () => { g.beginPath(); for (const [a, b] of S2.lines) { g.moveTo(C.panes[a].x * k, C.panes[a].y * k); g.lineTo(C.panes[b].x * k, C.panes[b].y * k); } };
     g.globalAlpha = Math.min(1, w * 1.5);
     path(); g.strokeStyle = INK; g.lineWidth = k * 0.011 * w + 1; g.stroke();
@@ -1372,4 +1373,138 @@ export function drawMoon(g, cx, cy, r, ph) {
   g.fillStyle = '#5e4d33'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
   g.fillStyle = '#f3e6bf'; moonLit(g, cx, cy, r, ph); g.fill();
   g.strokeStyle = INK; g.lineWidth = Math.max(1, r / 20); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+}
+
+// ---------- moments of wonder (WONDERS in pinballsky.js) ----------
+// A fireball on a meteor shower's peak night: a bright head that crosses the whole sky in a
+// second or so, sparks shed behind it, and a trail that hangs on as smoke. `e` 0 to 1 over 3 s.
+export const FIREBALL_SECS = 3;
+export function drawFireball(g, k, e) {
+  const sx = 0.92, sy = 0.1, ex = 0.06, ey = 1.3, f = Math.min(1, e / 0.4), hx = sx + (ex - sx) * f, hy = sy + (ey - sy) * f;
+  const smoke = Math.max(0, 1 - Math.max(0, e - 0.35) / 0.65);
+  g.save(); tablePath(g, k); g.clip(); g.lineCap = 'round';
+  // the smoke trail, widest where the head has been longest
+  const tail = Math.max(0, f - 0.7);
+  const gr = g.createLinearGradient((sx + (ex - sx) * tail) * k, (sy + (ey - sy) * tail) * k, hx * k, hy * k);
+  gr.addColorStop(0, hexA(INK, 0)); gr.addColorStop(0.6, hexA(INK, 0.3 * smoke)); gr.addColorStop(1, hexA(INK, 0.7 * smoke));
+  g.strokeStyle = gr; g.lineWidth = k * 0.02; g.beginPath(); g.moveTo((sx + (ex - sx) * tail) * k, (sy + (ey - sy) * tail) * k); g.lineTo(hx * k, hy * k); g.stroke();
+  const core = g.createLinearGradient((sx + (ex - sx) * Math.max(0, f - 0.2)) * k, (sy + (ey - sy) * Math.max(0, f - 0.2)) * k, hx * k, hy * k);
+  core.addColorStop(0, 'rgba(246,221,140,0)'); core.addColorStop(1, `rgba(246,221,140,${0.95 * smoke})`);
+  g.strokeStyle = core; g.lineWidth = k * 0.009; g.beginPath(); g.moveTo((sx + (ex - sx) * Math.max(0, f - 0.2)) * k, (sy + (ey - sy) * Math.max(0, f - 0.2)) * k); g.lineTo(hx * k, hy * k); g.stroke();
+  // sparks shed along the way, drifting and going out
+  const R = mulberry(19);
+  for (let i = 0; i < 26; i++) {
+    const at = R() * 0.95, born = at * 0.4, age = e - born, side = (R() - 0.5) * 0.06, fall = R() * 0.05;
+    if (age < 0 || age > 0.5 || at > f) continue;
+    const px = sx + (ex - sx) * at + side * 0.6, py = sy + (ey - sy) * at + side * 0.3 + fall * age * 2;
+    g.fillStyle = `rgba(214,150,40,${0.9 * (1 - age / 0.5)})`; g.beginPath(); g.arc(px * k, py * k, k * 0.005 * (1 - age), 0, 7); g.fill();
+  }
+  // the head, and its last flare as it burns out
+  const flare = f >= 1 ? Math.max(0, 1 - (e - 0.4) / 0.25) : 1, r = k * (f >= 1 ? 0.045 + 0.06 * (1 - flare) : 0.045);
+  if (flare > 0) {
+    const gl = g.createRadialGradient(hx * k, hy * k, 0, hx * k, hy * k, r * 2.2);
+    gl.addColorStop(0, `rgba(255,246,214,${flare})`); gl.addColorStop(0.35, `rgba(240,190,80,${0.75 * flare})`); gl.addColorStop(1, 'rgba(200,120,40,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(hx * k, hy * k, r * 2.2, 0, 7); g.fill();
+    if (f < 1) goldStar(g, hx * k, hy * k, k * 0.022, 8, Math.max(0.8, k / 900));
+  }
+  g.restore();
+}
+// The sun at rest on a solstice: a gilt sun with a sleeping face sits on the apron, its rays
+// turning slowly, then fades as the game begins (`a` 0 to 1, `t` seconds).
+export function drawRestingSun(g, k, a, t, face = true) {
+  if (a <= 0) return;
+  const cx = 0.458 * k, cy = 1.845 * k, r = 0.042 * k, hair = Math.max(0.8, k / 1100);
+  g.save(); g.globalAlpha = a;
+  // it sits on the apron's cartouche as on a horizon, its lower edge tucked behind
+  if (face) { g.beginPath(); g.rect(0, 0, k * 2, k * 3); g.ellipse(0.458 * k, 1.93 * k, 0.22 * k, 0.07 * k, 0, 0, 7); g.clip('evenodd'); }
+  const gl = g.createRadialGradient(cx, cy, r * 0.5, cx, cy, r * 3); gl.addColorStop(0, 'rgba(240,200,110,.55)'); gl.addColorStop(1, 'rgba(240,200,110,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(cx, cy, r * 3, 0, 7); g.fill();
+  // rays: straight and flame-like by turns, as engravers drew the sun
+  for (let i = 0; i < 16; i++) {
+    const an = i / 16 * Math.PI * 2 + t * 0.12, long = i % 2 ? 1.6 : 1.95, c = Math.cos(an), s = Math.sin(an), px = -s, py = c, w = r * (i % 2 ? 0.16 : 0.2);
+    g.beginPath(); g.moveTo(cx + c * r * 0.95 + px * w, cy + s * r * 0.95 + py * w);
+    if (i % 2) g.lineTo(cx + c * r * long, cy + s * r * long);
+    else g.quadraticCurveTo(cx + c * r * 1.5 + px * w * 2.2, cy + s * r * 1.5 + py * w * 2.2, cx + c * r * long, cy + s * r * long);
+    g.lineTo(cx + c * r * 0.95 - px * w, cy + s * r * 0.95 - py * w); g.closePath();
+    g.fillStyle = gold(g, cx - r * 2, cy - r * 2, cx + r * 2, cy + r * 2); g.fill(); g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+  }
+  g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = gold(g, cx - r, cy - r, cx + r, cy + r); g.fill(); g.strokeStyle = INK; g.lineWidth = hair * 1.4; g.stroke();
+  // asleep: closed eyes, a small smile
+  if (face) {
+  g.lineWidth = hair * 1.2; g.lineCap = 'round';
+  for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx + sx * r * 0.36, cy - r * 0.3, r * 0.17, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
+  g.beginPath(); g.arc(cx, cy - r * 0.02, r * 0.28, 0.25 * Math.PI, 0.75 * Math.PI); g.stroke();
+  }
+  g.restore();
+}
+// The beast of the margin: a sea serpent rising from engraved waves at the chart's left edge,
+// where old maps kept their monsters, then sinking again. `e` 0 to 1 over its 4 s.
+export const MONSTER_SECS = 4;
+export function drawMonster(g, k, e) {
+  const rise = Math.max(0, Math.min(1, e / 0.15, (1 - e) / 0.2)), sm = rise * rise * (3 - 2 * rise);
+  if (sm <= 0) return;
+  const wx = 0.21, wy = 1.36, hair = Math.max(0.8, k / 1100), X = x => x * k, Y = y => y * k;
+  const GREEN = '#5d7d5a';
+  g.save(); tablePath(g, k); g.clip(); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.translate(wx * k, wy * k); g.scale(1.2, 1.2); g.translate(-wx * k, -wy * k);
+  // waves first, fading in
+  g.strokeStyle = hexA(INK, 0.75 * Math.min(1, rise * 2)); g.lineWidth = hair * 1.2;
+  for (let j = 0; j < 3; j++) {
+    g.beginPath();
+    for (let x = wx - 0.12 + j * 0.01; x <= wx + 0.13 - j * 0.01; x += 0.004) { const y = wy + j * 0.011 + Math.sin(x * 140 + e * 6 + j) * 0.003; x === wx - 0.12 + j * 0.01 ? g.moveTo(X(x), Y(y)) : g.lineTo(X(x), Y(y)); }
+    g.stroke();
+  }
+  // above the water only
+  g.save(); g.beginPath(); g.rect(0, 0, k, Y(wy + 0.002)); g.clip();
+  g.translate(0, Y(wy) * (1 - sm)); g.scale(1, sm); g.translate(0, 0);
+  const body = (draw, w) => { draw(); g.strokeStyle = INK; g.lineWidth = k * w + hair * 2.4; g.stroke(); draw(); g.strokeStyle = GREEN; g.lineWidth = k * w; g.stroke(); draw(); g.strokeStyle = 'rgba(239,226,194,.55)'; g.lineWidth = k * w * 0.25; g.stroke(); };
+  // the humps, each with a vermilion fin
+  for (const [hx, hr] of [[-0.075, 0.016], [-0.03, 0.02], [0.015, 0.018]]) {
+    body(() => { g.beginPath(); g.arc(X(wx + hx), Y(wy + 0.004), hr * k, Math.PI, 2 * Math.PI); }, 0.011);
+    g.beginPath(); g.moveTo(X(wx + hx - 0.008), Y(wy - hr - 0.003)); g.lineTo(X(wx + hx + 0.002), Y(wy - hr - 0.02)); g.lineTo(X(wx + hx + 0.008), Y(wy - hr - 0.002)); g.closePath();
+    g.fillStyle = VERM; g.fill(); g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+  }
+  // the tail, curling up
+  body(() => { g.beginPath(); g.moveTo(X(wx - 0.1), Y(wy + 0.004)); g.bezierCurveTo(X(wx - 0.11), Y(wy - 0.03), X(wx - 0.135), Y(wy - 0.04), X(wx - 0.13), Y(wy - 0.022)); }, 0.006);
+  // the neck and head, looking back across the chart
+  body(() => { g.beginPath(); g.moveTo(X(wx + 0.045), Y(wy + 0.004)); g.bezierCurveTo(X(wx + 0.05), Y(wy - 0.05), X(wx + 0.08), Y(wy - 0.07), X(wx + 0.095), Y(wy - 0.06)); }, 0.011);
+  const hx = X(wx + 0.1), hy = Y(wy - 0.06);
+  g.beginPath(); g.ellipse(hx, hy, k * 0.02, k * 0.011, 0.25, 0, 7); g.fillStyle = GREEN; g.fill(); g.strokeStyle = INK; g.lineWidth = hair * 1.4; g.stroke();
+  // jaw open, a forked tongue, an eye, a crest
+  g.beginPath(); g.moveTo(hx + k * 0.012, hy + k * 0.006); g.lineTo(hx + k * 0.03, hy + k * 0.016); g.lineTo(hx + k * 0.008, hy + k * 0.011); g.closePath(); g.fillStyle = GREEN; g.fill(); g.stroke();
+  g.strokeStyle = VERM; g.lineWidth = hair * 1.3; g.beginPath(); g.moveTo(hx + k * 0.018, hy + k * 0.01); g.lineTo(hx + k * 0.04, hy + k * 0.012); g.moveTo(hx + k * 0.04, hy + k * 0.012); g.lineTo(hx + k * 0.046, hy + k * 0.007); g.moveTo(hx + k * 0.04, hy + k * 0.012); g.lineTo(hx + k * 0.046, hy + k * 0.017); g.stroke();
+  g.fillStyle = PAPER; g.beginPath(); g.arc(hx + k * 0.004, hy - k * 0.003, k * 0.0045, 0, 7); g.fill(); g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+  g.fillStyle = INK; g.beginPath(); g.arc(hx + k * 0.005, hy - k * 0.003, k * 0.002, 0, 7); g.fill();
+  g.fillStyle = VERM; for (let i = 0; i < 3; i++) { const bx = hx - k * (0.012 - i * 0.008), by = hy - k * (0.008 + i * 0.001); g.beginPath(); g.moveTo(bx - k * 0.004, by + k * 0.002); g.lineTo(bx, by - k * 0.012); g.lineTo(bx + k * 0.004, by + k * 0.002); g.closePath(); g.fill(); g.strokeStyle = INK; g.lineWidth = hair * 0.8; g.stroke(); }
+  g.restore();
+  g.restore();
+}
+// A moment of wonder's page in the star atlas: a small engraving of what was seen, or a
+// blank framed page (a faint question mark on the pages that carry a riddle).
+export function drawWonderPage(g, w, h, W, seen, hidden = null) {
+  const hair = Math.max(0.8, w / 300);
+  g.fillStyle = PAPER; g.fillRect(0, 0, w, h);
+  const frame = () => { g.strokeStyle = INK; g.lineWidth = hair * 1.4; g.strokeRect(hair, hair, w - 2 * hair, h - 2 * hair); g.lineWidth = hair * 0.6; g.strokeRect(hair * 4, hair * 4, w - 8 * hair, h - 8 * hair); };
+  if (!seen) {
+    frame();
+    if (W.riddle) { g.font = font('italic', h * 0.42); g.fillStyle = sep(0.22); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', w / 2, h / 2); }
+    return;
+  }
+  g.save(); g.beginPath(); g.rect(hair * 4, hair * 4, w - 8 * hair, h - 8 * hair); g.clip();
+  const view = (x, y, span, draw) => { const k = w / span; g.save(); g.translate(w / 2 - x * k, h / 2 - y * k); draw(k); g.restore(); };
+  if (W.id === 'fireball') view(0.5, 0.62, 1.25, k => drawFireball(g, k, 0.3));
+  else if (W.id === 'restsun' || W.id === 'plunger') view(0.458, W.id === 'restsun' ? 1.83 : 1.845, 0.26, k => drawRestingSun(g, k, 1, W.id === 'plunger' ? 0.6 : 0, W.id === 'restsun'));
+  else if (W.id === 'monster') view(0.22, 1.32, 0.36, k => drawMonster(g, k, 0.5));
+  else if (W.id === 'idle') drawTonightPlate(g, w, h, Date.now());
+  else if (hidden) { const m = Math.min(w, h) * 0.34; g.strokeStyle = INK; g.lineWidth = hair * 1.2; g.lineCap = 'round'; g.beginPath(); for (const [a, b] of hidden.l) { g.moveTo(w / 2 + hidden.p[a][0] * m, h / 2 + hidden.p[a][1] * m); g.lineTo(w / 2 + hidden.p[b][0] * m, h / 2 + hidden.p[b][1] * m); } g.stroke(); for (const [x, y] of hidden.p) goldStar(g, w / 2 + x * m, h / 2 + y * m, hair * 3, 6, hair * 0.8); }
+  else if (W.id === 'orbits') {
+    // a comet: a gold head and its long inked tail
+    const hx = w * 0.68, hy = h * 0.34, gr = g.createLinearGradient(hx, hy, w * 0.18, h * 0.8);
+    gr.addColorStop(0, hexA(INK, 0.8)); gr.addColorStop(1, hexA(INK, 0));
+    g.strokeStyle = gr; g.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) { g.lineWidth = hair * (2.2 - Math.abs(i) * 0.5); g.beginPath(); g.moveTo(hx, hy); g.quadraticCurveTo(w * 0.45 + i * w * 0.03, h * 0.5, w * 0.18 + i * w * 0.05, h * 0.82); g.stroke(); }
+    goldStar(g, hx, hy, w * 0.07, 8, hair);
+  }
+  g.restore();
+  frame();
 }

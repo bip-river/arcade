@@ -133,6 +133,7 @@
 .pb-locked { opacity: .6; }
 .pb-atlascv { flex: none; border-radius: 4px; }
 .pb-when { display: block; color: #c9a35a; font-size: 13px; }
+.pb-riddle { font-style: italic; }
 .pb-stars { color: #c9c2ad; font-style: italic; }
 .pb-factline { margin: 4px 2px; font-size: 14px; line-height: 1.4; }
 .pb-fact { display: block; margin-top: 4px; font-size: 13px; line-height: 1.35; color: #4a3a22; font-style: italic; }

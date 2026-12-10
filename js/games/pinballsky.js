@@ -171,3 +171,23 @@ export const GOAL_TEXT = {
   figures: names => `Draw in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}.`,
   gold: n => `Light the ${n} gold stars.`,
 };
+
+// ---------- moments of wonder (round 3, Jack's picks 2026-12-10) ----------
+// Easter eggs that give nothing but the moment and a page in the star atlas: no points, no
+// seals. Two figures hide in a chart now and then, in no list, with no dotted lines.
+export const HIDDEN = [
+  { name: 'Whale', move: 'sway', p: [[-0.7, 0.035], [-0.455, -0.245], [0, -0.294], [0.42, -0.07], [0.7, -0.315], [0.7, 0.175], [0.07, 0.245], [-0.49, 0.21], [-0.385, -0.595]], l: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 3], [3, 6], [6, 7], [7, 0], [1, 8]] },
+  { name: 'Lighthouse', move: 'glow', p: [[0, -0.75], [-0.25, -0.45], [0.25, -0.45], [-0.45, 0.95], [0.45, 0.95], [-0.95, -1], [0.95, -1]], l: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [0, 5], [0, 6]] },
+];
+// Each moment: its atlas page's title, what happened (once seen), and a riddle on its blank
+// page for some of them (Jack: about 3 of 8 hinted, the rest pure surprise).
+export const WONDERS = [
+  { id: 'fireball', name: 'A fireball', told: 'On a meteor shower’s peak night, a fireball crossed the whole sky.', riddle: null },
+  { id: 'restsun', name: 'The sun at rest', told: 'On a solstice, the sun rested on the apron before the first ball, as the real sun seems to stand still in the sky those days.', riddle: null },
+  { id: 'whale', name: 'The Whale', told: 'A figure in no list: a whale, hidden among a chart’s loose stars.', riddle: null },
+  { id: 'lighthouse', name: 'The Lighthouse', told: 'A figure in no list: a lighthouse, hidden among a chart’s loose stars.', riddle: null },
+  { id: 'plunger', name: 'Straight to the sun', told: 'A ball sent straight from the lane into the sun, touching nothing on the way. The sun flared.', riddle: 'From the lane to the heart of the sky, touching nothing, and the sun will answer.' },
+  { id: 'orbits', name: 'A comet answers', told: 'Three orbits in ten seconds, and a comet came to see.', riddle: null },
+  { id: 'monster', name: 'The beast of the margin', told: 'Three strikes on the left slingshot, one after another, woke the sea monster in the margin.', riddle: 'Where the charted sea runs out, a beast keeps the margin. Strike its shore three times, and nothing else.' },
+  { id: 'idle', name: 'The idle orrery', told: 'Left alone with a ball in the lane, the orrery turned by itself and played.', riddle: 'The clockwork waits for idle hands. Hold still a while, and it will play for you.' },
+];

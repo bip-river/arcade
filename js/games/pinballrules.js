@@ -11,7 +11,7 @@
 // same state stepped the same way always gives the same game.
 
 import { mulberry32 } from '../core/util.js';
-import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo, isDaily, partAt, STEPS, STORIES, STORY_NONE } from './pinballsky.js';
+import { FIGURES, KINDS, KIND_ORDER, PALETTES, BACKDROP, SIZE_MIN, SIZE_MAX, LEG, TWISTS, LEGS, legOf, legInfo, isDaily, partAt, STEPS, STORIES, STORY_NONE, HIDDEN } from './pinballsky.js';
 import { realForChart, realForNight, nightOf, realStories } from './pinballreal.js';
 
 export const W = 1, H = 2;
@@ -436,6 +436,9 @@ export function makeChart(n) {
   // star in its way steps aside; a figure in its way means another spot.
   const R = isDaily(k) ? realForNight(k) : realForChart(k);
   if (R) placeReal(R, stars, sections, put, mulberry32(k * 1777 + 41));
+  // Now and then a figure in no list hides among the loose stars, undotted (a moment of wonder).
+  const H = hiddenFor(k);
+  if (H) for (const F of [H, ...HIDDEN.filter(f => f !== H)]) if (placeReal({ ...F, mag: F.p.map(() => 3.2) }, stars, sections, put, mulberry32(k * 3191 + 7), { hidden: true, name: 'The ' + F.name, figure: F.name, move: F.move, real: false })) break;
   return {
     n: k, v: 2, kind, title: K.title, grand, shape, twist, goal, goalStars, night, real: R ? R.name : null, leg: legInfo(k), backdrop: BACKDROP[kind], palette: pal, col: pal.col,
     panes: stars, sections,
@@ -446,7 +449,11 @@ export function makeChart(n) {
 // field, off the fixed parts, and clear of every figure's stars; then loose stars too near
 // one of its stars move just clear (keeping their places in the chart).
 export const REAL_SCALE = 0.2;
-function placeReal(R, stars, sections, put, rnd) {
+// The chart a hidden figure lies in: about one chart in twelve from chart 3 (5, 14, 27…), and
+// one Tonight's sky in twenty.
+const pickOf = (n, salt) => { let t = (n * 2654435761 + salt * 40503) >>> 0; t ^= t >>> 15; t = Math.imul(t, 2246822519) >>> 0; t = (t ^ (t >>> 13)) >>> 0; return t / 4294967296; };
+export const hiddenFor = k => (k >= 3 && pickOf(k, 77) < (isDaily(k) ? 1 / 20 : 1 / 12) ? HIDDEN[k % HIDDEN.length] : null);
+function placeReal(R, stars, sections, put, rnd, as = null) {
   const okAt = (x, y) => inField(x, y) && y <= 1.58 && !blocked(x, y) && density(x, y) >= 4 && SPOTS.every(([sx, sy, r]) => Math.hypot(x - sx, y - sy) >= r);
   let best = null, bestBump = Infinity;
   for (let t = 0; t < 400; t++) {
@@ -457,10 +464,10 @@ function placeReal(R, stars, sections, put, rnd) {
     const bump = stars.filter(q => pts.some(([x, y]) => Math.hypot(q.x - x, q.y - y) < 0.05)).length;
     if (bump < bestBump) { best = { pts, rot }; bestBump = bump; if (!bump) break; }
   }
-  if (!best) return;
+  if (!best) return false;
   const sec = sections.length, idx = [];
-  best.pts.forEach(([x, y], j) => { idx.push(stars.length); put(x, y, { sec, fig: sec, real: true, tp: [R.p[j][0], R.p[j][1]], mag: Math.max(0.45, 1.05 - (R.mag[j] || 3) * 0.13), big: false }); });
-  sections.push({ name: R.name, figure: R.name, real: true, id: R.id, move: 'glow', rot: best.rot, mir: 1, panes: idx, lines: R.l.map(([a, b]) => [idx[a], idx[b]]), col: sec % 6 });
+  best.pts.forEach(([x, y], j) => { idx.push(stars.length); put(x, y, { sec, fig: sec, real: !as, tp: [R.p[j][0], R.p[j][1]], mag: Math.max(0.45, 1.05 - (R.mag[j] || 3) * 0.13), big: false }); });
+  sections.push({ name: R.name, figure: R.name, real: true, id: R.id, move: 'glow', rot: best.rot, mir: 1, panes: idx, lines: R.l.map(([a, b]) => [idx[a], idx[b]]), col: sec % 6, ...(as || {}) });
   const mine = new Set(idx);
   for (let i = 0; i < stars.length; i++) {
     const q = stars[i];
@@ -472,6 +479,7 @@ function placeReal(R, stars, sections, put, rnd) {
     }
     if (to) { q.x = to[0]; q.y = to[1]; }
   }
+  return true;
 }
 const charts = new Map(), charts1 = new Map();
 const cache = (m, f, n) => { if (!m.has(n)) { m.set(n, f(n)); if (m.size > 6) m.delete(m.keys().next().value); } return m.get(n); };
@@ -529,6 +537,7 @@ export function launch(S, p, f = FEEL) {
   S.launchedAt = S.t;
   S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS) + (S.help ? S.help.save : 0);
   b.charge = 1; b.col = 5;                 // the launch lights the ball for its trip over the top
+  b.clean = true;                          // touching nothing yet (a moment of wonder if it finds the sun)
   const out = [{ type: 'plunge', p }];
   if (Math.abs(p - S.skill) <= SKILL_BAND / 2) {
     out.push({ type: 'skill', pts: pay(S, POINTS.skill) });
@@ -582,7 +591,8 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     if (n % 2) for (const b of S.balls) if (b.on !== 'sun') light(S, b, out);
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
-  S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : 1)) % (2 * Math.PI);
+  S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : S.t < (S.spinUntil || 0) ? 6 : 1)) % (2 * Math.PI);
+  wonders(S, dt, keys, out);
   sunTimer(S, out);
   if (S.align === 'on' && (S.t > S.alignUntil || (S.balls.length < 2 && S.t > S.alignUntil - ALIGN_SECS + 4))) endAlign(S, out);
   if (S.mult.x > 1 && S.t >= S.mult.until) { S.mult = { x: 1, until: 0 }; out.push({ type: 'multend' }); }
@@ -640,8 +650,10 @@ function rampStep(S, b, h, g, out) {
 function storyFig(S) {
   const C = chartOf(S.win), M = S.ms, n = C.sections.length;
   if (!n) return 0;
-  let free = C.sections.map((_, i) => i).filter(i => !M.used.includes(i));
-  if (!free.length) { M.used = []; free = C.sections.map((_, i) => i); }
+  const told = C.sections.map((_, i) => i).filter(i => !C.sections[i].hidden);   // a hidden figure is never offered
+  if (!told.length) return 0;
+  let free = told.filter(i => !M.used.includes(i));
+  if (!free.length) { M.used = []; free = told; }
   return free.find(i => !S.done.includes(i)) ?? free[0];
 }
 // A story's steps for this round: three in the first round of a game, four after. A step
@@ -705,12 +717,44 @@ function sunTimer(S, out) {
 }
 // The sun holds a ball a moment, then sends it back toward a flipper.
 function sunCatch(S, b, out) {
+  if (b.clean) { b.clean = false; out.push({ type: 'wonder', id: 'plunger' }); }
   Object.assign(b, { on: 'sun', x: SUN.x, y: SUN.y, vx: 0, vy: 0, until: S.t + SUN_HOLD });
   out.push({ type: 'sun', pts: pay(S, POINTS.sun) });
   if (S.align === 'lit') startAlign(S, out);
   else if (S.ms.on) mission(S, 'sun', -1, out);
   else { const f = offering(S); if (f >= 0) startMission(S, f, out); }
 }
+// ---------- moments of wonder ----------
+// Nothing to win: each gives a moment and a page in the star atlas (WONDERS in pinballsky.js).
+// S.sky is the real date's sky, set by the screen: { shower, solstice } (pinballreal.js).
+export const WONDER = { idle: 20, spin: 8, loops: 3, loopSecs: 10, slings: 3, slingSecs: 5, fire: [20, 50] };
+function wonders(S, dt, keys, out) {
+  const W = S.won || (S.won = { loops: [], slings: [], idle: 0, seen: [] });
+  const once = id => { if (W.seen.includes(id)) return false; W.seen.push(id); return true; };
+  for (const e of out) {
+    if (['bumper', 'sling', 'target', 'spin', 'loop', 'climb'].includes(e.type)) for (const b of S.balls) b.clean = false;
+    if (e.type === 'loop') {
+      W.loops = W.loops.filter(t => S.t - t < WONDER.loopSecs); W.loops.push(S.t);
+      if (W.loops.length >= WONDER.loops) { W.loops = []; out.push({ type: 'wonder', id: 'orbits' }); if (!S.comet) { S.comet = newComet(S); out.push({ type: 'cometin' }); } }
+    }
+    if (e.type === 'bumper' || (e.type === 'sling' && e.i !== 0)) W.slings = [];
+    if (e.type === 'sling' && e.i === 0) {
+      W.slings = W.slings.filter(t => S.t - t < WONDER.slingSecs); W.slings.push(S.t);
+      if (W.slings.length >= WONDER.slings) { W.slings = []; S.monster = S.t; out.push({ type: 'wonder', id: 'monster' }); }
+    }
+    if (e.type === 'drain') { W.loops = []; W.slings = []; }
+  }
+  // the idle orrery: a ball waiting in the lane, nothing touched for a while
+  if (S.wait && !keys[0] && !keys[1] && !S.pulling) { W.idle += dt; if (W.idle >= WONDER.idle && once('idle')) { S.spinUntil = S.t + WONDER.spin; out.push({ type: 'wonder', id: 'idle' }); } }
+  else W.idle = 0;
+  const sky = S.sky || {};
+  if (sky.solstice && S.t > 0.3 && once('restsun')) { S.restUntil = S.t + 5; out.push({ type: 'wonder', id: 'restsun' }); }
+  if (sky.shower && !S.wait) {
+    if (W.fireAt == null) W.fireAt = S.t + WONDER.fire[0] + rand(S) * (WONDER.fire[1] - WONDER.fire[0]);
+    if (S.t >= W.fireAt && once('fireball')) { S.fireball = S.t; out.push({ type: 'wonder', id: 'fireball' }); }
+  }
+}
+export const idleOf = S => (S.won ? S.won.idle : 0);
 function sunEject(S, b) {
   const left = rand(S) < 0.5, tx = left ? 0.3 : 0.64, ty = 1.45, dx = tx - SUN.x, dy = ty - SUN.y, d = Math.hypot(dx, dy), v = 1.3 * Math.sqrt(gravity() / 2.07);
   Object.assign(b, { on: 'table', vx: dx / d * v, vy: dy / d * v, sunCool: S.t + 0.8, charge: 1, col: 0 });
@@ -897,6 +941,7 @@ function collide(S, b, e, g, f, out) {
     const qx = F.x + t * dx, qy = F.y + t * dy, rr = FLIP_R * (1 - 0.45 * t), nx0 = b.x - qx, ny0 = b.y - qy, d = Math.hypot(nx0, ny0);
     if (d >= R + rr || d < 1e-9) return;
     const nx = nx0 / d, ny = ny0 / d;
+    b.clean = false;
     b.x = qx + nx * (R + rr); b.y = qy + ny * (R + rr);
     const rx = qx - F.x, ry = qy - F.y, sx = -st.w * ry, sy = st.w * rx;
     let ux = b.vx - sx, uy = b.vy - sy;
@@ -1000,7 +1045,8 @@ function lightOne(S, C, i, col, out) {
   if (all && !S.done.includes(q.sec) && all.panes.every(j => S.lit[j] != null)) {
     S.done.push(q.sec);
     S.figs = (S.figs || 0) + 1;
-    out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.length, pts: pay(S, POINTS.figure) });
+    out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.filter(x => !x.hidden).length, pts: pay(S, POINTS.figure) });
+    if (all.hidden) out.push({ type: 'wonder', id: all.figure.toLowerCase() });
     // every third figure a hurry-up (or a top-up of the one running); on a busy table it waits its turn
     if (partOn(S, 'hurry') && S.figs % HURRY.figs === 0) { if (S.hurry || isFree(S)) startHurry(S, out); else calmOf(S).hurry = true; }
     if (S.tally) S.tally.figs++;
@@ -1202,4 +1248,4 @@ export function autoKeys(S) {
 }
 
 // For the tests only.
-export const _inner = { mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
+export const _inner = { wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
