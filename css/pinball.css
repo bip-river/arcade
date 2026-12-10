@@ -96,6 +96,29 @@
 .play:not(.pb-full) .pb-peek, .play.pb-bars .pb-peek { display: none; }
 @media (prefers-reduced-motion: reduce) { .play.pb-full .bar, .play.pb-full .tools { transition: none; } }
 
+/* seals: three wax marks on the chart's label, each with what it asks */
+.pb-seals { display: flex; flex-direction: column; gap: 4px; margin: 6px auto 2px; text-align: left; font-size: 15px; max-width: 320px; }
+.pb-seal { display: flex; align-items: center; gap: 8px; }
+.pb-seal em {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-style: normal; font-size: 13px; color: #9c2f1c; box-shadow: inset 0 0 0 1.5px #9c2f1c88;
+}
+.pb-seal.on em { background: radial-gradient(circle at 35% 30%, #d0553c, #9c2f1c 60%, #6e1c10); color: #f6ecd2; box-shadow: 0 1px 2px #0006; }
+.pb-seal.on > span { color: #2b1d10; }
+.pb-seal:not(.on) > span { color: #5a4630; }
+.pb-seal.new em { animation: pb-seal .7s ease-out both; }
+@keyframes pb-seal { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pb-seal.new em { animation: none; } }
+.pb-seals small { font-size: 14px; color: #9c2f1c; margin-top: 2px; }
+.pb-rank { margin: 10px 2px 4px; } .pb-rank b { color: #e2b85a; font-weight: 600; }
+.pb-leg { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid #7c5a2466; }
+.pb-leg > b { font-size: 17px; } .pb-legline { color: #c9c2ad; font-size: 14px; margin-left: 8px; }
+.pb-chartrow { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.pb-cname { flex: 1; } .pb-here { color: #e2b85a; font-size: 14px; }
+.pb-pips { display: inline-flex; gap: 4px; }
+.pb-pips i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #c4853a; }
+.pb-pips i.on { background: #c2412b; box-shadow: none; }
+
 /* the finished chart, printed as a small plate, with its name, Rename and Keep */
 .pb-plate { display: flex; gap: 12px; align-items: center; margin-top: 10px; text-align: left; }
 .pb-platepic { flex: none; border-radius: 2px; box-shadow: 0 0 0 1px #2b1d1055, 0 4px 12px #0003; cursor: default; }

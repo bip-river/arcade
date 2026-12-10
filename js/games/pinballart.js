@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, MISSION_SECS, ALIGN_SECS, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName } from './pinballsky.js';
 
@@ -703,7 +703,7 @@ function orrery(g, k, S, fx, lean, t, still) {
   Ps.forEach((P, i) => {
     const x = P.x * k, y = P.y * k, r = P.r * k;
     g.fillStyle = sep(0.18); g.beginPath(); g.arc(x + (0.007 + lean.x * 0.005) * k, y + (0.011 + lean.y * 0.005) * k, r, 0, 7); g.fill();
-    const on = M.on && M.on.i === i, offer = !M.on && !align && S.align !== 'lit' && M.offer === i && !M.done[i];
+    const on = M.on && M.on.i === i, offer = !align && S.align !== 'lit' && offering(S) === i;
     planet(g, looks[i], x, y, r, still ? 0 : fx.flash[i] || 0, t);
     if (offer || align) {
       const turn = still ? 0 : t * 0.8, pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4);
@@ -787,7 +787,11 @@ export function drawHud(g, k, S, lit, all, t, still, note = null) {
   if (S.align === 'on') { line = 'Grand Alignment!'; sub = `${Math.max(0, Math.ceil(S.alignUntil - S.t))}`; frac = Math.max(0, (S.alignUntil - S.t) / ALIGN_SECS); urgent = true; }
   else if (S.align === 'lit') { line = 'Shoot the ramp'; sub = 'for the Grand Alignment'; urgent = true; }
   else if (M && M.on) { const m = missionsOf(S)[M.on.i]; line = `${m.task}`; sub = `${M.on.have} of ${M.on.need}`; frac = Math.max(0, (M.on.until - S.t) / MISSION_SECS); urgent = true; }
-  else if (M) { line = `Strike ${missionsOf(S)[M.offer].name}`; sub = 'for a mission'; }
+  else if (S.hurry) { line = `Hurry-up on the ${S.hurry.at}`; sub = hurryValue(S.hurry, S.t).toLocaleString('en-US'); frac = Math.max(0, 1 - (S.t - S.hurry.t0) / HURRY.secs); urgent = true; }
+  else if (S.comet) { line = 'Catch the comet'; sub = 'with the ball'; frac = Math.max(0, 1 - cometAt(S.comet, S.t).f); urgent = true; }
+  else if (S.shower) { line = 'Meteor shower'; sub = 'stars count double'; frac = Math.max(0, (S.shower.until - S.t) / SHOWER.secs); }
+  else if (S.multi === 'on') { line = 'Multiball'; sub = S.jack ? 'jackpot on the ramp' : ''; }
+  else if (M && offering(S) >= 0) { line = `Strike ${missionsOf(S)[M.offer].name}`; sub = 'for a mission'; }
   // a notice takes the cartouche for a moment, fading in and out; then the mission is back
   let alpha = 1;
   if (note) { line = note.line; sub = note.sub || ''; frac = -1; urgent = false; alpha = still ? 1 : Math.min(1, note.f * 8, (1 - note.f) * 6); }
@@ -1014,8 +1018,8 @@ export const EMBLEM = () =>
 
 // The voyage map: a sea chart on parchment. A dotted route runs down the page past each
 // leg's island, a star for each chart (gilt once passed), the chart you're on ringed in red.
-export function drawVoyage(g, w, h, n) {
-  const cur = legInfo(n), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7), hair = Math.max(0.8, w / 400);
+export function drawVoyage(g, w, h, n, at = n) {
+  const cur = legInfo(Math.max(n, at)), legs = Math.max(LEGS.length, cur.index + 2), rnd = mulberry(7), hair = Math.max(0.8, w / 400);
   const pg = g.createRadialGradient(w / 2, h * 0.45, w * 0.1, w / 2, h / 2, Math.max(w, h) * 0.75);
   pg.addColorStop(0, '#f3e8cc'); pg.addColorStop(0.7, '#e7d5ac'); pg.addColorStop(1, '#c9ad78');
   g.fillStyle = pg; g.fillRect(0, 0, w, h);
@@ -1044,7 +1048,7 @@ export function drawVoyage(g, w, h, n) {
   g.setLineDash([hair, w / 60]); g.strokeStyle = INK; g.lineWidth = hair * 1.4; g.lineCap = 'round';
   g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); g.setLineDash([]);
   pts.forEach(([x, y, , m]) => {
-    const done = m < n, here = m === n, r = w * (here ? 0.028 : 0.018);
+    const done = m < n, here = m === at, r = w * (here ? 0.028 : 0.018);
     if (done || here) goldStar(g, x, y, r, 6, hair);
     else { engravedStar(g, x, y, r * 0.8); g.fillStyle = 'rgba(243,232,204,.8)'; g.fill(); g.strokeStyle = 'rgba(70,45,20,.6)'; g.lineWidth = hair; g.stroke(); }
     if (here) { g.strokeStyle = VERM; g.lineWidth = hair * 1.6; g.beginPath(); g.arc(x, y, r * 1.6, 0, 7); g.stroke(); }

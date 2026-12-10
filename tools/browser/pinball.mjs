@@ -1,6 +1,6 @@
 // Orrery in the browser at phone size: the table fits, the game waits for a tap, a held
-// lane launches the ball, a robot on the flippers lights stars, a drained last ball traces
-// the path and offers to keep the picture, and the kept picture shows under Kept.
+// lane launches the ball, a robot on the flippers lights stars, a drained last ball ends it:
+// the painting blooms and offers to keep the plate, and the kept plate shows under Kept.
 import { launch, phone, BASE, SHOTS } from './lib.mjs';
 const browser = await launch();
 const { page, errors } = await phone(browser);
