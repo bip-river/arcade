@@ -858,13 +858,13 @@ export function extend(Pond, Koi, H) {
     // water: darts and hovers, rests on a lily pad for a while, and goes when the first goes.
     // A touch near it sends it darting off to another place.
     mateCome() {
-      if (this.mate || this.still || this.isNight || !this.fly) return;
+      if (this.mate || this.mateGone || this.still || this.isNight || !this.fly) return;
       const [W, H] = this.size(), top = this.openTop();
       const d = el('div', { class: 'pond-fly pond-fly-mate flying', html: '<svg viewBox="-26 -16 52 50">' + DRAGONFLY + '</svg>' });
       d.style.left = '0px'; d.style.top = '0px';
       this.top.append(d);
       const M = this.mate = { el: d, mate: true, x: Math.random() < 0.5 ? -40 : W + 40, y: top + rand(0, 80), a: 0, aw: 0, mode: 'roam', q: [], t: 0, hover: 0, z: 1, next: 0, dips: 0 };
-      const pad = () => { const ps = this.lilies.filter(p => p.y > top + 10 && p.y < H - 20); return ps.length ? pick(ps) : null; };
+      const pad = () => { const ps = this.lilies.filter(p => p.y > top + 10 && p.y < H - 20 && !(this.frog && this.frog.pad === p)); return ps.length ? pick(ps) : null; };      // (never the frog's pad)
       M.spot = pad();
       M.perch = () => (M.spot ? [M.spot.x + 4, M.spot.y - 2] : [W * 0.5, (top + H) / 2]);
       M.roam = () => {
@@ -875,6 +875,18 @@ export function extend(Pond, Koi, H) {
       };
       M.roam();
       this.flyPlace(M);
+    },
+
+    // The second dragonfly, touched (Jack, 2026-12-10): it leaves, and does not come back this deal.
+    mateOff(forDeal = false) {
+      const M = this.mate;
+      if (forDeal) this.mateGone = true;
+      if (!M) return;
+      this.mate = null;
+      const [W] = this.size(), out = M.x < W / 2 ? -60 : W + 60;
+      M.q = [{ to: [M.x + rand(-60, 60), M.y - rand(40, 90)], hover: rand(0.05, 0.2) }, { to: [out, M.y - rand(150, 300)], hover: 0, gone: true }];
+      M.mode = 'leave'; M.seg = null; M.hover = 0; M.el.classList.add('flying');
+      (this.leavers || (this.leavers = [])).push(M);
     },
 
     // A near miss (Jack, 2026-12-10, "startled by near misses"): a touch or a card landing
@@ -909,7 +921,7 @@ export function extend(Pond, Koi, H) {
       F.mode = 'leave'; F.seg = null; F.hover = 0;
       F.el.classList.add('flying');
       (this.leavers || (this.leavers = [])).push(F);
-      if (this.mate) { const M = this.mate; this.mate = null; M.q = [{ to: [M.x + rand(-60, 60), M.y - rand(40, 90)], hover: rand(0.1, 0.3) }, { to: [out < 0 ? W + 60 : -60, M.y - rand(150, 300)], hover: 0, gone: true }]; M.mode = 'leave'; M.seg = null; M.hover = 0; M.el.classList.add('flying'); this.leavers.push(M); }
+      this.mateOff();
     },
 
     // Places the dragonfly: where it is, which way it faces, how high (bigger when high).
@@ -968,7 +980,7 @@ export function extend(Pond, Koi, H) {
         // at rest on the king: now and then it goes to dip its tail on the water
         const [px, py] = F.perch();
         F.x = px; F.y = py;
-        if (F.mate) { if (!F.next) F.next = time + rand(4, 10); else if (time > F.next) { F.next = 0; F.roam(); } }
+        if (F.mate) { if (!F.next) F.next = time + rand(4, 10); else if (time > F.next || (this.frog && this.frog.pad === F.spot)) { F.next = 0; F.roam(); } }      // (the frog lands on its pad: it is off at once)
         else if (time > F.next) {
           F.next = time + rand(25, 60);
           if (Math.random() < 0.5 && !this.ending) this.flyEggs(F);
