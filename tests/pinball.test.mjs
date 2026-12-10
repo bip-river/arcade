@@ -125,51 +125,118 @@ test('a robot on the flippers lights most of a chart', () => {
   assert.ok(lit / 2 > 0.5, 'lit ' + (lit / 2).toFixed(2));
 });
 
-test('a mission starts on the glowing planet, counts its task and lights the next', () => {
-  const S = P.newGame(11); S.wait = false;
+// a ball dropped on the sun, and one tick
+const toSun = S => { const b = S.balls[0]; S.wait = false; Object.assign(b, { on: 'table', x: P.SUN.x, y: P.SUN.y, vx: 0.01, vy: 0, sunCool: 0 }); return P.tick(S, 1 / 60); };
+// count one mission step done, by its own event
+const doStep = (S, out) => { const on = S.ms.on, st = on.steps[on.k], I = P._inner;
+  for (let k = 0; k < st.need; k++) {
+    if (st.ev === 'star') { const C = P.chartOf(S.win), i = (st.kind === 'fig' ? C.sections[on.sec].panes : C.panes.map((_, j) => j)).find(j => S.lit[j] == null && !(st.kind !== 'fig' && false)); S.lit[i] = 3; I.mission(S, 'star', st.kind === 'fig' ? on.sec : C.panes[i].sec, out); }
+    else if (st.ev === 'spin') { I.mission(S, 'spin', st.need, out); break; }
+    else I.mission(S, st.ev, 0, out);
+  } };
+
+test('shoot the sun to start a mission: the story of one of the chart’s figures, in steps', () => {
+  const S = P.newGame(11, 2); S.nextComet = 1e9;
+  assert.ok(S.ms.sun && P.offering(S) >= 0, 'the sun is lit at the start');
+  const ev = toSun(S);
+  assert.ok(ev.some(e => e.type === 'sun') && ev.some(e => e.type === 'mstart'));
+  const on = S.ms.on, C = P.chartOf(S.win);
+  assert.equal(on.steps.length, 3, 'three steps in the first round');
+  assert.equal(on.steps[0].kind, 'fig'); assert.match(on.steps[0].text, new RegExp(C.sections[on.sec].figure));
+  assert.equal(S.balls[0].on, 'sun', 'the sun holds the ball a moment');
+  run(S, Math.ceil(1.2 / DT));
+  assert.equal(S.balls[0].on, 'table', 'then sends it back');
   const out = [];
-  P._inner.mission(S, 'bumper', 1, out);
-  assert.equal(S.ms.on, null, 'a planet that is not glowing starts nothing');
-  P._inner.mission(S, 'bumper', 0, out);
-  assert.equal(S.ms.on.i, 0); assert.equal(S.ms.on.need, P.MISSIONS[0].need);
-  P._inner.mission(S, 'loop', -1, out);
-  assert.equal(S.ms.on.have, 0, 'other hits do not count');
-  for (let k = 0; k < P.MISSIONS[0].need; k++) P._inner.mission(S, 'bumper', 0, out);
-  assert.ok(out.some(e => e.type === 'mdone' && e.i === 0));
-  assert.ok(S.ms.done[0] && S.ms.offer === 1 && S.score >= P.POINTS.mission);
+  P._inner.mission(S, 'loop', 0, out);
+  assert.equal(S.ms.on.k, 0, 'other shots do not count');
+  doStep(S, out);
+  assert.equal(S.ms.on.k, 1); assert.ok(out.some(e => e.type === 'mnext'));
 });
 
-test('a mission not finished in time fails, and the planet can be tried again', () => {
-  const S = P.newGame(12); S.wait = false;
-  P._inner.mission(S, 'bumper', 0, []);
-  S.t = S.ms.on.until + 0.01;
-  const ev = run(S, 1);
-  assert.ok(ev.some(e => e.type === 'mfail'));
-  assert.equal(S.ms.on, null); assert.equal(S.ms.offer, 0);
+test('no clock: a mission waits across balls; finished fast it pays a speed bonus, the sun’s grace and goes dark', () => {
+  const S = P.newGame(12, 2); S.nextComet = 1e9;
+  toSun(S);
+  S.t += 500; P.tick(S, 1 / 60);
+  assert.ok(S.ms.on, 'still waiting');
+  const out = [];
+  while (S.ms.on) doStep(S, out);
+  const d = out.find(e => e.type === 'mdone');
+  assert.ok(d && d.speed === 0, 'slow: no speed bonus');
+  assert.ok(out.some(e => e.type === 'grace') && S.saveUntil >= S.t + P.GRACE - 0.01, 'the ball save relit');
+  assert.ok(!S.ms.sun && P.offering(S) === -1, 'the sun goes dark');
+  const T = P.newGame(13, 2); T.nextComet = 1e9; toSun(T); const o2 = [];
+  while (T.ms.on) doStep(T, o2);
+  assert.ok(o2.find(e => e.type === 'mdone').speed > 0, 'fast: a speed bonus');
 });
 
-test('three missions light the Grand Alignment; a ramp climb starts it with three balls', () => {
-  const S = P.newGame(13); S.wait = false;
+test('the sun relights after a dozen stars, or on a timer when the chart runs short', () => {
+  const S = P.newGame(14, 2); S.nextComet = 1e9; S.wait = false;
+  toSun(S); while (S.ms.on) doStep(S, []);
+  const C = P.chartOf(S.win), dark = () => C.panes.map((_, i) => i).filter(i => S.lit[i] == null);
+  const I = P._inner;
+  for (let k = 0; k < P.RELIGHT.stars - 1; k++) { const i = dark()[0], q = C.panes[i]; onStar(S, i); P.tick(S, 0.0001); }
+  assert.ok(!S.ms.sun, 'not yet');
+  let ev = []; for (let k = 0; k < 3 && !S.ms.sun; k++) { const i = dark()[0]; onStar(S, i); ev.push(...P.tick(S, 0.0001)); }
+  assert.ok(S.ms.sun && ev.some(e => e.type === 'sunlit'), 'a dozen stars light the sun');
+  // late in a chart: a timer instead
+  const T = P.newGame(15, 2); T.nextComet = 1e9; T.wait = false; toSun(T); while (T.ms.on) doStep(T, []);
+  const CT = P.chartOf(T.win); CT.goalStars.slice(3).forEach(i => { T.lit[i] = 3; });
+  T.balls[0].on = 'table'; Object.assign(T.balls[0], { x: 0.5, y: 1.9, vx: 0, vy: 0 });
+  T.t += P.RELIGHT.secs + 1; P.tick(T, 1 / 60);
+  assert.ok(T.ms.sun, 'relit by the timer');
+});
+
+test('three missions light the Grand Alignment; the sun starts it; the next round adds a step', () => {
+  const S = P.newGame(16, 2); S.nextComet = 1e9;
   const out = [];
-  for (const [i, kind] of [[0, 'bumper'], [1, 'loop'], [2, 'climb']]) {
-    P._inner.mission(S, 'bumper', i, out);
-    const need = S.ms.on.need;
-    for (let k = 0; k < need; k++) P._inner.mission(S, kind, i, out);
-  }
+  for (let m = 0; m < P.MISSIONS_TO_ALIGN; m++) { S.ms.sun = true; S.hurry = null; S.comet = null; S.shower = null; S.calm.until = 0; toSun(S); assert.ok(S.ms.on, `mission ${m}`); while (S.ms.on) doStep(S, out); S.balls = [S.balls[0]]; S.balls[0].on = 'table'; }
   assert.equal(S.align, 'lit'); assert.ok(out.some(e => e.type === 'alignlit'));
-  const b = S.balls[0]; b.on = 'ramp'; b.s = P.RAMP.total - 0.001; b.v = 1;
-  const ev = run(S, 1);
+  const used = new Set(out.filter(e => e.type === 'mdone').map(e => e.sec));
+  assert.equal(used.size, Math.min(3, P.chartOf(S.win).sections.length), 'each figure tells its own');
+  const ev = toSun(S);
   assert.ok(ev.some(e => e.type === 'align'));
-  assert.equal(S.align, 'on'); assert.equal(S.balls.length, 3);
+  assert.equal(S.align, 'on'); assert.ok(S.balls.length >= 3);
   P._inner.mission(S, 'bumper', 0, []);
-  assert.equal(S.ms.on, null, 'no missions during the alignment');
   S.t = S.alignUntil + 0.01;
   assert.ok(run(S, 1).some(e => e.type === 'alignend'));
   assert.equal(S.align, 'off'); assert.equal(S.ms.round, 1);
-  assert.deepEqual(S.ms.done, [false, false, false]);
-  S.comet = null; S.shower = null; S.hurry = null;   // nothing else running, so the planet offers its mission
-  P._inner.mission(S, 'bumper', 0, []);
-  assert.equal(S.ms.on.need, Math.ceil(P.MISSIONS[0].need * 1.5), 'the next round asks half as much again');
+  S.ms.sun = true; S.comet = null; S.shower = null; S.hurry = null; S.calm.until = 0;
+  S.balls = [S.balls[0]]; toSun(S);
+  assert.equal(S.ms.on.steps.length, 4, 'round two: four steps');
+});
+
+test('a mission carries on to the next chart; its figure step becomes stars there', () => {
+  const S = P.newGame(17, 2); S.nextComet = 1e9;
+  toSun(S);
+  P.nextWindow(S);
+  assert.ok(S.ms.on); assert.equal(S.ms.on.steps[0].kind, 'stars');
+});
+
+test('a step for a part not yet on the table gives way to one that is', () => {
+  const S = P.newGame(18, 2);
+  const C = P.chartOf(2), K = { Sailboat: 'moons', Kite: 'spinner' };
+  S.parts = [];
+  for (let sec = 0; sec < C.sections.length; sec++) for (const st of P.storyOf({ ...S, ms: { ...S.ms, round: 1 } }, sec).steps) assert.ok(!['moons', 'spinner'].includes(st.kind));
+});
+
+test('starlight: a skill shot lets every star light from twice as far for a while', () => {
+  const S = P.newGame(19, 1);
+  const ev = P.launch(S, S.skill);
+  assert.ok(ev.some(e => e.type === 'starlight'));
+  const b = S.balls[0], r1 = P.reach(S, b); S.t = S.starlight + 0.1;
+  assert.ok(Math.abs(r1 / P.reach(S, b) - P.STARLIGHT.x) < 1e-9);
+});
+
+test('the bonus count: a drained ball tallies its stars, figures and missions; none on a tilt', () => {
+  const S = P.newGame(20, 1); P.launch(S, 0.6); S.saveUntil = 0;
+  S.tally = { stars: 10, figs: 2, missions: 1 };
+  Object.assign(S.balls[0], { on: 'table', x: 0.5, y: 2.1, vx: 0, vy: 1 });
+  const score = S.score, e = P.tick(S, 1 / 60).find(x => x.type === 'bonus');
+  assert.equal(e.x, 2); assert.equal(e.pts, (10 * P.BONUS.star + 2 * P.BONUS.fig + P.BONUS.mission) * 2);
+  assert.ok(S.score >= score + e.pts);
+  P.launch(S, 0.6); S.saveUntil = 0; S.tally = { stars: 10, figs: 0, missions: 0 }; S.tilt = 1;
+  Object.assign(S.balls[0], { on: 'table', x: 0.5, y: 2.1, vx: 0, vy: 1 });
+  assert.equal(P.tick(S, 1 / 60).find(x => x.type === 'bonus').pts, 0);
 });
 
 test('during the alignment stars light gold and are worth more', () => {
@@ -305,9 +372,6 @@ test('the voyage comes in legs of four, each with its own planets; a later lap a
   const lap2 = P.chartOf(17).leg;
   assert.match(lap2.name, /Harbor II/);
   assert.ok(P.missionsOf({ win: 17 })[0].need > P.missionsOf({ win: 1 })[0].need);
-  const S = P.newGame(41, 4); S.ms.done = [true, false, false]; S.ms.offer = 1;
-  P.nextWindow(S);
-  assert.deepEqual(S.ms.done, [false, false, false], 'a new leg starts its missions afresh');
 });
 
 test('the third chart of a leg asks for something else, and meeting it finishes the chart', () => {
@@ -323,20 +387,6 @@ test('the third chart of a leg asks for something else, and meeting it finishes 
   for (let k = 0; k < 4 && !ev.some(e => e.type === 'chart'); k++) { S.t += 1; Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.001, vy: 0 }); ev = P.tick(S, 0.0001); }
   assert.ok(ev.some(e => e.type === 'chart'), 'gold stars lit: chart done');
   assert.ok(Object.keys(S.lit).length < C.panes.length);
-});
-
-test('missions of the later legs count their own hits', () => {
-  const S = P.newGame(43, 5); S.wait = false;       // Open Sea: Jupiter, Venus (moon targets), Mercury (stars)
-  const out = [];
-  P._inner.mission(S, 'bumper', 0, out);
-  const need0 = S.ms.on.need; for (let k = 0; k < need0; k++) P._inner.mission(S, "bumper", 0, out);
-  assert.equal(S.ms.offer, 1);
-  P._inner.mission(S, 'bumper', 1, out);
-  P._inner.mission(S, 'bank', -1, out);
-  assert.ok(S.ms.done[1], 'Venus: the moon targets');
-  P._inner.mission(S, 'bumper', 2, out);
-  for (let k = 0; k < 8; k++) P._inner.mission(S, 'star', -1, out);
-  assert.equal(S.align, 'lit', 'Mercury: stars; all three lights the alignment');
 });
 
 test('every figure knows how it comes alive, and its stars remember their place in it', async () => {
@@ -547,23 +597,22 @@ test('no star sits under a fixed part (the spinner, a pointing hand or its words
 // ---------- one thing at a time ----------
 // play on for n seconds with the robot, relaunching any ball that drains
 const play = (S, n) => { const end = S.t + n; while (S.t < end && !S.over) { if (S.wait) P.launch(S, 0.6); P.tick(S, DT, P.autoKeys(S)); } };
-test('one timed thing at a time: no mission while a hurry-up runs, and the planet stops offering', () => {
+test('one timed thing at a time: no mission while a hurry-up runs, and the sun stops offering', () => {
   const S = P.newGame(21); S.wait = false; S.nextComet = 1e9;
   P._inner.startHurry(S, []);
   assert.equal(P.featured(S), 'hurry');
-  assert.equal(P.offering(S), -1, 'no planet offers a mission while the hurry-up runs');
-  P._inner.mission(S, 'bumper', S.ms.offer, []);
-  assert.equal(S.ms.on, null);
+  assert.equal(P.offering(S), -1, 'the sun offers no mission while the hurry-up runs');
+  toSun(S);
+  assert.equal(S.ms.on, null); assert.equal(S.balls[0].on, 'table', 'and lets the ball roll over it');
   S.hurry = null;
-  assert.equal(P.offering(S), S.ms.offer, 'free again: the planet offers');
-  P._inner.mission(S, 'bumper', S.ms.offer, []);
-  assert.ok(S.ms.on, 'and striking it starts the mission');
+  assert.ok(P.offering(S) >= 0, 'free again: the sun offers');
+  toSun(S);
+  assert.ok(S.ms.on, 'and shooting it starts the mission');
 });
 
 test('one timed thing at a time: a comet waits for a mission, then the table is quiet a moment', () => {
   const S = P.newGame(22); S.wait = false;
-  P._inner.mission(S, 'bumper', S.ms.offer, []);
-  S.ms.on.until = 1e9; S.ms.on.need = 1e9;   // a mission that lasts
+  toSun(S); S.ms.on.steps[0].need = 1e9;   // a mission that lasts
   S.nextComet = S.t; S.hurry = null;
   play(S, 2);
   assert.ok(!S.comet, 'no comet during the mission');
@@ -576,8 +625,7 @@ test('one timed thing at a time: a comet waits for a mission, then the table is 
 
 test('one timed thing at a time: a shower that comes due waits its turn', () => {
   const S = P.newGame(23); S.wait = false; S.nextComet = 1e9;
-  P._inner.mission(S, 'bumper', S.ms.offer, []);
-  S.ms.on.until = 1e9; S.ms.on.need = 1e9;
+  toSun(S); S.ms.on.steps[0].need = 1e9;
   S.calm.shower = true;
   play(S, 1);
   assert.ok(!S.shower);
@@ -717,7 +765,7 @@ test('a part not yet reached does nothing: no moons, spinner, lock, multiplier, 
 test('hurry-ups come every third figure and wait their turn on a busy table', () => {
   const S = P.newGame(63, 1); S.wait = false; S.nextComet = 1e9;
   const I = P._inner;
-  S.figs = 2; S.ms.on = { i: 0, have: 0, need: 9, until: S.t + 50 };
+  S.figs = 2; P._inner.startMission(S, 0, []); S.ms.on.steps[0].need = 99;
   const C = P.chartOf(S.win), sec = C.sections[0];
   sec.panes.slice(1).forEach(i => { S.lit[i] = 3; });
   const out = [];
@@ -726,7 +774,7 @@ test('hurry-ups come every third figure and wait their turn on a busy table', ()
   out.push(...P.tick(S, 0.0001));
   assert.ok(out.some(e => e.type === 'constellation') && S.figs === 3);
   assert.ok(!S.hurry && S.calm.hurry, 'busy: the hurry-up waits');
-  S.ms.on = null;
+  S.ms.on = null; S.ms.sun = false;
   let ev = []; for (let i = 0; i < 60 * 8 && !S.hurry; i++) { if (S.wait) P.launch(S, 0.6); ev.push(...P.tick(S, 1 / 60, P.autoKeys(S))); }
   assert.ok(S.hurry || ev.some(e => e.type === 'hurry'), 'then it starts, after the quiet gap');
 });
