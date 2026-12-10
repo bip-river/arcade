@@ -50,12 +50,20 @@ await P(() => { const ac = window.__ac; Object.defineProperty(ac, 'state', { get
 await touch(); await live(4);
 ok(true, 'an interrupted context is replaced at the next touch');
 
-// 4. on an iPhone, back from the background: silent until the first touch, which starts afresh
+// 4. on an iPhone, back from the background: the music comes back by itself, no touch, in
+// the same context (Jack, 2026-12-10, after 0.44.1 had made it wait for a touch)
 await P(() => window.__hide(true)); await page.waitForTimeout(1200);
-await P(() => window.__hide(false)); await page.waitForTimeout(800);
-ok(await P(() => window.__made === 4 && window.__ac.state === 'suspended'), 'back from the background (iPhone), the old context is not woken');
-await touch(); await live(5);
-ok(true, 'the first touch back makes a fresh one');
+await P(() => window.__hide(false));
+await page.waitForFunction(() => window.__ac.state === 'running', null, { timeout: 3000 });
+ok(await P(() => window.__made === 4), 'back from the background (iPhone), the music resumes by itself');
+await page.waitForTimeout(1800);
+ok(await P(() => window.__ac.fader.gain.value > 0.95), 'and fades all the way back in');
+// a context that comes back stuck is still replaced at the first touch
+await P(() => window.__hide(true)); await page.waitForTimeout(1200);
+await P(() => { window.__ac.resume = () => new Promise(() => {}); window.__hide(false); });
+await page.waitForTimeout(800);
+await touch(); await page.waitForTimeout(700); await touch(); await live(5);
+ok(true, 'one that comes back stuck is replaced at a touch');
 
 // and the new one makes sound: listened to at its fader over a few touches
 await P(() => { const an = window.__ac.createAnalyser(); an.fftSize = 2048; window.__ac.fader.connect(an); window.__peak = 0; const b = new Float32Array(2048); setInterval(() => { an.getFloatTimeDomainData(b); for (const v of b) window.__peak = Math.max(window.__peak, Math.abs(v)); }, 40); });
