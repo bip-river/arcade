@@ -317,7 +317,7 @@ export class CardTable {
     this.hinted = h || null;
     for (const c of this.cards.values()) c.el.classList.remove('hint', 'aim');
     for (const s of this.slots.values()) s.classList.remove('aim');
-    if (!h) return;
+    if (!h) { if (this.game.hintDrawn) this.game.hintDrawn(null); return; }
     const piles = this.game.state.piles;
     const mark = (v, cls) => { const c = this.cards.get(v >> 1); if (c) c.el.classList.add(cls); };
     for (const [pile, index] of h.lift || []) for (let i = Math.max(0, index); i < piles[pile].length; i++) mark(piles[pile][i], 'hint');
@@ -326,7 +326,10 @@ export class CardTable {
       if (p && p.length) mark(p[p.length - 1], 'aim');
       else { const s = this.slots.get(pile); if (s) s.classList.add('aim'); }
     }
-    this.hintTimer = setTimeout(() => this.hint(null), 2800);
+    // h.ms: how long it shows (0 = until the next move); a game may draw more (hintDrawn).
+    const ms = h.ms == null ? 2800 : h.ms;
+    if (ms > 0) this.hintTimer = setTimeout(() => this.hint(null), ms);
+    if (this.game.hintDrawn) this.game.hintDrawn(h);
   }
 
   shake(pile, index) {
