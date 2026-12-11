@@ -40,7 +40,7 @@ export const FEEL = {
   catmouse: { ...ENDS, scurry: app('select'), push: tap('medium'), pen: tap('heavy') },
   slide: { ...ENDS, shift: app('light') },
   bubbles: { ...ENDS, shoot: tap('light'), pop: app('medium'), clear: app('success') },
-  chimes: { ...ENDS, chime: app('light'), paddle: app('soft'), miss: app('heavy'), clear: app('success') },
+  chimes: { ...ENDS, chime: app('light'), paddle: app('soft'), miss: app('heavy'), encore: app('success'), extra: app('medium') },
   slalom: { ...ENDS, gate: app('light'), ramp: app('medium'), spill: app('heavy') },
   walls: { ...ENDS, lay: app('light'), clear: app('success') },
   powder: { ...ENDS, carve: app('soft'), close: app('rigid'), milepost: app('medium') },

@@ -47,6 +47,15 @@ const saved = await G(() => window.arcade.game.S.hits);
 await page.reload();
 await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
 ok(await G(() => window.arcade.game.S.hits) === saved, 'the saved game came back');
+// extras: Sustain widens the paddle, Harmony adds a second ball
+await G(() => { const g = window.arcade.game, S = g.S; if (!S.served) g.serveNow(); S.bx = 8; S.by = 14; S.vx = 2; S.vy = -S.speed; S.token = { x: S.px, y: 21.5, kind: 'sustain' }; g.go(); });
+await page.waitForTimeout(700);
+await G(() => { const g = window.arcade.game, S = g.S; S.token = { x: S.px, y: 21.5, kind: 'harmony' }; });
+await page.waitForTimeout(700);
+const ex = await G(() => { const S = window.arcade.game.S; return { wide: S.t < S.sustain, twin: !!S.twin, said: window.arcade.game.said?.text }; });
+console.log('extras', ex);
+ok(ex.wide && ex.twin, 'extras caught: ' + JSON.stringify(ex));
+await page.screenshot({ path: `${SHOTS}/chimes-extras.png` });
 // clear a wall: it waits for a tap, then the next wall is set
 await G(() => { const g = window.arcade.game, S = g.S; S.bars.fill(0); S.bars[3 * 8 + 4] = 1; S.firstLeft = 1; S.served = true; S.bx = 9; S.by = 18; S.vx = 0; S.vy = -S.speed; g.paintGlass(); g.go(); });
 await page.waitForSelector('.rt-banner:not([hidden])', { timeout: 5000 });

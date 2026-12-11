@@ -51,11 +51,29 @@ export const WALLS = [
   ['.######.', '########', '##.##.##', '########', '########', '#.#..#.#', '........'],
 ];
 
-// How each wall plays: the ball a little faster each time, up to a limit.
-export const wallRules = n => ({ speed: Math.min(19, 12 + 0.7 * (n - 1)) });
+// How each wall starts: the ball a little faster each time, up to a limit. Within a ball's
+// flight it speeds up as it breaks bars (Jack, 2026-12-11, "speeds up as you hit"): 1.5% a
+// bar, up to 45% faster, back to the wall's speed when a ball is lost.
+export const wallRules = n => ({ speed: Math.min(14.5, 11.5 + 0.3 * (n - 1)) });
+export const RAMP = 0.015, RAMP_MAX = 0.45;
+
+// The extras (Jack, 2026-12-11, "a few musical ones"). Now and then a broken bar lets one
+// fall; catch it with the paddle.
+//   sustain   a wider paddle for a while
+//   harmony   a second ball; losing it costs nothing
+//   rubato    the ball slows for a while
+export const EXTRAS = {
+  sustain: { name: 'Sustain', words: 'A wider paddle for a while.', secs: 15 },
+  harmony: { name: 'Harmony', words: 'A second ball. Losing it costs nothing.' },
+  rubato: { name: 'Rubato', words: 'The ball slows for a while.', secs: 10 },
+};
+export const WIDE = 2.6, SLOW = 0.7, DROP = 0.12, FALL = 4.5;
+
+export const padOf = S => (S.t < (S.sustain || 0) ? WIDE : PAD);
+export const speedOf = S => wallRules(S.wall).speed * (1 + Math.min(RAMP_MAX, RAMP * (S.run || 0))) * (S.t < (S.rubato || 0) ? SLOW : 1);
 
 export function newGame(seed = 1) {
-  const S = { r: seed | 0, wall: 0, score: 0, balls: 3, cleared: 0, hits: 0, played: [], over: false, hints: 0 };
+  const S = { r: seed | 0, wall: 0, score: 0, balls: 3, cleared: 0, hits: 0, played: [], over: false, hints: 0, t: 0 };
   newWall(S);
   return S;
 }
@@ -65,11 +83,11 @@ export function newWall(S) {
   const pat = S.wall <= WALLS.length ? WALLS[S.wall - 1] : madeWall(S);
   S.bars = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) S.bars.push(pat[r][c] === '#' ? 1 : 0);
-  S.speed = wallRules(S.wall).speed;
   S.ended = false;
   S.since = 0;        // paddle bounces since the last bar
   S.trail = [];
   S.hue = 3;          // the row whose color the light is drawn in (the middle, to start)
+  S.wallRows = [];    // the rows broken on this wall, in order (played back when it is cleared)
   S.firstLeft = left(S);
   rest(S);
 }
@@ -87,11 +105,13 @@ function madeWall(S) {
   }
 }
 
-// The ball back on the paddle, waiting to be served.
+// The ball back on the paddle, waiting to be served. Extras end with it.
 export function rest(S) {
   S.served = false;
-  S.px = S.px ?? W / 2;
+  S.px = clamp(S.px ?? W / 2, PAD, W - PAD);
   S.bx = S.px; S.by = PY - R; S.vx = 0; S.vy = 0;
+  S.run = 0; S.twin = null; S.token = null; S.sustain = 0; S.rubato = 0;
+  S.speed = speedOf(S);
 }
 
 export const left = S => S.bars.reduce((n, b) => n + (b ? 1 : 0), 0);
@@ -103,95 +123,154 @@ export function serve(S, aim = 0) {
   // Up, and a little to one side: toward where the paddle last moved, or chosen at random.
   const a = clamp(aim || (rand(S) < 0.5 ? -1 : 1) * (0.25 + rand(S) * 0.3), -0.6, 0.6);
   S.served = true;
+  S.speed = speedOf(S);
   S.vx = Math.sin(a) * S.speed; S.vy = -Math.cos(a) * S.speed;
   return true;
 }
 
 // The paddle to x (its middle), kept inside the field. While the ball rests, it rides along.
 export function movePaddle(S, x) {
-  S.px = clamp(x, PAD, W - PAD);
+  const p = padOf(S);
+  S.px = clamp(x, p, W - p);
   if (!S.served) S.bx = S.px;
 }
 
-// Keeps the ball from flying too flat to make progress.
-function steepen(S) {
-  const sp = Math.hypot(S.vx, S.vy) || S.speed, up = Math.abs(S.vy) / sp;
-  if (up >= MIN_UP) return;
-  const vy = Math.sign(S.vy || 1) * MIN_UP * sp, vx = Math.sign(S.vx || 1) * Math.sqrt(sp * sp - vy * vy);
-  S.vx = vx; S.vy = vy;
+// Keeps a ball from flying too flat to make progress, at the speed it should have.
+function steady(b, sp) {
+  const now = Math.hypot(b.vx, b.vy) || sp;
+  b.vx *= sp / now; b.vy *= sp / now;
+  if (Math.abs(b.vy) / sp >= MIN_UP) return;
+  b.vy = Math.sign(b.vy || 1) * MIN_UP * sp; b.vx = Math.sign(b.vx || 1) * Math.sqrt(sp * sp - b.vy * b.vy);
 }
 
 // One fixed step (STEP seconds). Returns what happened:
 //   { bar: i, row, col }   a bar broken          { paddle: off }   off the paddle (-1 to 1)
-//   { side: true }          off a side or the top  { lost: true }     the ball fell past the paddle
-//   { cleared: true }       the last bar broken
+//   { side: true }          off a side or the top  { lost: true }     the last ball in play fell
+//   { gone: true }          one of two balls fell  { cleared: true }  the last bar broken
+//   { drop: kind }          an extra falls         { extra: kind }    an extra caught
 export function tick(S, dt = STEP) {
   const out = [];
   if (!S.served || S.ended || S.over) return out;
-  // Two half steps, so the ball (a fifth of a unit a step at most) can't pass through a bar.
-  for (let k = 0; k < 2; k++) {
-    const h = dt / 2, ox = S.bx, oy = S.by;
-    S.bx += S.vx * h; S.by += S.vy * h;
-    if (S.bx < R) { S.bx = R; S.vx = Math.abs(S.vx); out.push({ side: true }); }
-    else if (S.bx > W - R) { S.bx = W - R; S.vx = -Math.abs(S.vx); out.push({ side: true }); }
-    if (S.by < R) { S.by = R; S.vy = Math.abs(S.vy); out.push({ side: true }); }
-    // The paddle: the ball comes off at an angle set by where it lands on it.
-    if (S.vy > 0 && oy + R <= PY + 1e-9 && S.by + R >= PY && Math.abs(S.bx - S.px) <= PAD + R) {
-      const off = clamp((S.bx - S.px) / (PAD + R), -1, 1);
-      let a = off * MAX_ANGLE;
-      // After many bounces with no bar broken, a little nudge so the ball can't loop forever.
-      if (++S.since > 6) a = clamp(a + (rand(S) - 0.5) * 0.3, -MAX_ANGLE, MAX_ANGLE);
-      S.vx = Math.sin(a) * S.speed; S.vy = -Math.cos(a) * S.speed;
-      S.by = PY - R;
-      out.push({ paddle: off });
-    }
-    // The bars: the nearest one touched breaks, and the ball turns off the face it struck.
-    const hit = touching(S);
-    if (hit >= 0) {
-      const r = Math.floor(hit / COLS), c = hit % COLS, x0 = barX(c), y0 = barY(r);
-      const fromSide = ox + R <= x0 + 1e-6 || ox - R >= x0 + BW - 1e-6;
-      const fromEnd = oy + R <= y0 + 1e-6 || oy - R >= y0 + BH - 1e-6;
-      if (fromSide && !fromEnd) S.vx = ox < x0 ? -Math.abs(S.vx) : Math.abs(S.vx);
-      else S.vy = oy < y0 ? -Math.abs(S.vy) : Math.abs(S.vy);
-      S.bx = ox; S.by = oy;
-      S.bars[hit] = 0;
-      S.hits++; S.since = 0; S.hue = r;
-      S.score += 10 * S.wall;
-      S.played.push(height(r)); if (S.played.length > 64) S.played.shift();
-      out.push({ bar: hit, row: r, col: c });
-      if (!left(S)) {
-        S.ended = true; S.served = false; S.cleared++;
-        S.score += 100 * S.wall;
-        // Every third wall cleared earns a ball, up to five.
-        if (S.cleared % 3 === 0 && S.balls < 5) S.balls++;
-        out.push({ cleared: true });
-        return out;
-      }
-    }
-    steepen(S);
-    if (S.by - R > PY + 1.6) {
-      S.balls--;
-      out.push({ lost: true });
-      if (S.trail.length && S.trail[S.trail.length - 1]) S.trail.push(null);
-      if (S.balls <= 0) { S.over = true; S.served = false; }
-      else rest(S);
-      return out;
-    }
+  S.t = (S.t || 0) + dt;
+  S.speed = speedOf(S);
+  const main = { x: S.bx, y: S.by, vx: S.vx, vy: S.vy };
+  let fell = fly(S, main, dt, out, true);
+  Object.assign(S, { bx: main.x, by: main.y, vx: main.vx, vy: main.vy });
+  if (S.ended) return out;
+  if (S.twin) {
+    const twinFell = fly(S, S.twin, dt, out, false);
+    if (S.ended) { S.twin = null; return out; }
+    if (twinFell) { S.twin = null; out.push({ gone: true }); }
+  }
+  if (fell && S.twin) {
+    // The second ball carries on as the only one.
+    Object.assign(S, { bx: S.twin.x, by: S.twin.y, vx: S.twin.vx, vy: S.twin.vy });
+    S.twin = null; fell = false;
+    out.push({ gone: true });
+    if (S.trail.length && S.trail[S.trail.length - 1]) S.trail.push(null);
+  }
+  if (fell) {
+    S.balls--;
+    out.push({ lost: true });
+    if (S.trail.length && S.trail[S.trail.length - 1]) S.trail.push(null);
+    if (S.balls <= 0) { S.over = true; S.served = false; S.twin = null; S.token = null; }
+    else rest(S);
+    return out;
+  }
+  // A falling extra: caught by the paddle, or gone past it.
+  const k = S.token;
+  if (k) {
+    k.y += FALL * dt;
+    if (k.y + 0.45 >= PY && k.y - 0.45 <= PY + PH && Math.abs(k.x - S.px) <= padOf(S) + 0.45) { S.token = null; take(S, k.kind); out.push({ extra: k.kind }); }
+    else if (k.y > H + 1) S.token = null;
   }
   if (S.trail.length < MAX_TRAIL && (S.ticks = (S.ticks || 0) + 1) % 3 === 0) S.trail.push([+S.bx.toFixed(2), +S.by.toFixed(2), S.hue]);
   return out;
 }
 
+function take(S, kind) {
+  if (kind === 'sustain') { S.sustain = S.t + EXTRAS.sustain.secs; movePaddle(S, S.px); }
+  else if (kind === 'rubato') { S.rubato = S.t + EXTRAS.rubato.secs; S.speed = speedOf(S); }
+  else if (kind === 'harmony' && !S.twin) {
+    // The second ball leaves from where the first is, the other way across.
+    const sp = speedOf(S);
+    S.twin = { x: S.bx, y: S.by, vx: -S.vx || sp * 0.5, vy: -Math.abs(S.vy) };
+    steady(S.twin, sp);
+  }
+}
+
+// Moves one ball through one step, in two halves so it can't pass through a bar.
+// Returns true if it fell past the paddle.
+function fly(S, b, dt, out, isMain) {
+  const sp = S.speed, pad = padOf(S);
+  for (let k = 0; k < 2; k++) {
+    const h = dt / 2, ox = b.x, oy = b.y;
+    b.x += b.vx * h; b.y += b.vy * h;
+    if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx); out.push({ side: true }); }
+    else if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx); out.push({ side: true }); }
+    if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy); out.push({ side: true }); }
+    // The paddle: the ball comes off at an angle set by where it lands on it.
+    if (b.vy > 0 && oy + R <= PY + 1e-9 && b.y + R >= PY && Math.abs(b.x - S.px) <= pad + R) {
+      const off = clamp((b.x - S.px) / (pad + R), -1, 1);
+      let a = off * MAX_ANGLE;
+      // After many bounces with no bar broken, a little nudge so the ball can't loop forever.
+      if (++S.since > 6) a = clamp(a + (rand(S) - 0.5) * 0.3, -MAX_ANGLE, MAX_ANGLE);
+      b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp;
+      b.y = PY - R;
+      out.push({ paddle: off });
+    }
+    // The bars: the nearest one touched breaks, and the ball turns off the face it struck.
+    const hit = touching(S, b);
+    if (hit >= 0) {
+      const r = Math.floor(hit / COLS), c = hit % COLS, x0 = barX(c), y0 = barY(r);
+      const fromSide = ox + R <= x0 + 1e-6 || ox - R >= x0 + BW - 1e-6;
+      const fromEnd = oy + R <= y0 + 1e-6 || oy - R >= y0 + BH - 1e-6;
+      if (fromSide && !fromEnd) b.vx = ox < x0 ? -Math.abs(b.vx) : Math.abs(b.vx);
+      else b.vy = oy < y0 ? -Math.abs(b.vy) : Math.abs(b.vy);
+      b.x = ox; b.y = oy;
+      S.bars[hit] = 0;
+      S.hits++; S.since = 0; S.hue = r; S.run = (S.run || 0) + 1;
+      S.score += 10 * S.wall;
+      S.played.push(height(r)); if (S.played.length > 64) S.played.shift();
+      (S.wallRows = S.wallRows || []).push(height(r));
+      out.push({ bar: hit, row: r, col: c });
+      const n = left(S);
+      if (!n) {
+        S.ended = true; S.served = false; S.cleared++; S.token = null;
+        S.score += 100 * S.wall;
+        // Every third wall cleared earns a ball, up to five.
+        if (S.cleared % 3 === 0 && S.balls < 5) S.balls++;
+        out.push({ cleared: true });
+        return false;
+      }
+      // Now and then an extra falls from the bar: one at a time, not near the end of a wall,
+      // and not one already in play.
+      if (!S.token && n > 3 && rand(S) < DROP) {
+        const kinds = Object.keys(EXTRAS).filter(x => !(x === 'harmony' && S.twin) && !(x === 'sustain' && S.t < S.sustain) && !(x === 'rubato' && S.t < S.rubato));
+        if (kinds.length) {
+          const kind = kinds[Math.floor(rand(S) * kinds.length)];
+          S.token = { x: x0 + BW / 2, y: y0 + BH / 2, kind };
+          out.push({ drop: kind });
+        }
+      }
+      S.speed = speedOf(S);
+    }
+    steady(b, S.speed);
+    if (b.y - R > PY + 1.6) return true;
+  }
+  return false;
+}
+
 // The bar the ball touches (the one nearest its middle), or -1.
-function touching(S) {
-  const r0 = Math.max(0, Math.floor((S.by - R - TOP) / BH)), r1 = Math.min(ROWS - 1, Math.floor((S.by + R - TOP) / BH));
-  const c0 = Math.max(0, Math.floor((S.bx - R) / BW)), c1 = Math.min(COLS - 1, Math.floor((S.bx + R) / BW));
+function touching(S, b) {
+  const r0 = Math.max(0, Math.floor((b.y - R - TOP) / BH)), r1 = Math.min(ROWS - 1, Math.floor((b.y + R - TOP) / BH));
+  const c0 = Math.max(0, Math.floor((b.x - R) / BW)), c1 = Math.min(COLS - 1, Math.floor((b.x + R) / BW));
   let best = -1, bd = R * R;
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const i = idx(r, c);
     if (!S.bars[i]) continue;
-    const nx = clamp(S.bx, barX(c), barX(c) + BW), ny = clamp(S.by, barY(r), barY(r) + BH);
-    const d = (S.bx - nx) ** 2 + (S.by - ny) ** 2;
+    const nx = clamp(b.x, barX(c), barX(c) + BW), ny = clamp(b.y, barY(r), barY(r) + BH);
+    const d = (b.x - nx) ** 2 + (b.y - ny) ** 2;
     if (d <= bd) { bd = d; best = i; }
   }
   return best;
@@ -201,7 +280,8 @@ function touching(S) {
 // off the sides and the top. Null if it is resting, or will strike a bar first.
 export function landing(S) {
   if (!S.served) return null;
-  const T = { ...S, bars: S.bars.slice(), trail: [], played: [], r: S.r };
+  const T = clone(S);
+  T.trail = []; T.played = []; T.wallRows = [];
   for (let n = 0; n < 60 * 8; n++) {
     const ev = tick(T);
     if (ev.some(e => e.bar != null)) return null;
@@ -276,7 +356,9 @@ export default class Chimes {
   get rules() {
     return 'Goal: Break every glass bar in the wall. Each bar is a note.\n' +
       'Play: Tap to serve. Drag anywhere to move the paddle; it moves as far as your finger does, so your thumb never hides the ball. The ball comes off the paddle’s middle straight up, and off its ends at an angle.\n' +
-      'Music: Every bar moves the music on, and its row rings a chime: high rows high, low rows low. The ball draws its path in light, in the color of the last note.\n' +
+      'Music: Every bar moves the music on, and its row rings a chime: high rows high, low rows low. Clear a wall and it plays your notes back. The ball draws its path in light, in the color of the last note.\n' +
+      'Speed: The ball speeds up a little with every bar, and slows again when a ball is lost.\n' +
+      'Extras: Now and then a bar lets one fall; catch it with the paddle. Sustain: a wider paddle for a while. Harmony: a second ball; losing it costs nothing. Rubato: the ball slows for a while.\n' +
       'Balls: Three to start. Every third wall cleared adds one, up to five. The game ends when the last ball falls.\n' +
       'Score: 10 a bar, times the wall’s number, and 100 times its number for clearing it.\n\n' +
       'Hint marks where the ball will come down.';
@@ -338,7 +420,7 @@ export default class Chimes {
   }
 
   build() {
-    this.ptr = null; this.flashes = []; this.mark = null;
+    this.ptr = null; this.flashes = []; this.mark = null; this.said = null;
     this.fit();
     this.paintLight(true);
     this.refresh();
@@ -453,20 +535,52 @@ export default class Chimes {
       g.beginPath(); g.arc(this.mark * k, PY * k, k * 0.55, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
     }
     // The paddle: a bar of pale light.
-    const px = (S.px - PAD) * k;
+    const pad = padOf(S), px = (S.px - pad) * k;
     g.save();
     g.shadowColor = '#c9d1ff'; g.shadowBlur = k * 0.8;
     g.fillStyle = '#eef0ff';
-    g.beginPath(); g.roundRect(px, PY * k, PAD * 2 * k, PH * k, PH * k / 2); g.fill();
+    g.beginPath(); g.roundRect(px, PY * k, pad * 2 * k, PH * k, PH * k / 2); g.fill();
     g.restore();
+    // An extra just caught, named above the paddle for a moment.
+    const said = this.said;
+    if (said && now - said.t < 2200) {
+      const a = Math.min(1, 3 * (1 - (now - said.t) / 2200));
+      g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.fillStyle = '#ffe9b0'; g.shadowColor = '#ffd77a'; g.shadowBlur = k * 0.5;
+      g.font = `600 ${(k * 0.95).toFixed(1)}px "Libre Caslon Text", Georgia, serif`; g.fillText(said.text, W / 2 * k, (PY - 5) * k);
+      g.shadowBlur = 0; g.fillStyle = '#e8e6ff'; g.font = `${(k * 0.62).toFixed(1)}px "Libre Caslon Text", Georgia, serif`; g.fillText(said.line, W / 2 * k, (PY - 3.9) * k);
+      g.restore();
+    }
+    // A falling extra: a ring of gold light with its sign inside.
+    if (S.token) this.token(g, S.token);
+    if (S.twin && !S.over) this.pearl(g, S.twin.x + (S.served && !this.loop.held ? S.twin.vx * STEP * alpha : 0), S.twin.y + (S.served && !this.loop.held ? S.twin.vy * STEP * alpha : 0), S.hue);
     // The ball, a pearl of light, a little ahead by how far into the next step the screen is.
     if (!S.over) {
-      const live = S.served && !this.loop.held, bx = (S.bx + (live ? S.vx * STEP * alpha : 0)) * k, by = (S.by + (live ? S.vy * STEP * alpha : 0)) * k;
-      const halo = g.createRadialGradient(bx, by, 0, bx, by, R * k * 3.2);
-      halo.addColorStop(0, `hsl(${HUES[S.hue]} 100% 85% / .55)`); halo.addColorStop(1, `hsl(${HUES[S.hue]} 100% 70% / 0)`);
-      g.fillStyle = halo; g.beginPath(); g.arc(bx, by, R * k * 3.2, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fffbea'; g.beginPath(); g.arc(bx, by, R * k, 0, Math.PI * 2); g.fill();
+      const live = S.served && !this.loop.held;
+      this.pearl(g, S.bx + (live ? S.vx * STEP * alpha : 0), S.by + (live ? S.vy * STEP * alpha : 0), S.hue);
     }
+  }
+
+  // A ball: a pearl of light in the color of its last note (cooler while Rubato slows it).
+  pearl(g, x, y, hue) {
+    const k = this.k, bx = x * k, by = y * k, slow = this.S.t < (this.S.rubato || 0);
+    const halo = g.createRadialGradient(bx, by, 0, bx, by, R * k * 3.2);
+    halo.addColorStop(0, slow ? 'hsl(205 100% 85% / .7)' : `hsl(${HUES[hue]} 100% 85% / .55)`); halo.addColorStop(1, `hsl(${HUES[hue]} 100% 70% / 0)`);
+    g.fillStyle = halo; g.beginPath(); g.arc(bx, by, R * k * 3.2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fffbea'; g.beginPath(); g.arc(bx, by, R * k, 0, Math.PI * 2); g.fill();
+  }
+
+  // An extra falling: Sustain a long bar, Harmony two notes, Rubato a slow wave.
+  token(g, t) {
+    const k = this.k, x = t.x * k, y = t.y * k, s = 0.45 * k;
+    g.save();
+    g.shadowColor = '#ffd77a'; g.shadowBlur = k * 0.6;
+    g.strokeStyle = '#ffe3a0'; g.lineWidth = k * 0.09;
+    g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.stroke();
+    g.shadowBlur = 0; g.fillStyle = '#fff3cf'; g.strokeStyle = '#fff3cf'; g.lineCap = 'round';
+    if (t.kind === 'sustain') { g.lineWidth = k * 0.12; g.beginPath(); g.moveTo(x - s * 0.6, y); g.lineTo(x + s * 0.6, y); g.stroke(); }
+    else if (t.kind === 'harmony') { for (const d of [-1, 1]) { g.beginPath(); g.arc(x + d * s * 0.32, y + d * s * 0.12, s * 0.2, 0, Math.PI * 2); g.fill(); } }
+    else { g.lineWidth = k * 0.08; g.beginPath(); g.moveTo(x - s * 0.6, y); g.bezierCurveTo(x - s * 0.2, y - s * 0.6, x + s * 0.2, y + s * 0.6, x + s * 0.6, y); g.stroke(); }
+    g.restore();
   }
 
   // ----- status -----
@@ -562,14 +676,21 @@ export default class Chimes {
       } else if (e.paddle != null) {
         sound.play('paddle', { tapped: false });
         this.mark = null;
-      } else if (e.cleared) this.cleared();
+      } else if (e.extra) {
+        const x = EXTRAS[e.extra];
+        sound.play('extra', { tapped: false });
+        // Said on the field, above the paddle: a toast would cover the paddle while it is needed.
+        this.said = { text: `${x.name}!`, line: x.words, t: performance.now() };
+      } else if (e.gone) { sound.play('paddle', { tapped: false }); this.mark = null; }
+      else if (e.cleared) this.cleared();
       else if (e.lost) this.lost();
     }
   }
 
   cleared() {
     const S = this.S;
-    sound.play('clear', { n: 40 });
+    // The wall's own music, played back: the rows broken, in the order they broke.
+    sound.play('encore', { rows: S.wallRows || [], tapped: false });
     this.loop.hold('done');
     this.save();
   }
@@ -654,7 +775,7 @@ export default class Chimes {
     this.mark = landing(S);
     S.hints++;
     sound.play('select');
-    this.shell.toast(hintWords(S, this.mark));
+    this.said = { text: 'Hint', line: hintWords(S, this.mark), t: performance.now() };
     this.redraw();
   }
 

@@ -1,8 +1,8 @@
 // Chimes: the rules, with no screen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, newWall, serve, tick, movePaddle, landing, left, progress, valid, clone, wallRules, height, hintWords,
-  WALLS, W, H, COLS, ROWS, R, PY, PAD, TOP, BH, BW, idx } from '../js/games/chimes.js';
+import { newGame, newWall, serve, tick, movePaddle, landing, left, progress, valid, clone, wallRules, height, hintWords, speedOf, padOf,
+  EXTRAS, RAMP, RAMP_MAX, WIDE, SLOW, WALLS, W, H, COLS, ROWS, R, PY, PAD, TOP, BH, BW, idx } from '../js/games/chimes.js';
 
 const run = (S, secs) => { const out = []; for (let n = 0; n < secs * 60; n++) out.push(...tick(S)); return out; };
 // A paddle that follows the ball, as a careful player would.
@@ -45,18 +45,73 @@ test('a new game rests the ball on the paddle until served', () => {
   assert.equal(serve(S), false, 'once');
 });
 
-test('the ball stays in the field and keeps its speed', () => {
+test('the ball stays in the field, keeps the speed it should have, and never flies flat', () => {
   const S = newGame(11);
   serve(S);
-  const sp = Math.hypot(S.vx, S.vy);
   for (let n = 0; n < 60 * 30 && !S.over; n++) {
     movePaddle(S, S.bx);
     tick(S);
     if (!S.served) { serve(S); continue; }
+    const sp = speedOf(S);
     assert.ok(S.bx >= R - 1e-9 && S.bx <= W - R + 1e-9 && S.by >= R - 1e-9, `in the field at step ${n}`);
-    assert.ok(Math.abs(Math.hypot(S.vx, S.vy) - sp) < 1e-6, 'speed kept');
+    assert.ok(Math.abs(Math.hypot(S.vx, S.vy) - sp) < 1e-6, 'speed as it should be');
     assert.ok(Math.abs(S.vy) / sp >= 0.3 - 1e-9, 'never too flat');
   }
+});
+
+test('the ball speeds up as it hits, and slows again when a ball is lost', () => {
+  const S = newGame(2);
+  const base = speedOf(S);
+  S.run = 10;
+  assert.ok(Math.abs(speedOf(S) - base * (1 + 10 * RAMP)) < 1e-9);
+  S.run = 999;
+  assert.ok(Math.abs(speedOf(S) - base * (1 + RAMP_MAX)) < 1e-9, 'up to a limit');
+  serve(S); S.vx = 0.5; S.vy = S.speed; S.by = PY - 1; S.px = 2; S.bx = 13;
+  run(S, 1);
+  assert.equal(S.run, 0);
+  assert.equal(speedOf(S), base);
+});
+
+test('extras: Sustain widens the paddle, Rubato slows the ball, Harmony adds a ball that costs nothing to lose', () => {
+  const catchIt = (S, kind) => { S.bars.fill(0); S.bars[0] = 1; S.token = { x: S.px, y: PY - 1, kind }; return run(S, 0.5).find(e => e.extra); };
+  // Sustain
+  let S = newGame(3); serve(S); S.bx = 8; S.by = 12; S.vx = 0; S.vy = -S.speed;
+  assert.equal(catchIt(S, 'sustain').extra, 'sustain');
+  assert.equal(padOf(S), WIDE);
+  S.t += EXTRAS.sustain.secs; assert.equal(padOf(S), PAD, 'for a while');
+  // Rubato
+  S = newGame(3); serve(S); S.bx = 8; S.by = 12; S.vx = 0; S.vy = -S.speed;
+  const before = speedOf(S);
+  catchIt(S, 'rubato');
+  assert.ok(Math.abs(speedOf(S) - before * SLOW) < 1e-9);
+  // Harmony: two balls; the second falling costs nothing, and the first falling leaves the second in play
+  S = newGame(3); serve(S); S.bx = 8; S.by = 12; S.vx = 0.3; S.vy = -S.speed;
+  catchIt(S, 'harmony');
+  assert.ok(S.twin, 'a second ball');
+  S.twin.x = 15; S.twin.y = PY - 0.5; S.twin.vx = 0; S.twin.vy = 3; S.px = 2;
+  const ev = run(S, 1);
+  assert.ok(ev.some(e => e.gone) && !ev.some(e => e.lost));
+  assert.equal(S.balls, 3);
+  assert.equal(S.twin, null);
+  // a missed extra just goes
+  S.token = { x: 15, y: PY - 1, kind: 'rubato' }; S.px = 2;
+  run(S, 1.5);
+  assert.equal(S.token, null);
+});
+
+test('extras fall now and then, one at a time', () => {
+  let drops = 0, bars = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const S = newGame(seed);
+    for (let n = 0; n < 60 * 120 && !S.over && !S.ended; n++) {
+      movePaddle(S, S.bx);
+      if (!S.served) serve(S);
+      const ev = tick(S);
+      for (const e of ev) { if (e.drop) { drops++; } if (e.bar != null) bars++; }
+      if (ev.some(e => e.drop)) assert.ok(S.token);
+    }
+  }
+  assert.ok(drops > bars * 0.04 && drops < bars * 0.2, `${drops} extras from ${bars} bars`);
 });
 
 test('a bar breaks once, rings its row, and scores', () => {
@@ -71,6 +126,7 @@ test('a bar breaks once, rings its row, and scores', () => {
   assert.equal(bars[0].row, 4);
   assert.equal(height(4), 2);
   assert.deepEqual(S.played, [2]);
+  assert.deepEqual(S.wallRows, [2], 'the wall remembers its notes, to play back');
   assert.ok(ev.some(e => e.cleared), 'the last bar clears the wall');
   assert.equal(S.score, 10 + 100);
   assert.equal(S.ended, true);
@@ -100,6 +156,7 @@ test('a missed ball costs one, and the last ends the game', () => {
   assert.equal(S.balls, 2);
   assert.equal(S.served, false);
   assert.equal(S.trail[S.trail.length - 1], null, 'the light breaks off');
+  assert.equal(S.run, 0);
   S.balls = 1; serve(S); S.vx = 0.5; S.vy = S.speed * 0.95; S.by = PY - 1; S.px = 2; S.bx = 13;
   run(S, 1);
   assert.equal(S.over, true);

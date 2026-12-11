@@ -83,7 +83,9 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             row, the higher the bell. The ball off the paddle is a soft ornament; a wall
 //             cleared is a peal
 const WAYS = {
-  chime: o => ['place', { ...o, ring: o.row || 0 }],
+  chime: o => ['place', { ...o, ring: o.row || 0, keep: true }],
+  encore: o => ['home', { ...o, replay: true, peal: 8 }],
+  extra: o => ['home', { ...o, rank: 5 }],
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
 //   Marble run  every stud rolled over is the tune; a wall or peg struck is a soft ornament;
@@ -242,6 +244,10 @@ export const SOUNDS = {
   chime: o => [[0, step(3 + (o.row || 0)), 0.34, 2.2, -0.3 + (o.row || 0) * 0.1]],
   paddle: () => [[0, 1, 0.12, 1, 0]],
   miss: () => [[0, 2, 0.28, 1.4, 0], [0.13, 0, 0.28, 1.8, 0]],
+  // A wall cleared: the rows you broke, played back in order (the last ten), quickly.
+  encore: o => { const r = (o.rows && o.rows.length ? o.rows : [0, 2, 4, 6]).slice(-10); return r.map((h, k) => [k * 0.11, step(3 + h), 0.3, 2.2, -0.3 + (h || 0) * 0.1]); },
+  // An extra caught: two notes rising.
+  extra: () => [[0, 5, 0.32, 1.8, -0.1], [0.09, 9, 0.34, 2.2, 0.1]],
 
   // Slalom: a gate made, from the side of the slope it is on; every fifth in a row, and a
   // course's last gate, reach higher. A fall: two low notes, close together.
@@ -355,6 +361,8 @@ export const CATALOG = [
   ['Chimes: a bar broken, higher for a higher row', 'chime'],
   ['Chimes: ball off the paddle', 'paddle'],
   ['Chimes: ball lost', 'miss'],
+  ['Chimes: a wall cleared, your notes played back', 'encore'],
+  ['Chimes: an extra caught', 'extra'],
   ['Slalom: gate made', 'gate'],
   ['Slalom: a fall', 'spill'],
   ['Slalom: a flag brushed', 'brush'],

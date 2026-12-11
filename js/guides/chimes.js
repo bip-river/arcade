@@ -46,7 +46,7 @@ export const howto = {
       },
       steps: [{ say: 'The ball draws its path in light!' }] }) },
   ],
-  fine: 'Three balls to start. Every third wall cleared adds one, up to five.\n10 a bar, times the wall’s number, and 100 times its number for clearing it.\nHint marks where the ball will come down.',
+  fine: 'The ball speeds up with every bar. Now and then a bar lets an extra fall: Sustain widens the paddle, Harmony adds a second ball, Rubato slows the ball.\nClear a wall and it plays your notes back.\nThree balls to start. Every third wall cleared adds one, up to five.\n10 a bar, times the wall’s number, and 100 times its number for clearing it.\nHint marks where the ball will come down.',
 };
 
 // Three levels, as for the other games played in real time. No puzzles: this game is
@@ -67,7 +67,8 @@ export const guide = {
     { name: 'Advanced', tips: [
       { head: 'Take the last bars from an angle.', text: 'A lone bar is hard to hit straight on. Come at it from the side, off a wall.' },
       { head: 'Every third wall earns a ball.', text: 'Up to five. On a hard wall, careful beats fast.' },
-      { head: 'Later walls are faster.', text: 'The ball speeds up a little each wall. Move early, and keep the paddle near the middle between hits.' },
+      { head: 'Every bar makes it faster.', text: 'The ball speeds up a little with each bar, and slows again only when a ball is lost. Catch Rubato when it gets too quick.' },
+      { head: 'Harmony is free.', text: 'The second ball costs nothing to lose. Keep your eye on the first one.' },
     ] },
   ]),
   fine: 'Hint follows the ball off the sides and top, and marks where it will reach the paddle if no bar is in its way.',
