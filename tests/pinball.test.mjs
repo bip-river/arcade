@@ -997,3 +997,16 @@ test('plunger: every pull, even the softest, puts the ball on the table', () => 
     assert.ok(out, `power ${p}${gentle ? ' (gentle table)' : ''} reaches the table`);
   }
 });
+
+test('slingshots: only the middle of the rubber kicks, up the table, and not twice at once', () => {
+  const T = P.SLINGS[0], [a, , c] = T, dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy);
+  const nx = dy / L, ny = -dx / L;   // out from the left slingshot's face, toward the middle
+  const at = (S, f) => { const b = S.balls[0]; S.wait = false; Object.assign(b, { on: 'table', x: a[0] + dx * f + nx * 0.03, y: a[1] + dy * f + ny * 0.03, vx: -nx * 1.5, vy: -ny * 1.5 }); const ev = []; for (let i = 0; i < 6; i++) ev.push(...P.tick(S, 1 / 120)); return { ev, b }; };
+  const S = P.newGame(5, 1), mid = at(S, 0.5);
+  assert.ok(mid.ev.some(e => e.type === 'sling'), 'a hit on the middle kicks');
+  assert.ok(Math.hypot(mid.b.vx, mid.b.vy) > 1.5, 'harder than it came in');
+  assert.ok(mid.b.vy < 0, 'and up the table');
+  assert.ok(!at(S, 0.5).ev.some(e => e.type === 'sling'), 'struck again at once, the coil has not recovered');
+  const C = P.newGame(5, 1);
+  assert.ok(!at(C, 0.04).ev.some(e => e.type === 'sling'), 'a hit by the corner just bounces');
+});

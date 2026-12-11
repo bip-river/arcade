@@ -437,13 +437,15 @@ function cartouche(g, k, cx, cy) {
 
 // The table: the cached page, then the rails and slingshots, their soft shadows following
 // the phone's tilt (`lean`), so the inked parts stand a little off the paper.
-export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
+// rubber: false leaves the slingshots' rubber off, for a table whose rubber is drawn each frame
+// (it bows when struck: slingRubber)
+export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null, rubber = true) {
   g.drawImage(page(k, sky, chart), 0, 0);
   g.save(); tablePath(g, k); g.clip();
   const sh = [(0.004 + lean.x * 0.004) * k, (0.006 + lean.y * 0.004) * k];
   rail(g, () => { g.beginPath(); for (const s of WALLS) { if (s.sling != null) continue; g.moveTo(s.x1 * k, s.y1 * k); g.lineTo(s.x2 * k, s.y2 * k); } }, k * 0.011, sh);
   // slingshots: hatched blocks with a heavy red-brown rubber edge
-  SLINGS.forEach(t => {
+  SLINGS.forEach((t, i) => {
     g.save(); g.translate(sh[0], sh[1]); poly(g, t, k); g.fillStyle = sep(0.2); g.fill(); g.restore();
     poly(g, t, k); g.fillStyle = '#eadbb4'; g.fill();
     g.save(); poly(g, t, k); g.clip();
@@ -451,9 +453,30 @@ export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null) {
     for (let d = -1; d < 3; d += 0.008) { g.beginPath(); g.moveTo(0, d * k); g.lineTo(k, (d - 1) * k); g.stroke(); }
     g.restore();
     poly(g, t, k); g.strokeStyle = INK; g.lineWidth = Math.max(1.5, k / 500) * (1 + STYLE.swell * 0.8); g.lineJoin = 'round'; g.stroke();
-    g.lineWidth = k * 0.008; g.strokeStyle = '#7d2a1a'; g.lineCap = 'round'; g.beginPath(); g.moveTo(t[0][0] * k, t[0][1] * k); g.lineTo(t[2][0] * k, t[2][1] * k); g.stroke();
+    if (rubber) slingRubber(g, k, i);
   });
   g.restore();
+}
+
+// A slingshot's rubber, bowed by bow (table units, + out toward the play) at the point at
+// (0 to 1 along it) where the ball struck.
+export function slingRubber(g, k, i, bow = 0, at = 0.5) {
+  const [a, , c] = SLINGS[i];
+  g.lineWidth = k * 0.008; g.strokeStyle = '#7d2a1a'; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(a[0] * k, a[1] * k);
+  if (Math.abs(bow) < 1e-4) g.lineTo(c[0] * k, c[1] * k);
+  else {
+    const [nx, ny] = slingOut(i), px = a[0] + (c[0] - a[0]) * at, py = a[1] + (c[1] - a[1]) * at;
+    // a quadratic's middle reaches half way to its control point
+    g.quadraticCurveTo((px + nx * bow * 2) * k, (py + ny * bow * 2) * k, c[0] * k, c[1] * k);
+  }
+  g.stroke();
+}
+// the outward face of a slingshot's rubber, toward the middle of the table
+export function slingOut(i) {
+  const [a, , c] = SLINGS[i], dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy);
+  const s = i === 0 ? 1 : -1;
+  return [s * dy / L, -s * dx / L];
 }
 
 // ---------- the chart ----------

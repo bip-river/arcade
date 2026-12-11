@@ -497,7 +497,7 @@ export default class Pinball {
     this.paintChart();
     this.draw();
   }
-  paintBase() { if (this.u && this.S) drawTable(this.base.getContext('2d'), this.u, this.sky, this.lean, P.chartOf(this.S.win)); this.baseLean = { ...this.lean }; }
+  paintBase() { if (this.u && this.S) drawTable(this.base.getContext('2d'), this.u, this.sky, this.lean, P.chartOf(this.S.win), false); this.baseLean = { ...this.lean }; }
   paintChart() {
     if (!this.u || !this.S) return;
     const g = this.chart.getContext('2d');
@@ -565,6 +565,7 @@ export default class Pinball {
     const pull = this.pullNow(now);
     // while a ball waits in the lane, the planets glint one after another
     if (attract && !still) for (let i = 0; i < 3; i++) this.juice.planet[i] = Math.max(this.juice.planet[i], 0.35 * Math.max(0, Math.sin(S.t * 2 - i * 2.1)) ** 4);
+    this.juice.drawRubber(g, u, still);
     if (this.reveal <= 0) this.juice.drawTable(g, u, S, S.t, still, attract);
     drawParts(g, u, S, this.fx, { lean: this.lean, t: S.t, pull, still: reducedMotion() });
     if (this.reveal <= 0) this.juice.drawOver(g, u, S, S.t, still);
@@ -679,7 +680,7 @@ export default class Pinball {
     const GOLD = '176,126,36', BLUE = '63,111,168', WHITE = '43,29,16';
     switch (e.type) {
       case 'bumper': { const p = P.planetAt(S, e.i), [bx, by] = this.ballXY(); J.planet[e.i] = 1; J.pop(p.x, p.y - p.r, e.pts || PT.bumper); J.burst((bx + p.x) / 2, (by + p.y) / 2, GOLD, 7, 0.7, 0, still); J.shake(0.12, still); this.punch('bumper', 0.34); break; }
-      case 'sling': { const [a, , c] = P.SLINGS[e.i], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; J.sling[e.i] = 1; J.pop(mx, my, e.pts || PT.sling); J.burst(mx, my, WHITE, 6, 0.6, 0, still); J.shake(0.1, still); this.punch('sling', 0.3); break; }
+      case 'sling': { const [a, , c] = P.SLINGS[e.i], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; J.sling[e.i] = 1; J.slingHit(e.i, e.at); J.pop(mx, my, e.pts || PT.sling); J.burst(mx, my, WHITE, 6, 0.6, 0, still); J.shake(0.1, still); this.punch('sling', 0.3); this.punch('snap', 0.14); break; }
       case 'target': { const T = P.TARGETS[e.i], y = (T.y1 + T.y2) / 2; J.pop(T.x - 0.04, y, e.pts || PT.target); J.burst(T.x - 0.01, y, BLUE, 8, 0.6, 0, still); this.punch('target', 0.26); break; }
       case 'bank': J.pop(0.7, 1.05, e.pts || PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
       case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); break; }

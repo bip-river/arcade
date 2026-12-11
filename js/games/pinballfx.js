@@ -5,7 +5,7 @@
 // a ball waits). All of it is ink and gold drawn on the atlas page (build 11, Jack's pick of
 // the hand-colored atlas), never light added over it. Nothing here changes the game.
 import * as P from './pinballrules.js';
-import { INK, VERM, gold, font, goldStar, scoreBanner, tablePath } from './pinballart.js';
+import { INK, VERM, gold, font, goldStar, scoreBanner, tablePath, slingRubber, slingOut } from './pinballart.js';
 
 // Jack's settings from the options page: spectacle 75%, hit feedback 70%, table shake 20%,
 // at most three shots lit at once.
@@ -97,6 +97,7 @@ function whoosh(rate, ms, up = true) {
 export const PUNCH = {
   bumper: r => thump(r, 210, 82, 110, 0.35, 3),
   sling: r => thump(r, 320, 140, 60, 0.6, 5),
+  snap: r => thump(r, 2700, 1500, 16, 1.0, 37),     // the rubber snapping back on top of the coil's thump
   flipper: r => thump(r, 140, 70, 55, 0.5, 9),
   click: r => thump(r, 3100, 2300, 14, 0.9, 19),   // the crisp click of the coil on top of the clack
   ratchet: r => thump(r, 2400, 1700, 9, 1.1, 23),   // one notch of the plunger drawn back
@@ -113,6 +114,7 @@ export class Juice {
   reset(score) {
     this.pops = []; this.sparks = []; this.rings = [];
     this.sling = [0, 0]; this.planet = [0, 0, 0];
+    this.slingAt = [null, null];   // when and where each slingshot's rubber was last struck
     this.shownScore = score || 0;
     this.kick = { amp: 0, t: 0, x: 0, y: 0 };
     this.glint = { next: 3, t0: -9 };
@@ -166,6 +168,36 @@ export class Juice {
     if (this.shownScore > S.score) this.shownScore = S.score;
   }
 
+  slingHit(i, at = 0.5) { this.slingAt[i] = { t0: performance.now(), at }; }
+  // How far a slingshot's rubber is bowed now: pressed in by the ball for an instant, then
+  // snapping out past straight and settling (table units, + out toward the play).
+  slingBow(i, still) {
+    const h = this.slingAt[i];
+    if (!h || still) return 0;
+    const s = (performance.now() - h.t0) / 1000;
+    if (s > 0.35) { this.slingAt[i] = null; return 0; }
+    if (s < 0.02) return -0.014 * s / 0.02;
+    const u = s - 0.02;
+    return -0.014 * Math.exp(-u * 16) * Math.cos(u * 58);
+  }
+
+  // The slingshots' rubber, drawn each frame because it bows when struck, with a lamp under
+  // a struck slingshot.
+  drawRubber(g, k, still) {
+    for (let i = 0; i < 2; i++) {
+      const f = this.sling[i];
+      if (f > 0) {
+        // the lamp: a warm glow inside the block, fading with the flash
+        const T = P.SLINGS[i], cx = (T[0][0] + T[1][0] + T[2][0]) / 3 * k, cy = (T[0][1] + T[1][1] + T[2][1]) / 3 * k;
+        g.save(); g.beginPath(); T.forEach(([x, y], j) => g[j ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); g.clip();
+        const gr = g.createRadialGradient(cx, cy, 0, cx, cy, 0.11 * k);
+        gr.addColorStop(0, `rgba(255,214,120,${0.9 * f})`); gr.addColorStop(1, 'rgba(255,214,120,0)');
+        g.fillStyle = gr; g.fillRect(cx - 0.12 * k, cy - 0.12 * k, 0.24 * k, 0.24 * k); g.restore();
+      }
+      slingRubber(g, k, i, this.slingBow(i, still), this.slingAt[i] ? this.slingAt[i].at : 0.5);
+    }
+  }
+
   // Under the ball: a pointing hand at each shot.
   drawTable(g, k, S, t, still, attract) {
     const vals = shotValues(S);
@@ -194,12 +226,14 @@ export class Juice {
     // the slingshots' rubber flashes vermilion and gold along its length
     this.sling.forEach((f, i) => {
       if (f <= 0) return;
-      const [a, , c] = P.SLINGS[i];
+      const [a, , c] = P.SLINGS[i], bow = this.slingBow(i, still), at = this.slingAt[i] ? this.slingAt[i].at : 0.5, [nx, ny] = slingOut(i);
+      const px = a[0] + (c[0] - a[0]) * at + nx * bow * 2, py = a[1] + (c[1] - a[1]) * at + ny * bow * 2;
+      const path = () => { g.beginPath(); g.moveTo(a[0] * k, a[1] * k); g.quadraticCurveTo(px * k, py * k, c[0] * k, c[1] * k); };
       g.lineCap = 'round';
       g.strokeStyle = `rgba(156,47,28,${0.8 * f})`; g.lineWidth = k * (0.008 + 0.01 * f * F);
-      g.beginPath(); g.moveTo(a[0] * k, a[1] * k); g.lineTo(c[0] * k, c[1] * k); g.stroke();
+      path(); g.stroke();
       g.strokeStyle = gold(g, a[0] * k, a[1] * k, c[0] * k, c[1] * k); g.globalAlpha = f; g.lineWidth = k * 0.004;
-      g.beginPath(); g.moveTo(a[0] * k, a[1] * k); g.lineTo(c[0] * k, c[1] * k); g.stroke(); g.globalAlpha = 1;
+      path(); g.stroke(); g.globalAlpha = 1;
     });
     // rings going out, as ripples engraved round a point
     this.rings = this.rings.filter(R => now - R.t0 < 700);
