@@ -1102,3 +1102,19 @@ test('the drain: a lost ball sinks under the apron lip and is gone within a mome
   for (let i = 0; i < 60; i++) P.tick(S, 1 / 60);
   assert.equal(S.balls[0].on, 'table'); assert.equal(S.ball, 2);
 });
+
+test('the orbit as refined: the spinner sits in the lane, an orbit pays more than a few half turns, and the first build is kept', () => {
+  const run = vy => { const S = P.newGame(5, 1); S.parts = null; const b = S.balls[0]; Object.assign(b, { on: 'table', x: 0.077, y: P.SPINNER.y + (vy < 0 ? 0.01 : -0.01), vx: 0, vy }); b.ly = b.y; let n = 0; for (let i = 0; i < 60; i++) n += P.tick(S, 1 / 60).filter(e => e.type === 'spin').reduce((a, e) => a + e.n, 0); return n; };
+  try {
+    P.setOrbitLook(P.ORBIT_LOOK_V1); P.setOrbitFeel(P.ORBIT_FEEL_V1);
+    assert.equal(P.SPINNER.y, 0.5); assert.equal(P.POINTS.spin, 40); assert.equal(P.POINTS.loop, 200);
+    P.setOrbitLook({ spinner: 'blade' }); P.setOrbitFeel({ spin: 20, loop: 600 });
+    assert.ok(P.SPINNER.y > 0.56 && P.SPINNER.y < 1.03 && P.SPINNER.x - P.SPINNER.w / 2 >= 0.04 && P.SPINNER.x + P.SPINNER.w / 2 <= P.ORBIT_X, 'in the lane');
+    assert.ok(P.POINTS.loop > P.POINTS.spin * 20);
+    assert.ok(run(-2.2) > 2, 'a rising ball turns it');
+    assert.ok(run(1.5) > 0, 'a falling ball turns it too');
+    P.setOrbitFeel({ up: true });
+    assert.equal(run(1.5), 0, 'up only: a falling ball passes it by');
+    assert.ok(run(-2.2) > 2);
+  } finally { P.setOrbitLook({ spinner: 'blade', lane: 'channel', path: 'marks', tally: true }); P.setOrbitFeel({ spin: 20, loop: 600, up: false }); }
+});

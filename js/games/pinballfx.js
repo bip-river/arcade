@@ -109,6 +109,7 @@ export const PUNCH = {
   ratchet: r => thump(r, 2400, 1700, 9, 1.1, 23),   // one notch of the plunger drawn back
   thunk: r => thump(r, 170, 62, 120, 0.45, 29),     // the rod striking the ball
   target: r => thump(r, 420, 260, 50, 0.4, 11),
+  tick: r => thump(r, 3900, 3100, 5, 1.0, 71),       // one half turn of the spinner's blade
   ramp: r => whoosh(r, 380, true),
   drain: r => whoosh(r, 520, false),
   boom: r => thump(r, 120, 42, 520, 0.3, 13),
