@@ -10,6 +10,12 @@
 // bell bar, made here); a few moods, switched at any time. His sketch settings: Wistful, 72
 // beats a minute, hits landing on the beat.
 //
+// His picks for refining it (options page, 2026-12-11): bars colored by their note, marbles
+// that paint as they fall, up to three spouts each on its own beat, springs and funnels to
+// lay beside the bells, about fifteen ideas, a touch floatier fall (550). His worry about
+// paint that stays: it could get busy. So the paint fades slowly instead (about half gone in
+// half a minute), showing the last minute or so of the piece; Wipe the paint clears it.
+//
 // The rules (geometry, physics, notes, ideas) come first, with nothing that touches the
 // screen, so Node can test them; the sound and the screen are at the end.
 
@@ -21,7 +27,7 @@ import { modes, knock } from '../core/instruments.js';
 import { guideHint } from '../guides/index.js';
 
 // ---- the room: 400 wide, as tall as the screen allows; y counts down from the top ----
-export const W = 400, TOP = 34, R = 5.5, G = 620, BOUNCE = 0.55, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
+export const W = 400, TOP = 34, R = 5.5, G = 550, BOUNCE = 0.55, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
 export const MOODS = {
   bright: { name: 'Bright', scale: [0, 2, 4, 7, 9] },
   wistful: { name: 'Wistful', scale: [0, 3, 5, 7, 10] },
@@ -37,18 +43,38 @@ export function pitchOf(i, mood, base = 62) {
   const s = MOODS[mood].scale, n = s.length, o = Math.floor(i / n);
   return base + 12 * o + s[((i % n) + n) % n];
 }
+// What can be laid: bell bars ring; a spring throws a marble back up without a note; a
+// funnel (laid by a tap) gathers marbles and lets them out straight down, without a note.
+export const KINDS = ['bell', 'spring', 'funnel'];
+export const KIND_NAMES = { bell: 'Bell', spring: 'Spring', funnel: 'Funnel' };
+const SPRING = 0.95, WALL = 0.2;
+export const SPRING_MIN = 24, SPRING_MAX = 140;
+// The funnel's two walls, around its spout at (x, y): 16 apart at the foot, a marble is 11.
+export const funnelWalls = (x, y) => [{ x1: x - 34, y1: y - 26, x2: x - 8, y2: y }, { x1: x + 34, y1: y - 26, x2: x + 8, y2: y }];
+const segsOf = bar => (bar.kind === 'funnel' ? funnelWalls(bar.x1, bar.y1) : [bar]);
+// A spring laid by a drag: any length from SPRING_MIN to SPRING_MAX.
+export function sprung(x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = clamp(Math.hypot(x2 - x1, y2 - y1), SPRING_MIN, SPRING_MAX);
+  return { kind: 'spring', x1, y1, x2: x1 + Math.cos(a) * L, y2: y1 + Math.sin(a) * L, d: 0 };
+}
+export const funnelAt = (x, y) => ({ kind: 'funnel', x1: x, y1: y, x2: x, y2: y, d: 0 });
+// Up to three spouts, each on its own beat: every beat; every second beat, on the offbeat;
+// every third beat, a sixteenth late. The first is on at first; the others wait, dimmed,
+// until a tap turns them on.
+export const SPOUTS = [{ every: 1, off: 0 }, { every: 2, off: 0.5 }, { every: 3, off: 0.25 }];
+export const spoutsFor = x => [[x, true], [x > 160 ? 100 : 290, false], [x < 240 ? 330 : 140, false]];
 // A bar's length by its note: 0 the lowest and longest, 9 the highest and shortest.
 export const barLen = d => 170 - d * 13;
 export const degreeFor = len => clamp(Math.round((170 - len) / 13), 0, DEGREES - 1);
 // A bar from its middle, slant (radians) and note.
 export function mkBar(cx, cy, ang, d) {
   const h = barLen(d) / 2, dx = Math.cos(ang) * h, dy = Math.sin(ang) * h;
-  return { x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, d };
+  return { kind: 'bell', x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, d };
 }
 // A bar laid by a drag from (x1, y1) toward (x2, y2): its length snaps to the nearest note.
 export function laid(x1, y1, x2, y2) {
   const d = degreeFor(Math.hypot(x2 - x1, y2 - y1)), a = Math.atan2(y2 - y1, x2 - x1), L = barLen(d);
-  return { x1, y1, x2: x1 + Math.cos(a) * L, y2: y1 + Math.sin(a) * L, d };
+  return { kind: 'bell', x1, y1, x2: x1 + Math.cos(a) * L, y2: y1 + Math.sin(a) * L, d };
 }
 // The nearest point of a bar to (x, y), and how far it is.
 export function near(b, x, y) {
@@ -60,23 +86,40 @@ export function near(b, x, y) {
 // One frame of the marbles: they fall, bounce off the bars and leave the room. `hit(bar, ball,
 // strength)` is told of each ring: strength 0 to 1, by how hard the marble struck. A marble
 // sliding along a bar doesn't ring it again, nor one that struck it a moment ago.
+// Springs and funnels are told of too (hit is called for every piece); only a bell's
+// strike goes in the marble's tune (ball.seq). A marble that has rested on a flat bar for a
+// minute is let go, so none sits there for ever.
 export function step(world, dt, H, hit, clock = 0) {
-  const n = 4, h = Math.min(dt, 0.05) / n;
+  const n = 4, h = Math.min(dt, 0.05) / n, segs = world.bars.map(segsOf);
   for (let s = 0; s < n; s++) for (const b of world.balls) {
     b.vy += G * h; b.x += b.vx * h; b.y += b.vy * h;
     world.bars.forEach((bar, i) => {
-      const { d, qx, qy } = near(bar, b.x, b.y);
-      if (d >= R || d === 0) return;
-      const nx = (b.x - qx) / d, ny = (b.y - qy) / d, vn = b.vx * nx + b.vy * ny;
-      if (vn < 0) {
-        b.vx -= (1 + BOUNCE) * vn * nx; b.vy -= (1 + BOUNCE) * vn * ny;
-        const last = b.hit[i] ?? -1;
-        if (-vn > 45 && clock - last > 0.12) { b.hit[i] = clock; b.seq.push(i); hit(i, b, clamp(-vn / 420, 0.18, 1)); }
+      // a funnel's throat squares the marble up: it leaves straight down, under the middle
+      if (bar.kind === 'funnel' && Math.abs(b.x - bar.x1) < 12 && b.y > bar.y1 - 14 && b.y < bar.y1 + 6) {
+        b.vx *= 0.7; b.x += (bar.x1 - b.x) * 0.25; b.funneled = true;
       }
-      b.x = qx + nx * R; b.y = qy + ny * R;
+      for (const seg of segs[i]) {
+        const { d, qx, qy } = near(seg, b.x, b.y);
+        if (d >= R || d === 0) continue;
+        const nx = (b.x - qx) / d, ny = (b.y - qy) / d, vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) {
+          const kind = bar.kind || 'bell', e = kind === 'spring' ? SPRING : kind === 'funnel' ? WALL : BOUNCE;
+          b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
+          const last = b.hit[i] ?? -1;
+          if (-vn > 45 && clock - last > 0.12) {
+            b.hit[i] = clock;
+            if (kind === 'bell') b.seq.push(i);
+            else if (kind === 'spring') b.sprung = true;
+            else b.funneled = true;
+            hit(i, b, clamp(-vn / 420, 0.18, 1));
+          }
+        }
+        b.x = qx + nx * R; b.y = qy + ny * R;
+      }
     });
   }
-  world.balls = world.balls.filter(b => b.y < H + 30 && b.x > -30 && b.x < W + 30);
+  for (const b of world.balls) b.age = (b.age || 0) + dt;
+  world.balls = world.balls.filter(b => b.y < H + 30 && b.x > -30 && b.x < W + 30 && b.age < 60);
 }
 export const drop = (x, rnd = Math.random) => ({ x: x + (rnd() - 0.5) * 2, y: TOP - 8, vx: (rnd() - 0.5) * 8, vy: 0, hit: {}, seq: [] });
 
@@ -102,6 +145,14 @@ export const IDEAS = [
   { text: 'Drag the spout along the top to start a new path.', met: ({ moved, log }) => moved && log.length > 0 },
   { text: 'Make a lullaby: Slow speed, Bright mood, four bells.', met: ({ log, now, speed, mood }) => speed === 'slow' && mood === 'bright' && new Set(log.filter(e => now - e.t < 8).map(e => e.bar)).size >= 4 },
   { text: 'Fill the room: six bells ringing.', met: ({ log, now }) => new Set(log.filter(e => now - e.t < 8).map(e => e.bar)).size >= 6 },
+  { text: 'Turn on a second spout: tap one of the dim ones on the rail.', met: ({ spouts, log }) => spouts.filter(s => s[1]).length >= 2 && log.length > 0 },
+  { text: 'Lay a spring, and bounce a marble up into a bell.', met: ({ ball }) => !!ball && !!ball.sprung },
+  { text: 'Tap to set a funnel, and drop its marbles onto a bell.', met: ({ ball }) => !!ball && !!ball.funneled },
+  { text: 'Make a rising tune: three bells in a row, each higher than the last.', met: ({ ball, bars }) => !!ball && falling(ball.seq.map(i => bars[i] && -bars[i].d)) },
+  { text: 'Ring the same bell four times in a row.', met: ({ log }) => log.length >= 4 && log.slice(-4).every(e => e.bar === log[log.length - 1].bar) },
+  { text: 'Lay the longest bar and the shortest, and ring them both.', met: ({ log }) => log.some(e => e.d === 0) && log.some(e => e.d === DEGREES - 1) },
+  { text: 'Make a jig: Celtic mood, Lively speed, five bells.', met: ({ log, now, speed, mood }) => speed === 'lively' && mood === 'celtic' && new Set(log.filter(e => now - e.t < 8).map(e => e.bar)).size >= 5 },
+  { text: 'Three spouts, one tune: turn on all three and ring eight bells.', met: ({ spouts, log, now }) => spouts.every(s => s[1]) && new Set(log.filter(e => now - e.t < 8).map(e => e.bar)).size >= 8 },
 ];
 export function falling(ds) {
   let run = 1;
@@ -120,12 +171,22 @@ export const MACHINES = [
 ];
 export const machineBars = m => m.bars.map(a => mkBar(...a));
 
-// A machine as saved (the one on screen, and each kept one).
-export function machine(bars, spout, mood, speed, name = '') {
-  return { v: 1, bars: bars.map(b => [b.x1, b.y1, b.x2, b.y2, b.d].map(n => Math.round(n * 10) / 10)), spout: Math.round(spout), mood, speed, name };
+// A machine as saved (the one on screen, and each kept one). Version 2 adds each piece's kind
+// (0 bell, 1 spring, 2 funnel) and the three spouts, [x, on]; version 1 saves still open.
+// `spouts` may be a number: the one spout of a version 1 machine.
+export function machine(bars, spouts, mood, speed, name = '') {
+  const sp = typeof spouts === 'number' ? spoutsFor(spouts) : spouts;
+  return {
+    v: 2,
+    bars: bars.map(b => [b.x1, b.y1, b.x2, b.y2, b.d].map(n => Math.round(n * 10) / 10).concat(Math.max(0, KINDS.indexOf(b.kind || 'bell')))),
+    spouts: sp.map(([x, on]) => [Math.round(x), !!on]), mood, speed, name,
+  };
 }
-export const validMachine = m => !!m && m.v === 1 && Array.isArray(m.bars) && m.bars.every(b => Array.isArray(b) && b.length === 5 && b.every(Number.isFinite)) && MOODS[m.mood] && SPEEDS[m.speed] && Number.isFinite(m.spout);
-export const barsOf = m => m.bars.map(([x1, y1, x2, y2, d]) => ({ x1, y1, x2, y2, d: clamp(Math.round(d), 0, DEGREES - 1) }));
+const goodBar = b => Array.isArray(b) && (b.length === 5 || b.length === 6) && b.every(Number.isFinite);
+export const validMachine = m => !!m && (m.v === 1 || m.v === 2) && Array.isArray(m.bars) && m.bars.every(goodBar) && !!MOODS[m.mood] && !!SPEEDS[m.speed]
+  && (m.v === 1 ? Number.isFinite(m.spout) : Array.isArray(m.spouts) && m.spouts.length === 3 && m.spouts.every(s => Array.isArray(s) && Number.isFinite(s[0])));
+export const barsOf = m => m.bars.map(([x1, y1, x2, y2, d, k = 0]) => ({ kind: KINDS[clamp(Math.round(k), 0, KINDS.length - 1)], x1, y1, x2, y2, d: clamp(Math.round(d), 0, DEGREES - 1) }));
+export const spoutsOf = m => (m.v === 1 ? spoutsFor(m.spout) : m.spouts.map(([x, on]) => [clamp(x, 14, W - 14), !!on]));
 const same = (a, b) => JSON.stringify(a.bars) === JSON.stringify(b.bars) && a.mood === b.mood;
 
 // ---- the sound: the toy's own instrument ------------------------------------------
@@ -192,6 +253,10 @@ class Voices {
 // ---- the screen ---------------------------------------------------------------------
 const clock = () => performance.now() / 1000;
 const SLOT_MAX = 4;          // at most this many bells to a sixteenth note; past that a ring is let go
+const PAINT_H = 1100;        // the paint covers this much of the room's height (taller rooms are rare)
+const FADE_EVERY = 4, FADE = 0.1;   // paint loses a tenth every 4 seconds: about half gone in 26 s
+// A bell's color by its note: low notes warm, high notes cool, round the color wheel.
+const hueOf = d => 20 + d * 30;
 
 export default class BellDrops {
   constructor({ stage, shell }) {
@@ -200,7 +265,19 @@ export default class BellDrops {
     this.cv = el('canvas', { class: 'bd-cv', 'aria-label': 'The bell room. Drag to lay a bell bar; marbles fall from the spout and ring the bars they hit.' });
     this.idea = el('button', { class: 'bd-idea', type: 'button', hidden: true });
     this.idea.addEventListener('click', () => this.nextIdea(true));
-    this.wrap.append(this.cv, this.idea);
+    // what a drag lays: a bell, a spring, or (by a tap) a funnel
+    this.layKind = 'bell';
+    this.lay = el('div', { class: 'bd-lay', role: 'group', 'aria-label': 'What to lay' });
+    for (const k of KINDS) {
+      const b = el('button', { type: 'button', 'data-k': k }, KIND_NAMES[k]);
+      b.addEventListener('click', () => { this.layKind = k; this.showLay(); if (k === 'funnel') this.shell.toast('Tap where the funnel goes.'); });
+      this.lay.append(b);
+    }
+    this.showLay();
+    this.wrap.append(this.cv, this.lay, this.idea);
+    // the paint the marbles leave, in room units, twice over for sharpness; it fades slowly
+    this.paint = document.createElement('canvas'); this.paint.width = W * 2; this.paint.height = PAINT_H * 2;
+    this.pc = this.paint.getContext('2d'); this.pc.scale(2, 2); this.pc.lineCap = 'butt'; this.fadeAt = 0;
     stage.append(this.wrap);
     this.balls = []; this.hist = []; this.log = []; this.glow = new Map(); this.slots = new Map();
     this.playing = false; this.moved = false;
@@ -216,7 +293,7 @@ export default class BellDrops {
   }
 
   get rules() {
-    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Tap a bar to take it away.\nMarbles: Tap Play and a marble falls from the spout on every beat. Each bar it strikes rings, on the beat.\nSpout: Drag the spout along the top to start a new path.\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the top suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
+    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Tap a piece to take it away.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nSprings and funnels: Pick Spring above the room and drag to lay one; it throws marbles back up. Pick Funnel and tap; it gathers marbles and drops them straight down.\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
   }
 
   start() {
@@ -247,16 +324,18 @@ export default class BellDrops {
 
   starter(m) { return machine(machineBars(m), m.spout, m.mood, m.speed, m.name); }
   open(m) {
-    this.bars = barsOf(m); this.spout = clamp(m.spout, 14, W - 14); this.mood = m.mood; this.speed = m.speed; this.name = m.name || '';
-    this.balls = []; this.hist = []; this.glow.clear();
+    this.bars = barsOf(m); this.spouts = spoutsOf(m); this.mood = m.mood; this.speed = m.speed; this.name = m.name || '';
+    this.balls = []; this.hist = []; this.glow.clear(); this.wipe();
     this.refresh(); this.draw(); this.save();
   }
-  current() { return machine(this.bars, this.spout, this.mood, this.speed, this.name); }
+  current() { return machine(this.bars, this.spouts, this.mood, this.speed, this.name); }
+  showLay() { for (const b of this.lay.children) b.setAttribute('aria-pressed', String(b.dataset.k === this.layKind)); }
+  wipe() { this.pc.clearRect(0, 0, W, PAINT_H); }
   save() { store.set('save:belldrops', this.current()); }
   pause() { this.save(); }
 
   refresh() {
-    this.shell.status([['Mood', MOODS[this.mood].name], ['Speed', SPEEDS[this.speed].name], ['Bells', String(this.bars.length)]]);
+    this.shell.status([['Mood', MOODS[this.mood].name], ['Speed', SPEEDS[this.speed].name], ['Bells', String(this.bars.filter(b => b.kind === 'bell').length)]]);
     this.shell.tool('play', { label: this.playing ? 'Stop' : 'Play' });
     this.shell.tool('undo', { disabled: !this.hist.length });
     const k = this.keptIndex() >= 0;
@@ -281,7 +360,7 @@ export default class BellDrops {
   play() {
     sound.unlock();
     if (!this.out() && !sound.volume) this.shell.toast('The volume is off. Turn it up in the menu.');
-    this.playing = true; this.t0 = clock() + 0.1; this.nextDrop = this.t0; this.nextBeat = this.t0; this.beatN = 0;
+    this.playing = true; this.t0 = clock() + 0.1; this.nextBeat = this.t0; this.beatN = 0; this.timeDrops();
     if (this.v) for (let d = 0; d < DEGREES; d++) this.v.buffer(pitchOf(d, this.mood));
     this.refresh();
   }
@@ -290,6 +369,8 @@ export default class BellDrops {
     this.playing = false;
     if (!this.dead) { this.refresh(); this.save(); }
   }
+  // Each spout's next drop, from t0: its own beat, its own offset.
+  timeDrops() { this.drops = SPOUTS.map(s => this.t0 + s.off * this.beat()); }
   // When a ring sounds: on the next sixteenth note (Jack's "hits on the beat"), at most
   // SLOT_MAX to a sixteenth. Null when that one is full.
   slot(now) {
@@ -305,10 +386,13 @@ export default class BellDrops {
     const now = clock(), dt = Math.min(0.05, now - (this.last || now));
     this.last = now;
     if (this.playing) {
-      if (now >= this.nextDrop) {
-        if (this.balls.length < BALLS_MAX) this.balls.push(drop(this.spout));
-        this.nextDrop += this.beat(); if (this.nextDrop < now) this.nextDrop = now + this.beat();
-      }
+      SPOUTS.forEach((sp, i) => {
+        if (now < this.drops[i]) return;
+        const [x, on] = this.spouts[i];
+        if (on && this.balls.length < BALLS_MAX) this.balls.push(drop(x));
+        const every = sp.every * this.beat();
+        this.drops[i] += every; if (this.drops[i] < now) this.drops[i] = now + every;
+      });
       // the band, a little ahead of each beat
       if (now >= this.nextBeat - 0.1) {
         const t = this.nextBeat, recent = this.log.filter(e => t - e.t < this.beat() * 2).map(e => e.d), o = this.band ? this.out() : null;
@@ -317,7 +401,8 @@ export default class BellDrops {
       }
       if (this.balls.length) sound.toyOut();         // keeps the audio awake while marbles fall
     }
-    if (this.balls.length) step(this, dt, this.H || 600, (i, ball, v) => this.struck(i, ball, v, now), now);
+    if (this.balls.length) { step(this, dt, this.H || 600, (i, ball, v) => this.struck(i, ball, v, now), now); this.daub(); }
+    if (now - this.fadeAt > FADE_EVERY) { this.fadeAt = now; this.fadePaint(); }
     for (const [i, g] of this.glow) { const left = g - dt * 2.2; if (left <= 0) this.glow.delete(i); else this.glow.set(i, left); }
     this.draw();
     requestAnimationFrame(() => this.loop());
@@ -325,6 +410,9 @@ export default class BellDrops {
   struck(i, ball, vel, now) {
     const bar = this.bars[i];
     if (!bar) return;
+    if (bar.kind === 'spring') { this.glow.set(i, 1); return; }
+    if (bar.kind === 'funnel') return;
+    ball.hue = hueOf(bar.d);
     const t = this.playing ? this.slot(now) : now;
     if (t == null) return;
     this.ring(bar.d, t, vel, (bar.x1 + bar.x2) / 2);
@@ -332,6 +420,25 @@ export default class BellDrops {
     this.log.push({ bar: i, d: bar.d, t });
     this.log = this.log.filter(e => now - e.t < 10);
     this.checkIdea(ball, now);
+  }
+
+  // ---- paint: each marble leaves a soft line, the color of the last bell it rang ----
+  daub() {
+    const c = this.pc;
+    c.lineWidth = 3;
+    for (const b of this.balls) {
+      if (b.px != null) {
+        c.strokeStyle = b.hue == null ? 'rgba(230,240,240,.07)' : `hsla(${b.hue},75%,66%,.13)`;
+        c.beginPath(); c.moveTo(b.px, b.py); c.lineTo(b.x, b.y); c.stroke();
+      }
+      b.px = b.x; b.py = b.y;
+    }
+  }
+  // Fading by redrawing at 90%: the faintest paint (under 2%) is left; it doesn't show on the room.
+  fadePaint() {
+    const c = this.pc;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-out'; c.fillStyle = `rgba(0,0,0,${FADE})`;
+    c.fillRect(0, 0, this.paint.width, this.paint.height); c.restore();
   }
 
   // ---- ideas ----
@@ -343,7 +450,7 @@ export default class BellDrops {
   checkIdea(ball, now) {
     if (!this.ideasOn || this.ideaAt >= IDEAS.length || this.met) return;
     const I = IDEAS[this.ideaAt];
-    if (!I.met({ log: this.log, now, ball, bars: this.bars, moved: this.moved, mood: this.mood, speed: this.speed })) return;
+    if (!I.met({ log: this.log, now, ball, bars: this.bars, moved: this.moved, mood: this.mood, speed: this.speed, spouts: this.spouts })) return;
     this.met = true;
     this.idea.textContent = 'Lovely!';
     this.idea.classList.add('met');
@@ -366,6 +473,8 @@ export default class BellDrops {
   geo() {
     const Wp = this.stage.clientWidth, Hp = this.stage.clientHeight, k = Wp / W;
     this.H = Hp / k;
+    const top = Math.round(TOP * k + 6) + 'px';
+    if (this.lay.style.top !== top) this.lay.style.top = top;
     return { Wp, Hp, k, H: this.H };
   }
   at(e) { const b = this.cv.getBoundingClientRect(), k = b.width / W; return { x: (e.clientX - b.left) / k, y: (e.clientY - b.top) / k }; }
@@ -374,15 +483,25 @@ export default class BellDrops {
     sound.unlock();
     try { this.cv.setPointerCapture(e.pointerId); } catch { /* fine without */ }
     const p = this.at(e);
-    if (p.y < TOP) { this.drag = { spout: true }; this.moveSpout(p.x); return; }
+    if (p.y < TOP) {
+      // the nearest spout: a tap on it turns it on or off, a drag moves it
+      let i = 0;
+      this.spouts.forEach((s, j) => { if (Math.abs(s[0] - p.x) < Math.abs(this.spouts[i][0] - p.x)) i = j; });
+      const far = Math.abs(this.spouts[i][0] - p.x) > 22;
+      this.drag = { spout: i, x0: p.x, moved: far };
+      if (far) this.moveSpout(i, p.x);
+      return;
+    }
     this.drag = { x: p.x, y: p.y, bar: null, d: -1 };
   }
   move(e) {
     const D = this.drag;
     if (!D) return;
     const p = this.at(e);
-    if (D.spout) { this.moveSpout(p.x); return; }
+    if (D.spout != null) { if (D.moved || Math.abs(p.x - D.x0) > 6) { D.moved = true; this.moveSpout(D.spout, p.x); } return; }
+    if (this.layKind === 'funnel') return;
     if (!D.bar && Math.hypot(p.x - D.x, p.y - D.y) < 10) return;
+    if (this.layKind === 'spring') { D.bar = sprung(D.x, D.y, p.x, p.y); return; }
     D.bar = laid(D.x, D.y, p.x, p.y);
     if (D.bar.d !== D.d) {                   // hear the bar's note as it grows or shrinks
       D.d = D.bar.d;
@@ -392,25 +511,30 @@ export default class BellDrops {
   up(e) {
     const D = this.drag;
     this.drag = null;
-    if (!D || D.spout) { this.save(); return; }
-    const p = this.at(e);
-    if (!D.bar) {                            // a tap: take away the bar under it
-      const i = this.bars.findIndex(b => near(b, p.x, p.y).d < 14);
-      if (i >= 0) { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); }
-      return;
+    if (!D) return;
+    if (D.spout != null) {
+      if (!D.moved) { const s = this.spouts[D.spout]; s[1] = !s[1]; haptics.tick(); }
+      this.changed(); return;
     }
-    if (this.bars.length >= BARS_MAX) { this.shell.toast(`That’s ${BARS_MAX} bells, the most the room holds.`); return; }
+    const p = this.at(e);
+    if (!D.bar) {                            // a tap: take away the piece under it, or set a funnel
+      const i = this.bars.findIndex(b => b.kind === 'funnel' ? Math.hypot(p.x - b.x1, p.y - b.y1 + 13) < 24 : near(b, p.x, p.y).d < 14);
+      if (i >= 0) { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
+      if (this.layKind !== 'funnel') return;
+      D.bar = funnelAt(p.x, clamp(p.y, TOP + 30, (this.H || 600) - 10));
+    }
+    if (this.bars.length >= BARS_MAX) { this.shell.toast(`That’s ${BARS_MAX} pieces, the most the room holds.`); return; }
     this.remember();
     this.bars.push(D.bar);
     haptics.tick();
-    this.ring(D.bar.d, clock(), 0.6, D.x);
+    if (D.bar.kind === 'bell') this.ring(D.bar.d, clock(), 0.6, D.x);
     this.glow.set(this.bars.length - 1, 1);
     this.changed();
   }
-  moveSpout(x) {
-    const nx = clamp(x, 14, W - 14);
-    if (Math.abs(nx - this.spout) > 4) this.moved = true;
-    this.spout = nx;
+  moveSpout(i, x) {
+    const s = this.spouts[i], nx = clamp(x, 14, W - 14);
+    if (Math.abs(nx - s[0]) > 4) this.moved = true;
+    s[0] = nx;
   }
   forget(i) {                                  // bar i is gone: the marbles' memory of bars shifts down
     for (const b of this.balls) { const h = {}; for (const [k, v] of Object.entries(b.hit)) { const n = +k; if (n !== i) h[n > i ? n - 1 : n] = v; } b.hit = h; b.seq = b.seq.filter(n => n !== i).map(n => (n > i ? n - 1 : n)); }
@@ -428,11 +552,11 @@ export default class BellDrops {
   }
   fresh() {
     if (this.bars.length) this.remember();
-    this.bars = []; this.balls = []; this.name = ''; this.glow.clear();
+    this.bars = []; this.balls = []; this.name = ''; this.glow.clear(); this.wipe();
     this.refresh(); this.save();
   }
   setMood(m) { this.mood = m; this.refresh(); this.save(); }
-  setSpeed(s) { this.speed = s; if (this.playing) { this.t0 = clock(); this.nextDrop = this.t0 + 0.05; this.nextBeat = this.t0; this.slots.clear(); } this.refresh(); this.save(); }
+  setSpeed(s) { this.speed = s; if (this.playing) { this.t0 = clock() + 0.05; this.nextBeat = this.t0; this.slots.clear(); this.timeDrops(); } this.refresh(); this.save(); }
   setBand(on) { this.band = on; store.set('belldrops:band', on); }
 
   // ---- keeping ----
@@ -475,6 +599,7 @@ export default class BellDrops {
   menu() {
     return [
       { label: 'New machine', onTap: () => this.fresh() },
+      { label: 'Wipe the paint', onTap: () => this.wipe() },
       { label: 'Mood', seg: MOOD_IDS.map(m => ({ label: MOODS[m].name, checked: () => this.mood === m, onTap: () => this.setMood(m) })) },
       { label: 'Speed', seg: SPEED_IDS.map(s => ({ label: SPEEDS[s].name, checked: () => this.speed === s, onTap: () => this.setSpeed(s) })) },
       // two switches (an On/Off hint keeps the menu from reading them as one choice)
@@ -503,24 +628,50 @@ export default class BellDrops {
     const bg = x.createLinearGradient(0, 0, 0, Hp); bg.addColorStop(0, '#0f2a33'); bg.addColorStop(1, '#183f3c');
     x.fillStyle = bg; x.fillRect(0, 0, Wp, Hp);
     x.save(); x.scale(k, k);
-    // the rail along the top, and the spout on it
+    // the paint the marbles have left
+    x.drawImage(this.paint, 0, 0, W, PAINT_H);
+    // the rail along the top, and the spouts on it: the dim ones are off, numbered by their beat
     x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, W, TOP - 6);
     x.strokeStyle = 'rgba(201,165,91,.5)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, TOP - 6); x.lineTo(W - 8, TOP - 6); x.stroke();
-    const s = this.spout;
-    x.fillStyle = '#c9a55b'; x.beginPath(); x.moveTo(s - 14, 6); x.lineTo(s + 14, 6); x.lineTo(s + 5, TOP - 10); x.lineTo(s - 5, TOP - 10); x.closePath(); x.fill();
-    x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(s - 12, 7, 24, 2.5);
-    // the bars
+    this.spouts.forEach(([s, on], i) => {
+      x.globalAlpha = on ? 1 : 0.32;
+      x.fillStyle = '#c9a55b'; x.beginPath(); x.moveTo(s - 14, 6); x.lineTo(s + 14, 6); x.lineTo(s + 5, TOP - 10); x.lineTo(s - 5, TOP - 10); x.closePath(); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(s - 12, 7, 24, 2.5);
+      x.fillStyle = '#1c1917'; x.font = 'bold 9px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(i + 1), s, 18);
+      x.globalAlpha = 1;
+    });
+    // the pieces
     const all = this.drag && this.drag.bar ? [...this.bars, this.drag.bar] : this.bars;
     all.forEach((b, i) => {
       const g = this.glow.get(i) || 0, ghost = this.drag && b === this.drag.bar;
-      x.lineCap = 'round';
-      if (g > 0) { x.strokeStyle = `rgba(255,220,140,${g * 0.45})`; x.lineWidth = 18; x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke(); }
-      x.strokeStyle = ghost ? 'rgba(233,203,130,.6)' : `hsl(${38 + b.d * 4},${52 + g * 30}%,${50 + b.d * 1.5 + g * 20}%)`; x.lineWidth = 8;
-      x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke();
-      x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(b.x1, b.y1 - 2); x.lineTo(b.x2, b.y2 - 2); x.stroke();
-      // the two pins a bell bar hangs on, a fifth of the way in from each end
-      x.fillStyle = 'rgba(20,30,30,.7)';
-      for (const f of [0.22, 0.78]) { x.beginPath(); x.arc(b.x1 + (b.x2 - b.x1) * f, b.y1 + (b.y2 - b.y1) * f, 1.6, 0, 7); x.fill(); }
+      x.lineCap = 'round'; x.lineJoin = 'round';
+      x.globalAlpha = ghost ? 0.6 : 1;
+      if (b.kind === 'funnel') {
+        x.strokeStyle = 'rgba(200,214,214,.75)'; x.lineWidth = 4;
+        for (const w of funnelWalls(b.x1, b.y1)) { x.beginPath(); x.moveTo(w.x1, w.y1); x.lineTo(w.x2, w.y2); x.stroke(); }
+      } else if (b.kind === 'spring') {
+        // a coil: a zigzag that jumps when struck
+        const L = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), n = Math.max(6, Math.round(L / 6)), sx = -(b.y2 - b.y1) / L, sy = (b.x2 - b.x1) / L;
+        x.strokeStyle = `rgba(214,226,220,${0.75 + g * 0.25})`; x.lineWidth = 2.2; x.beginPath();
+        for (let j = 0; j <= n; j++) {
+          const f = j / n, o = j === 0 || j === n ? 0 : (j % 2 ? 4 : -4) * (1 + g * 0.8);
+          x.lineTo(b.x1 + (b.x2 - b.x1) * f + sx * o, b.y1 + (b.y2 - b.y1) * f + sy * o);
+        }
+        x.stroke();
+        x.fillStyle = 'rgba(214,226,220,.9)';
+        for (const [px, py] of [[b.x1, b.y1], [b.x2, b.y2]]) { x.beginPath(); x.arc(px, py, 2.2, 0, 7); x.fill(); }
+      } else {
+        // a bell bar, colored by its note (Jack's pick): the tune reads at a glance
+        const hue = hueOf(b.d);
+        if (g > 0) { x.strokeStyle = `hsla(${hue},90%,72%,${g * 0.5})`; x.lineWidth = 18; x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke(); }
+        x.strokeStyle = `hsl(${hue},${58 + g * 30}%,${56 + g * 16}%)`; x.lineWidth = 8;
+        x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke();
+        x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(b.x1, b.y1 - 2); x.lineTo(b.x2, b.y2 - 2); x.stroke();
+        // the two pins a bell bar hangs on, a fifth of the way in from each end
+        x.fillStyle = 'rgba(20,30,30,.7)';
+        for (const f of [0.22, 0.78]) { x.beginPath(); x.arc(b.x1 + (b.x2 - b.x1) * f, b.y1 + (b.y2 - b.y1) * f, 1.6, 0, 7); x.fill(); }
+      }
+      x.globalAlpha = 1;
     });
     // the marbles
     for (const b of this.balls) {

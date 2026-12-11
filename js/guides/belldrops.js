@@ -7,7 +7,7 @@ import { withPuzzles } from './puzzlerun.js';
 const room = `<rect width="100" height="70" fill="#0f2a33"/><path d="M4 7.500H96" stroke="#c9a55b" stroke-opacity=".5" stroke-width=".5"/>`;
 const spout = x => `<path d="M${x - 4} 1.500h8l-2.800 4.500h-2.400z" fill="#c9a55b"/>`;
 // A bar drawn around its own middle: length, slant in degrees, note 0 (low) to 9 (high).
-const bar = (len, deg, d = 5) => `<g transform="rotate(${deg})"><path d="M${-len / 2} 0H${len / 2}" stroke="hsl(${38 + d * 4},55%,${52 + d * 1.5}%)" stroke-width="2.2" stroke-linecap="round"/><path d="M${-len / 2} -.6H${len / 2}" stroke="#fff" stroke-opacity=".35" stroke-width=".5" stroke-linecap="round"/></g>`;
+const bar = (len, deg, d = 5) => `<g transform="rotate(${deg})"><path d="M${-len / 2} 0H${len / 2}" stroke="hsl(${20 + d * 30},58%,56%)" stroke-width="2.2" stroke-linecap="round"/><path d="M${-len / 2} -.6H${len / 2}" stroke="#fff" stroke-opacity=".35" stroke-width=".5" stroke-linecap="round"/></g>`;
 const marble = `<circle r="1.700" fill="#eef4f5"/><circle cx="-.5" cy="-.5" r=".6" fill="#fff"/>`;
 const bellScene = o => scene({ h: 70, ground: room + spout(50), tapR: 4, ...o });
 
@@ -51,7 +51,7 @@ export const howto = {
         { say: 'The shortest rings highest.', ring: ['hi'] },
       ] }) },
   ],
-  fine: 'Every note fits the mood, so nothing sounds wrong. Drag the spout along the top to start a new path. A quiet band follows the bells you ring; turn it off in the menu.\nThere is nothing to win. Ideas at the foot of the room suggest things to try. Keep saves a machine you like, and Machines opens it again.',
+  fine: 'Every note fits the mood, so nothing sounds wrong. Drag a spout along the top to start a new path; tap a dim spout to turn it on. Pick Spring or Funnel above the room to lay those. Marbles paint as they fall, and the paint fades slowly. A quiet band follows the bells you ring; turn it off in the menu.\nThere is nothing to win. Ideas at the foot of the room suggest things to try. Keep saves a machine you like, and Machines opens it again.',
 };
 
 export const guide = {
@@ -69,6 +69,8 @@ export const guide = {
     { name: 'Advanced', tips: [
       { head: 'A flat bar bounces; a steep one rolls.', text: 'A flat bar throws the marble up for a second ring. A steep bar sends it on quickly to the next.' },
       { head: 'Split the path.', text: 'Lay a bar with its middle under the spout. Marbles fall a hair to either side, so some go left and some go right, and the tune branches.' },
+      { head: 'Spouts make rhythm.', text: 'The second spout drops every other beat and the third every third beat. Three paths that meet only now and then give a pattern that keeps turning over.' },
+      { head: 'Springs and funnels steer.', text: 'A spring sends a marble back up for a second pass. A funnel gathers stray marbles and drops them on one bell, so a scattered path comes back to the tune.' },
     ] },
   ]),
 };

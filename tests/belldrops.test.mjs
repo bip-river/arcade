@@ -44,13 +44,53 @@ test('the band follows the bells, and rests when none ring', () => {
 test('ideas: a falling tune, and machines saved and read back', () => {
   assert.ok(B.falling([7, 5, 2]));
   assert.ok(!B.falling([7, 5, 6, 8]));
-  assert.ok(B.IDEAS.length >= 5 && B.IDEAS.every(i => i.text && typeof i.met === 'function'));
+  assert.ok(B.IDEAS.length >= 15 && B.IDEAS.every(i => i.text && typeof i.met === 'function'));
   const bars = B.machineBars(B.MACHINES[1]), m = B.machine(bars, 200, 'celtic', 'walk', 'x');
   assert.ok(B.validMachine(m));
   const back = B.barsOf(JSON.parse(JSON.stringify(m)));
   assert.equal(back.length, bars.length);
   assert.ok(Math.abs(back[0].x1 - bars[0].x1) < 0.1);
   assert.ok(!B.validMachine({ v: 1, bars: [[1, 2]], mood: 'bright', speed: 'walk', spout: 3 }));
+  // a version 1 save (one spout, bells only) still opens, with its spout first and on
+  const old = { v: 1, bars: [[100, 100, 200, 120, 4]], spout: 150, mood: 'bright', speed: 'walk', name: '' };
+  assert.ok(B.validMachine(old));
+  assert.equal(B.barsOf(old)[0].kind, 'bell');
+  assert.deepEqual(B.spoutsOf(old)[0], [150, true]);
+  assert.equal(B.spoutsOf(old).filter(s => s[1]).length, 1);
+  // springs, funnels and three spouts survive a save
+  const mixed = [B.mkBar(200, 200, 0.2, 3), B.sprung(100, 300, 180, 310), B.funnelAt(300, 260)];
+  const sp = [[200, true], [100, true], [330, false]];
+  const m2 = JSON.parse(JSON.stringify(B.machine(mixed, sp, 'bright', 'slow')));
+  assert.ok(B.validMachine(m2));
+  assert.deepEqual(B.barsOf(m2).map(b => b.kind), ['bell', 'spring', 'funnel']);
+  assert.deepEqual(B.spoutsOf(m2), sp);
+});
+
+test('a spring throws a marble back up without a note, and a funnel drops it straight', () => {
+  // a flat spring under the spout: the marble comes back up near where it fell from, but
+  // never higher (no marble is trapped bouncing for ever)
+  const world = { bars: [B.sprung(150, 300, 250, 300)], balls: [B.drop(200, () => 0.5)] };
+  let top = Infinity, fell = false, hits = 0, t = 0;
+  for (let i = 0; i < 4 * 60; i++) {
+    B.step(world, 1 / 60, 800, () => { hits++; }, t); t += 1 / 60;
+    const b = world.balls[0];
+    if (!b) break;
+    if (b.vy > 0 && b.y > 250) fell = true;
+    if (fell && b.vy < 0) top = Math.min(top, b.y);
+  }
+  assert.ok(hits >= 1);
+  assert.ok(top < 200 && top > B.TOP - 8, `rose to ${top}`);
+  // a marble falling well off to the side of a funnel's foot leaves straight down through it
+  const w2 = { bars: [B.funnelAt(200, 200)], balls: [{ ...B.drop(176, () => 0.5) }] };
+  let through = false;
+  for (let i = 0; i < 3 * 60; i++) {
+    B.step(w2, 1 / 60, 800, () => {}, i / 60);
+    const b = w2.balls[0];
+    if (!b) break;
+    if (b.y > 260) { through = Math.abs(b.x - 200) < 8; break; }
+  }
+  assert.ok(through, 'came out of the funnel foot');
+  assert.ok(w2.balls[0].funneled);
 });
 
 test('a struck bell bar starts and ends quietly (no click)', () => {
