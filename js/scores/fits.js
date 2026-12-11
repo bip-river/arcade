@@ -26,6 +26,10 @@ export const FITS = {
     keep: ['harbour', 'parlour', 'pizzicato', 'alpine', 'fizz', 'barndance'],
     hidden: ['silentpicture', 'veranda', 'sunday', 'invention', 'processional', 'starfield', 'stillwater', 'snowfall', 'cathedral'],
   },
+  spider: {
+    keep: ['parlour', 'nocturne', 'harbour', 'sunday', 'gardenatdusk'],
+    hidden: ['stillwater', 'invention', 'cathedral', 'veranda', 'pizzicato', 'alpine', 'ballroom', 'fizz'],
+  },
   mines: {
     keep: ['cabinet', 'stillwater', 'noir', 'gardenatdusk'],
     hidden: ['island', 'tavern', 'alpine', 'rainyday', 'starfield', 'pizzicato', 'fizz', 'cafe', 'ballroom'],

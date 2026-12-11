@@ -5,7 +5,7 @@ import { RANKS, SUIT_PATHS, COURT } from './cards.js';
 import { reducedMotion } from './util.js';
 
 function sprite(id, cw, ch, dpr) {
-  const rank = (id >> 2) + 1, suit = id & 3;
+  const rank = ((id % 52) >> 2) + 1, suit = id & 3;
   const cv = document.createElement('canvas');
   cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
   const g = cv.getContext('2d');

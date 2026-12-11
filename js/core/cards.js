@@ -4,6 +4,8 @@
 // A card in a pile is one integer: (id << 1) | faceUp, where id = (rank - 1) * 4 + suit
 // and suits run clubs, diamonds, hearts, spades. Piles are plain arrays of these
 // integers, so a whole game state is JSON and an undo step is just a copy of it.
+// A game with more than one pack (Spider) numbers its other copies on from 52: id + 52 * k
+// is the same face as id, so every card on the table still has an id of its own.
 
 import { el, reducedMotion } from './util.js';
 import { sound } from './sound.js';
@@ -15,9 +17,10 @@ export const SUITS = ['clubs', 'diamonds', 'hearts', 'spades'];
 export const mk = (id, up = true) => id * 2 + (up ? 1 : 0);
 export const idOf = v => v >> 1;
 export const isUp = v => (v & 1) === 1;
-export const rankOf = v => (v >> 3) + 1;
-export const suitOf = v => (v >> 1) & 3;
-export const isRed = v => { const s = (v >> 1) & 3; return s === 1 || s === 2; };
+export const faceOf = v => (v >> 1) % 52;
+export const rankOf = v => (faceOf(v) >> 2) + 1;
+export const suitOf = v => faceOf(v) & 3;
+export const isRed = v => { const s = faceOf(v) & 3; return s === 1 || s === 2; };
 export const faceUp = v => v | 1;
 export const faceDown = v => v & ~1;
 export const freshDeck = () => Array.from({ length: 52 }, (_, i) => i);
@@ -78,7 +81,7 @@ const courtArt = rank => {
 };
 
 export function makeCardEl(id) {
-  const rank = (id >> 2) + 1, suit = id & 3;
+  const rank = ((id % 52) >> 2) + 1, suit = id & 3;
   const node = el('div', { class: 'card s' + suit + ' ' + (suit === 1 || suit === 2 ? 'red' : 'black') });
   node.dataset.id = id;
   const court = rank > 10;
