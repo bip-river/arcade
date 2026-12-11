@@ -129,9 +129,22 @@ export function ridge(g, u, r, sx, sy, w) {
 
 // A cornice: the slope ends in an edge right across it at hill distance c.y; everything
 // below it is lower, and whoever crosses it flies.
-export function cornice(g, u, c, sx, sy, w) {
+// part: 'ground' (the drop and its lip, drawn under everything standing on the snow),
+// 'poles' (the marker poles along the edge, drawn in order with the things that stand), or
+// both when left out.
+export function cornice(g, u, c, sx, sy, w, part = null) {
   const y = sy(c.y), n = c.y;
   const edge = x => y + Math.sin(x * 0.37 + c.y) * 0.7 * u;
+  if (part !== 'poles') ground();
+  if (part !== 'ground' && EDGES.poles) {
+    // bamboo poles with small red flags along the edge, and red chevron boards saying "jump"
+    for (let x = 6 + (n % 5); x < 100; x += 18) {
+      layer(g, u, () => g.rect(sx(x) - 0.22 * u, edge(x) - 4.4 * u, 0.44 * u, 3.6 * u), 'base', '#e86a1c', 0.5);
+      g.fillStyle = '#1c1917'; g.fillRect(sx(x) - 0.22 * u, edge(x) - 2.6 * u, 0.44 * u, 0.5 * u);
+      layer(g, u, () => { g.moveTo(sx(x) + 0.2 * u, edge(x) - 4.4 * u); g.lineTo(sx(x) + 2.2 * u, edge(x) - 3.8 * u); g.lineTo(sx(x) + 0.2 * u, edge(x) - 3.2 * u); g.closePath(); }, 'accent', '#a52a21', 0.4);
+    }
+  }
+  function ground() {
   if (EDGES.cornice === 'flat') {
     g.fillStyle = 'rgba(110,134,158,.42)'; g.fillRect(0, y, w, 3.2 * u);
     g.fillStyle = 'rgba(110,134,158,.2)'; g.fillRect(0, y + 3.2 * u, w, 4.2 * u);
@@ -170,12 +183,5 @@ export function cornice(g, u, c, sx, sy, w) {
       g.beginPath(); for (let x = 0; x < 100; x += 5) { g.moveTo(sx(x + 0.8), edge(x) + 0.3 * u); g.quadraticCurveTo(sx(x + 2.5), edge(x + 2.5) + 1.4 * u, sx(x + 4.2), edge(x + 5) + 0.3 * u); } g.stroke();
     }
   }
-  if (EDGES.poles) {
-    // bamboo poles with small red flags along the edge, and red chevron boards saying "jump"
-    for (let x = 6 + (n % 5); x < 100; x += 18) {
-      layer(g, u, () => g.rect(sx(x) - 0.22 * u, edge(x) - 4.4 * u, 0.44 * u, 3.6 * u), 'base', '#e86a1c', 0.5);
-      g.fillStyle = '#1c1917'; g.fillRect(sx(x) - 0.22 * u, edge(x) - 2.6 * u, 0.44 * u, 0.5 * u);
-      layer(g, u, () => { g.moveTo(sx(x) + 0.2 * u, edge(x) - 4.4 * u); g.lineTo(sx(x) + 2.2 * u, edge(x) - 3.8 * u); g.lineTo(sx(x) + 0.2 * u, edge(x) - 3.2 * u); g.closePath(); }, 'accent', '#a52a21', 0.4);
-    }
   }
 }

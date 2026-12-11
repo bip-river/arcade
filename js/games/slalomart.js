@@ -3,7 +3,9 @@
 
 import * as P from './slalompaper.js';
 import * as E from './slalomedges.js';
+import * as C from './slalomcrest.js';
 export { EDGES, setEdges } from './slalomedges.js';
+export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
 export { LIFE, setLife } from './slalompaper.js';
 
 const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it
@@ -145,39 +147,6 @@ function zone(g, u, z) {
   }
 }
 
-// A crest: until the skier is nearly on it, the hill beyond it can't be seen. A post on top
-// points to the side the next gate is on.
-function crest(g, u, c, sx, sy, w, hide) {
-  const y = sy(c.y);
-  const far = c.far ? 120 : 72;
-  if (hide > 0) {
-    // the far side of the crest: the slope drops away, so nothing on it shows yet
-    const fall = g.createLinearGradient(0, y, 0, y + far * u);
-    fall.addColorStop(0, `rgba(222,230,238,${hide})`); fall.addColorStop(0.12, `rgba(240,244,247,${hide})`);
-    fall.addColorStop(0.8, `rgba(240,244,247,${hide})`); fall.addColorStop(1, 'rgba(240,244,247,0)');
-    g.fillStyle = fall; g.fillRect(0, y, w, far * u);
-  }
-  // the lip of the crest: a soft shadow under a bright edge
-  const lip = x => y + Math.sin(x * 0.21 + c.y) * 0.8 * u;
-  // the lip: a strip of white paper over a flat band of shadow
-  g.fillStyle = 'rgba(126,150,172,.42)';
-  g.beginPath(); g.moveTo(0, lip(0));
-  for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x));
-  g.lineTo(w, y + 2.4 * u); g.lineTo(0, y + 2.4 * u); g.fill();
-  P.layer(g, u, () => {
-    g.moveTo(0, lip(0) - 1.4 * u);
-    for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x) - 1.4 * u);
-    for (let x = 100; x >= 0; x -= 5) g.lineTo(sx(x), lip(x) + 0.2 * u);
-    g.closePath();
-  }, 'snow', '#ffffff', 0.6);
-  // the post: a wooden stake with a brass arrow board pointing to the next gate
-  g.save(); g.translate(sx(c.x), y);
-  P.layer(g, u, () => g.rect(-0.3 * u, -6 * u, 0.6 * u, 6.2 * u), 'base', '#6b4526', 0.6);
-  P.layer(g, u, () => { const d = c.side; g.moveTo(-d * 1.6 * u, -7.6 * u); g.lineTo(d * 1.4 * u, -7.6 * u); g.lineTo(d * 2.8 * u, -5.7 * u); g.lineTo(d * 1.4 * u, -3.8 * u); g.lineTo(-d * 1.6 * u, -3.8 * u); g.closePath(); }, 'accent', BRASS, 0.8);
-  P.layer(g, u, () => { const d = c.side; g.moveTo(-d * 0.8 * u, -6.0 * u); g.lineTo(d * 1.0 * u, -6.0 * u); g.lineTo(d * 1.0 * u, -6.8 * u); g.lineTo(d * 2.0 * u, -5.7 * u); g.lineTo(d * 1.0 * u, -4.6 * u); g.lineTo(d * 1.0 * u, -5.4 * u); g.lineTo(-d * 0.8 * u, -5.4 * u); g.closePath(); }, 'accent', INK, 0.15);
-  g.restore();
-}
-
 // Dusk and night: the slope goes dark but for lanterns at the gates and the skier's lamp.
 let shade = null;
 function lights(g, view, S, o, sx, sy, u, top, bottom) {
@@ -314,11 +283,21 @@ export function drawScene(g, view, S, o) {
     g.fillText('FINISH', sx(50), y - 3.4 * u);
   }
 
+  // cornices are ground: drawn under everything standing on the snow, so a skier flying
+  // off one is drawn over it (Jack, 2026-12-11: the skier went under the cliff)
+  for (const c of S.cornices || []) {
+    if (c.y < top - 4 || c.y > bottom + 6) continue;
+    E.cornice(g, u, c, sx, sy, w, 'ground');
+  }
+  for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 24) C.ground(g, u, c, sx, sy, w);
+
   // everything standing on the snow, far to near
   const things = [];
   for (const t of S.obs) if (t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
   if (o.ghost && o.ghost.show > 0.01 && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
+  for (const c of S.cornices || []) if (c.y > top - 4 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
+  for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 2) things.push({ y: c.y, post: c });
   things.push({ y: o.y, me: true });
   things.sort((a, b) => a.y - b.y);
   const nextGate = S.gates[S.next];
@@ -360,8 +339,13 @@ export function drawScene(g, view, S, o) {
       }
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
-      const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : (S.bump || 0) * 0.12;
+      const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0, air);
+    } else if (it.post) {
+      if (S.firstCrest == null) S.firstCrest = it.post.y;
+      C.post(g, u, it.post, sx, sy, it.post.y === S.firstCrest);
+    } else if (it.edge) {
+      E.cornice(g, u, it.edge, sx, sy, w, 'poles');
     } else if (it.ghost) {
       wisp(g, u, o.ghost, sx, sy);
     }
@@ -370,13 +354,9 @@ export function drawScene(g, view, S, o) {
 
   P.lifeDraw(g, u, sx, sy);
   if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3, 50 + 3.6 * 1.3]);
-  for (const c of S.cornices || []) {
-    if (c.y < top - 4 || c.y > bottom + 6) continue;
-    E.cornice(g, u, c, sx, sy, w);
-  }
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
-    crest(g, u, c, sx, sy, w, Math.max(0, Math.min(1, (c.y - 2 - o.y) / 10)));
+    C.veil(g, u, c, sx, sy, w, C.hideOf(c, o.y));
   }
   if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
 
