@@ -172,8 +172,9 @@ export const WALLS = [
   ...arch(),
   seg(0.04, 0.36, 0.04, 2.1), seg(0.96, 0.36, 0.96, 2.05), seg(LANE, 0.5, LANE, 2.0),
   // the posts between each outlane (which drains) and inlane (which feeds a flipper)
-  seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.6, 0.27, 1.71),
-  seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.6, 0.645, 1.71),
+  // each inlane ends a hair above the resting flipper's top, so a ball rolls on without a bump
+  seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.59, 0.27, 1.7),
+  seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.59, 0.645, 1.7),
   seg(LANE, 1.3, 0.852, 1.355),           // a lip over the right outlane, so a ball dropping down the wall is not sure to drain
   seg(LANE, 1.965, 0.96, 1.965),
   // the one-way gate at the top of the lane: a ball coming down the arch goes onto the table
