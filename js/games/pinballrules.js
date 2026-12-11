@@ -910,6 +910,20 @@ function hurryShot(S, at, out) {
 
 // Closest point on a segment, and the ball pushed out of it. Returns the normal and the
 // speed toward it, or null.
+// The slingshots (refined 2026-12-11, Jack's picks): only the middle of the rubber fires the
+// kick, as on a real table where the corners are dead posts; the kick is added to the bounce,
+// out from the face but tipped up the table (fewer straight across to the other sling); and the
+// coil needs a moment to recover, so a ball can't be kicked twice at once.
+export const SLING = { mid: [0.15, 0.85], kick: 1.1, up: 0.35, rest: 0.12 };
+function slingKick(s) {
+  if (s.kick) return s.kick;
+  const dx = s.x2 - s.x1, dy = s.y2 - s.y1, L = Math.hypot(dx, dy);
+  let nx = dy / L, ny = -dx / L;
+  const mx = (s.x1 + s.x2) / 2;
+  if ((nx > 0) !== (mx < 0.46)) { nx = -nx; ny = -ny; }   // out toward the middle of the table
+  const ux = nx, uy = ny - SLING.up, U = Math.hypot(ux, uy);
+  return (s.kick = [ux / U, uy / U]);
+}
 function contact(b, x1, y1, x2, y2, rad) {
   const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
   let t = ((b.x - x1) * dx + (b.y - y1) * dy) / L2;
@@ -932,12 +946,14 @@ function collide(S, b, e, g, f, out) {
     if (s.oneway && c.nx * s.oneway[0] + c.ny * s.oneway[1] <= 0) continue;
     b.x = c.qx + c.nx * R; b.y = c.qy + c.ny * R;
     const vn = bounce(b, c.nx, c.ny, e);
-    if (s.sling != null && vn < -0.15 && !S.tilt) {
-      const k = 1.1 * kickScale;
-      b.vx += c.nx * k; b.vy += c.ny * k;
+    if (s.sling != null && vn < -0.15 && !S.tilt && c.t >= SLING.mid[0] && c.t <= SLING.mid[1] && S.t >= (S.slingReady || [0, 0])[s.sling]) {
+      // the kick: added to the bounce, out from the rubber's face and tipped a little up the table
+      const k = SLING.kick * kickScale, [kx, ky] = slingKick(s);
+      b.vx += kx * k; b.vy += ky * k;
+      (S.slingReady || (S.slingReady = [0, 0]))[s.sling] = S.t + SLING.rest;
       charge(b, COLORS.sling);
       S.hits.sling++; mission(S, 'sling', -1, out);
-      out.push({ type: 'sling', i: s.sling, pts: pay(S, POINTS.sling) });
+      out.push({ type: 'sling', i: s.sling, at: c.t, pts: pay(S, POINTS.sling) });
     }
   }
   if (partOn(S, 'moons')) TARGETS.forEach((T, i) => {
