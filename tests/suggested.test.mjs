@@ -9,7 +9,8 @@ const known = id => !!SCORES[id];
 const from = saved => (k, f) => (k in saved ? saved[k] : f);
 
 test('every game suggests a Score that exists, and nothing else is suggested', () => {
-  assert.deepEqual(Object.keys(SUGGESTED).sort(), GAMES.map(g => g.id).sort());
+  // a music toy makes its own music, so it suggests none
+  assert.deepEqual(Object.keys(SUGGESTED).sort(), GAMES.filter(g => !g.toy).map(g => g.id).sort());
   for (const id of Object.values(SUGGESTED)) assert.ok(SCORES[id], id);
   assert.ok(['mark', 'new', 'all'].includes(PLAY_SUGGESTED));
 });

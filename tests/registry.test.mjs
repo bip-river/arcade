@@ -27,11 +27,14 @@ test('no card line repeats its family line', () => {
 });
 
 test('the families, in order', () => {
-  assert.deepEqual(SECTIONS.map(s => s.name), ['Solitaire', 'Board and table', 'Puzzles', 'Motion', 'Pinball']);
-  assert.deepEqual(SECTIONS.map(s => s.games.length), [5, 8, 5, 8, 1]);
+  assert.deepEqual(SECTIONS.map(s => s.name), ['Solitaire', 'Board and table', 'Puzzles', 'Motion', 'Pinball', 'Music toys']);
+  assert.deepEqual(SECTIONS.map(s => s.games.length), [5, 8, 5, 8, 1, 1]);
   assert.equal(familyOf('mahjong').id, 'solitaire');
   assert.equal(familyOf('blueribbon').id, 'board');
   assert.equal(familyOf('catmouse').id, 'puzzles');
   assert.equal(familyOf('powder').id, 'motion');
   assert.equal(familyOf('pinball').id, 'pinball');
+  assert.equal(familyOf('loom').id, 'toys');
+  // every music toy is in the Music toys family, and only toys are
+  for (const g of GAMES) assert.equal(familyOf(g.id).id === 'toys', !!g.toy, g.id);
 });

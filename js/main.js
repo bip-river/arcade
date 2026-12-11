@@ -139,7 +139,7 @@ function menuSheet(title, items) {
     how && card(how, 'how'),
     guide && card({ ...guide, hint: '' }, 'guide'),
     stats && card(stats, 'stats'),
-    card(music, 'music'),
+    !sound.toy && card(music, 'music'),
   ].filter(Boolean);
   box.append(el('div', { class: 'menu-hand n' + hand.length }, hand));
 
@@ -746,6 +746,7 @@ function showHome() {
   pendingLesson = null;
   closeCurrent();
   store.del('open');
+  sound.setToy(false);
   sound.setGame('');
   play.hidden = true;
   home.hidden = false;
@@ -759,6 +760,7 @@ async function openGame(def) {
   home.hidden = true;
   play.hidden = false;
   $('play-title').textContent = def.name;
+  sound.setToy(!!def.toy);         // a music toy makes its own music: no Score under it
   sound.setGame(def.id);
   document.title = `${def.name} – Arcade`;
   statusEl.replaceChildren();

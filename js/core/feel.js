@@ -51,6 +51,8 @@ export const FEEL = {
   chess: { ...ENDS, chess: tap('medium') },
   go: { ...ENDS, stone: tap('medium') },
   backgammon: { ...ENDS, move: tap('light'), bear: tap('medium'), dice: app('rigid') },
+  // A music toy plays no game sounds; raising a thread ticks by itself (haptics.tick()).
+  loom: {},
   blueribbon: { ...ENDS, card: app('light'), home: app('medium') },
 };
 

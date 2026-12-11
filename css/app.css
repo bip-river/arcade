@@ -200,6 +200,9 @@ input { font: inherit; }
 
 /* isolation keeps card and effect layers underneath the sheets and dialogs */
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; isolation: isolate; }
+/* The Loom (a music toy): one canvas filling the stage */
+.loom { position: absolute; inset: 0; background: #2c2018; }
+.loom-cv { display: block; touch-action: none; }
 
 .tools {
   flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
