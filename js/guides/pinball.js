@@ -19,13 +19,13 @@ export const howto = {
   title: 'Orrery',
   panels: [
     { head: 'Flippers', fig: sky({
-      alt: 'A ball rolls down to the left flipper. A tap on the left half of the screen flips it back up the table.',
+      alt: 'A ball rolls down to the left flipper. A tap low on the left of the screen flips it back up the table.',
       items: { L: { svg: flipL(28), at: [34, 60], r: 0 }, R: { svg: flipR(28), at: [66, 60], r: 0 }, b: { svg: ball, at: [36, 30], r: 4 } },
       start: 'The ball rolls down toward the flippers.',
       steps: [
-        { say: 'Tap the left half for the left flipper…', tap: [24, 50], set: { b: { at: [42, 57] } } },
+        { say: 'Tap low on the left for the left flipper…', tap: [24, 58], set: { b: { at: [42, 57] } } },
         { say: '…and it sends the ball back up.', set: { L: { svg: flipL(-26) }, b: { at: [56, 18] } } },
-        { say: 'Hold to keep a flipper up.', set: { L: { svg: flipL(28) }, b: { at: [62, 34] } } },
+        { say: 'Hold it up and the ball settles there.', set: { L: { svg: flipL(28) }, b: { at: [62, 34] } } },
       ] }) },
     { head: 'Light the stars', fig: sky({
       alt: 'The ball rolls over stars and lights them; after striking a planet it glows and lights a wider path.',
