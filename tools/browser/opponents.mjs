@@ -1,6 +1,6 @@
-// The shared parts of the Opponents games, in the running app: the launcher's sections
-// (with a stand-in game, until a real one is there), the "New game" sheet, the cover for
-// handing the phone over, and the statistics. Screenshots go to $SHOTS.
+// The shared parts of the Opponents games, in the running app: the launcher's families,
+// the "New game" sheet, the cover for handing the phone over, and the statistics.
+// Screenshots go to $SHOTS.
 import { launch, phone, BASE, SHOTS } from './lib.mjs';
 import assert from 'node:assert/strict';
 
@@ -9,18 +9,7 @@ const { page, errors } = await phone(browser);
 await page.goto(BASE);
 await page.waitForSelector('.game-card');
 
-// With solo games only, the launcher has no headings.
-const real = await page.evaluate(async () => (await import('./js/games/registry.js')).GAMES.some(g => g.section === 'opponents'));
-if (!real) {
-  assert.equal(await page.locator('.home-section').count(), 0);
-  await page.evaluate(async () => {
-    const { GAMES } = await import('./js/games/registry.js');
-    GAMES.push({ ...GAMES[0], id: 'standin', name: 'Stand-in', blurb: 'Computer or a friend', section: 'opponents' });
-  });
-  await page.locator('.game-card').first().click();
-  await page.locator('#btn-back').click();
-}
-assert.deepEqual(await page.locator('.home-section').evaluateAll(n => n.map(x => x.firstChild.textContent)), ['Solo', 'Opponents']);
+assert.deepEqual(await page.locator('.home-section').evaluateAll(n => n.map(x => x.firstChild.textContent)), ['Solitaire', 'Board and table', 'Puzzles', 'Motion', 'Pinball']);
 await page.locator('.home-section').last().scrollIntoViewIfNeeded();
 await page.waitForTimeout(1500);
 await page.screenshot({ path: SHOTS + '/opponents-launcher.png' });

@@ -9,7 +9,7 @@ const browser = await launch();
 const { page, errors } = await phone(browser);
 await page.goto(BASE);
 await page.waitForSelector('.game-card');
-assert.deepEqual(await page.locator('.home-section').evaluateAll(n => n.map(x => x.firstChild.textContent)), ['Solo', 'Opponents']);
+assert.deepEqual(await page.locator('.home-section').evaluateAll(n => n.map(x => x.firstChild.textContent)), ['Solitaire', 'Board and table', 'Puzzles', 'Motion', 'Pinball']);
 const card = page.locator('.game-card', { hasText: 'Tic-tac-toe' });
 await card.scrollIntoViewIfNeeded();
 await page.waitForTimeout(1600);
