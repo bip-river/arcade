@@ -40,7 +40,7 @@ export const howto = (o = {}) => ({
         { say: 'Hit one and you fall. That costs time.', set: { s: { at: [46, 64], svg: skier(0) } }, bad: ['t1', 'r1'], marks: track([[48, 6], [62, 26], [44, 50], [46, 64]]) },
       ] }) },
   ],
-  fine: `Twelve set courses, and one more that is new every day. Each missed gate adds ${o.penalty || 3} seconds. A fast time earns a bronze, silver or gold medal.\nFrom course 7 on: pass a single flag on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log.\nOpen hill never ends and keeps getting faster. You get ${o.chances || 3} chances: a missed gate or a fall uses one.\nHint draws a good line through the next gates. Your best run shows as a soft blue light when it’s near you, and each gate shows how far ahead or behind it you are. You can turn it off in the menu.`,
+  fine: `24 set courses in four runs (Green, Blue, Black, Double black), and one more that is new every day. Each course has three goals: every gate, no falls, gold. Each missed gate adds ${o.penalty || 3} seconds. A fast time earns a bronze, silver or gold medal.\nFrom course 7 on: pass a single flag on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log.\nEvery course has its own idea, named before you start. Black and Double black are faster and narrower, with moguls, hairpins, forks, crests, banked turns, cornices, tree chutes, long jumps, ridges, and dusk and night.\nOpen hill never ends, keeps getting faster, and brings in the new things as you go. You get ${o.chances || 3} chances: a missed gate or a fall uses one.\nHint draws a good line through the next gates. Your best run shows as a soft blue light when it’s near you, and each gate shows how far ahead or behind it you are. You can turn it off in the menu.`,
 });
 
 // Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
@@ -66,8 +66,14 @@ export const guide = {
     { head: 'Go around deep snow, unless the way around is long.', text: 'It takes nearly half your speed while you’re in it. A small swerve early is cheaper than plowing through the middle.' },
     { head: 'Be on your line before the ice.', text: 'Ice is the fastest snow there is, and you can hardly turn on it. Point the skier where you want to come out, then cross.' },
     { head: 'Line up with the ramp early.', text: 'It lifts you over the log, and in the air you keep going the way you were heading. Miss the ramp and the log is right there.' },
+    { head: 'Turn in the dips.', text: 'On moguls you can steer only between the bumps. Start each turn a bump early.' },
+    { head: 'Ride the bank high.', text: 'Banked snow round a turn keeps all your speed. Cut inside it and you lose speed like any turn.' },
+    { head: 'Drift before a crest.', text: 'Its arrow shows the side of the next gate. Be over there when you reach the top.' },
+    { head: 'Straight at a long jump.', text: 'How far you fly depends on your speed at the ramp. Don’t turn just before it, and you land in the zone.' },
+    { head: 'Point before the edge.', text: 'Off a cornice you fly wherever you cross it, and you can’t steer in the air. Aim at the next gate before you reach it.' },
+    { head: 'On a ridge, steer gently.', text: 'Off the edge is a fall. Small moves keep you in the middle of the lane.' },
     { head: 'Race your ghost.', text: 'The blue light is your best run. A red number at a gate means it got there first: that stretch is where your time is.' },
     ] },
   ]),
-  fine: 'The twelve courses are the same every time, so a best time is a fair measure. Medal times are set from a clean run along the line Hint draws: gold is within a second of it. Today’s course changes at midnight. Hint draws a good line through the next four gates. It doesn’t steer, and a run with it counts the same as one without.',
+  fine: 'The 24 courses are the same every time, so a best time is a fair measure. Medal times are set from a clean run along the line Hint draws: gold is within a second of it. Today’s course changes at midnight. Hint draws a good line through the next four gates. It doesn’t steer, and a run with it counts the same as one without.',
 };
