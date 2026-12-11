@@ -29,7 +29,9 @@ import { guideHint } from '../guides/index.js';
 // ---- the room: 400 wide, as tall as the screen allows; y counts down from the top ----
 export const W = 400, TOP = 34, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
 // The feel of the basics, in one place so they can be tuned (the options page sets them
-// live; Jack's picks become these defaults). Today's build is the first set of values.
+// live). These are Jack's picks from the basics page (2026-12-11): bars snap level when
+// close, move and retune by dragging, leave by being dragged out (a tap plays them), the
+// same marble path every time, marbles meet a bar's surface, struck bars shiver.
 //   g, bounce, r      fall speed, bounce off a bell, marble size
 //   jitter            how far each marble's drop wanders: 0 the same path every time
 //   every             the first spout drops every this many beats
@@ -42,8 +44,8 @@ export const W = 400, TOP = 34, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
 //   ring, bright, room, band, dyn   bell ring length and brightness (x today), room echo, band level, soft-hit range
 //   stop              'finish': marbles in the air finish when stopped; 'clear': they vanish
 export const TUNE = {
-  g: 550, bounce: 0.55, r: 5.5, jitter: 1, every: 1, lay: 'end', angle: 'free', edit: 'none', remove: 'tap',
-  thick: 8, contact: 'line', hit: 'glow', ring: 1, bright: 1, room: 0.26, band: 1, dyn: 1, stop: 'finish',
+  g: 550, bounce: 0.55, r: 5.5, jitter: 0, every: 1, lay: 'end', angle: 'flat', edit: 'move', remove: 'drag',
+  thick: 8, contact: 'surface', hit: 'wobble', ring: 1, bright: 1, room: 0.26, band: 1, dyn: 1, stop: 'finish',
 };
 export const TODAY = { ...TUNE };
 const contact = () => TUNE.r + (TUNE.contact === 'surface' ? TUNE.thick / 2 - 0.5 : 0);
@@ -116,7 +118,7 @@ export function near(b, x, y) {
 // strike goes in the marble's tune (ball.seq). A marble that has rested on a flat bar for a
 // minute is let go, so none sits there for ever.
 export function step(world, dt, H, hit, clock = 0) {
-  const n = 4, h = Math.min(dt, 0.05) / n, segs = world.bars.map(segsOf), C = contact();
+  const n = 4, h = Math.min(dt, 0.05) / n, segs = world.bars.map(segsOf), C0 = contact();
   for (let s = 0; s < n; s++) for (const b of world.balls) {
     b.vy += TUNE.g * h; b.x += b.vx * h; b.y += b.vy * h;
     world.bars.forEach((bar, i) => {
@@ -124,6 +126,7 @@ export function step(world, dt, H, hit, clock = 0) {
       if (bar.kind === 'funnel' && Math.abs(b.x - bar.x1) < 12 && b.y > bar.y1 - 14 && b.y < bar.y1 + 6) {
         b.vx *= 0.7; b.x += (bar.x1 - b.x) * 0.25; b.funneled = true;
       }
+      const C = bar.kind === 'funnel' ? TUNE.r + 1.5 : C0;     // funnel walls are thin: the foot stays wide enough
       for (const seg of segs[i]) {
         const { d, qx, qy } = near(seg, b.x, b.y);
         if (d >= C || d === 0) continue;
@@ -323,7 +326,7 @@ export default class BellDrops {
   }
 
   get rules() {
-    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Tap a piece to take it away.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nSprings and funnels: Pick Spring above the room and drag to lay one; it throws marbles back up. Pick Funnel and tap; it gathers marbles and drops them straight down.\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
+    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. Drag a piece out of the room to take it away.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nSprings and funnels: Pick Spring above the room and drag to lay one; it throws marbles back up. Pick Funnel and tap; it gathers marbles and drops them straight down.\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
   }
 
   start() {

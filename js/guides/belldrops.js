@@ -21,7 +21,7 @@ export const howto = {
       steps: [
         { say: 'Drag to lay a bell bar.', tap: [38, 29] },
         { say: 'It rings its note as you drag.', set: { b: { hide: false } } },
-        { say: 'Tap a bar to take it away.', tap: [50, 32], set: { b: { hide: true } } },
+        { say: 'Drag it off to take it away.', tap: [50, 32], set: { b: { hide: true } } },
       ] }) },
     { head: 'Marbles ring it', fig: bellScene({
       alt: 'Marbles fall from the spout on the beat, ring one bar, roll off and ring the next.',
@@ -51,7 +51,7 @@ export const howto = {
         { say: 'The shortest rings highest.', ring: ['hi'] },
       ] }) },
   ],
-  fine: 'Every note fits the mood, so nothing sounds wrong. Drag a spout along the top to start a new path; tap a dim spout to turn it on. Pick Spring or Funnel above the room to lay those. Marbles paint as they fall, and the paint fades slowly. A quiet band follows the bells you ring; turn it off in the menu.\nThere is nothing to win. Ideas at the foot of the room suggest things to try. Keep saves a machine you like, and Machines opens it again.',
+  fine: 'Every note fits the mood, so nothing sounds wrong. Drag a bar to move it, or an end to turn it or change its note. Drag a spout along the top to start a new path; tap a dim spout to turn it on. Pick Spring or Funnel above the room to lay those. Marbles paint as they fall, and the paint fades slowly. A quiet band follows the bells you ring; turn it off in the menu.\nThere is nothing to win. Ideas at the foot of the room suggest things to try. Keep saves a machine you like, and Machines opens it again.',
 };
 
 export const guide = {
