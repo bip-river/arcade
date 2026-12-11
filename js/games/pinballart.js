@@ -645,9 +645,21 @@ export function drawFinish(g, k, C, e) {
   g.restore();
 }
 
-// The kickback: a crescent moon at the foot of the left outlane, in gold leaf while it is lit.
-function kickback(g, k, on, t, still) {
+// The kickback: a crescent moon at the foot of the left outlane, in gold leaf while it is lit,
+// over a brass kicker bar that snaps up when it fires (kicked: seconds since). Unlit, a small
+// note under it says what lights it again.
+function kickback(g, k, on, t, still, kicked = 9, moons = true) {
   const x = (0.04 + OUT_L) / 2 * k, y = 1.8 * k, r = (OUT_L - 0.04) * 0.36 * k, hair = Math.max(0.8, k / 1100);
+  const up = still || kicked > 0.25 ? 0 : kicked < 0.04 ? kicked / 0.04 : 1 - (kicked - 0.04) / 0.21;
+  const bw = (OUT_L - 0.04 - 0.012) * k, by = (1.845 - 0.03 * up) * k, bh = 0.012 * k;
+  g.fillStyle = gold(g, x - bw / 2, by, x + bw / 2, by + bh); g.fillRect(x - bw / 2, by, bw, bh);
+  g.strokeStyle = INK; g.lineWidth = hair; g.strokeRect(x - bw / 2, by, bw, bh);
+  if (kicked < 0.5 && !still) { const f = 1 - kicked / 0.5; g.fillStyle = `rgba(255,214,120,${0.55 * f})`; g.beginPath(); g.arc(x, y, r * (1.6 + f), 0, 7); g.fill(); }
+  if (!on) {
+    // under the left inlane, where nothing rolls
+    g.save(); g.fillStyle = sep(0.65); g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = font('italic', k * 0.018);
+    g.fillText('Kickback:', (OUT_L + 0.012) * k, 1.79 * k); g.fillText(moons ? 'clear the moons' : 'draw a figure', (OUT_L + 0.012) * k, 1.815 * k); g.restore();
+  }
   const shape = () => { g.beginPath(); g.arc(x, y, r, 0, 7); g.moveTo(x + r * 1.3, y - r * 0.2); g.arc(x + r * 0.45, y - r * 0.2, r * 0.85, 0, 7, true); };
   if (on) {
     const p = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 3);
@@ -1071,7 +1083,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
   if (partOn(S, 'spinner')) spinner(g, k, S.spin ? S.spin.a : 0, lean);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
-  kickback(g, k, S.kick, t, opts.still);
+  kickback(g, k, S.kick, t, opts.still, opts.kicked == null ? 9 : opts.kicked, partOn(S, 'moons'));
   plunger(g, k, S, opts.pull || 0);
   g.restore();
 }

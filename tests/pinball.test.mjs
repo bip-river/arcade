@@ -116,7 +116,7 @@ test('every star sits where the ball goes, and a run of them lies along the ramp
 });
 
 test('the kickback throws a ball back up once, and the drop-target bank relights it', () => {
-  const S = P.newGame(13); P.launch(S, 0.5); run(S, 2);
+  const S = P.newGame(13); P.launch(S, 0.5); run(S, 2); S.saveUntil = 0;
   Object.assign(S.balls[0], { x: 0.065, y: 1.72, vx: 0, vy: 1.5, on: 'table' });
   assert.ok(run(S, 10).some(e => e.type === 'kickback'));
   assert.equal(S.kick, false);
@@ -1009,4 +1009,36 @@ test('slingshots: only the middle of the rubber kicks, up the table, and not twi
   assert.ok(!at(S, 0.5).ev.some(e => e.type === 'sling'), 'struck again at once, the coil has not recovered');
   const C = P.newGame(5, 1);
   assert.ok(!at(C, 0.04).ev.some(e => e.type === 'sling'), 'a hit by the corner just bounces');
+});
+
+test('the kickback: earned, not lit each ball; waits out the ball save; throws the ball onto the table', () => {
+  const S = P.newGame(13, 1); S.parts = null; P.launch(S, 0.5); run(S, 2);
+  // during the ball save it lets the ball go (the save brings it back) and stays lit
+  Object.assign(S.balls[0], { x: 0.065, y: 1.72, vx: 0, vy: 1.5, on: 'table' });
+  S.saveUntil = S.t + 5;
+  assert.ok(!run(S, 4).some(e => e.type === 'kickback'));
+  assert.equal(S.kick, true, 'still lit');
+  // after it, a throw up the outlane goes out over the post onto the table, not up the orbit lane
+  if (S.wait) { P.launch(S, 0.5); run(S, 2); }
+  S.saveUntil = 0;
+  const b = S.balls[0]; Object.assign(b, { x: 0.065, y: 1.72, vx: 0, vy: 1.5, on: 'table' });
+  let fired = false, top = 9, out = false;
+  for (let t = 0; t < 1.6; t += 1 / 120) { if (P.tick(S, 1 / 120).some(e => e.type === 'kickback')) fired = true; top = Math.min(top, b.y); if (b.x > 0.3) out = true; }
+  assert.ok(fired && out, 'out onto the table');
+  assert.ok(top > 0.75, 'not up the orbit lane');
+  // a new ball doesn't relight it
+  P.newBall(S);
+  assert.equal(S.kick, false, 'a new ball leaves it dark');
+});
+
+test('the kickback: before the moons, a figure drawn relights it', () => {
+  const S = P.newGame(14, 1); S.parts = ['planets']; S.kick = false;
+  const C = P.chartOf(S.win), sec = C.sections.find(q => !q.hidden), out = [];
+  sec.panes.slice(1).forEach(i => { S.lit[i] = 3; });
+  const i = sec.panes[0], q = C.panes[i];
+  Object.assign(S.balls[0], { x: q.x, y: q.y, vx: 0.01, vy: 0, on: 'table', charge: 1 });
+  S.wait = false;
+  const ev = P.tick(S, 1 / 120);
+  assert.ok(ev.some(e => e.type === 'constellation'), 'the figure is drawn');
+  assert.ok(ev.some(e => e.type === 'kicklit') && S.kick, 'and the kickback lights');
 });
