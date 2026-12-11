@@ -89,8 +89,8 @@ export const SIGS = {
   kickers: { name: 'Kicker line', how: 'Long jumps one after another, and each landing zone is smaller.' },
   lamp: { name: 'Lamp only', how: 'Night with no lanterns. Only your lamp lights the gates.' },
   ridge: { name: 'The ridge', how: 'Raised lanes with drops on both sides. Leave one and you fall.' },
-  superg: { name: 'Super-G', how: 'Few gates, top speed, ice, and very little room.' },
-  summit: { name: 'The summit', how: 'Everything, at night.' },
+  superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
+  summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
 export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 9: 2 };
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
@@ -126,9 +126,13 @@ const SPECS = {
   20: { ...DOUBLE, t: 1.19, gates: 24, feat: ['landing'], sig: 'kickers' },
   21: { ...DOUBLE, t: 1.23, gates: 24, feat: ['single', 'tight', 'crest', 'berm'], sig: 'lamp', light: 'night', mix: true },
   22: { ...DOUBLE, t: 1.27, gates: 24, feat: ['ridge'], sig: 'ridge' },
-  23: { ...DOUBLE, t: 1.31, gates: 16, feat: ['ice'], sig: 'superg', dyx: 1.7, fast: 12, wide: 0.75, p: 0.5 },
-  24: { ...DOUBLE, t: 1.35, gates: 32, feat: Object.keys(FEATURES), sig: 'summit', light: 'night', mix: true },
+  // 23 and 24: Jack (2026-12-11) found them flat, so 23 has terrain between its big gates and
+  // 24 runs in legs from dusk into night.
+  23: { ...DOUBLE, t: 1.31, gates: 18, feat: ['ice', 'crest', 'landing', 'berm'], sig: 'superg', dyx: 1.7, fast: 12, wide: 0.75, p: 0.85, mix: true },
+  24: { ...DOUBLE, t: 1.35, gates: 32, feat: Object.keys(FEATURES), sig: 'summit', light: 'nightfall', mix: true, p: 0.85 },
 };
+// The summit's legs, top to bottom (Jack, 2026-12-11: 24 felt samey).
+const SUMMIT = [['moguls', 'flush'], ['fork', 'chute'], ['crest', 'berm'], ['cornice', 'ice'], ['ridge', 'tight'], ['landing', 'single']];
 const specOf = course => SPECS[course];
 export const gatesIn = course => specOf(course).gates;
 export const featuresOf = course => specOf(course).feat;
@@ -206,6 +210,8 @@ function addGate(S) {
   if (feat.length && !second && !stacked && G.n >= 2 && rnd(S) < (S.p || (S.mix ? 0.6 : 0.45))) {
     // A mixed course takes its things in turn, so each one comes up; the others draw one.
     what = S.mix ? feat[(G.k = (G.k || 0) + 1) % feat.length] : feat[Math.floor(rnd(S) * feat.length)];
+    // The summit is a journey: a few gates of each pair of things, in turn, as night falls.
+    if (S.sig === 'summit') { const c = SUMMIT[Math.min(SUMMIT.length - 1, Math.floor((G.n - 2) / 5))]; what = c[(G.k || 0) % c.length]; }
     if (what === 'tight' && S.count && G.n >= S.count - 1) what = null;      // a pair needs a gate after it
     if (what === 'flush' && S.count && G.n >= S.count - 4) what = null;
   }

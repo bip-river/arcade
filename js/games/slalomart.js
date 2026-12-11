@@ -299,7 +299,10 @@ function crest(g, u, c, sx, sy, w, hide) {
 // Dusk and night: the slope goes dark but for lanterns at the gates and the skier's lamp.
 let shade = null;
 function lights(g, view, S, o, sx, sy, u, top, bottom) {
-  const { w, h, dpr } = view, night = S.light === 'night';
+  const { w, h, dpr } = view;
+  // k: how dark, 0 at dusk to 1 at night. Nightfall goes from one to the other on the way down.
+  const k = S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
+  const night = k > 0.5, mix = (a, b) => a + (b - a) * k;
   if (S.light === 'dawn') {
     // first light: a pink wash, brighter where the sun comes over the hill at the top
     const sky = g.createLinearGradient(0, 0, w * 0.4, h);
@@ -318,18 +321,18 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, shade.width, shade.height);
   d.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sky = d.createLinearGradient(0, 0, 0, h);
-  if (night) { sky.addColorStop(0, 'rgba(10,18,38,.86)'); sky.addColorStop(1, 'rgba(14,24,48,.8)'); }
-  else { sky.addColorStop(0, 'rgba(58,44,92,.42)'); sky.addColorStop(1, 'rgba(120,70,80,.3)'); }
+  const c = (a, b) => a.map((v, i) => i < 3 ? Math.round(mix(v, b[i])) : mix(v, b[i]).toFixed(3)).join(',');
+  sky.addColorStop(0, `rgba(${c([58, 44, 92, 0.42], [10, 18, 38, 0.86])})`); sky.addColorStop(1, `rgba(${c([120, 70, 80, 0.3], [14, 24, 48, 0.8])})`);
   d.fillStyle = sky; d.fillRect(0, 0, w, h);
   d.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a) => { const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill(); };
-  hole(sx(o.x), sy(o.y + (night ? 12 : 8) + (lampOnly ? 8 : 0)), (lampOnly ? 38 : night ? 30 : 40) * u, night ? 0.95 : 0.8);
+  hole(sx(o.x), sy(o.y + mix(8, 12) + (lampOnly ? 8 : 0)), (lampOnly ? 38 : mix(40, 30)) * u, mix(0.8, 0.95));
   const lamps = [];
   for (const q of S.gates) {
     if (q.y < top - 10 || q.y > bottom + 10) continue;
     if (lampOnly) break;
     const xs = q.kind === 'single' ? [q.pole] : [q, q.alt, q.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
-    for (const x of xs) { lamps.push([sx(x), sy(q.y) - 6 * u]); hole(sx(x), sy(q.y) - 3 * u, 11 * u, night ? 0.85 : 0.6); }
+    for (const x of xs) { lamps.push([sx(x), sy(q.y) - 6 * u]); hole(sx(x), sy(q.y) - 3 * u, 11 * u, mix(0.6, 0.85)); }
   }
   d.globalCompositeOperation = 'source-over';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(shade, 0, 0); g.restore();

@@ -192,8 +192,9 @@ test('every course has its own idea, and each idea is on the slope', async () =>
   assert.ok(S(20).ramps.filter(r => r.zone).length >= 10 && S(20).ramps.some(r => r.zone.rx < 7), 'kicker line');
   assert.equal(lightOf(21), 'night');
   assert.ok(S(22).ridges.length >= 10, 'the ridge');
-  assert.ok(S(23).gates.length <= 16 && S(23).patches.some(p => p.kind === 'ice'), 'super-G');
-  assert.ok(S(24).cornices.length + S(24).ridges.length >= 2 && lightOf(24) === 'night', 'the summit');
+  assert.ok(S(23).gates.length <= 18 && S(23).patches.some(p => p.kind === 'ice'), 'super-G');
+  assert.ok(S(24).cornices.length + S(24).ridges.length >= 2 && lightOf(24) === 'nightfall', 'the summit');
+  assert.ok(S(23).crests.length >= 1 && S(23).ramps.some(r => r.zone) && S(23).patches.some(p => p.kind === 'berm'), 'Super-G has terrain between its gates');
 });
 
 test('Black and Double black are faster and narrower than Green and Blue, and climb', () => {
