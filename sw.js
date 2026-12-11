@@ -169,6 +169,7 @@ const FILES = [
   'js/games/slalomart.js',
   'js/games/slalompaper.js',
   'js/games/slalomedges.js',
+  'js/games/slalomcrest.js',
   'js/games/walls.js',
   'js/games/pinball.js',
   'js/games/pinballrules.js',
