@@ -2,6 +2,8 @@
 // the way down the screen and the hill slides up past it. Nothing here knows the rules.
 
 import * as P from './slalompaper.js';
+import * as E from './slalomedges.js';
+export { EDGES, setEdges } from './slalomedges.js';
 export { LIFE, setLife } from './slalompaper.js';
 
 const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it
@@ -131,29 +133,6 @@ function berm(g, u, p) {
   const band = (f, color) => { g.fillStyle = color; g.beginPath(); g.ellipse(side * (1 - f) * rx * 0.5, 0, rx * f, ry * f, 0, 0, 7); g.fill(); };
   band(1, '#9fb4c8'); band(0.78, '#c3d1de'); band(0.55, '#e3eaf0');
   g.restore();
-}
-
-// A cornice: an overhanging lip of snow right across the slope, a paper strip with a
-// ragged edge, and the two-step shadow it throws on the slope below.
-function cornice(g, u, c, sx, sy, w) {
-  const y = sy(c.y);
-  g.fillStyle = 'rgba(110,134,158,.42)'; g.fillRect(0, y, w, 3.2 * u);
-  g.fillStyle = 'rgba(110,134,158,.2)'; g.fillRect(0, y + 3.2 * u, w, 4.2 * u);
-  P.layer(g, u, () => {
-    g.moveTo(0, y - 2.4 * u);
-    for (let x = 0; x <= 100; x += 4) g.lineTo(sx(x), y + Math.sin(x * 0.37 + c.y) * 0.7 * u);
-    g.lineTo(w, y - 2.4 * u); g.closePath();
-  }, 'snow', '#ffffff', 1.2);
-}
-
-// A ridge: a raised lane, a strip of white paper lifted high, with the slope falling away
-// on both sides in flat blue-grey.
-function ridge(g, u, r, sx, sy, w) {
-  const a = { x: sx(r.x0), y: sy(r.y0) }, b = { x: sx(r.x1), y: sy(r.y1) }, h = r.half * u;
-  g.fillStyle = 'rgba(96,122,148,.4)';
-  g.beginPath(); g.moveTo(0, a.y); g.lineTo(a.x - h, a.y); g.lineTo(b.x - h, b.y); g.lineTo(0, b.y); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(w, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(w, b.y); g.closePath(); g.fill();
-  P.layer(g, u, () => { g.moveTo(a.x - h, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(b.x - h, b.y); g.closePath(); }, 'snow', '#fdfcf8', 1.3);
 }
 
 // Where a long jump should land: a pale brass oval with red paper marks round its edge.
@@ -287,7 +266,7 @@ export function drawScene(g, view, S, o) {
   }
   for (const r of S.ridges || []) {
     if (r.y1 < top - 2 || r.y0 > bottom + 2) continue;
-    ridge(g, u, r, sx, sy, view.w);
+    E.ridge(g, u, r, sx, sy, view.w);
   }
   for (const r of S.ramps || []) {
     if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); zone(g, u, r.zone); g.restore(); }
@@ -393,7 +372,7 @@ export function drawScene(g, view, S, o) {
   if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3, 50 + 3.6 * 1.3]);
   for (const c of S.cornices || []) {
     if (c.y < top - 4 || c.y > bottom + 6) continue;
-    cornice(g, u, c, sx, sy, w);
+    E.cornice(g, u, c, sx, sy, w);
   }
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
