@@ -71,9 +71,9 @@ for (const [id, label, kind, setup] of [
 
 // ---- a deal that could never be won: the hint says so, and does not suggest Undo ----
 for (const [id, label, setup, want] of [
-  ['pyramid', 'pyramid', null, /cannot be cleared\. Tap New/],
-  ['golf', 'golf classic', () => localStorage.setItem('arcade:opt:golf:wrap', 'false'), /cannot be cleared\. Play on for a low score, or tap New/],
-  ['klondike', 'klondike draw three', () => localStorage.setItem('arcade:opt:klondike:draw', '3'), /cannot be won\. Tap New/],
+  ['pyramid', 'pyramid', null, /can’t be cleared\. Tap New/],
+  ['golf', 'golf classic', () => localStorage.setItem('arcade:opt:golf:wrap', 'false'), /can’t be cleared\. Play on for a low score, or tap New/],
+  ['klondike', 'klondike draw three', () => localStorage.setItem('arcade:opt:klondike:draw', '3'), /can’t be won\. Tap New/],
 ]) {
   await open(id, setup);
   const seed = await page.evaluate(async id => {
@@ -155,7 +155,7 @@ await open('freecell');
 await hintButton().tap();
 await page.waitForTimeout(250);
 let m = await marks();
-assert.ok(m.lift > 0 && m.aim > 0); assert.doesNotMatch(m.toast || '', /No winning line|cannot be won/);
+assert.ok(m.lift > 0 && m.aim > 0); assert.doesNotMatch(m.toast || '', /No winning line|can’t be won/);
 assert.ok(await page.evaluate(() => (window.arcade.game.plan || []).length > 0), 'no winning line behind the hint');
 await page.screenshot({ path: `${SHOTS}/v6-hint-freecell.png` });
 log(`freecell: Hint marks the first move of a winning line of ${await page.evaluate(() => window.arcade.game.plan.length)} moves`);

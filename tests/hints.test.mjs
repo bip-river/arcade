@@ -124,6 +124,39 @@ test('Klondike: a position that can still be won is never called a dead end', ()
   }
 });
 
+// A deal that can't be won still gets a move while any move gets further (Jack: "sometimes
+// there are no hints available"). Positions come from playing deals badly at random until
+// the solver proves them lost; from there the hints are followed to the end.
+test('Klondike: a lost position still gets a hint that can be played, while one gets further', () => {
+  const rnd = mulberry32(2026);
+  const progress = S => K.F.reduce((n, f) => n + S.piles[f].length, 0) - 2 * K.T.reduce((n, t) => n + S.piles[t].filter(v => !isUp(v)).length, 0);
+  let lost = 0, withMove = 0;
+  for (let g = 0; g < 30 && lost < 8; g++) {
+    const draw = g % 2 ? 3 : 1, S = K.dealKlondike(7000 + g, draw);
+    let h = null;
+    for (let step = 0; step < 300 && !K.isWon(S); step++) {
+      if (step % 5 === 0 && (h = K.hintFor(S)).kind === 'lost') break;
+      const m = K.anyMove(S);
+      if (!m) break;
+      if (m.turn || rnd() < 0.35) K.drawFromStock(S, true); else K.replay(S, [m]);
+    }
+    if (!h || h.kind !== 'lost') continue;
+    lost++;
+    if (h.move) withMove++;
+    const start = progress(S);
+    for (let k = 0; k < 200 && h.kind === 'lost' && h.move; k++) {
+      const before = JSON.stringify(S.piles);
+      K.replay(S, [h.move]);
+      assert.notEqual(JSON.stringify(S.piles), before, `deal ${S.seed}: the hinted move could not be made`);
+      h = K.hintFor(S);
+    }
+    assert.ok(progress(S) >= start, `deal ${S.seed}: following the hints lost ground`);
+  }
+  if (process.env.SHOW) console.log('lost positions', lost, 'with a move', withMove);
+  assert.ok(lost >= 4, `only ${lost} lost positions found`);
+  assert.ok(withMove >= 4, `only ${withMove} of ${lost} lost positions got a move`);
+});
+
 // ---------- FreeCell ----------
 
 test('FreeCell: the hint is always a move the rules allow, and there is one whenever a move exists', () => {
