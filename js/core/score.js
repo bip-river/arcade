@@ -162,7 +162,7 @@ export class ScorePlayer {
 
   reset() {
     Object.assign(this, { sec: 0, c: 0, k: 0, homes: 0, moves: 0, G: 0.9, last: null, p: null, ended: false, closing: false, rush: false, run: 0, trem: 0, ev: 0,
-      lastPulse: -9, lastTurn: -9, pulseEv: -1, skipEv: -1, said: [], pending: [], held: [], pedal: [], ringing: [], visits: new Map(), sounding: new Map(), seen: new Map(),
+      lastPulse: -9, lastTurn: -9, pulseEv: -1, skipEv: -1, said: [], mine: [], pending: [], held: [], pedal: [], ringing: [], visits: new Map(), sounding: new Map(), seen: new Map(),
       ambChord: null, ambUntil: -9, ambNotes: [], arpI: 0, ambTurn: null });
     // What a Score remembers while it plays (its pads, where its bass has got to) is kept
     // here, one copy for each player, so two players of the same Score never share it.
@@ -425,7 +425,8 @@ export class ScorePlayer {
         let m = h[i % h.length] - 12 + 12 * Math.floor(i / h.length);
         while (m > 96) m -= 12;
         x.add('bells', t + 0.05, m, Math.min(0.32, 0.16 + 0.02 * i));
-      }
+        if (o.keep) this.mine.push(m);
+      } else if (o.keep) this.mine.push(note);
       for (const n of this.ringing.slice(mark)) n.tune = true;
       answer('place', note);
     } else if (kind === 'stock') {
@@ -443,7 +444,14 @@ export class ScorePlayer {
     } else if (kind === 'home') {
       this.homes++; x.homes = this.homes;
       const high = x.C.high, rank = o.rank || this.homes;
-      if (o.peal > 1 && S.parts.bells) {
+      if (o.replay && this.mine.length && (S.parts.bells || S.parts.lead)) {
+        // What the player played, played back (Chimes, a wall cleared): the notes they asked
+        // to keep (o.keep on a move), in order, quickly on the bells, from the next eighth note.
+        // The last 24 at most, so a long wall is a phrase, not a list.
+        const part = S.parts.bells ? 'bells' : 'lead', notes = this.mine.slice(-24), at = x.grid ? x.grid(t) : t + 0.1, gap = Math.max(0.09, (this.E || 0.3) / 2);
+        notes.forEach((m, i) => { let p = m; while (p > 96) p -= 12; while (p < 60) p += 12; x.add(part, at + i * gap, p, Math.min(0.3, 0.18 + 0.004 * i)); });
+        this.mine = [];
+      } else if (o.peal > 1 && S.parts.bells) {
         // Many things at once (a wide area opening in Mines): that many bells, climbing.
         // (long-ringing bells, a part with `rest`: half as many, twice as far apart)
         const slow = !!S.parts.bells.rest;

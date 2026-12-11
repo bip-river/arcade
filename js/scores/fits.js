@@ -74,6 +74,10 @@ export const FITS = {
     keep: ['fizz', 'musicbox', 'island', 'neon', 'stack', 'clockwork', 'frontporch'],
     hidden: ['veranda', 'invention', 'cathedral', 'mesa', 'stillwater', 'nocturne', 'noir', 'processional', 'pastorale', 'rainyday'],
   },
+  chimes: {
+    keep: ['snowfall', 'starfield', 'musicbox', 'neon', 'bluehour', 'fizz'],
+    hidden: ['ballroom', 'pizzicato', 'barndance', 'tavern'],
+  },
   slalom: {
     keep: ['alpine', 'harbour', 'silentpicture', 'snowfall', 'noir', 'pastorale'],
     hidden: ['veranda', 'cathedral', 'invention', 'stillwater'],

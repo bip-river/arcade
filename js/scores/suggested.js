@@ -26,6 +26,7 @@ export const SUGGESTED = {
   sudoku: 'stillwater',  // a placeholder: Sudoku gets its own Score at polish time
   nonogram: 'parlour',
   bubbles: 'fizz',
+  chimes: 'snowfall',
   slalom: 'alpine',
   walls: 'starfield',
   pinball: 'clockwork',      // a placeholder: Orrery gets its own Score once it plays well

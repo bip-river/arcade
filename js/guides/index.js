@@ -18,6 +18,7 @@ export const GUIDES = {
   sudoku: { load: () => import('./sudoku.js'), lessons: 0 },
   nonogram: { load: () => import('./nonogram.js'), lessons: 0 },
   bubbles: { load: () => import('./bubbles.js'), lessons: 0 },
+  chimes: { load: () => import('./chimes.js'), lessons: 0 },
   slalom: { load: () => import('./slalom.js'), lessons: 0 },
   walls: { load: () => import('./walls.js'), lessons: 0 },
   powder: { load: () => import('./powder.js'), lessons: 0 },
