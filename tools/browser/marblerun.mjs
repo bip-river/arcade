@@ -52,8 +52,8 @@ await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
 const saved = await G(() => ({ held: window.arcade.game.loop.held, t: window.arcade.game.S.t, ring: window.arcade.game.S.ring, banner: document.querySelector('.rt-banner').textContent }));
 ok(saved.held && saved.t > 0 && saved.ring === 1 && await G(() => !!window.arcade.game.race), 'the saved race came back held: ' + JSON.stringify(saved));
 console.log('after reload:', saved.banner);
-// Look ahead travels and comes back
-await page.click('.tool >> text=Look ahead');
+// Hint travels and comes back
+await page.click('.tool >> text=Hint');
 await page.waitForTimeout(900);
 await page.screenshot({ path: `${SHOTS}/marblerun-look.png` });
 await page.waitForFunction(() => !window.arcade.game.looking, null, { timeout: 12000 });

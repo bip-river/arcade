@@ -37,7 +37,7 @@ export const howto = (o = {}) => ({
         { say: '…and ride through it.', set: { s: { at: [48, 52], svg: skier(-16) } }, marks: trail([[50, 6], [36, 24], [48, 52]]) },
       ] }) },
   ],
-  fine: 'Skis turn quickly and brake as they turn. A board turns slowly and keeps its speed.\nEndless mountain: the hill gets steeper and the trees closer. Three falls end the run, and your distance is your score.\nMeadow, Glades, Chute: set runs on a clock. A fall costs time.\nIf tilt is off, slide your thumb left or right. Line shows a clear way through for a few seconds. Level takes the way you’re holding the phone as level. While you tilt, tap the hill to pause.',
+  fine: 'Skis turn quickly and brake as they turn. A board turns slowly and keeps its speed.\nEndless mountain: the hill gets steeper and the trees closer. Three falls end the run, and your distance is your score.\nMeadow, Glades, Chute: set runs on a clock. A fall costs time.\nIf tilt is off, slide your thumb left or right. Hint shows a clear way through for a few seconds. Set flat takes the way you’re holding the phone as flat. While you tilt, tap the hill to pause.',
 });
 
 // Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
@@ -60,5 +60,5 @@ export const guide = {
     { head: 'On a set run, go straight where you can.', text: 'The hill is the same every time. Learn where it opens up, and don’t turn there.' },
     ] },
   ]),
-  fine: 'Line shows one way through that is always clear. It isn’t the fastest way, and other gaps are often open.',
+  fine: 'Hint shows one way through that is always clear. It isn’t the fastest way, and other gaps are often open.',
 };

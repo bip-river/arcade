@@ -73,14 +73,14 @@ export default class Powder {
       'Rides: Skis turn quickly and brake as they turn. A board turns slowly and keeps its speed.\n' +
       'Endless mountain: The hill gets steeper and the trees closer. Three falls end the run. Your distance is your score.\n' +
       'Meadow, Glades, Chute: Set runs on a clock. A fall costs time. Your best time is kept for each ride.\n\n' +
-      'Line shows a clear way through for a few seconds. Level takes the way you’re holding the phone as level. While you tilt, tap the hill to pause.';
+      'Hint shows a clear way through for a few seconds. Set flat takes the way you’re holding the phone as flat. While you tilt, tap the hill to pause.';
   }
 
   start() {
     this.shell.tools([
       { id: 'new', label: 'New', onTap: () => this.askNew() },
-      { id: 'line', label: 'Line', onTap: () => this.showLine() },
-      { id: 'level', label: 'Level', onTap: () => this.setLevel() },
+      { id: 'line', label: 'Hint', onTap: () => this.showLine() },
+      { id: 'level', label: 'Set flat', onTap: () => this.setLevel() },
     ]);
     this.fit();
     const saved = store.get('save:powder');
@@ -236,10 +236,10 @@ export default class Powder {
   }
 
   setLevel() {
-    if (this.input.mode !== 'tilt') { this.shell.toast('Level is for steering by tilt. Start a run first.'); return; }
+    if (this.input.mode !== 'tilt') { this.shell.toast('Set flat is for steering by tilt. Start a run first.'); return; }
     this.input.setLevel();
     this.input.rest();
-    this.shell.toast('Level set.');
+    this.shell.toast('Flat is now how you’re holding the phone.');
   }
 
   showLine() {

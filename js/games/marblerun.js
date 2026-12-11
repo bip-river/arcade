@@ -86,7 +86,7 @@ export default class MarbleRun {
       'Slopes: Arrows on the track show a slope. It pulls the marble the way they point.\n' +
       'Studs: Roll over the brass studs to collect them. They don’t change your time.\n' +
       'Arms: A turning brass arm pushes the marble. Wait for it to pass.\n\n' +
-      'Look ahead shows the rest of the course. The clock waits while it does.';
+      'Hint shows the rest of the course. The clock waits while it does.';
   }
 
   start() {
@@ -102,7 +102,7 @@ export default class MarbleRun {
     this.shell.tools([
       { id: 'new', label: this.mode === 'race' ? 'New race' : 'Restart', onTap: () => this.askRestart() },
       { id: 'courses', label: 'Courses', onTap: () => this.pickCourse() },
-      { id: 'hint', label: 'Look ahead', onTap: () => this.lookAhead() },
+      { id: 'hint', label: 'Hint', onTap: () => this.lookAhead() },
     ]);
   }
 

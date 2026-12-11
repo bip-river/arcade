@@ -59,7 +59,7 @@ export const howto = (o = {}) => ({
         { say: '…to reach the next room!', set: { w: { at: mid(4, 0) } }, ok: ['st'] },
       ] }) },
   ],
-  fine: 'A key opens one door of its color, then it’s gone. Stepping on a switch opens every shut gate and shuts every open one.\nIf tilt is off, drag a finger on the screen.\nUndo takes back your last key, door or switch. Hint shows what to do next and says why. Level sets the way you’re holding the phone now as standing still.',
+  fine: 'A key opens one door of its color, then it’s gone. Stepping on a switch opens every shut gate and shuts every open one.\nIf tilt is off, drag a finger on the screen.\nUndo takes back your last key, door or switch. Hint shows what to do next and says why. Set flat sets the way you’re holding the phone now as standing still.',
 });
 
 // Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.

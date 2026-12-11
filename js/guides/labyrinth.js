@@ -40,7 +40,7 @@ export const howto = (o = {}) => ({
         { say: '…and into the cup. Solved!', set: { m: { at: [61, 57] } }, ok: ['g'] },
       ] }) },
   ],
-  fine: 'The way you’re holding the phone when you start counts as level. Tap Level to set it again.\nA marble that drops into a hole starts the board again, and the clock keeps running.\nRoute shows the way through for a few seconds. Each board keeps your best time and whether you finished it without a fall.',
+  fine: 'The way you’re holding the phone when you start counts as flat. Tap Set flat to set it again.\nA marble that drops into a hole starts the board again, and the clock keeps running.\nRoute shows the way through for a few seconds. Each board keeps your best time and whether you finished it without a fall.',
 });
 
 // Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
@@ -50,12 +50,12 @@ export const guide = {
   ...withPuzzles([
     { name: 'Beginner', tips: [
     { head: 'Lean less than you think.', text: 'A small tilt moves the marble, and a big one sends it past where you wanted.' },
-    { head: 'Set level where your wrists are comfortable.', text: 'Level is however you held the phone when you started, and tapping Level sets it again.' },
+    { head: 'Set level where your wrists are comfortable.', text: 'Flat is however you held the phone when you started, and tapping Set flat sets it again.' },
     { head: 'Use the walls.', text: 'A marble against a wall can’t roll into a hole on the wall’s other side.' },
     ] },
     { name: 'Intermediate', tips: [
     { head: 'Level off before the marble gets there.', text: 'Start to level when it’s halfway to where you want it to stop.' },
-    { head: 'Look at the route first.', text: 'Tap Route before you start, and find the holes on the way.' },
+    { head: 'Look at the route first.', text: 'Tap Hint before you start, and find the holes on the way.' },
     { head: 'Stop before a hole, then pass it.', text: 'Rest a little short of a hole, then roll past on the far side of the lane.' },
     ] },
     { name: 'Advanced', tips: [

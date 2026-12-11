@@ -408,14 +408,14 @@ export default class Blocks {
   }
 
   get rules() {
-    return 'Goal: Fill rows. A full row clears and scores. Two or more at once score extra.\nPlay: Drag left or right to slide the falling shape. Tap to turn it. Drag down to lower it, or swipe down to drop it. The dashed outline shows where it will land.\nKeep: Sets the falling shape aside and brings back the one you kept. Once for each shape.\nSpeed: Every 8 rows is a new level, and the shapes fall faster.\nEnd: The game ends when a new shape has no room to come in.\n\nHint outlines a good place for the falling shape and says why. Leaving the game or opening a menu pauses it until you tap.';
+    return 'Goal: Fill rows. A full row clears and scores. Two or more at once score extra.\nPlay: Drag left or right to slide the falling shape. Tap to turn it. Drag down to lower it, or swipe down to drop it. The dashed outline shows where it will land.\nHold: Sets the falling shape aside and brings back the one you held. Once for each shape.\nSpeed: Every 8 rows is a new level, and the shapes fall faster.\nEnd: The game ends when a new shape has no room to come in.\n\nHint outlines a good place for the falling shape and says why. Leaving the game or opening a menu pauses it until you tap.';
   }
 
   start() {
     this.shell.tools([
       { id: 'new', label: 'New', onTap: () => this.askNew() },
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
-      { id: 'keep', label: 'Keep', onTap: () => this.keep() },
+      { id: 'keep', label: 'Hold', onTap: () => this.keep() },
       { id: 'pause', label: 'Pause', onTap: () => this.loop.hold() },
     ]);
     const saved = store.get('save:blocks');
@@ -519,7 +519,7 @@ export default class Blocks {
     const n = Math.max(9, Math.round(this.cell * 0.4));
     const next = '<span class="bk-lbl">Next</span>' + S.queue.map((p, i) => `<span class="bk-q${i ? '' : ' first'}">${shapeSvg(p, n)}</span>`).join('');
     if (this.nextEl._html !== next) { this.nextEl._html = next; this.nextEl.innerHTML = next; }
-    const kept = '<span class="bk-lbl">Kept</span><span class="bk-q">' + shapeSvg(S.kept, n) + '</span>';
+    const kept = '<span class="bk-lbl">Held</span><span class="bk-q">' + shapeSvg(S.kept, n) + '</span>';
     if (this.keptEl._html !== kept) { this.keptEl._html = kept; this.keptEl.innerHTML = kept; }
     this.keptEl.classList.toggle('used', !!S.swapped);
   }
