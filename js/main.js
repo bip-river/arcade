@@ -693,8 +693,12 @@ function tiltTest() {
 }
 
 function renderHome() {
-  // The games in their sections. A heading is shown only once two sections have games.
-  const groups = SECTIONS.map(sec => [sec, GAMES.filter(g => (g.section || SECTIONS[0].id) === sec.id)]).filter(([, list]) => list.length);
+  // The games in their families, each under its heading. A game named in no family
+  // (only while one is being added) goes at the end of the last family.
+  const byId = new Map(GAMES.map(g => [g.id, g]));
+  const stray = GAMES.filter(g => !SECTIONS.some(sec => sec.games.includes(g.id)));
+  const groups = SECTIONS.map((sec, n) => [sec, [...sec.games.map(id => byId.get(id)).filter(Boolean), ...(n === SECTIONS.length - 1 ? stray : [])]])
+    .filter(([, list]) => list.length);
   let i = 0;
   hand.replaceChildren(...groups.flatMap(([sec, list]) => {
     const grid = el('div', { class: 'hand' }, list.map(g => {

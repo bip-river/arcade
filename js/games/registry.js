@@ -16,16 +16,24 @@ const card = (x, y, w = 22, h = 30) => `<rect x="${x}" y="${y}" width="${w}" hei
 
 const wins = keys => keys.reduce((n, k) => n + stats.get(k).won, 0);
 const won = n => (n ? `Won ${fmtNum(n)}` : null);
-// For a game in the Opponents section: games won against the computer, at any level.
+// For a game in the Board and table family: games won against the computer, at any level.
 export const vsNote = id => won(winsVsComputer(id));
 
-// The launcher's sections, in order. A game with no `section` is a solo game; a game
-// played against the computer or a friend has `section: 'opponents'` (js/core/opponents.js
-// says how such a game is put together).
+// The launcher's families, in order, each with its games in order. Every game in GAMES
+// belongs to exactly one family (tests/registry.test.mjs checks). These are the same
+// families planned for the App Store apps; each game keeps its own art and Scores.
 export const SECTIONS = [
-  { id: 'solo', name: 'Solo' },
-  { id: 'opponents', name: 'Opponents', sub: 'Against the computer or a friend' },
+  { id: 'solitaire', name: 'Solitaire', sub: 'Cards and tiles', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
+  { id: 'board', name: 'Board and table', sub: 'Computer or a friend',
+    games: ['tictactoe', 'checkers', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
+  { id: 'puzzles', name: 'Puzzles', sub: 'Think ahead', games: ['mines', '2048', 'pipes', 'slide', 'catmouse'] },
+  { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
+    games: ['blocks', 'bubbles', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
+  { id: 'pinball', name: 'Pinball', games: ['pinball'] },
 ];
+
+// The family a game belongs to.
+export const familyOf = id => SECTIONS.find(s => s.games.includes(id)) || null;
 
 export const GAMES = [
   {
@@ -145,7 +153,7 @@ export const GAMES = [
     emblem: svg(ORRERY(INK)),
   },
   {
-    id: 'tictactoe', name: 'Tic-tac-toe', blurb: 'Three in a row', section: 'opponents',
+    id: 'tictactoe', name: 'Tic-tac-toe', blurb: 'Three in a row',
     load: () => import('./tictactoe.js'),
     note: () => vsNote('tictactoe'),
     emblem: svg(
@@ -252,7 +260,7 @@ export const GAMES = [
       `<g stroke="#a52a21" stroke-width="2.4"><circle cx="38" cy="15.500" r="3"/><path d="M41 15.500h7M46 15.500v3"/></g>`),
   },
   {
-    id: 'dominoes', name: 'Dominoes', blurb: 'Computer or a friend', section: 'opponents',
+    id: 'dominoes', name: 'Dominoes', blurb: 'Computer or a friend',
     load: () => import('./dominoes.js'),
     note: () => vsNote('dominoes'),
     emblem: svg(
@@ -261,7 +269,7 @@ export const GAMES = [
       [[15, 23], [25, 33], [20, 28], [35, 23], [45, 23], [35, 33], [45, 33], [40, 28]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.1" fill="${INK}" stroke="none"/>`).join('') + `</g>`),
   },
   {
-    id: 'checkers', name: 'Checkers', blurb: 'Computer or a friend', section: 'opponents',
+    id: 'checkers', name: 'Checkers', blurb: 'Computer or a friend',
     load: () => import('./checkers.js'),
     note: () => vsNote('checkers'),
     emblem: svg(
@@ -271,13 +279,13 @@ export const GAMES = [
       `<circle cx="19" cy="42.500" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="4.200" stroke-width="1"/>`),
   },
   {
-    id: 'liarsdice', name: 'Liar’s Dice', blurb: 'Bid, bluff, call', section: 'opponents',
+    id: 'liarsdice', name: 'Liar’s Dice', blurb: 'Bid, bluff, call',
     load: () => import('./liarsdice.js'),
     note: () => vsNote('liarsdice'),
     emblem: svg(DICE(INK, RED, PAPER)),
   },
   {
-    id: 'chess', name: 'Chess', blurb: 'Computer or a friend', section: 'opponents',
+    id: 'chess', name: 'Chess', blurb: 'Computer or a friend',
     load: () => import('./chess.js'),
     note: () => vsNote('chess'),
     emblem: svg(
@@ -286,7 +294,7 @@ export const GAMES = [
       `<circle cx="24.500" cy="15" r="1.300" fill="${INK}" stroke="none"/>`),
   },
   {
-    id: 'go', name: 'Go', blurb: 'Surround the most', section: 'opponents',
+    id: 'go', name: 'Go', blurb: 'Surround the most',
     load: () => import('./go.js'),
     note: () => vsNote('go'),
     emblem: svg(
@@ -297,7 +305,7 @@ export const GAMES = [
       `<circle cx="42" cy="42" r="5.4" fill="${PAPER}" stroke="${INK}" stroke-width="1"/>`),
   },
   {
-    id: 'backgammon', name: 'Backgammon', blurb: 'Computer or a friend', section: 'opponents',
+    id: 'backgammon', name: 'Backgammon', blurb: 'Computer or a friend',
     load: () => import('./backgammon.js'),
     note: () => vsNote('backgammon'),
     emblem: svg(
@@ -307,7 +315,7 @@ export const GAMES = [
       `<circle cx="14" cy="43" r="4.2" fill="${PAPER}" stroke-width="1.2"/><circle cx="46" cy="17" r="4.2" fill="${RED}" stroke-width="1.2"/>`),
   },
   {
-    id: 'blueribbon', name: 'Blue Ribbon', blurb: 'A county fair mystery', section: 'opponents',
+    id: 'blueribbon', name: 'Blue Ribbon', blurb: 'A county fair mystery',
     load: () => import('./blueribbon.js'),
     note: () => vsNote('blueribbon'),
     emblem: svg(RIBBON),

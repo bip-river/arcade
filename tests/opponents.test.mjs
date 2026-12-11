@@ -100,8 +100,8 @@ test('wins, losses and ties are counted per level, and apart for friends', () =>
   assert.deepEqual(O.statsGroups('t3', { ties: false, modes: ['computer'] })[0].rows.map(r => r[0]), ['Won', 'Lost', 'Best streak']);
 });
 
-test('every game sits in a section the launcher knows', () => {
-  const ids = SECTIONS.map(s => s.id);
-  for (const g of GAMES) assert.ok(ids.includes(g.section || 'solo'), g.id);
-  assert.equal(ids[0], 'solo');
+test('every game against the computer or a friend is in the Board and table family', () => {
+  const board = SECTIONS.find(s => s.id === 'board').games;
+  for (const id of ['tictactoe', 'checkers', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'])
+    assert.ok(board.includes(id), id);
 });

@@ -1,16 +1,17 @@
-// Shared parts for the games in the Opponents section: games played against the
+// Shared parts for the games in the Board and table family: games played against the
 // computer or against a friend on the same phone. Each game keeps its own rules, board
 // and computer player; this module holds what they would otherwise each write again.
 //
 // ---------------------------------------------------------------------------------
 // HOW A GAME USES THIS
 //
-// 1. The launcher. In js/games/registry.js give the game `section: 'opponents'`:
+// 1. The launcher. In js/games/registry.js add the game to GAMES and put its id in the
+//    'board' family's `games` list in SECTIONS:
 //
-//      { id: 'checkers', name: 'Checkers', blurb: 'Computer or a friend', section: 'opponents',
+//      { id: 'checkers', name: 'Checkers', blurb: 'Computer or a friend',
 //        load: () => import('./checkers.js'), note: () => vsNote('checkers'), emblem: svg(...) }
 //
-//    The launcher shows an "Opponents" heading above those cards. `vsNote(id)` (exported
+//    The launcher shows it under the "Board and table" heading. `vsNote(id)` (exported
 //    by the registry) says "Won 12" once the player has beaten the computer.
 //
 // 2. Who is playing. A setup is a plain object, saved per game:
