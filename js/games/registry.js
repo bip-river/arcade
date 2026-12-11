@@ -22,14 +22,16 @@ export const vsNote = id => won(winsVsComputer(id));
 // The launcher's families, in order, each with its games in order. Every game in GAMES
 // belongs to exactly one family (tests/registry.test.mjs checks). These are the same
 // families planned for the App Store apps; each game keeps its own art and Scores.
+// A family's `sub` is a short, plain line (2 to 4 words); a game's card line shouldn't
+// repeat it.
 export const SECTIONS = [
-  { id: 'solitaire', name: 'Solitaire', sub: 'Cards and tiles', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
+  { id: 'solitaire', name: 'Solitaire', sub: 'Clear the table', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
   { id: 'board', name: 'Board and table', sub: 'Computer or a friend',
     games: ['tictactoe', 'checkers', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
-  { id: 'puzzles', name: 'Puzzles', sub: 'Think ahead', games: ['mines', '2048', 'pipes', 'slide', 'catmouse'] },
+  { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'pipes', 'slide', 'catmouse'] },
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
-  { id: 'pinball', name: 'Pinball', games: ['pinball'] },
+  { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
 ];
 
 // The family a game belongs to.
@@ -144,7 +146,7 @@ export const GAMES = [
       `<circle cx="15" cy="14" r="4.6" fill="#c9ced3" stroke="#6d747b" stroke-width="1.2"/><circle cx="13.600" cy="12.600" r="1.4" fill="#fff" stroke="none"/>`),
   },
   {
-    id: 'pinball', name: 'Orrery', blurb: 'Pinball under the stars',
+    id: 'pinball', name: 'Orrery', blurb: 'A table under the stars',
     load: () => import('./pinball.js'),
     note: () => {
       const s = stats.get('pinball');
@@ -260,7 +262,7 @@ export const GAMES = [
       `<g stroke="#a52a21" stroke-width="2.4"><circle cx="38" cy="15.500" r="3"/><path d="M41 15.500h7M46 15.500v3"/></g>`),
   },
   {
-    id: 'dominoes', name: 'Dominoes', blurb: 'Computer or a friend',
+    id: 'dominoes', name: 'Dominoes', blurb: 'Match the ends',
     load: () => import('./dominoes.js'),
     note: () => vsNote('dominoes'),
     emblem: svg(
@@ -269,7 +271,7 @@ export const GAMES = [
       [[15, 23], [25, 33], [20, 28], [35, 23], [45, 23], [35, 33], [45, 33], [40, 28]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.1" fill="${INK}" stroke="none"/>`).join('') + `</g>`),
   },
   {
-    id: 'checkers', name: 'Checkers', blurb: 'Computer or a friend',
+    id: 'checkers', name: 'Checkers', blurb: 'Jump to capture',
     load: () => import('./checkers.js'),
     note: () => vsNote('checkers'),
     emblem: svg(
@@ -285,7 +287,7 @@ export const GAMES = [
     emblem: svg(DICE(INK, RED, PAPER)),
   },
   {
-    id: 'chess', name: 'Chess', blurb: 'Computer or a friend',
+    id: 'chess', name: 'Chess', blurb: 'Checkmate the king',
     load: () => import('./chess.js'),
     note: () => vsNote('chess'),
     emblem: svg(
@@ -305,7 +307,7 @@ export const GAMES = [
       `<circle cx="42" cy="42" r="5.4" fill="${PAPER}" stroke="${INK}" stroke-width="1"/>`),
   },
   {
-    id: 'backgammon', name: 'Backgammon', blurb: 'Computer or a friend',
+    id: 'backgammon', name: 'Backgammon', blurb: 'Race them home',
     load: () => import('./backgammon.js'),
     note: () => vsNote('backgammon'),
     emblem: svg(

@@ -18,6 +18,14 @@ test('every game is in exactly one family, and every family name is a real game'
   assert.deepEqual([...listed].sort(), [...ids].sort());
 });
 
+test('no card line repeats its family line', () => {
+  for (const s of SECTIONS) for (const id of s.games) {
+    const g = GAMES.find(x => x.id === id);
+    assert.ok(s.sub, s.id + ' has a line');
+    assert.notEqual(g.blurb.toLowerCase(), s.sub.toLowerCase(), id);
+  }
+});
+
 test('the families, in order', () => {
   assert.deepEqual(SECTIONS.map(s => s.name), ['Solitaire', 'Board and table', 'Puzzles', 'Motion', 'Pinball']);
   assert.deepEqual(SECTIONS.map(s => s.games.length), [5, 8, 5, 8, 1]);

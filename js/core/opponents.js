@@ -8,7 +8,7 @@
 // 1. The launcher. In js/games/registry.js add the game to GAMES and put its id in the
 //    'board' family's `games` list in SECTIONS:
 //
-//      { id: 'checkers', name: 'Checkers', blurb: 'Computer or a friend',
+//      { id: 'checkers', name: 'Checkers', blurb: 'Jump to capture',
 //        load: () => import('./checkers.js'), note: () => vsNote('checkers'), emblem: svg(...) }
 //
 //    The launcher shows it under the "Board and table" heading. `vsNote(id)` (exported
