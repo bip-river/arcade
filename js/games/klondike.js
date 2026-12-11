@@ -9,6 +9,7 @@ import { dealSeed } from '../core/deals.js';
 import { solveKlondike } from '../solve/klondike.js';
 import { Pond } from './pond.js';
 import { Depth } from './klondikedepth.js';
+import { HintMark, HINT_LOOK } from './pondhint.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6].map(i => 't' + i);
 export const F = [0, 1, 2, 3].map(i => 'f' + i);
@@ -238,10 +239,17 @@ export default class Klondike extends CardGame {
     this.pond = new Pond(this.table, this);
     this.depth = new Depth(this);
     super.start();
+    this.hintMark = new HintMark(this);
   }
 
+  // Hint's marks beyond the raised cards and ring (js/games/pondhint.js).
+  hintDrawn(h) { if (this.hintMark) this.hintMark.drawn(h); }
+
   // After the table is drawn: stacks show their height, and the game's story moves on.
-  rendered() { if (this.depth) this.depth.rendered(); }
+  rendered() {
+    if (this.depth) this.depth.rendered();
+    if (this.hintMark && this.table.hinted) this.hintMark.drawn(this.table.hinted);
+  }
 
   // A card was picked up: the pond keeps a ring where it was.
   lifted(c) { if (this.pond) this.pond.lifted(c); }
@@ -260,12 +268,13 @@ export default class Klondike extends CardGame {
       return;
     }
     super.showHint();
-    if (this.pond && this.table.hinted) this.pond.hint(this.table.hinted);
+    if (this.pond && this.table.hinted && HINT_LOOK.koi !== false) this.pond.hint(this.table.hinted);
   }
   streak() { return stats.get(this.statsKey()).streak; }
   celebrate(order) { return (this.pond && this.pond.celebrate(order)) || super.celebrate(order); }
 
   destroy() {
+    if (this.hintMark) this.hintMark.destroy();
     if (this.depth) this.depth.destroy();
     if (this.pond) this.pond.destroy();
     super.destroy();
@@ -374,7 +383,14 @@ export default class Klondike extends CardGame {
 
   isWon() { return isWon(this.state); }
 
+  // The move to suggest, with how long its marks stay (pondhint.js: 0 = until the next move).
   hint() {
+    const h = this.suggest();
+    if (h && this.hintMark) h.ms = this.hintMark.holdMs();
+    return h;
+  }
+
+  suggest() {
     const S = this.state, P = S.piles, h = hintFor(S, this.plan);
     this.plan = h.line || null;
     if (h.kind === 'finish') return { say: 'Every card is face up. Tap Finish to win!' };

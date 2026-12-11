@@ -40,10 +40,13 @@ for (const [id, label, kind, setup] of [
   const m = await marks();
   assert.ok(m.lift + m.aim > 0, `${label}: the hint marks nothing`);
   await page.screenshot({ path: `${SHOTS}/v6-hint-${label.replace(/ /g, '-')}.png` });
-  // the marks clear by themselves
+  // the marks clear by themselves; Klondike's stay until the next move (js/games/pondhint.js)
   await page.waitForTimeout(3100);
   const after = await marks();
-  assert.equal(after.lift + after.aim, 0, `${label}: the hint stays on screen`);
+  if (id === 'klondike') {
+    assert.ok(after.lift + after.aim > 0, `${label}: the hint cleared before a move`);
+    await page.evaluate(() => window.arcade.game.table.hint(null));
+  } else assert.equal(after.lift + after.aim, 0, `${label}: the hint stays on screen`);
   log(`${label}: Hint marks ${m.lift} card(s) to move and ${m.aim} place(s)`);
   const r = await page.evaluate(async () => {
     const g = window.arcade.game, sleep = ms => new Promise(r => setTimeout(r, ms));

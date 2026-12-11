@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.47.1';
+const VERSION = '0.48.0';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.5';
 const WAIT_MS = 2500;
@@ -147,6 +147,7 @@ const FILES = [
   'js/games/pondplay.js',
   'js/games/pondwater.js',
   'js/games/klondikedepth.js',
+  'js/games/pondhint.js',
   'js/games/pondlife.js',
   'js/games/freecell.js',
   'js/games/pyramid.js',
