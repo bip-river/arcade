@@ -29,6 +29,16 @@ export const COURSES = 24;
 export const PENALTY = 3;          // seconds a missed gate adds to a course time
 export const CHANCES = 3;          // misses and falls an open hill run allows
 export const SKIER = 1.6;          // the skier's radius
+// Touching a flag's pole. Which way it goes is still Jack's pick (options, 2026-12-11):
+// 'none' passes through it (as before), 'flex' bends it back like a real hinged gate at a
+// small cost in speed, 'down' knocks it flat for the run at a bigger cost, 'fall' spills you.
+export const POLE = 0.9;           // how near the skier's middle a pole must be to touch it
+export const FLAG_HIT = { mode: 'none', cost: { flex: 0.04, down: 0.12 } };
+// The poles a skier crossing gate's line at x would touch: [{ x, i }], i 0 the first pole.
+export function polesAt(gate, x, near = POLE) {
+  const xs = gate.kind === 'single' ? [gate.pole] : [gate, gate.alt, gate.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
+  return xs.map((px, i) => ({ x: px, i })).filter(p => Math.abs(p.x - x) < near);
+}
 const EDGE = 3;                    // how near the sides the skier can go
 const MAXV = 70;                   // fastest sideways, units a second
 const CARVE = 300;                 // how fast a turn builds
@@ -453,6 +463,13 @@ export function step(S, dt) {
     gate.state = made ? 1 : 2;
     if (made) { S.made++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak); } else { S.missed++; S.streak = 0; }
     ev.push({ gate, made, streak: S.streak, last: timed(S) && gate.n === S.gates.length });
+    const mode = S.flagHit || FLAG_HIT.mode, hit = mode === 'none' || flying ? null : polesAt(gate, S.x)[0];
+    if (hit) {
+      S.touched = (S.touched || 0) + 1;
+      gate.hit = { i: hit.i, x: hit.x, at: S.time, dir: Math.sign(S.vx) || 1, mode };
+      if (mode === 'fall') { S.falls++; S.streak = 0; S.down = DOWN; S.vx = 0; S.speed = 0; ev.push({ fall: gate, pole: true }); }
+      else { S.speed *= 1 - (S.hitCost != null ? S.hitCost : FLAG_HIT.cost[mode]); ev.push({ pole: gate, mode }); }
+    }
   }
   if (!flying && S.cornices) {
     for (const c of S.cornices) {

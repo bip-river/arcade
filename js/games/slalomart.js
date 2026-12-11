@@ -1,6 +1,9 @@
 // Slalom's drawing: the slope, seen from above, on a canvas. The skier stays a quarter of
 // the way down the screen and the hill slides up past it. Nothing here knows the rules.
 
+import * as L from './slalomlooks.js';
+export { setLook, setLife, LOOKS, LIFE } from './slalomlooks.js';
+
 const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it
 const INK = '#1c1917', RED = '#a52a21', NAVY = '#213a5c', BRASS = '#c9a55b', SHADE = 'rgba(126,150,172,.42)';
 export const SKIER_AT = 0.25;      // how far down the screen the skier is drawn
@@ -105,6 +108,17 @@ function single(g, u, color, dir, fade) {
   g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -7.4 * u); g.stroke();
   g.fillStyle = color;
   g.beginPath(); g.moveTo(0, -7.4 * u); g.lineTo(dir * 5.2 * u, -6.0 * u); g.lineTo(0, -4.6 * u); g.closePath(); g.fill();
+  g.globalAlpha = 1;
+}
+
+// The three marks in the snow on the side to pass a single flag, for the finer looks.
+function singleMarks(g, u, color, dir, fade) {
+  g.strokeStyle = color; g.lineWidth = 0.5 * u; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const k of [0, 1, 2]) {
+    const x = dir * (2.6 + k * 2.1) * u;
+    g.globalAlpha = fade * (0.75 - k * 0.2);
+    g.beginPath(); g.moveTo(x, -1.1 * u); g.lineTo(x + dir * 1.0 * u, 0); g.lineTo(x, 1.1 * u); g.stroke();
+  }
   g.globalAlpha = 1;
 }
 
@@ -355,6 +369,9 @@ export function drawScene(g, view, S, o) {
   const sy = y => (y - top) * u, sx = x => x * u;
   const bottom = top + h / u;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  L.setDpr(dpr);
+  const look = L.getLook(), fine = look !== 'today';
+  L.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4));
 
   const snow = g.createLinearGradient(0, 0, w, h);
   snow.addColorStop(0, '#fbfaf5'); snow.addColorStop(1, '#e6ecf1');
@@ -382,7 +399,7 @@ export function drawScene(g, view, S, o) {
   for (const r of S.ramps || []) {
     if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); zone(g, u, r.zone); g.restore(); }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
-    g.save(); g.translate(sx(r.x), sy(r.y)); ramp(g, u, r.half, r.used); g.restore();
+    g.save(); g.translate(sx(r.x), sy(r.y)); (fine ? L.ramp : ramp)(g, u, r.half, r.used); g.restore();
   }
 
   // the tracks of the skis
@@ -433,7 +450,12 @@ export function drawScene(g, view, S, o) {
     if (it.t) {
       g.translate(sx(it.t.x), sy(it.t.y));
       const k = it.t.kind;
-      if (k === 'log') log(g, u, it.t.half); else if (k === 'rock') rock(g, u * 1.25); else if (k === 'birch') birch(g, u * 1.3, it.t.x * 3 + it.t.y);
+      const n = it.t.x * 3 + it.t.y;
+      if (fine) {
+        if (k === 'log') L.log(g, u, it.t.half, n); else if (k === 'rock') L.rock(g, u * 1.25, n); else if (k === 'birch') L.birch(g, u * 1.3, n);
+        else if (k === 'tower') L.tower(g, u * 1.3, S.time);
+        else L.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && L.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
+      } else if (k === 'log') log(g, u, it.t.half); else if (k === 'rock') rock(g, u * 1.25); else if (k === 'birch') birch(g, u * 1.3, n);
       else if (k === 'tower') tower(g, u * 1.3); else tree(g, u * (it.t.big ? 1.75 : 1.3));
     } else if (it.gate) {
       const q = it.gate, y = sy(q.y), color = q.n % 2 ? RED : NAVY, fade = q.state === 1 ? 0.45 : 1;
@@ -442,10 +464,19 @@ export function drawScene(g, view, S, o) {
         g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
         g.setLineDash([]);
       }
+      const lean = i => q.hit && q.hit.i === i ? L.poleLean(q.hit, S.time) : 0;
       if (q.kind === 'single') {
-        g.save(); g.translate(sx(q.pole), y); single(g, u * 1.35, color, q.pass, fade); g.restore();
-      } else for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {
-        g.save(); g.translate(sx(o.x + side * o.w / 2), y); flag(g, u * 1.35, color, -side, fade); g.restore();
+        g.save(); g.translate(sx(q.pole), y);
+        if (fine) { singleMarks(g, u * 1.35, color, q.pass, fade); L.pole(g, u * 1.35, color, q.pass, fade, S.time, q.n, lean(0), true); }
+        else { g.rotate(lean(0)); single(g, u * 1.35, color, q.pass, fade); }
+        g.restore();
+      } else {
+        let i = 0;
+        for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {
+          g.save(); g.translate(sx(o.x + side * o.w / 2), y);
+          if (fine) L.pole(g, u * 1.35, color, -side, fade, S.time, q.n * 2 + i, lean(i)); else { g.rotate(lean(i)); flag(g, u * 1.35, color, -side, fade); }
+          g.restore(); i++;
+        }
       }
       if (q.state === 2) {
         if (q.kind === 'single') g.translate(sx(q.pole + q.pass * 4) - sx(q.x), 0);
@@ -463,6 +494,8 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 
+  L.lifeDraw(g, u, sx, sy);
+  if (fine && S.sig === 'lift') L.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3, 50 + 3.6 * 1.3]);
   for (const c of S.cornices || []) {
     if (c.y < top - 4 || c.y > bottom + 6) continue;
     cornice(g, u, c, sx, sy, w);
@@ -488,3 +521,7 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 }
+
+// Today's drawings, for setting them beside the finer looks (the options page).
+export const TODAY = { tree, rock, birch, log, flag, single, ramp, tower };
+export * as FINE from './slalomlooks.js';
