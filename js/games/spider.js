@@ -7,7 +7,7 @@
 
 import { CardGame, columns } from '../core/cardgame.js';
 import { mk, rankOf, suitOf, isUp, faceUp, SUIT_PATHS } from '../core/cards.js';
-import { store } from '../core/store.js';
+import { store, stats } from '../core/store.js';
 import { sleep, fmtTime, fmtNum } from '../core/util.js';
 import { sound } from '../core/sound.js';
 
@@ -236,6 +236,9 @@ export function after(P, line) {
 // A position, stock included, as a string.
 export const where = P => key(P) + '/' + stockLeft(P);
 
+// Classic points: 500 to start, 1 off for each move (a dealt row counts), 100 for each run.
+export const points = St => 500 - St.moves + 100 * finished(St.piles);
+
 export const hasMoves = P => allMoves(P).length > 0 || canDeal(P);
 
 // How far along: finished runs count most, then rows dealt and cards turned over.
@@ -257,7 +260,7 @@ export default class Spider extends CardGame {
   }
 
   get rules() {
-    return 'Goal: Make eight runs from king down to ace, each in one suit. A finished run leaves the table.\nTable: Put a card on one a rank higher, in any suit. Only cards in one suit move together.\nStock: Tap it to deal one card onto every column. Every column needs a card first.\nEmpty column: Any card or run can go there.\n\nDeals are random, so some can’t be won, more often with more suits.';
+    return 'Goal: Make eight runs from king down to ace, each in one suit. A finished run leaves the table.\nTable: Put a card on one a rank higher, in any suit. Only cards in one suit move together.\nStock: Tap it to deal one card onto every column. Every column needs a card first.\nEmpty column: Any card or run can go there.\nPoints: Start with 500. Each move costs 1, each finished run earns 100.\n\nDeals are random, so some can’t be won, more often with more suits.';
   }
 
   statsKey() { return 'spider-' + ((this.state && this.state.suits) || this.suits); }
@@ -356,7 +359,7 @@ export default class Spider extends CardGame {
     if (!isWon(P) && !hasMoves(P)) {
       setTimeout(() => {
         if (this.dead || this.state !== St || St.over) return;
-        this.gameOver('No moves left', [['Runs', `${finished(P)} of 8`], ['Moves', fmtNum(St.moves)]]);
+        this.gameOver('No moves left', [['Runs', `${finished(P)} of 8`], ['Points', fmtNum(points(St))]]);
       }, 350);
     }
   }
@@ -395,11 +398,17 @@ export default class Spider extends CardGame {
     return order;
   }
 
-  winRows() { return [['Suits', String(this.state.suits)], ['Game', '#' + fmtNum(this.state.game)]]; }
+  finalScore() { return points(this.state); }
+
+  winRows() {
+    // asked before the win is counted, so the best here is the one to beat
+    const best = stats.get(this.statsKey()).bestScore, n = points(this.state);
+    return [['Points', fmtNum(n) + (best == null || n > best ? ' · New best!' : '')], ['Suits', String(this.state.suits)], ['Game', '#' + fmtNum(this.state.game)]];
+  }
 
   statusItems() {
     const St = this.state;
-    return [['Runs', `${finished(St.piles)}/8`], ['Moves', fmtNum(St.moves)], ['Time', fmtTime(St.time)]];
+    return [['Runs', `${finished(St.piles)}/8`], ['Points', fmtNum(points(St))], ['Time', fmtTime(St.time)]];
   }
 
   setSuits(n) {
@@ -443,7 +452,10 @@ export default class Spider extends CardGame {
   }
 
   showStats() {
-    const groups = [1, 2, 4].map(n => ({ name: SUIT_NAME[n], rows: this.statRows('spider-' + n) }));
+    const groups = [1, 2, 4].map(n => {
+      const s = stats.get('spider-' + n);
+      return { name: SUIT_NAME[n], rows: [...this.statRows('spider-' + n), ['Best points', s.bestScore == null ? '–' : fmtNum(s.bestScore)]] };
+    });
     this.shell.dialog({ title: 'Statistics', groups, actions: [{ label: 'Close', primary: true }] });
   }
 

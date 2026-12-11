@@ -43,7 +43,7 @@ export const howto = {
         { say: 'Every column needs a card before you deal.', ring: ['Qh', '3c', 'Jd'] },
       ] } },
   ],
-  fine: 'You can drag cards too.\nPick 1, 2 or 4 suits in the menu. One is easiest.\nDeals are random, so some can’t be won, more often with more suits. Hint plans ahead knowing every card, even face-down ones and the stock.',
+  fine: 'You can drag cards too.\nPick 1, 2 or 4 suits in the menu. One is easiest.\nPoints: start at 500, minus 1 a move, plus 100 a run.\nDeals are random, so some can’t be won, more often with more suits. Hint plans ahead knowing every card, even face-down ones and the stock.',
 };
 
 export const guide = {

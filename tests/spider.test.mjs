@@ -86,3 +86,12 @@ test('following Hint wins most one-suit deals', () => {
   }
   assert.ok(won >= 5, `won ${won} of 6`);
 });
+
+test('classic points: 500, minus 1 a move, plus 100 a run', () => {
+  const S = Sp.dealSpider(1, 1);
+  assert.equal(Sp.points(S), 500);
+  S.moves = 120;
+  const run = []; for (let r = 13; r >= 1; r--) run.push(c(r, 3, 1));
+  S.piles.f0 = run;
+  assert.equal(Sp.points(S), 480);
+});
