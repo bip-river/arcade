@@ -257,6 +257,19 @@ export const BONUS = { star: 10, fig: 250, mission: 1000, maxX: 5 };
 export const newMissions = (round = 0) => ({ sun: true, on: null, used: [], count: 0, round, relight: 0, offAt: 0 });
 export const SLINGS = [[[0.155, 1.4], [0.155, 1.555], [0.255, 1.625]], [[0.76, 1.4], [0.76, 1.555], [0.66, 1.625]]];
 export const TARGETS = [0, 1, 2].map(i => ({ x: 0.79, y1: 0.985 + i * 0.077, y2: 1.052 + i * 0.077 }));
+// The moon targets (refined 2026-12-11; first build in the _V1 consts):
+//   face   'real' last night's, tonight's and tomorrow's real moon (often dark) | 'phases' a
+//          crescent, a half and a full moon, top to bottom, always lit
+//   down   'dashed' a dropped target leaves a dashed outline | 'slot' it sinks into a dark slot
+//          in the brass, and rises again with a glint when the bank resets
+//   frame  'card' paper cards standing out in front of the face | 'brass' slim cards in brass
+//          edging, their faces where the ball meets them
+// TARGET_FEEL: hit = how hard (speed into the face) a ball must strike to drop one; reset =
+// seconds before a dropped bank stands up again.
+export const TARGET_LOOK = { face: 'phases', down: 'slot', frame: 'brass' };
+export const TARGET_LOOK_V1 = { face: 'real', down: 'dashed', frame: 'card' };
+export const TARGET_FEEL = { hit: 0.25, reset: 3 };
+export const TARGET_FEEL_V1 = { hit: 0.25, reset: 3 };
 export const FLIPPERS = [
   { x: 0.29, y: 1.735, rest: 0.58, up: -0.54 },
   { x: 0.625, y: 1.735, rest: Math.PI - 0.58, up: Math.PI + 0.54 },
@@ -749,7 +762,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   if (S.hurry && S.t - S.hurry.t0 > HURRY.secs) { S.hurry = null; out.push({ type: 'hurryend' }); }
   if (S.jack && S.balls.length < 2 && !S.wait) endJack(S, out);
   // targets come back up a while after the bank is cleared
-  if (S.bankAt && S.t > S.bankAt) { S.targets = [true, true, true]; S.bankAt = 0; out.push({ type: 'reset' }); }
+  if (S.bankAt && S.t > S.bankAt) { S.targets = [true, true, true]; S.bankAt = 0; S.upAt = S.t; out.push({ type: 'reset' }); }
   for (const b of S.balls) {
     if (b.on === 'table') sense(S, b, out);
     if (b.on === 'table' && S.t > (b.sunCool || 0) && Math.hypot(b.x - SUN.x, b.y - SUN.y) < SUN_FEEL.r && sunOpen(S)) sunCatch(S, b, out);
@@ -1130,11 +1143,11 @@ function collide(S, b, e, g, f, out) {
     if (!c || c.nx > 0) return;
     b.x = c.qx + c.nx * R; b.y = c.qy + c.ny * R;
     const vn = bounce(b, c.nx, c.ny, e);
-    if (vn < -0.25 && !S.tilt) {
-      S.targets[i] = false;
+    if (vn < -TARGET_FEEL.hit && !S.tilt) {
+      S.targets[i] = false; (S.dropAt || (S.dropAt = [-9, -9, -9]))[i] = S.t;
       charge(b, COLORS.target);
       out.push({ type: 'target', i, pts: pay(S, POINTS.target) });
-      if (S.targets.every(x => !x)) { S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + 3; out.push({ type: 'bank', pts: pay(S, POINTS.bank * (fullMoon(S) ? 2 : 1)) }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
+      if (S.targets.every(x => !x)) { S.hits.bank++; mission(S, 'bank', -1, out); S.bankAt = S.t + TARGET_FEEL.reset; out.push({ type: 'bank', pts: pay(S, POINTS.bank * (fullMoon(S) ? 2 : 1)) }); if (!S.kick) { S.kick = true; out.push({ type: 'kicklit' }); } }
     }
   });
   BUMPERS.forEach((B0, i) => {

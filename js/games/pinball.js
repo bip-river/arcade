@@ -695,6 +695,7 @@ export default class Pinball {
       case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); this.punch('clatter', 0.22, 0.2); break; }
       case 'ramptop': this.punch('click', 0.14, 0.2); break;
       case 'cradleout': this.punch('clatter', 0.2, 0.2); break;
+      case 'reset': if (P.TARGET_LOOK.down === 'slot') this.punch('click', 0.12, 0.2); break;   // the moons stand up again
       case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
       case 'aimshot': J.pop(e.x, e.y - 0.05, e.pts || 0, 'Landing!', true); J.burst(e.x, e.y, GOLD, 30, 1, 0.15, still); J.shake(0.4, still); break;
       case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, e.pts || PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }

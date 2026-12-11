@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X, SUN_LOOK,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X, SUN_LOOK, TARGET_LOOK,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -1042,8 +1042,43 @@ export function drawHud(g, k, S, lit, all, t, still, note = null, gutter = 0) {
 // ---------- the parts ----------
 
 // The three moon targets: small cartouches with the moon's phases; a target down leaves only its outline.
-function target(g, k, T, up, i, moon) {
+// The moon targets as refined: slim cards in brass edging with their faces where the ball
+// meets them; a crescent, a half and a full moon; a dropped one sinks into a dark slot and
+// rises again with a glint.
+const TARGET_PH = [0.13, 0.25, 0.5];
+function targetBrass(g, k, T, up, i, moon, S, still) {
+  const hair = Math.max(0.8, k / 1100), L = TARGET_LOOK, x0 = (T.x - 0.004) * k, w = 0.026 * k, y = T.y1 * k + 1.5, h = (T.y2 - T.y1) * k - 3;
+  const now = S ? S.t : 0, dropT = S && S.dropAt ? now - S.dropAt[i] : 9, upT = S && S.upAt != null ? now - S.upAt : 9;
+  const sinking = !up && !still && dropT < 0.14 ? 1 - dropT / 0.14 : 0;
+  // the brass edging the card stands in
+  g.fillStyle = sep(0.2); g.fillRect(x0 + 0.004 * k, y + 0.005 * k, w + 0.004 * k, h);
+  g.fillStyle = gold(g, x0, y, x0 + w, y + h); g.fillRect(x0 - 0.003 * k, y - 0.002 * k, w + 0.006 * k, h + 0.004 * k);
+  g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.strokeRect(x0 - 0.003 * k, y - 0.002 * k, w + 0.006 * k, h + 0.004 * k);
+  if (!up && !sinking) {
+    if (L.down === 'slot') { g.fillStyle = '#2a1d12'; g.fillRect(x0 + 0.002 * k, y + 0.003 * k, w - 0.004 * k, h - 0.006 * k); g.strokeStyle = 'rgba(240,220,160,.35)'; g.lineWidth = hair; g.beginPath(); g.moveTo(x0 + 0.003 * k, y + h - 0.004 * k); g.lineTo(x0 + w - 0.003 * k, y + h - 0.004 * k); g.stroke(); }
+    else { g.setLineDash([hair * 2, hair * 3]); g.strokeStyle = sep(0.6); g.lineWidth = hair; g.strokeRect(x0 + 0.002 * k, y + 0.003 * k, w - 0.004 * k, h - 0.006 * k); g.setLineDash([]); }
+    return;
+  }
+  // the card: its edge toward the ball a shade darker, so it stands up off the brass
+  const sc = sinking ? 0.55 + 0.45 * sinking : 1, cw = w - 0.004 * k, ch = (h - 0.006 * k) * sc, cy = y + 0.003 * k + ((h - 0.006 * k) - ch) / 2, cx0 = x0 + 0.002 * k;
+  g.fillStyle = PAPER; g.fillRect(cx0, cy, cw, ch);
+  g.fillStyle = sep(0.25); g.fillRect(cx0, cy, 0.003 * k, ch);
+  g.strokeStyle = INK; g.lineWidth = 1.1 * hair; g.strokeRect(cx0, cy, cw, ch);
+  if (sinking) { g.fillStyle = `rgba(42,29,18,${0.6 * (1 - sinking)})`; g.fillRect(cx0, cy, cw, ch); }
+  const mx = cx0 + cw / 2 + 0.0015 * k, my = cy + ch / 2, r = Math.min(cw * 0.4, ch * 0.3), night = moon || {};
+  const ph = L.face === 'phases' ? TARGET_PH[i] : moonOf(Date.now() + (i - 1) * 864e5).ph;
+  if (night.kind === 'full') { const gl = g.createRadialGradient(mx, my, r, mx, my, r * 2.6); gl.addColorStop(0, 'rgba(240,200,90,.75)'); gl.addColorStop(1, 'rgba(240,200,90,0)'); g.fillStyle = gl; g.fillRect(mx - r * 3, my - r * 3, r * 6, r * 6); }
+  g.fillStyle = L.face === 'phases' ? '#4a3a26' : INK; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill();
+  g.fillStyle = night.kind === 'blood' ? '#a2482a' : gold(g, mx - r, my - r, mx + r, my + r);
+  moonLit(g, mx, my, r * 0.96, ph); g.fill();
+  g.strokeStyle = INK; g.lineWidth = 0.8 * hair; g.beginPath(); g.arc(mx, my, r, 0, 7); g.stroke();
+  // standing up again: a glint runs down the card
+  if (!still && upT < 0.35) { const f = upT / 0.35; g.fillStyle = `rgba(255,246,210,${0.8 * (1 - f)})`; g.fillRect(cx0, cy + ch * f - 0.004 * k, cw, 0.008 * k); }
+}
+function target(g, k, T, up, i, moon, S, still) {
+  if (TARGET_LOOK.frame === 'brass') return targetBrass(g, k, T, up, i, moon, S, still);
   const x = (T.x - 0.016) * k, y = T.y1 * k + 2, w = 0.03 * k, h = (T.y2 - T.y1) * k - 4, hair = Math.max(0.8, k / 1100);
+  if (!up && TARGET_LOOK.down === 'slot') { g.fillStyle = '#2a1d12'; g.fillRect(x, y, w, h); return; }
   if (!up) { g.setLineDash([hair * 2, hair * 3]); g.strokeStyle = sep(0.45); g.lineWidth = hair; g.strokeRect(x, y, w, h); g.setLineDash([]); return; }
   g.fillStyle = sep(0.18); g.fillRect(x + 0.004 * k, y + 0.005 * k, w, h);
   g.fillStyle = PAPER; g.fillRect(x, y, w, h); g.strokeStyle = INK; g.lineWidth = 1.5 * hair; g.strokeRect(x, y, w, h);
@@ -1051,7 +1086,7 @@ function target(g, k, T, up, i, moon) {
   const cx = x + w / 2, cy = y + h / 2, r = w * 0.3;
   // the real moon: last night, tonight and tomorrow night, top to bottom; on a full moon's
   // night (Tonight's sky) they glow, and in a total eclipse of the moon they turn copper
-  const ph = moonOf(Date.now() + (i - 1) * 864e5).ph, night = moon || {};
+  const ph = TARGET_LOOK.face === 'phases' ? TARGET_PH[i] : moonOf(Date.now() + (i - 1) * 864e5).ph, night = moon || {};
   if (night.kind === 'full') { const gl = g.createRadialGradient(cx, cy, r, cx, cy, r * 2.6); gl.addColorStop(0, 'rgba(240,200,90,.75)'); gl.addColorStop(1, 'rgba(240,200,90,0)'); g.fillStyle = gl; g.fillRect(cx - r * 3, cy - r * 3, r * 6, r * 6); }
   g.fillStyle = INK; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
   g.fillStyle = night.kind === 'blood' ? '#a2482a' : gold(g, cx - r, cy - r, cx + r, cy + r);
@@ -1382,7 +1417,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
   const lean = opts.lean || { x: 0, y: 0 }, t = opts.t || 0;
   g.save();
   tablePath(g, k); g.clip();
-  if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night)); }
+  if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night, S, opts.still)); }
   orrery(g, k, S, fx, lean, t, opts.still);
   if (ORBIT_LOOK.path !== 'none') orbitMarks(g, k, S, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
