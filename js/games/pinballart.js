@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -132,14 +132,31 @@ function rail(g, draw, w, shade) {
   draw(); g.strokeStyle = 'rgba(200,150,42,.6)'; g.lineWidth = w * 0.2; g.stroke();
 }
 const poly = (g, p, k) => { g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); };
-function rampPath(g, k, off = 0, T = RAMP) {
-  const pts = T.pts; g.beginPath();
+function rampPath(g, k, off = 0, T = RAMP, o = {}) {
+  const pts = T.pts, from = o.from || 0, to = o.to == null ? T.total : o.to, lift = o.lift;
+  g.beginPath(); let first = true;
+  if (from > 0) {
+    // start exactly at `from`, between the track's points
+    const p = onRamp(from, T), h = lift ? rise(from) : 0;
+    g.moveTo((p.x - p.ty * off) * k + (lift ? lift[0] * h : 0), (p.y + p.tx * off) * k + (lift ? lift[1] * h : 0)); first = false;
+  }
   for (let i = 0; i < pts.length; i++) {
+    if (T.len[i] < from - 1e-9 || T.len[i] > to + 1e-9) continue;
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
-    const x = (pts[i][0] - dy / d * off) * k, y = (pts[i][1] + dx / d * off) * k;
-    i ? g.lineTo(x, y) : g.moveTo(x, y);
+    const h = lift ? rise(T.len[i]) : 0;
+    const x = (pts[i][0] - dy / d * off) * k + (lift ? lift[0] * h : 0), y = (pts[i][1] + dx / d * off) * k + (lift ? lift[1] * h : 0);
+    first ? g.moveTo(x, y) : g.lineTo(x, y); first = false;
   }
 }
+// How high the ramp stands off the table at s along it (0 on the table, 1 at full height): it
+// rises out of a funnel mouth and comes down to meet the inlane; as first built it floated.
+const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+export const RAMP_RISE = 0.16;
+function rise(s) {
+  return (RAMP_LOOK.mouth === 'funnel' ? ease(s / RAMP_RISE) : 1) * (RAMP_LOOK.exit === 'inlane' ? ease((RAMP.total - s) / RAMP_RISE) : 1);
+}
+// where along the ramp its rails begin: at the top of the funnel, or at the very start
+const railFrom = () => RAMP_LOOK.mouth === 'funnel' ? Math.max(0, RAMP.pts[0][1] - RAMP.mouth.top) : 0;
 
 // ---------- watercolor ----------
 
@@ -918,25 +935,59 @@ export function moonLit(g, cx, cy, r, ph) {
   g.closePath();
 }
 
-// The ramp: a band of paper with ties across it and two inked rails, standing off the page.
+// The ramp: a band of clear glass with ties across it and two inked rails, standing off the
+// page; refined, it rises out of a brass-lipped funnel and comes down onto the right inlane.
 function ramp(g, k, lift) {
   const hair = Math.max(0.8, k / 1100);
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-  const up = STYLE.ramp;
+  const up = STYLE.ramp, L = RAMP_LOOK, from = railFrom();
+  const sh = [lift * (0.5 + 1.4 * up), lift * (0.8 + 1.6 * up)];
   // A ramp of clear glass: its shadow faint, its body a pale tint, so the stars under it show.
-  g.save(); g.translate(lift * (0.5 + 1.4 * up), lift * (0.8 + 1.6 * up)); rampPath(g, k); g.strokeStyle = sep(0.06 + 0.04 * up); g.lineWidth = k * 0.05; g.stroke(); g.restore();
+  // The shadow follows its height: none where it meets the table.
+  rampPath(g, k, 0, RAMP, { lift: sh }); g.strokeStyle = sep(0.06 + 0.04 * up); g.lineWidth = k * 0.05; g.stroke();
   if (up > 0) {
-    // the ramp's side wall, hatched where it turns from the light
-    rampPath(g, k, 0.03); g.strokeStyle = sep(0.5); g.lineWidth = k * 0.009 * up; g.setLineDash([hair, hair * 1.6]); g.stroke(); g.setLineDash([]);
+    // the ramp's side wall, hatched where it turns from the light (only where it stands up)
+    const o = L.mouth === 'funnel' || L.exit === 'inlane' ? { from: L.mouth === 'funnel' ? RAMP_RISE * 0.6 : 0, to: L.exit === 'inlane' ? RAMP.total - RAMP_RISE * 0.6 : RAMP.total } : {};
+    rampPath(g, k, 0.03, RAMP, o); g.strokeStyle = sep(0.5); g.lineWidth = k * 0.009 * up; g.setLineDash([hair, hair * 1.6]); g.stroke(); g.setLineDash([]);
   }
-  rampPath(g, k); g.strokeStyle = 'rgba(214,226,222,.22)'; g.lineWidth = k * 0.048; g.stroke();
+  if (L.mouth === 'funnel') funnel(g, k, hair);
+  rampPath(g, k, 0, RAMP, { from }); g.strokeStyle = 'rgba(214,226,222,.22)'; g.lineWidth = k * 0.048; g.stroke();
   // light caught along the glass: a bright streak near one rail, a fainter one by the other
-  rampPath(g, k, -0.012); g.strokeStyle = 'rgba(255,252,240,.55)'; g.lineWidth = k * 0.004; g.stroke();
-  rampPath(g, k, 0.013); g.strokeStyle = 'rgba(255,252,240,.3)'; g.lineWidth = k * 0.002; g.stroke();
+  rampPath(g, k, -0.012, RAMP, { from }); g.strokeStyle = 'rgba(255,252,240,.55)'; g.lineWidth = k * 0.004; g.stroke();
+  rampPath(g, k, 0.013, RAMP, { from }); g.strokeStyle = 'rgba(255,252,240,.3)'; g.lineWidth = k * 0.002; g.stroke();
   g.strokeStyle = sep(0.22); g.lineWidth = hair * 0.8; g.beginPath();
-  for (let s = 0.02; s < RAMP.total; s += 0.018) { const p = onRamp(s); for (const [a, b] of [[0.022, 0.015], [-0.015, -0.022]]) { g.moveTo((p.x - p.ty * a) * k, (p.y + p.tx * a) * k); g.lineTo((p.x - p.ty * b) * k, (p.y + p.tx * b) * k); } }
+  for (let s = from + 0.02; s < RAMP.total; s += 0.018) { const p = onRamp(s); for (const [a, b] of [[0.022, 0.015], [-0.015, -0.022]]) { g.moveTo((p.x - p.ty * a) * k, (p.y + p.tx * a) * k); g.lineTo((p.x - p.ty * b) * k, (p.y + p.tx * b) * k); } }
   g.stroke();
-  for (const o of [-0.023, 0.023]) rail(g, () => rampPath(g, k, o), k * 0.008 * (1 + 0.4 * up));
+  for (const o of [-0.023, 0.023]) rail(g, () => rampPath(g, k, o, RAMP, { from }), k * 0.008 * (1 + 0.4 * up));
+  if (L.exit === 'inlane') exitLip(g, k, hair);
+  g.restore();
+}
+// The mouth as a funnel: a glass floor between its two sides (the walls themselves are drawn
+// with the table), and across its foot a brass lip that the ball rolls up and over.
+function funnel(g, k, hair) {
+  const m = RAMP.mouth, y0 = 1.0, y1 = m.top;
+  poly(g, [[m.x1, y0], [m.x2, y0], [m.in2, y1], [m.in1, y1]], k);
+  const gr = g.createLinearGradient(0, y0 * k, 0, y1 * k); gr.addColorStop(0, 'rgba(214,226,222,.1)'); gr.addColorStop(1, 'rgba(214,226,222,.24)');
+  g.fillStyle = gr; g.fill();
+  // fine lines on the floor running up into the track, so the eye reads the way in
+  g.strokeStyle = sep(0.18); g.lineWidth = hair * 0.8; g.beginPath();
+  for (const f of [0.25, 0.5, 0.75]) { g.moveTo((m.x1 + (m.x2 - m.x1) * f) * k, (y0 - 0.012) * k); g.lineTo((m.in1 + (m.in2 - m.in1) * f) * k, y1 * k); }
+  g.stroke();
+  // the lip: a brass plate with an inked front edge, standing proud of the table
+  const lx1 = m.x1 + 0.004, lx2 = m.x2 - 0.004, ly = y0 - 0.006, th = 0.011;
+  g.fillStyle = sep(0.18); g.fillRect(lx1 * k + hair * 2, (ly + th * 0.5) * k, (lx2 - lx1) * k, th * 0.6 * k);
+  g.beginPath(); g.rect(lx1 * k, (ly - th / 2) * k, (lx2 - lx1) * k, th * k);
+  g.fillStyle = gold(g, lx1 * k, (ly - th) * k, lx1 * k, (ly + th) * k); g.fill();
+  g.strokeStyle = INK; g.lineWidth = hair * 1.2; g.stroke();
+  g.beginPath(); g.moveTo(lx1 * k, (ly + th * 0.15) * k); g.lineTo(lx2 * k, (ly + th * 0.15) * k); g.strokeStyle = 'rgba(255,248,220,.6)'; g.lineWidth = hair * 0.8; g.stroke();
+}
+// The ramp's end, down on the inlane: a short brass tongue across the track where the ball
+// rolls off onto the table.
+function exitLip(g, k, hair) {
+  const p = onRamp(RAMP.total - 0.012), nx = -p.ty, ny = p.tx, w = 0.027, th = 0.006;
+  g.save(); g.translate(p.x * k, p.y * k); g.rotate(Math.atan2(ny, nx));
+  g.beginPath(); g.rect(-w * k, -th * k, 2 * w * k, 2 * th * k);
+  g.fillStyle = gold(g, 0, -th * k, 0, th * k); g.fill(); g.strokeStyle = INK; g.lineWidth = hair * 1.1; g.stroke();
   g.restore();
 }
 
@@ -1059,13 +1110,61 @@ function spinner(g, k, a, lean) {
   g.lineWidth = 1.4 * hair; g.beginPath(); g.moveTo(x - w / 2 - 0.006 * k, y); g.lineTo(x + w / 2 + 0.006 * k, y); g.stroke();
 }
 
-// The cradle at the foot of the ramp, holding the locked balls.
+// The cradle at the foot of the ramp, holding the locked balls (as first built).
 function cradle(g, k, n, lean) {
   for (let i = 0; i < 2; i++) {
     const p = onRamp(RAMP.total - 0.07 - i * 0.055), x = p.x * k, y = p.y * k, r = R * k;
     g.strokeStyle = sep(0.6); g.lineWidth = Math.max(0.8, k / 1100); g.setLineDash([k / 400, k / 300]);
     g.beginPath(); g.arc(x, y, r * 1.35, 0, 7); g.stroke(); g.setLineDash([]);
     if (i < n) ball(g, k, { x: p.x, y: p.y, charge: 0, col: 0 }, lean, 1, true);
+  }
+}
+
+// The cradle over the crest: a glass trough with two cups, joined to the ramp by a short spur.
+// A brass gate at the crest shows what the next ride does: swung across the track (and gilt)
+// it turns the ball up into a cup; lying along the rail, the ball rides on by.
+function crestCradle(g, k, S, t, still, lean) {
+  const hair = Math.max(0.8, k / 1100), c0 = CRADLE[0], c1 = CRADLE[1], T = onRamp(RAMP.top);
+  const cx = (c0.x + c1.x) / 2, cy = c0.y, hw = (c1.x - c0.x) / 2 + 0.034, hh = 0.03;
+  const open = S.multi === 'off' && S.balls.length === 1 && (S.locked || 0) < 2;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  // the spur: two short rails from the trough down to the ramp's upper rail
+  const top = T.y - 0.023;
+  for (const dx of [-0.026, 0.026]) rail(g, () => { g.beginPath(); g.moveTo((cx + dx) * k, (cy + hh * 0.7) * k); g.lineTo((cx + dx * 0.9) * k, top * k); }, k * 0.006);
+  // the trough: shadow, glass, then a brass rim
+  g.fillStyle = sep(0.12); round(g, (cx - hw) * k + k * 0.008, (cy - hh) * k + k * 0.011, 2 * hw * k, 2 * hh * k, hh * k); g.fill();
+  round(g, (cx - hw) * k, (cy - hh) * k, 2 * hw * k, 2 * hh * k, hh * k);
+  g.fillStyle = 'rgba(214,226,222,.32)'; g.fill();
+  rail(g, () => round(g, (cx - hw) * k, (cy - hh) * k, 2 * hw * k, 2 * hh * k, hh * k), k * 0.006);
+  // the two cups, numbered, each with a ball once one is held
+  [c0, c1].forEach((c, i) => {
+    const x = c.x * k, y = c.y * k, r = R * k * 1.2;
+    const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); gr.addColorStop(0, 'rgba(70,45,20,.05)'); gr.addColorStop(1, 'rgba(70,45,20,.28)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+    if (i < (S.locked || 0)) ball(g, k, { x: c.x, y: c.y, charge: 0, col: 0 }, lean, 1, true);
+    else { g.fillStyle = sep(0.5); g.font = font('italic', k * 0.022); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i ? 'II' : 'I', x, y + k * 0.001); }
+  });
+  // the gate, pinned on the ramp's lower rail just before the crest
+  // (open it reaches across from the lower rail to the spur's mouth; shut it lies along the rail)
+  const px = cx - 0.064, py = T.y + 0.021, len = 0.062;
+  const a = open ? -Math.atan2(0.042, 0.046) : 0, glow = open ? (still ? 1 : 0.6 + 0.4 * Math.sin(t * 5)) : 0;
+  g.save(); g.translate(px * k, py * k); g.rotate(a);
+  if (glow) { g.globalAlpha = 0.35 * glow; g.strokeStyle = '#f6dd8c'; g.lineWidth = k * 0.02; g.beginPath(); g.moveTo(0, 0); g.lineTo(len * k, 0); g.stroke(); g.globalAlpha = 1; }
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(len * k, 0); g.strokeStyle = INK; g.lineWidth = k * 0.009; g.stroke();
+  g.strokeStyle = open ? gold(g, 0, -4, len * k, 4) : '#d9c79a'; g.lineWidth = k * 0.005; g.stroke();
+  g.fillStyle = INK; g.beginPath(); g.arc(0, 0, k * 0.006, 0, 7); g.fill();
+  g.restore();
+  g.restore();
+}
+const round = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+// The wire return's brass clips, where it is held up off the table, and its end on the inlane.
+function returnClips(g, k) {
+  const hair = Math.max(0.8, k / 1100);
+  for (const f of [0.08, 0.45, 0.8, 0.995]) {
+    const p = onRamp(RAMP_BACK.total * f, RAMP_BACK), nx = -p.ty, ny = p.tx, w = 0.022;
+    g.beginPath(); g.moveTo((p.x - nx * w) * k, (p.y - ny * w) * k); g.lineTo((p.x + nx * w) * k, (p.y + ny * w) * k);
+    g.strokeStyle = INK; g.lineWidth = k * 0.006; g.stroke(); g.strokeStyle = '#d6b45c'; g.lineWidth = k * 0.003; g.stroke();
   }
 }
 
@@ -1077,15 +1176,17 @@ export function drawParts(g, k, S, fx, opts = {}) {
   if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night)); }
   orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
-  for (const b of S.balls) if (b.on !== 'ramp' && b.on !== 'back') ball(g, k, b, lean, 0, opts.outline !== false);
+  const up = b => b.on === 'ramp' || b.on === 'lockin' || b.on === 'lockout';
+  for (const b of S.balls) if (!up(b) && b.on !== 'back') ball(g, k, b, lean, 0, opts.outline !== false);
   // the wire return from the ramp's mouth to the left inlane: two thin rails
   for (const o of [-0.016, 0.016]) rail(g, () => rampPath(g, k, o, RAMP_BACK), k * 0.004);
+  if (RAMP_LOOK.ret === 'lip') returnClips(g, k);
   for (const b of S.balls) if (b.on === 'back') ball(g, k, b, lean, 0, opts.outline !== false);
   ramp(g, k, 0.012 * k);
   rampLamps(g, k, S, t, opts.still);
-  if (partOn(S, 'lock')) cradle(g, k, S.locked || 0, lean);
+  if (partOn(S, 'lock')) { if (RAMP_LOOK.hold === 'crest') crestCradle(g, k, S, t, opts.still, lean); else cradle(g, k, S.locked || 0, lean); }
   if (partOn(S, 'spinner')) spinner(g, k, S.spin ? S.spin.a : 0, lean);
-  for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
+  for (const b of S.balls) if (up(b)) ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t, opts.still, opts.kicked == null ? 9 : opts.kicked, partOn(S, 'moons'));
   plunger(g, k, S, opts.pull || 0);

@@ -444,15 +444,45 @@ test('a comet caught lights the stars along its tail; a shower lights stars as t
 });
 
 test('the ramp holds two balls, and the third climb sets off multiball with all three', () => {
-  const S = P.newGame(11, 1); P.launch(S, 0.6);
-  const climb = () => { const b = S.balls[0]; b.on = 'ramp'; b.s = P.RAMP.total - 1e-4; b.v = 1; return P.tick(S, 1 / 60); };
-  let ev = climb();
-  assert.ok(ev.some(e => e.type === 'lock' && e.n === 1) && S.locked === 1 && S.wait, 'first ball held, a new one in the lane');
-  P.launch(S, 0.6); ev = climb();
-  assert.ok(ev.some(e => e.type === 'lit') && S.locked === 2 && S.multi === 'lit', 'two held lights multiball');
-  P.launch(S, 0.6); ev = climb();
-  assert.ok(ev.some(e => e.type === 'multi') && S.balls.length === 3 && S.locked === 0, 'multiball');
-  assert.equal(S.ball, 1, 'held balls cost nothing');
+  for (const look of [P.RAMP_V1, { ...P.RAMP_LOOK }]) {
+    const keep = { ...P.RAMP_LOOK }; P.setRampLook(look);
+    const S = P.newGame(11, 1); P.launch(S, 0.6);
+    const at = P.RAMP_LOOK.hold === 'crest' ? P.RAMP.top : P.RAMP.total;
+    const climb = () => { const b = S.balls[0]; b.on = 'ramp'; b.s = at - 1e-4; b.v = 1; const ev = []; for (let i = 0; i < 40 && !ev.some(e => e.type === 'lock' || e.type === 'multi'); i++) ev.push(...P.tick(S, 1 / 60)); return ev; };
+    let ev = climb();
+    assert.ok(ev.some(e => e.type === 'lock' && e.n === 1) && S.locked === 1 && S.wait, 'first ball held, a new one in the lane');
+    assert.ok(ev.some(e => e.type === 'climb'), 'a held ride still counts as a made ramp');
+    P.launch(S, 0.6); ev = climb();
+    assert.ok(ev.some(e => e.type === 'lit') && S.locked === 2 && S.multi === 'lit', 'two held lights multiball');
+    P.launch(S, 0.6); ev = climb();
+    assert.ok(ev.some(e => e.type === 'multi') && S.balls.length === 3 && S.locked === 0, 'multiball');
+    assert.equal(S.ball, 1, 'held balls cost nothing');
+    P.setRampLook(keep);
+  }
+});
+
+test('the ramp refined: a funnel mouth, a glide in, a cradle that lets its balls roll out down the ramp', () => {
+  // the funnel narrows to the track: wide at its foot, the ramp's own width at its top
+  const [a, b] = P.mouthAt(1.0), [c, d] = P.mouthAt(P.RAMP.mouth.top);
+  assert.ok(b - a > 0.11 && d - c < 0.05, `foot ${b - a}, top ${d - c}`);
+  // a ball coming in off the middle is taken up where it is and eased onto the line, no jump
+  const S = P.newGame(21, 1); P.launch(S, 0.6);
+  const ball = S.balls[0]; Object.assign(ball, { on: 'table', x: 0.19, y: 0.96, vx: 0, vy: -3 });
+  let last = { x: ball.x, y: ball.y }, jump = 0;
+  for (let i = 0; i < 15; i++) { P.tick(S, 1 / 60); jump = Math.max(jump, Math.hypot(ball.x - last.x, ball.y - last.y)); last = { x: ball.x, y: ball.y }; }
+  assert.equal(ball.on, 'ramp'); assert.ok(jump < 0.08, `largest step ${jump}`);
+  // the ramp ends in the middle of the right inlane, between the slingshot and the post
+  const end = P.onRamp(P.RAMP.total);
+  assert.ok(end.x > P.SLINGS[1][0][0] + P.R && end.x < P.OUT_R - P.R, `end at ${end.x}`);
+  // the cradle's balls roll out over the crest and down to the inlane, and score no climb
+  const M = P.newGame(22, 1); P.launch(M, 0.6);
+  M.locked = 2; M.multi = 'lit';
+  Object.assign(M.balls[0], { on: 'ramp', s: P.RAMP.top - 1e-4, v: 1 });
+  const ev = [];
+  for (let i = 0; i < 60 * 6; i++) ev.push(...P.tick(M, 1 / 60));
+  assert.ok(ev.some(e => e.type === 'multi'), 'multiball starts as the ball tips over the crest');
+  assert.equal(ev.filter(e => e.type === 'cradleout').length, 2, 'both held balls let go');
+  assert.equal(ev.filter(e => e.type === 'climb').length, 1, 'only the shot itself counts');
 });
 
 test('the spinner turns and scores; the gentle table saves a ball longer', () => {
