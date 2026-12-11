@@ -6,6 +6,7 @@ export const GUIDES = {
   freecell: { load: () => import('./freecell.js'), lessons: 3 },
   pyramid: { load: () => import('./pyramid.js'), lessons: 3 },
   golf: { load: () => import('./golf.js'), lessons: 3 },
+  spider: { load: () => import('./spider.js'), lessons: 0 },
   mines: { load: () => import('./mines.js'), lessons: 3 },
   2048: { load: () => import('./g2048.js'), lessons: 0 },
   mahjong: { load: () => import('./mahjong.js'), lessons: 0 },

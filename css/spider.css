@@ -1,0 +1,47 @@
+/* Spider's own look, "Dew web": pale linen by day, slate by night, following the phone's
+   setting. The web along the top is drawn by js/games/spiderart.js. */
+
+.board.dew {
+  --dew-ground: #e9e6dc; --dew-ground-lo: #d6d2c5; --dew-thread: #5f6874; --dew-ink: #2f3540;
+  --brass: #a8812f;
+  background:
+    radial-gradient(130% 80% at 50% 0%, #f3f1ea 0%, var(--dew-ground) 50%, var(--dew-ground-lo) 100%);
+}
+.dew-web { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
+
+/* the shared faces, edged in silver; finished runs fade into the web */
+.dew .card-in { box-shadow: 0 0 0 .6px #7f8a96, 0 1px 3px #2f354033; }
+.dew .card.drag:not(.down) .card-in { box-shadow: 0 0 0 .6px #7f8a96, 0 14px 22px -8px #2f354099; }
+.dew .card-in > .face { background: linear-gradient(to bottom, #fdfcf8 0%, #f8f6ef 50%, #f1eee5 100%); }
+.dew .card-in > .back { background: #4f5f70 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20140%22%3E%3Crect%20width%3D%22100%22%20height%3D%22140%22%20rx%3D%226%22%20fill%3D%22%234f5f70%22%2F%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%2290%22%20height%3D%22130%22%20rx%3D%224%22%20fill%3D%22none%22%20stroke%3D%22%23e9e6dc%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%221.2%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23e9e6dc%22%20stroke-opacity%3D%22.5%22%20stroke-width%3D%22.9%22%3E%3Cpath%20d%3D%22M50%2070L110.0%2070.0%22%2F%3E%3Cpath%20d%3D%22M50%2070L102.0%20110.0%22%2F%3E%3Cpath%20d%3D%22M50%2070L80.0%20139.3%22%2F%3E%3Cpath%20d%3D%22M50%2070L50.0%20150.0%22%2F%3E%3Cpath%20d%3D%22M50%2070L20.0%20139.3%22%2F%3E%3Cpath%20d%3D%22M50%2070L-2.0%20110.0%22%2F%3E%3Cpath%20d%3D%22M50%2070L-10.0%2070.0%22%2F%3E%3Cpath%20d%3D%22M50%2070L-2.0%2030.0%22%2F%3E%3Cpath%20d%3D%22M50%2070L20.0%200.7%22%2F%3E%3Cpath%20d%3D%22M50%2070L50.0%20-10.0%22%2F%3E%3Cpath%20d%3D%22M50%2070L80.0%200.7%22%2F%3E%3Cpath%20d%3D%22M50%2070L102.0%2030.0%22%2F%3E%3Cpath%20d%3D%22M57.5%2070.0L56.5%2075.0L53.8%2078.7L50.0%2080.0L46.2%2078.7L43.5%2075.0L42.5%2070.0L43.5%2065.0L46.2%2061.3L50.0%2060.0L53.8%2061.3L56.5%2065.0L57.5%2070.0%22%2F%3E%3Cpath%20d%3D%22M65.0%2070.0L63.0%2080.0L57.5%2087.3L50.0%2090.0L42.5%2087.3L37.0%2080.0L35.0%2070.0L37.0%2060.0L42.5%2052.7L50.0%2050.0L57.5%2052.7L63.0%2060.0L65.0%2070.0%22%2F%3E%3Cpath%20d%3D%22M72.5%2070.0L69.5%2085.0L61.2%2096.0L50.0%20100.0L38.8%2096.0L30.5%2085.0L27.5%2070.0L30.5%2055.0L38.7%2044.0L50.0%2040.0L61.2%2044.0L69.5%2055.0L72.5%2070.0%22%2F%3E%3Cpath%20d%3D%22M80.0%2070.0L76.0%2090.0L65.0%20104.6L50.0%20110.0L35.0%20104.6L24.0%2090.0L20.0%2070.0L24.0%2050.0L35.0%2035.4L50.0%2030.0L65.0%2035.4L76.0%2050.0L80.0%2070.0%22%2F%3E%3Cpath%20d%3D%22M87.5%2070.0L82.5%2095.0L68.8%20113.3L50.0%20120.0L31.3%20113.3L17.5%2095.0L12.5%2070.0L17.5%2045.0L31.2%2026.7L50.0%2020.0L68.8%2026.7L82.5%2045.0L87.5%2070.0%22%2F%3E%3Cpath%20d%3D%22M95.0%2070.0L89.0%20100.0L72.5%20122.0L50.0%20130.0L27.5%20122.0L11.0%20100.0L5.0%2070.0L11.0%2040.0L27.5%2018.0L50.0%2010.0L72.5%2018.0L89.0%2040.0L95.0%2070.0%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
+.dew .card.black { color: #1f242c; }
+.dew .card.red { color: #b0322a; }
+.dew .card.spun { opacity: 0; transition: transform .36s cubic-bezier(.2, .75, .2, 1), opacity .5s ease .2s; pointer-events: none; }
+.dew .slot { border: 1px dashed #5f687466; background: #ffffff40; box-shadow: none; }
+
+.play:has(.board.dew) { background: #e9e6dc; }
+.play:has(.board.dew) .bar { background: linear-gradient(#f4f2ec, #e6e3d9); border-bottom: 1px solid #5f687444; color: #2f3540; }
+.play:has(.board.dew) .bar-btn, .play:has(.board.dew) .bar-title { color: #2f3540; }
+.play:has(.board.dew) .status { background: #ffffff59; }
+.play:has(.board.dew) .status span { color: #5f6874; }
+.play:has(.board.dew) .status b { color: #2f3540; }
+.play:has(.board.dew) .tools { background: linear-gradient(#e6e3d9, #d9d5c9); border-top: 1px solid #5f687444; }
+.play:has(.board.dew) .tool { color: #2f3540; border-color: #2f354040; }
+.play:has(.board.dew) .tool.primary { background: #3d4a5a; border-color: #3d4a5a; color: #f4f2ec; }
+
+@media (prefers-color-scheme: dark) {
+  .board.dew { --dew-ground: #2a3039; --dew-ground-lo: #1b2027; --brass: #e0c27a;
+    background: radial-gradient(130% 80% at 50% 0%, #343b46 0%, var(--dew-ground) 50%, var(--dew-ground-lo) 100%); }
+  .dew .card-in { box-shadow: 0 0 0 .6px #9aa5b2, 0 1px 3px #0006; }
+  .dew .card-in > .face { background: linear-gradient(to bottom, #f6f4ee 0%, #eeebe3 50%, #e4e0d6 100%); }
+  .dew .slot { border-color: #c9d2dc55; background: #ffffff0d; }
+  .play:has(.board.dew) { background: #2a3039; }
+  .play:has(.board.dew) .bar { background: linear-gradient(#262b33, #1f242b); border-bottom-color: #c9d2dc22; color: #dfe4ea; }
+  .play:has(.board.dew) .bar-btn, .play:has(.board.dew) .bar-title { color: #dfe4ea; }
+  .play:has(.board.dew) .status { background: #00000033; }
+  .play:has(.board.dew) .status span { color: #a7b1bd; }
+  .play:has(.board.dew) .status b { color: #eef1f4; }
+  .play:has(.board.dew) .tools { background: linear-gradient(#232830, #1b2027); border-top-color: #c9d2dc22; }
+  .play:has(.board.dew) .tool { color: #dfe4ea; border-color: #dfe4ea33; }
+  .play:has(.board.dew) .tool.primary { background: #c9d2dc; border-color: #c9d2dc; color: #1b2027; }
+}
