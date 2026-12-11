@@ -359,7 +359,7 @@ export function drawScene(g, view, S, o) {
         g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
         g.setLineDash([]);
       }
-      const lean = i => q.hit && q.hit.i === i ? P.poleLean(q.hit, S.time) : 0;
+      const lean = i => q.hit && q.hit.i === i ? P.poleTilt(q.hit, S.time) : null;
       const flap = i => q.flap && q.flap.i === i ? P.flapOf(q.flap, S.time) : 0;
       if (q.kind === 'single') {
         g.save(); g.translate(sx(q.pole), y);

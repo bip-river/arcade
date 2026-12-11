@@ -30,7 +30,7 @@ export const PENALTY = 3;          // seconds a missed gate adds to a course tim
 export const CHANCES = 3;          // misses and falls an open hill run allows
 export const SKIER = 1.6;          // the skier's radius
 // Touching a flag's pole. Jack's pick (2026-12-11): 'flex', it bends back like a real hinged
-// gate and costs 4% of your speed; the gate still counts, and touching counts for nothing
+// gate and costs up to 4% of your speed (a square hit; a glancing one less); the gate still counts, and touching counts for nothing
 // else. The rules also know 'none' (pass through, as before 0.48), 'down' (knocked flat for
 // the run) and 'fall' (a spill), which he tried and didn't pick.
 // How near the skier's middle a pole must be to touch it: as wide as the skier is drawn
@@ -471,9 +471,19 @@ export function step(S, dt) {
     const mode = S.flagHit || FLAG_HIT.mode, hit = mode === 'none' || flying ? null : polesAt(gate, S.x)[0];
     if (hit) {
       S.touched = (S.touched || 0) + 1;
-      gate.hit = { i: hit.i, x: hit.x, at: S.time, dir: Math.sign(S.vx) || 1, mode };
+      // A real gate pole is hinged at the snow on a spring. The skier's push knocks it the
+      // way the skier is going (mostly down the hill), harder the faster and the more square
+      // the hit; then it springs back. A square hit takes the most speed; a glancing one
+      // takes less and nudges the skier away from the pole.
+      const v = Math.hypot(S.vx, S.speed) || 1, k = clamp(1 - Math.abs(S.x - hit.x) / POLE, 0, 1);
+      gate.hit = { i: hit.i, x: hit.x, at: S.time, ux: S.vx / v, uy: S.speed / v, a: clamp((0.45 + 0.9 * k) * Math.min(1, v / 24), 0.3, 1.35), dir: Math.sign(S.vx) || 1, mode };
       if (mode === 'fall') { S.falls++; S.streak = 0; S.down = DOWN; S.vx = 0; S.speed = 0; ev.push({ fall: gate, pole: true }); }
-      else { S.speed *= 1 - (S.hitCost != null ? S.hitCost : FLAG_HIT.cost[mode]); ev.push({ pole: gate, mode }); }
+      else {
+        const most = S.hitCost != null ? S.hitCost : FLAG_HIT.cost[mode];
+        S.speed *= 1 - most * (0.3 + 0.7 * k);
+        S.vx += Math.sign(S.x - hit.x || 1) * (1 - k) * 0.08 * v;
+        ev.push({ pole: gate, mode, square: k });
+      }
     } else if (!flying) {
       // under the cloth: which way each flag's cloth hangs, from its pole into the gate
       const near = polesAt(gate, S.x, FLAP).find(p => (S.x - p.x) * (gate.kind === 'single' ? gate.pass : p.i % 2 ? -1 : 1) > 0);

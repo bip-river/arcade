@@ -134,13 +134,19 @@ export function log(g, u, half, n = 0) {
   }, 'snow', SNOW);
 }
 
-// One pole of a gate, standing from where it is planted, with its flag. lean: radians,
-// how far it is bent back (a hit). t: time, for the wind. tall: a single flag.
-export function pole(g, u, color, dir, fade, t = 0, n = 0, lean = 0, tall = false, flap = 0) {
+// One pole of a gate, standing from where it is planted, with its flag. tilt: how a hit has
+// tipped it (poleTilt), or null. t: time, for the wind. tall: a single flag. flap: how hard
+// its cloth is flapping after a skier went under it.
+export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = false, flap = 0) {
   g.globalAlpha = fade;
   const H = tall ? 7.4 : 5.6, F = tall ? 5.2 : 3.4;
   layer(g, u, () => g.ellipse(0, 0.15 * u, 0.9 * u, 0.4 * u, 0, 0, 7), 'snow', SNOW);   // packed snow at its foot
-  g.save(); g.rotate(lean);
+  // Where the top of the pole is: tipped to the side it moves across the screen; tipped down
+  // the hill it leans toward the bottom of the screen and looks shorter, as seen from above.
+  const ax = tilt ? tilt.ax : 0, ay = tilt ? tilt.ay : 0;
+  const tx = Math.sin(ax), ty = Math.sin(ay) * Math.cos(ax) - Math.cos(ax) * Math.cos(ay);
+  const along = Math.max(0.12, Math.hypot(tx, ty));
+  g.save(); g.rotate(Math.atan2(tx, -ty)); g.scale(1, along);
   g.lineCap = 'round';
   g.strokeStyle = '#1c1917'; g.lineWidth = 0.5 * u;
   g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -H * u); g.stroke();
@@ -238,11 +244,17 @@ export function lifeDraw(g, u, sx, sy) {
 }
 // How hard a flag's cloth is flapping after a skier went under it: 1 falling to 0.
 export const flapOf = (f, now) => (f ? Math.max(0, Math.exp(-(now - f.at) * 3.5)) : 0);
-// How far a touched pole leans, in radians: a hinged pole whips back and settles; one
-// knocked flat stays down.
-export function poleLean(hit, now) {
-  if (!hit) return 0;
+// How a touched pole is tipped, as { ax, ay } in radians: ax to the side, ay down the hill.
+// The pole is hinged at the snow on a spring, so the knock is a damped spring set going by
+// one push: it swings the way the skier was going, past upright once or twice, and settles
+// in under a second. One knocked flat ('down') goes over and stays.
+const SPRING = 13, DAMP = 3.4;      // rad/s it swings at, and how fast the swing dies
+export function poleTilt(hit, now) {
+  if (!hit) return null;
   const d = Math.max(0, now - hit.at);
-  if (hit.mode === 'down') return hit.dir * 1.45 * Math.min(1, d / 0.18);
-  return hit.dir * 1.1 * Math.exp(-d * 3) * Math.cos(d * 13);
+  const th = hit.mode === 'down' ? 1.45 * Math.min(1, d / 0.18)
+    : (hit.a || 1) * 1.45 * Math.exp(-DAMP * d) * Math.sin(SPRING * d);
+  if (Math.abs(th) < 0.002 && d > 0.2) return null;
+  const ux = hit.ux != null ? hit.ux : hit.dir * 0.6, uy = hit.uy != null ? hit.uy : 0.8;
+  return { ax: th * ux, ay: th * uy };
 }
