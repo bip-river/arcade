@@ -27,7 +27,32 @@ import { modes, knock } from '../core/instruments.js';
 import { guideHint } from '../guides/index.js';
 
 // ---- the room: 400 wide, as tall as the screen allows; y counts down from the top ----
-export const W = 400, TOP = 34, R = 5.5, G = 550, BOUNCE = 0.55, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
+export const W = 400, TOP = 34, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
+// The feel of the basics, in one place so they can be tuned (the options page sets them
+// live; Jack's picks become these defaults). Today's build is the first set of values.
+//   g, bounce, r      fall speed, bounce off a bell, marble size
+//   jitter            how far each marble's drop wanders: 0 the same path every time
+//   every             the first spout drops every this many beats
+//   lay               'end': a drag lays a bar from where it starts; 'middle': from its middle out
+//   angle             'free', 'flat' (snaps level when near) or 'steps' (every 15 degrees)
+//   edit              'none': touching a bar lays a new one; 'move': drag a bar to move it, an end to turn or retune it
+//   remove            'tap': a tap takes a piece away; 'drag': drag it out of the room
+//   thick, contact    bar thickness; 'line' marbles touch the bar's middle line, 'surface' its edge
+//   hit               'glow', 'wobble' (the bar shivers), 'ripple' (a ring spreads where it was struck)
+//   ring, bright, room, band, dyn   bell ring length and brightness (x today), room echo, band level, soft-hit range
+//   stop              'finish': marbles in the air finish when stopped; 'clear': they vanish
+export const TUNE = {
+  g: 550, bounce: 0.55, r: 5.5, jitter: 1, every: 1, lay: 'end', angle: 'free', edit: 'none', remove: 'tap',
+  thick: 8, contact: 'line', hit: 'glow', ring: 1, bright: 1, room: 0.26, band: 1, dyn: 1, stop: 'finish',
+};
+export const TODAY = { ...TUNE };
+const contact = () => TUNE.r + (TUNE.contact === 'surface' ? TUNE.thick / 2 - 0.5 : 0);
+// A bar's slant, snapped as TUNE.angle says.
+export function snapAngle(a) {
+  if (TUNE.angle === 'steps') return Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
+  if (TUNE.angle === 'flat') { const f = Math.round(a / Math.PI) * Math.PI; if (Math.abs(a - f) < 0.07) return f; }
+  return a;
+}
 export const MOODS = {
   bright: { name: 'Bright', scale: [0, 2, 4, 7, 9] },
   wistful: { name: 'Wistful', scale: [0, 3, 5, 7, 10] },
@@ -72,8 +97,9 @@ export function mkBar(cx, cy, ang, d) {
   return { kind: 'bell', x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, d };
 }
 // A bar laid by a drag from (x1, y1) toward (x2, y2): its length snaps to the nearest note.
-export function laid(x1, y1, x2, y2) {
-  const d = degreeFor(Math.hypot(x2 - x1, y2 - y1)), a = Math.atan2(y2 - y1, x2 - x1), L = barLen(d);
+export function laid(x1, y1, x2, y2, middle = false) {
+  const span = Math.hypot(x2 - x1, y2 - y1) * (middle ? 2 : 1), d = degreeFor(span), a = snapAngle(Math.atan2(y2 - y1, x2 - x1)), L = barLen(d);
+  if (middle) { const hx = Math.cos(a) * L / 2, hy = Math.sin(a) * L / 2; return { kind: 'bell', x1: x1 - hx, y1: y1 - hy, x2: x1 + hx, y2: y1 + hy, d }; }
   return { kind: 'bell', x1, y1, x2: x1 + Math.cos(a) * L, y2: y1 + Math.sin(a) * L, d };
 }
 // The nearest point of a bar to (x, y), and how far it is.
@@ -90,9 +116,9 @@ export function near(b, x, y) {
 // strike goes in the marble's tune (ball.seq). A marble that has rested on a flat bar for a
 // minute is let go, so none sits there for ever.
 export function step(world, dt, H, hit, clock = 0) {
-  const n = 4, h = Math.min(dt, 0.05) / n, segs = world.bars.map(segsOf);
+  const n = 4, h = Math.min(dt, 0.05) / n, segs = world.bars.map(segsOf), C = contact();
   for (let s = 0; s < n; s++) for (const b of world.balls) {
-    b.vy += G * h; b.x += b.vx * h; b.y += b.vy * h;
+    b.vy += TUNE.g * h; b.x += b.vx * h; b.y += b.vy * h;
     world.bars.forEach((bar, i) => {
       // a funnel's throat squares the marble up: it leaves straight down, under the middle
       if (bar.kind === 'funnel' && Math.abs(b.x - bar.x1) < 12 && b.y > bar.y1 - 14 && b.y < bar.y1 + 6) {
@@ -100,10 +126,10 @@ export function step(world, dt, H, hit, clock = 0) {
       }
       for (const seg of segs[i]) {
         const { d, qx, qy } = near(seg, b.x, b.y);
-        if (d >= R || d === 0) continue;
+        if (d >= C || d === 0) continue;
         const nx = (b.x - qx) / d, ny = (b.y - qy) / d, vn = b.vx * nx + b.vy * ny;
         if (vn < 0) {
-          const kind = bar.kind || 'bell', e = kind === 'spring' ? SPRING : kind === 'funnel' ? WALL : BOUNCE;
+          const kind = bar.kind || 'bell', e = kind === 'spring' ? SPRING : kind === 'funnel' ? WALL : TUNE.bounce;
           b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
           const last = b.hit[i] ?? -1;
           if (-vn > 45 && clock - last > 0.12) {
@@ -114,14 +140,14 @@ export function step(world, dt, H, hit, clock = 0) {
             hit(i, b, clamp(-vn / 420, 0.18, 1));
           }
         }
-        b.x = qx + nx * R; b.y = qy + ny * R;
+        b.x = qx + nx * C; b.y = qy + ny * C;
       }
     });
   }
   for (const b of world.balls) b.age = (b.age || 0) + dt;
   world.balls = world.balls.filter(b => b.y < H + 30 && b.x > -30 && b.x < W + 30 && b.age < 60);
 }
-export const drop = (x, rnd = Math.random) => ({ x: x + (rnd() - 0.5) * 2, y: TOP - 8, vx: (rnd() - 0.5) * 8, vy: 0, hit: {}, seq: [] });
+export const drop = (x, rnd = Math.random) => ({ x: x + (rnd() - 0.5) * 2 * TUNE.jitter, y: TOP - 8, vx: (rnd() - 0.5) * 8 * TUNE.jitter, vy: 0, hit: {}, seq: [] });
 
 // The band (Jack's conductor rule): it follows the bells. On each beat, if bells rang in the
 // last two beats, a soft bass on the lowest of them; every other beat a soft chord on it.
@@ -194,9 +220,9 @@ const same = (a, b) => JSON.stringify(a.bars) === JSON.stringify(b.bars) && a.mo
 // that fades fast, and the marble's small tick. Worked out once per note. The band is a
 // soft pad and a round bass made here. All of it goes through one gain and a small room,
 // into the app's mixer (sound.toyOut()).
-export function bellBar(f, vel, dur, rate) {
-  const k = Math.pow(440 / f, 0.35);
-  const out = modes(f, vel, dur, rate, [[1, 1, 2.4 * k, 0.15], [2.76, 0.22 * Math.min(1, 900 / f), 0.5 * k], [5.4, 0.06, 0.18]], { beat: 0.35 });
+export function bellBar(f, vel, dur, rate, ring = 1, bright = 1) {
+  const k = Math.pow(440 / f, 0.35) * ring;
+  const out = modes(f, vel, dur, rate, [[1, 1, 2.4 * k, 0.15], [2.76, 0.22 * bright * Math.min(1, 900 / f), 0.5 * k], [5.4, 0.06 * bright, 0.18 * ring]], { beat: 0.35 });
   knock(out, vel * 0.05, 2600, 3, rate, Math.random);
   const fade = Math.min(out.length, Math.floor(0.12 * rate));          // the last of the ring eases out: no click
   for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
@@ -214,11 +240,13 @@ class Voices {
     this.notes = new Map();
   }
   buffer(midi) {
-    let b = this.notes.get(midi);
+    const key = `${midi}:${TUNE.ring}:${TUNE.bright}`;
+    let b = this.notes.get(key);
     if (!b) {
-      const rate = this.ac.sampleRate, data = bellBar(440 * Math.pow(2, (midi - 69) / 12), 0.7, 3.4, rate);
+      if (this.notes.size > 60) this.notes.clear();
+      const rate = this.ac.sampleRate, data = bellBar(440 * Math.pow(2, (midi - 69) / 12), 0.7, 3.4 * Math.max(1, TUNE.ring), rate, TUNE.ring, TUNE.bright);
       b = this.ac.createBuffer(1, data.length, rate); b.getChannelData(0).set(data);
-      this.notes.set(midi, b);
+      this.notes.set(key, b);
     }
     return b;
   }
@@ -231,6 +259,8 @@ class Voices {
     return first;
   }
   ring(midi, t, vel, pan = 0) {
+    this.wet.gain.value = TUNE.room;
+    vel = Math.pow(vel, TUNE.dyn);
     const src = this.ac.createBufferSource(); src.buffer = this.buffer(midi);
     const g = this.out(pan, 0.75); g.gain.value = vel * 1.5;
     src.connect(g); src.start(Math.max(t, this.ac.currentTime));
@@ -241,7 +271,7 @@ class Voices {
     const a = pad ? 0.5 : 0.02, rel = pad ? 1.4 : 0.6, end = t + a + hold + rel * 4;
     const g = this.out(0, pad ? 1 : 0.3), lp = ac.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = Math.min(8000, f * (pad ? 3 : 4)); lp.Q.value = 0.3; lp.connect(g);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * 0.3, t + a); g.gain.setTargetAtTime(0, t + a + hold, rel);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel * 0.3 * TUNE.band, t + a); g.gain.setTargetAtTime(0, t + a + hold, rel);
     for (const [r, amp, type] of pad ? [[1, 0.55, 'triangle'], [1.004, 0.45, 'triangle'], [2, 0.1, 'sine']] : [[1, 1, 'sine'], [2, 0.22, 'sine']]) {
       const o = ac.createOscillator(), og = ac.createGain();
       o.type = type; o.frequency.value = f * r; og.gain.value = amp;
@@ -279,7 +309,7 @@ export default class BellDrops {
     this.paint = document.createElement('canvas'); this.paint.width = W * 2; this.paint.height = PAINT_H * 2;
     this.pc = this.paint.getContext('2d'); this.pc.scale(2, 2); this.pc.lineCap = 'butt'; this.fadeAt = 0;
     stage.append(this.wrap);
-    this.balls = []; this.hist = []; this.log = []; this.glow = new Map(); this.slots = new Map();
+    this.balls = []; this.hist = []; this.log = []; this.glow = new Map(); this.slots = new Map(); this.ripples = [];
     this.playing = false; this.moved = false;
     this.cv.addEventListener('pointerdown', e => this.down(e));
     this.cv.addEventListener('pointermove', e => this.move(e));
@@ -367,6 +397,7 @@ export default class BellDrops {
   stop() {
     if (!this.playing) return;
     this.playing = false;
+    if (TUNE.stop === 'clear') this.balls = [];
     if (!this.dead) { this.refresh(); this.save(); }
   }
   // Each spout's next drop, from t0: its own beat, its own offset.
@@ -390,7 +421,7 @@ export default class BellDrops {
         if (now < this.drops[i]) return;
         const [x, on] = this.spouts[i];
         if (on && this.balls.length < BALLS_MAX) this.balls.push(drop(x));
-        const every = sp.every * this.beat();
+        const every = (i === 0 ? TUNE.every : sp.every) * this.beat();
         this.drops[i] += every; if (this.drops[i] < now) this.drops[i] = now + every;
       });
       // the band, a little ahead of each beat
@@ -416,7 +447,8 @@ export default class BellDrops {
     const t = this.playing ? this.slot(now) : now;
     if (t == null) return;
     this.ring(bar.d, t, vel, (bar.x1 + bar.x2) / 2);
-    setTimeout(() => { if (!this.dead) this.glow.set(i, 1); }, Math.max(0, (t - now) * 1000));
+    const hx = ball.x, hy = ball.y, hue = hueOf(bar.d);
+    setTimeout(() => { if (this.dead) return; this.glow.set(i, 1); if (TUNE.hit === 'ripple') { this.ripples.push({ x: hx, y: hy, hue, t: clock() }); if (this.ripples.length > 30) this.ripples.shift(); } }, Math.max(0, (t - now) * 1000));
     this.log.push({ bar: i, d: bar.d, t });
     this.log = this.log.filter(e => now - e.t < 10);
     this.checkIdea(ball, now);
@@ -492,17 +524,44 @@ export default class BellDrops {
       if (far) this.moveSpout(i, p.x);
       return;
     }
+    // a piece under the finger can be picked up (TUNE.edit 'move', or dragged out with TUNE.remove 'drag')
+    if (TUNE.edit === 'move' || TUNE.remove === 'drag') {
+      const i = this.pieceAt(p);
+      if (i >= 0) {
+        const b = this.bars[i], ends = b.kind === 'funnel' || TUNE.edit !== 'move' ? [] : [[b.x1, b.y1, b.x2, b.y2], [b.x2, b.y2, b.x1, b.y1]];
+        const end = ends.find(([ex, ey]) => Math.hypot(p.x - ex, p.y - ey) < 16);
+        this.drag = { grab: i, x: p.x, y: p.y, orig: { ...b }, end: end ? [end[2], end[3]] : null, moved: false, d: b.d };
+        return;
+      }
+    }
     this.drag = { x: p.x, y: p.y, bar: null, d: -1 };
   }
+  pieceAt(p) { return this.bars.findIndex(b => b.kind === 'funnel' ? Math.hypot(p.x - b.x1, p.y - b.y1 + 13) < 24 : near(b, p.x, p.y).d < 14); }
+  outside(b) { const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2; return cx < 0 || cx > W || cy < TOP || cy > (this.H || 600); }
   move(e) {
     const D = this.drag;
     if (!D) return;
     const p = this.at(e);
     if (D.spout != null) { if (D.moved || Math.abs(p.x - D.x0) > 6) { D.moved = true; this.moveSpout(D.spout, p.x); } return; }
+    if (D.grab != null) {
+      if (!D.moved && Math.hypot(p.x - D.x, p.y - D.y) < 8) return;
+      if (!D.moved) { D.moved = true; this.remember(); }
+      const o = D.orig, i = D.grab;
+      if (D.end) {                            // turn or retune: the other end stays put
+        const nb = o.kind === 'spring' ? sprung(D.end[0], D.end[1], p.x, p.y) : laid(D.end[0], D.end[1], p.x, p.y);
+        this.bars[i] = nb;
+        if (nb.kind === 'bell' && nb.d !== D.d) { D.d = nb.d; this.ring(nb.d, clock(), 0.35, p.x); }
+      } else {
+        const dx = p.x - D.x, dy = p.y - D.y;
+        this.bars[i] = { ...o, x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy };
+      }
+      for (const b of this.balls) delete b.hit[i];
+      return;
+    }
     if (this.layKind === 'funnel') return;
     if (!D.bar && Math.hypot(p.x - D.x, p.y - D.y) < 10) return;
     if (this.layKind === 'spring') { D.bar = sprung(D.x, D.y, p.x, p.y); return; }
-    D.bar = laid(D.x, D.y, p.x, p.y);
+    D.bar = laid(D.x, D.y, p.x, p.y, TUNE.lay === 'middle');
     if (D.bar.d !== D.d) {                   // hear the bar's note as it grows or shrinks
       D.d = D.bar.d;
       this.ring(D.d, clock(), 0.35, D.x);
@@ -517,9 +576,21 @@ export default class BellDrops {
       this.changed(); return;
     }
     const p = this.at(e);
+    if (D.grab != null) {
+      const i = D.grab, b = this.bars[i];
+      if (D.moved) {
+        if (TUNE.remove === 'drag' && this.outside(b)) { this.bars.splice(i, 1); this.forget(i); }
+        else { haptics.tick(); this.glow.set(i, 1); }
+        this.changed(); return;
+      }
+      // a tap on a piece: take it away, or (when pieces are dragged out instead) hear it
+      if (TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); }
+      else if (b.kind === 'bell') { this.ring(b.d, clock(), 0.6, (b.x1 + b.x2) / 2); this.glow.set(i, 1); }
+      return;
+    }
     if (!D.bar) {                            // a tap: take away the piece under it, or set a funnel
-      const i = this.bars.findIndex(b => b.kind === 'funnel' ? Math.hypot(p.x - b.x1, p.y - b.y1 + 13) < 24 : near(b, p.x, p.y).d < 14);
-      if (i >= 0) { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
+      const i = this.pieceAt(p);
+      if (i >= 0 && TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
       if (this.layKind !== 'funnel') return;
       D.bar = funnelAt(p.x, clamp(p.y, TOP + 30, (this.H || 600) - 10));
     }
@@ -645,7 +716,7 @@ export default class BellDrops {
     all.forEach((b, i) => {
       const g = this.glow.get(i) || 0, ghost = this.drag && b === this.drag.bar;
       x.lineCap = 'round'; x.lineJoin = 'round';
-      x.globalAlpha = ghost ? 0.6 : 1;
+      x.globalAlpha = ghost || (this.drag && this.drag.grab === i && TUNE.remove === 'drag' && this.outside(b)) ? 0.4 : ghost ? 0.6 : 1;
       if (b.kind === 'funnel') {
         x.strokeStyle = 'rgba(200,214,214,.75)'; x.lineWidth = 4;
         for (const w of funnelWalls(b.x1, b.y1)) { x.beginPath(); x.moveTo(w.x1, w.y1); x.lineTo(w.x2, w.y2); x.stroke(); }
@@ -662,21 +733,33 @@ export default class BellDrops {
         for (const [px, py] of [[b.x1, b.y1], [b.x2, b.y2]]) { x.beginPath(); x.arc(px, py, 2.2, 0, 7); x.fill(); }
       } else {
         // a bell bar, colored by its note (Jack's pick): the tune reads at a glance
-        const hue = hueOf(b.d);
-        if (g > 0) { x.strokeStyle = `hsla(${hue},90%,72%,${g * 0.5})`; x.lineWidth = 18; x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke(); }
-        x.strokeStyle = `hsl(${hue},${58 + g * 30}%,${56 + g * 16}%)`; x.lineWidth = 8;
-        x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke();
-        x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(b.x1, b.y1 - 2); x.lineTo(b.x2, b.y2 - 2); x.stroke();
+        const hue = hueOf(b.d), T = TUNE.thick;
+        // a struck bar shivers (TUNE.hit 'wobble'): its middle bows to and fro as the glow fades
+        const L = Math.hypot(b.x2 - b.x1, b.y2 - b.y1) || 1, bow = TUNE.hit === 'wobble' && g > 0 ? Math.sin(clock() * 60) * g * 3.2 : 0;
+        const mx = (b.x1 + b.x2) / 2 - (b.y2 - b.y1) / L * bow, my = (b.y1 + b.y2) / 2 + (b.x2 - b.x1) / L * bow;
+        const path = (oy = 0) => { x.beginPath(); x.moveTo(b.x1, b.y1 + oy); x.quadraticCurveTo(2 * mx - (b.x1 + b.x2) / 2, 2 * my - (b.y1 + b.y2) / 2 + oy, b.x2, b.y2 + oy); };
+        if (g > 0) { x.strokeStyle = `hsla(${hue},90%,72%,${g * 0.5})`; x.lineWidth = T + 10; path(); x.stroke(); }
+        x.strokeStyle = `hsl(${hue},${58 + g * 30}%,${56 + g * 16}%)`; x.lineWidth = T;
+        path(); x.stroke();
+        x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = Math.max(1, T / 5); path(-T / 4); x.stroke();
         // the two pins a bell bar hangs on, a fifth of the way in from each end
         x.fillStyle = 'rgba(20,30,30,.7)';
         for (const f of [0.22, 0.78]) { x.beginPath(); x.arc(b.x1 + (b.x2 - b.x1) * f, b.y1 + (b.y2 - b.y1) * f, 1.6, 0, 7); x.fill(); }
       }
       x.globalAlpha = 1;
     });
+    // where bells were struck (TUNE.hit 'ripple'): a ring spreads and fades
+    const tn = clock();
+    this.ripples = this.ripples.filter(r => tn - r.t < 0.8);
+    for (const r of this.ripples) {
+      const a = (tn - r.t) / 0.8;
+      x.strokeStyle = `hsla(${r.hue},90%,75%,${(1 - a) * 0.6})`; x.lineWidth = 2 * (1 - a) + 0.5;
+      x.beginPath(); x.arc(r.x, r.y, 6 + a * 34, 0, 7); x.stroke();
+    }
     // the marbles
     for (const b of this.balls) {
-      const gr = x.createRadialGradient(b.x - 1.8, b.y - 1.8, 0.6, b.x, b.y, R); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#9fbcc4');
-      x.fillStyle = gr; x.beginPath(); x.arc(b.x, b.y, R, 0, 7); x.fill();
+      const gr = x.createRadialGradient(b.x - TUNE.r / 3, b.y - TUNE.r / 3, 0.6, b.x, b.y, TUNE.r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#9fbcc4');
+      x.fillStyle = gr; x.beginPath(); x.arc(b.x, b.y, TUNE.r, 0, 7); x.fill();
     }
     if (!this.bars.length && !(this.drag && this.drag.bar)) {
       x.fillStyle = 'rgba(240,232,214,.55)'; x.font = '15px "Libre Caslon Text", Georgia, serif'; x.textAlign = 'center';
