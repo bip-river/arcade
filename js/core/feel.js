@@ -52,6 +52,7 @@ export const FEEL = {
   dominoes: { ...ENDS, deal: app('soft'), domino: tap('medium'), draw: tap('light') },
   checkers: { ...ENDS, step: tap('light'), jump: tap('medium'), crown: tap('heavy') },
   liarsdice: { ...ENDS, deal: tap('medium'), draw: tap('light') },
+  hearts: { ...CARDS, trick: tap('light'), take: app('soft'), gather: app('soft') },
   chess: { ...ENDS, chess: tap('medium') },
   reversi: { ...ENDS, reversi: tap('medium') },
   go: { ...ENDS, stone: tap('medium') },

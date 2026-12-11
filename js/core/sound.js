@@ -33,7 +33,7 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
-  stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', stitch: 'place', tack: 'flip',
+  stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid' };
 
@@ -133,6 +133,11 @@ const WAYS = {
   loop: o => ['home', { ...o, rank: 4 }],
   constellation: o => ['home', { ...o, peal: Math.min(8, 2 + (o.n || 1)) }],
   chart: o => ['home', { ...o, peal: 8 }],
+//   Hearts    every card played is the tune, whoever plays it; the first heart of a hand adds a
+//             bell; a trick taken moves the harmony on, and one with the queen of spades in it
+//             rings low
+  trick: o => ['place', o.heart ? { ...o, ring: 1 } : o],
+  take: o => (o.queen ? ['home', { ...o, rank: 1 }] : ['stock', o]),
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
 export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
@@ -334,6 +339,10 @@ export const SOUNDS = {
   bear: o => { const r = step(((o.n || 1) - 1) % 8 + 2); return [[0, r, 0.42, 2.6, -0.2 + r * 0.04]]; },
   dice: () => [[0, 4, 0.14, 1.0, -0.2], [0.06, 6, 0.14, 1.0, 0.2]],
 
+  // Hearts: a card laid on the trick; the trick swept up (lower, with the queen in it).
+  trick: (o, m) => [[0, m.walk('trick', 3, 7), 0.34, 2.0, m.side(0.15)]],
+  take: o => (o.queen ? [[0, 2, 0.3, 2.6, 0], [0.12, 0, 0.32, 3.2, 0]] : [[0, 5, 0.22, 1.6, 0.2], [0.07, 4, 0.2, 1.6, -0.2]]),
+
   // Menus and buttons
   tap: () => [[0, 5, 0.16, 1.0, 0]],
 };
@@ -409,6 +418,8 @@ export const CATALOG = [
   ['Backgammon: checker moved', 'move'],
   ['Backgammon: checker taken off', 'bear'],
   ['Backgammon: dice', 'dice'],
+  ['Hearts: card played', 'trick'],
+  ['Hearts: trick taken', 'take'],
   ['Orrery: planet struck', 'bumper'],
   ['Orrery: slingshot', 'sling'],
   ['Orrery: moon target', 'target'],

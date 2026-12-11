@@ -40,6 +40,7 @@ export const COVERED = {
   dominoes: '.dm-h, .dm-yard',
   backgammon: '.bg-tray',
   liarsdice: '.ld-act',
+  hearts: '.ht-c, .ht-act',
 };
 
 const SOON = 90;      // ms: a sound this soon after a touch event belongs to that touch
