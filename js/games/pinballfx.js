@@ -98,7 +98,12 @@ export const PUNCH = {
   bumper: r => thump(r, 210, 82, 110, 0.35, 3),
   sling: r => thump(r, 320, 140, 60, 0.6, 5),
   snap: r => thump(r, 2700, 1500, 16, 1.0, 37),
-  kicker: r => thump(r, 95, 44, 180, 0.45, 41),       // the kickback's deep coil     // the rubber snapping back on top of the coil's thump
+  kicker: r => thump(r, 95, 44, 180, 0.45, 41),       // the kickback's deep coil
+  // the ramp: a rolling grain for each height band (higher up, higher pitched), and a clatter
+  // as the ball drops out of the far end
+  ...Object.fromEntries([0, 1, 2, 3, 4].map(i => ['roll' + i, r => thump(r, 260 + i * 70, 230 + i * 60, 34, 1.4, 50 + i)])),
+  clatter: r => { const a = thump(r, 1900, 1300, 12, 1.1, 61), b = thump(r, 1500, 1100, 12, 1.1, 62), c = thump(r, 2300, 1600, 10, 1.1, 63), n = Math.round(r * 0.12), out = new Float32Array(n);
+    [[a, 0], [b, 0.045], [c, 0.085]].forEach(([s, at]) => { const o = Math.round(at * r); for (let i = 0; i < s.length && o + i < n; i++) out[o + i] += s[i] * 0.8; }); return out; },     // the rubber snapping back on top of the coil's thump
   flipper: r => thump(r, 140, 70, 55, 0.5, 9),
   click: r => thump(r, 3100, 2300, 14, 0.9, 19),   // the crisp click of the coil on top of the clack
   ratchet: r => thump(r, 2400, 1700, 9, 1.1, 23),   // one notch of the plunger drawn back

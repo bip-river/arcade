@@ -1042,3 +1042,20 @@ test('the kickback: before the moons, a figure drawn relights it', () => {
   assert.ok(ev.some(e => e.type === 'constellation'), 'the figure is drawn');
   assert.ok(ev.some(e => e.type === 'kicklit') && S.kick, 'and the kickback lights');
 });
+
+test('the ramp: a ball that falls back rides the wire return to the left inlane, not down the middle', () => {
+  const S = P.newGame(5, 1); S.wait = false;
+  const b = S.balls[0]; Object.assign(b, { on: 'table', x: 0.22, y: 0.95, vx: 0, vy: -0.8 });
+  const ev = []; let rode = false, at16 = null;
+  for (let t = 0; t < 3 && at16 == null; t += 1 / 120) { ev.push(...P.tick(S, 1 / 120)); if (b.on === 'back') rode = true; if (b.on === 'table' && b.y > 1.6) at16 = b.x; }
+  assert.ok(ev.some(e => e.type === 'rampback') && rode, 'it rides the return');
+  assert.ok(at16 < 0.3, 'and comes down on the left, toward the flipper, not the middle');
+});
+
+test('the ramp: a made ramp comes out slowed, for a calm catch', () => {
+  const S = P.newGame(5, 1); S.wait = false; S.parts = ['planets'];
+  const b = S.balls[0]; Object.assign(b, { on: 'ramp', s: P.RAMP.total - 0.02, v: 4 });
+  const ev = P.tick(S, 1 / 60);
+  assert.ok(ev.some(e => e.type === 'climb'));
+  assert.ok(Math.hypot(b.vx, b.vy) <= P.RAMP_FEEL.exitV + 0.1, "about the exit speed, not the 4 it climbed with");
+});

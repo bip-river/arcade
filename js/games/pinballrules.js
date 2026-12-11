@@ -113,13 +113,23 @@ function smooth(pts, per = 10) {
   out.push(pts[pts.length - 1]);
   return out;
 }
-export const RAMP = (() => {
-  const pts = smooth(RAMP_PTS), len = [0];
+// The ramp refined (2026-12-11, Jack's picks): a mouth a third wider and a little less speed
+// needed to climb; a ball that falls back rides a short wire return onto the left inlane (it
+// used to drop straight down the middle between the flippers); and the ride ends slowed, so
+// the ball rolls down the right inlane to the flipper for a calm catch.
+export const RAMP_FEEL = { enter: 1.0, drag: 0.1, exitV: 1.0 };
+function track(raw) {
+  const pts = smooth(raw), len = [0];
   for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { pts, len, total: len[len.length - 1], mouth: { x1: 0.175, x2: 0.265, y: 0.955 } };
-})();
-export function onRamp(s) {
-  const { pts, len } = RAMP;
+  return { pts, len, total: len[len.length - 1] };
+}
+export const RAMP = { ...track(RAMP_PTS), mouth: { x1: 0.16, x2: 0.28, y: 0.955 } };
+// how far along the ramp its highest point is (the click as a ball tips over it)
+RAMP.top = (() => { let j = 0; RAMP.pts.forEach((p, i) => { if (p[1] < RAMP.pts[j][1]) j = i; }); return RAMP.len[j]; })();
+// the wire return from the ramp's mouth, down past the slingshot onto the left inlane
+export const RAMP_BACK = track([[0.22, 0.975], [0.2, 1.1], [0.15, 1.27], [0.122, 1.42], [0.13, 1.53]]);
+export function onRamp(s, T = RAMP) {
+  const { pts, len } = T;
   let i = 1;
   while (i < len.length - 1 && len[i] < s) i++;
   const a = pts[i - 1], b = pts[i], f = (s - len[i - 1]) / (len[i] - len[i - 1] || 1);
@@ -195,7 +205,7 @@ export const WALLS = [
   // throw goes out over the post onto the table, not on up the orbit lane (a falling ball passes)
   seg(0.04, KICK.defl[0], 0.04 + KICK.defl[2], KICK.defl[1], { oneway: KICK.under }),
   // the ramp's mouth: its two sides
-  seg(0.175, 0.9, 0.175, 1.0), seg(0.265, 0.9, 0.265, 1.0),
+  seg(RAMP.mouth.x1, 0.9, RAMP.mouth.x1, 1.0), seg(RAMP.mouth.x2, 0.9, RAMP.mouth.x2, 1.0),
   // the block behind the drop targets
   seg(0.79, 0.975, LANE, 0.9), seg(0.805, 1.22, LANE, 1.15), seg(0.805, 0.975, 0.805, 1.22),
   ...SLINGS.flatMap((t, i) => [seg(...t[0], ...t[2], { sling: i }), seg(...t[0], ...t[1]), seg(...t[1], ...t[2])]),
@@ -618,6 +628,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     });
     for (const b of S.balls) {
       if (b.on === 'ramp') { rampStep(S, b, h, g, out); continue; }
+      if (b.on === 'back') { backStep(S, b, h, g); continue; }
       if (b.on === 'sun') { if (S.t >= b.until) sunEject(S, b); continue; }
       b.vy += g * h;
       const dr = 1 - DRAG * h; b.vx *= dr; b.vy *= dr;
@@ -668,11 +679,13 @@ function calmStep(S, out) {
 
 function rampStep(S, b, h, g, out) {
   const p = onRamp(b.s);
-  b.v += g * p.ty * h - 0.12 * b.v * h;
+  b.v += g * p.ty * h - RAMP_FEEL.drag * b.v * h;
+  const was = b.s;
   b.s += b.v * h;
+  if (was < RAMP.top && b.s >= RAMP.top) out.push({ type: 'ramptop' });
   if (b.s >= RAMP.total) {
-    const end = onRamp(RAMP.total - 1e-6);
-    b.on = 'table'; b.x = end.x; b.y = end.y; b.vx = end.tx * b.v; b.vy = end.ty * b.v;
+    const end = onRamp(RAMP.total - 1e-6), v = Math.min(b.v, RAMP_FEEL.exitV);
+    b.on = 'table'; b.x = end.x; b.y = end.y; b.vx = end.tx * v; b.vy = end.ty * v;
     S.climbs++; S.hits.climb++;
     charge(b, COLORS.climb);
     out.push({ type: 'climb', n: S.climbs, pts: pay(S, POINTS.climb) });
@@ -682,8 +695,18 @@ function rampStep(S, b, h, g, out) {
     if (S.multi === 'off' && S.balls.length === 1 && S.locked < 2 && partOn(S, 'lock')) lock(S, b, out);
     else if (S.multi === 'lit') startMulti(S, out);
   } else if (b.s <= 0) {
-    b.on = 'table'; b.x = 0.22; b.y = RAMP.mouth.y + 0.01; b.vx = 0; b.vy = Math.max(0.3, -b.v);
+    // fell back: onto the wire return
+    b.on = 'back'; b.s = 0.001; b.v = Math.max(0.3, -b.v);
+    const q = onRamp(b.s, RAMP_BACK); b.x = q.x; b.y = q.y;
+    out.push({ type: 'rampback' });
   } else { b.x = p.x; b.y = p.y; }
+}
+function backStep(S, b, h, g) {
+  const p = onRamp(b.s, RAMP_BACK);
+  b.v = Math.max(0.2, b.v + g * p.ty * h - 0.5 * b.v * h);
+  b.s += b.v * h;
+  if (b.s >= RAMP_BACK.total) { const e = onRamp(RAMP_BACK.total - 1e-6, RAMP_BACK); b.on = 'table'; b.x = e.x; b.y = e.y; b.vx = e.tx * b.v; b.vy = e.ty * b.v; }
+  else { b.x = p.x; b.y = p.y; }
 }
 
 // ---------- missions ----------
@@ -1015,7 +1038,7 @@ function collide(S, b, e, g, f, out) {
   // into the ramp's mouth, going up
   const m = RAMP.mouth;
   if (b.x > m.x1 && b.x < m.x2 && b.y < m.y && b.y > m.y - 0.05 && b.vy < 0) {
-    b.on = 'ramp'; b.s = 0.001; b.v = Math.hypot(b.vx, b.vy) * 0.92;
+    b.on = 'ramp'; b.s = 0.001; b.v = Math.hypot(b.vx, b.vy) * RAMP_FEEL.enter;
   }
 }
 

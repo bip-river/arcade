@@ -619,6 +619,12 @@ export default class Pinball {
     this.keys = this.oneThumb ? [this.anyHeld(), this.anyHeld()] : [this.sideHeld(0), this.sideHeld(1)];
     // the flippers clack as they go up
     for (let i = 0; i < 2; i++) { if (this.keys[i] && !this.flipWas[i] && !S.tilt) { this.punch('flipper', 0.16); this.punch('click', 0.1); } this.flipWas[i] = this.keys[i]; }
+    // a ball riding the ramp (or its wire return) rolls audibly, higher pitched the higher it is
+    const rider = S.balls.find(q => q.on === 'ramp' || q.on === 'back');
+    if (rider && this.ready('roll', 0.065)) {
+      const band = Math.max(0, Math.min(4, Math.round((1 - rider.y) / 0.75 * 4)));
+      sound.noise(PUNCH['roll' + band], Math.min(0.12, 0.03 + 0.03 * Math.abs(rider.v || 0)));
+    }
     // a moment of slow motion as multiball or the Grand Alignment begins
     const slow = this.slowAt ? Math.min(1, (performance.now() - this.slowAt) / 900) : 1;
     if (slow >= 1) this.slowAt = 0;
@@ -684,7 +690,8 @@ export default class Pinball {
       case 'sling': { const [a, , c] = P.SLINGS[e.i], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; J.sling[e.i] = 1; J.slingHit(e.i, e.at); J.pop(mx, my, e.pts || PT.sling); J.burst(mx, my, WHITE, 6, 0.6, 0, still); J.shake(0.1, still); this.punch('sling', 0.3); this.punch('snap', 0.14); break; }
       case 'target': { const T = P.TARGETS[e.i], y = (T.y1 + T.y2) / 2; J.pop(T.x - 0.04, y, e.pts || PT.target); J.burst(T.x - 0.01, y, BLUE, 8, 0.6, 0, still); this.punch('target', 0.26); break; }
       case 'bank': J.pop(0.7, 1.05, e.pts || PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
-      case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); break; }
+      case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); this.punch('clatter', 0.22, 0.2); break; }
+      case 'ramptop': this.punch('click', 0.14, 0.2); break;
       case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
       case 'aimshot': J.pop(e.x, e.y - 0.05, e.pts || 0, 'Landing!', true); J.burst(e.x, e.y, GOLD, 30, 1, 0.15, still); J.shake(0.4, still); break;
       case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, e.pts || PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
