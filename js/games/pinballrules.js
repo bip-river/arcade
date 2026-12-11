@@ -170,6 +170,11 @@ export const FLIP_LEN = 0.152, FLIP_R = 0.017;
 export const FLIP = { catch: 0.06, grip: 0.35, drag: 0.4 };
 export const ORBIT_X = 0.115;            // the left orbit lane is between the wall and this guide
 export const OUT_L = 0.09, OUT_R = 0.826;   // the posts between the outlanes and the inlanes
+// The kickback (refined 2026-12-11, Jack's picks): lit at the start of a game and earned again
+// (the moon bank, or a figure drawn before the moons are reached); it waits while the ball save
+// is on; its throw meets a deflector at the outlane's top and goes out onto the upper left.
+export const KICK = { v: 2.4, defl: [1.34, 1.20, 0.06] };
+KICK.under = (() => { const dx = KICK.defl[2], dy = KICK.defl[1] - KICK.defl[0], L = Math.hypot(dx, dy); return [-dy / L, dx / L]; })();
 
 export const WALLS = [
   ...arch(),
@@ -186,6 +191,9 @@ export const WALLS = [
   seg(ORBIT_X, 0.56, ORBIT_X, 1.03),
   // under it, a slant that turns a ball coming down the lane back onto the table
   seg(0.04, 1.07, 0.112, 1.135, { oneway: [0.67, -0.74] }),
+  // at the top of the left outlane, a deflector a rising ball meets from below: the kickback's
+  // throw goes out over the post onto the table, not on up the orbit lane (a falling ball passes)
+  seg(0.04, KICK.defl[0], 0.04 + KICK.defl[2], KICK.defl[1], { oneway: KICK.under }),
   // the ramp's mouth: its two sides
   seg(0.175, 0.9, 0.175, 1.0), seg(0.265, 0.9, 0.265, 1.0),
   // the block behind the drop targets
@@ -507,7 +515,7 @@ export function newGame(seed = 1, windowN = 1) {
   const S = {
     seed: seed | 0, r: seed | 0, t: 0, score: 0, ball: 1, over: false,
     win: windowN, lit: {}, half: {}, done: [], windows: 0, extra: 0,
-    balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5,
+    balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5, kick: true,   // the kickback: lit at the start of a game, then earned
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
     nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
@@ -531,7 +539,6 @@ export function newBall(S) {
   S.balls = [makeBall(LANE_X, LANE_Y)];
   S.wait = true;
   S.tilt = 0;
-  S.kick = true;                          // the kickback in the left outlane, lit for each new ball
   if (S.mult) S.mult = { x: 1, until: 0 }; // a new ball starts at ×1
   S.nudges = [];
   freshShot(S);
@@ -1041,8 +1048,8 @@ function sense(S, b, out) {
   if (b.x < ORBIT_X && b.ly != null && (b.ly - SPINNER.y) * (b.y - SPINNER.y) < 0) spinHit(S, Math.abs(b.vy), out);
   b.ly = b.y;
   // The kickback: a lit crescent at the foot of the left outlane throws the ball back up.
-  if (S.kick && !S.tilt && b.x < OUT_L && b.y > 1.74 && b.vy > 0) {
-    S.kick = false; b.y = 1.74; b.vx = 0; b.vy = -2.6 * Math.sqrt(gravity() / 2.07);
+  if (S.kick && !S.tilt && S.t >= S.saveUntil && b.x < OUT_L && b.y > 1.74 && b.vy > 0) {
+    S.kick = false; b.x = (0.04 + OUT_L) / 2; b.y = 1.74; b.vx = 0; b.vy = -KICK.v * Math.sqrt(gravity() / 2.07);
     charge(b, COLORS.lane);
     out.push({ type: 'kickback' });
   }
@@ -1104,6 +1111,8 @@ function lightOne(S, C, i, col, out) {
     S.figs = (S.figs || 0) + 1;
     out.push({ type: 'constellation', sec: q.sec, name: all.name, n: S.done.length, of: C.sections.filter(x => !x.hidden).length, pts: pay(S, POINTS.figure) });
     if (all.hidden) out.push({ type: 'wonder', id: all.figure.toLowerCase() });
+    // before the moon targets are reached, a figure drawn relights the kickback
+    if (!partOn(S, 'moons') && !S.kick) { S.kick = true; out.push({ type: 'kicklit', by: 'figure' }); }
     // every third figure a hurry-up (or a top-up of the one running); on a busy table it waits its turn
     if (partOn(S, 'hurry') && S.figs % HURRY.figs === 0) { if (S.hurry || isFree(S)) startHurry(S, out); else calmOf(S).hurry = true; }
     if (S.tally) S.tally.figs++;
