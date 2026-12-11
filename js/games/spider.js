@@ -6,10 +6,11 @@
 // of their own: a face id (0-51, as in core/cards.js) plus 52 for each copy before it.
 
 import { CardGame, columns } from '../core/cardgame.js';
-import { mk, rankOf, suitOf, isUp, faceUp, SUIT_PATHS } from '../core/cards.js';
+import { mk, rankOf, suitOf, isUp, faceUp } from '../core/cards.js';
 import { store, stats } from '../core/store.js';
-import { sleep, fmtTime, fmtNum } from '../core/util.js';
+import { sleep, fmtTime, fmtNum, el, reducedMotion } from '../core/util.js';
 import { sound } from '../core/sound.js';
+import { drawWeb, spidersFor, isNight } from './spiderart.js';
 
 export const T = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => 't' + i);
 export const F = [0, 1, 2, 3, 4, 5, 6, 7].map(i => 'f' + i);
@@ -250,13 +251,59 @@ export function progressOf(P) {
   return Math.min(1, (home * 0.75 + dealt * 4 + Math.min(up, 60) * 0.1) / 104);
 }
 
-const SPIDER = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${SUIT_PATHS[3]}"/></svg>`;
-
 export default class Spider extends CardGame {
   constructor(ctx) {
     super(ctx);
     const n = store.get('opt:spider:suits', 1);
     this.suits = SUITS[n] ? n : 1;
+    // the web along the top (spiderart.js), under the cards
+    this.web = el('canvas', { class: 'dew-web' });
+    this.table.board.prepend(this.web);
+    this.webKey = '';
+    this.dark = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+    this.onDark = () => { this.webKey = ''; this.paintWeb(); };
+    if (this.dark && this.dark.addEventListener) this.dark.addEventListener('change', this.onDark);
+  }
+
+  // Spider's own look: a dew-hung web on linen (css/spider.css).
+  get theme() { return 'dew'; }
+
+  destroy() {
+    if (this.dark && this.dark.removeEventListener) this.dark.removeEventListener('change', this.onDark);
+    super.destroy();
+  }
+
+  // After each render: finished runs fade into the web, and the web gets its new ring.
+  rendered() {
+    for (const c of this.table.cards.values()) c.el.classList.toggle('spun', !!c.pile && c.pile[0] === 'f');
+    this.paintWeb();
+  }
+
+  paintWeb(glint = 0) {
+    const B = this.webBox, St = this.state;
+    if (!B || !St) return;
+    const rings = finished(St.piles), key = [B.x, B.y, B.w, B.h, rings, St.seed, St.suits].join();
+    if (key === this.webKey && !glint) return;
+    this.webKey = glint ? '' : key;
+    const dpr = Math.min(3, window.devicePixelRatio || 1), cv = this.web;
+    if (cv.width !== Math.round(B.w * dpr) || cv.height !== Math.round(B.h * dpr)) { cv.width = Math.round(B.w * dpr); cv.height = Math.round(B.h * dpr); }
+    Object.assign(cv.style, { left: B.x + 'px', top: B.y + 'px', width: B.w + 'px', height: B.h + 'px' });
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawWeb(g, B.w, B.h, { rings, order: spidersFor(St.seed * 7 + St.suits), glint, night: isNight() });
+  }
+
+  // The win: a sweep of light runs through the dew on the finished web.
+  celebrate() {
+    if (reducedMotion()) return { stop() {}, wait: 600 };
+    let raf = 0, t0 = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - t0) / 1500);
+      this.paintWeb(t);
+      if (t < 1) raf = requestAnimationFrame(step); else this.paintWeb();
+    };
+    raf = requestAnimationFrame(step);
+    return { stop: () => { cancelAnimationFrame(raf); this.webKey = ''; this.paintWeb(); }, wait: 1700 };
   }
 
   get rules() {
@@ -280,13 +327,18 @@ export default class Spider extends CardGame {
   progress() { return progressOf(this.state.piles); }
 
   layout(W, H) {
-    const g = columns(W, H, 10, { rowsTall: 4.4 });
-    const y0 = g.pad + 2, y1 = y0 + g.ch + Math.max(8, Math.round(g.ch * 0.16));
+    const g = columns(W, H, 10, { rowsTall: 4.8 });
+    // The web hangs across the first eight columns; the stock sits under the last two.
+    const y0 = g.pad + 2, webH = Math.max(g.ch, Math.min(Math.round(H * 0.14), g.ch * 2.2));
+    const y1 = y0 + webH + Math.max(8, Math.round(g.ch * 0.18));
     const piles = {};
-    F.forEach((f, i) => { piles[f] = { x: g.col(i), y: y0, fan: 'none', slot: i === 0 ? SPIDER : true }; });
+    const wx = g.col(0), ww = g.col(7) + g.cw - wx;
+    this.webBox = { x: wx, y: y0, w: ww, h: webH };
+    // finished runs fly to the web's hub and fade into it
+    F.forEach(f => { piles[f] = { x: Math.round(wx + ww / 2 - g.cw / 2), y: Math.round(y0 + webH / 2 - g.ch / 2), fan: 'none' }; });
     // The stock: up to five stacks of ten, overlapped across the last two columns.
-    const sx = g.col(8), step = (g.col(9) - g.col(8)) / 4;
-    S.forEach((s, i) => { piles[s] = { x: Math.round(sx + i * step), y: y0, fan: 'none', z: 200 + i * 20 }; });
+    const sx = g.col(8), step = (g.col(9) - g.col(8)) / 4, sy = y0 + webH - g.ch;
+    S.forEach((s, i) => { piles[s] = { x: Math.round(sx + i * step), y: sy, fan: 'none', z: 200 + i * 20 }; });
     T.forEach((t, i) => {
       piles[t] = { x: g.col(i), y: y1, fan: 'down', dyUp: Math.round(g.cw * 0.52), dyDown: Math.round(g.cw * 0.22), maxH: H - y1 - g.pad, slot: true };
     });
