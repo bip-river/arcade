@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -44,6 +44,9 @@ export const STYLE = { wash: 1, grain: 0.45, edge: 0.5, swell: 0.7, hatch: 'cont
 export function setStyle(o) { Object.assign(STYLE, o); PAGES.clear(); SPRITES.clear(); BALL_SPRITES.clear(); }
 
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// The plunger's scale up the lane: strength 0 at the foot, a full pull at the top.
+export const GAUGE = { top: 1.33, bot: 1.80 };
+const gaugeY = p => GAUGE.bot - p * (GAUGE.bot - GAUGE.top);
 export const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 export const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
@@ -295,11 +298,11 @@ function page(k, sky, C) {
     else for (let j = 0; j <= 12; j++) { const rr = r0 + (r1 - r0) * j / 12, w = Math.sin(j * 0.8) * 0.003 * k; g[j ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * rr - Math.sin(a) * w, sy + Math.sin(a) * rr + Math.cos(a) * w); }
     g.stroke();
   }
-  // the plunger lane: a ruled scale of strengths
+  // the plunger lane: a ruled scale of strengths, a notch for each click of the ratchet
   const x0 = (LANE + 0.016) * k, x1 = (0.96 - 0.016) * k;
   g.strokeStyle = INK; g.lineWidth = hair;
-  g.beginPath(); g.moveTo(x0, 1.62 * k); g.lineTo(x0, 1.93 * k); g.moveTo(x1, 1.62 * k); g.lineTo(x1, 1.93 * k); g.stroke();
-  for (let i = 0; i <= 10; i++) { const y = (1.92 - i * 0.03) * k; g.lineWidth = (i % 5 ? 0.6 : 1.2) * hair; g.beginPath(); g.moveTo(x0, y); g.lineTo(i % 5 ? x0 + (x1 - x0) * 0.5 : x1, y); g.stroke(); }
+  g.beginPath(); g.moveTo(x0, (GAUGE.top - 0.01) * k); g.lineTo(x0, (GAUGE.bot + 0.01) * k); g.moveTo(x1, (GAUGE.top - 0.01) * k); g.lineTo(x1, (GAUGE.bot + 0.01) * k); g.stroke();
+  for (let i = 0; i <= 12; i++) { const y = gaugeY(i / 12) * k; g.lineWidth = (i % 3 ? 0.6 : 1.2) * hair; g.beginPath(); g.moveTo(x0, y); g.lineTo(i % 3 ? x0 + (x1 - x0) * 0.45 : x1, y); g.stroke(); }
   if (STYLE.lower > 0) lowerOrnament(g, k, STYLE.lower);
   if (STYLE.ornament > 0) arcOrnament(g, k, C, STYLE.ornament);
   // the apron's cartouche, where the mission is written
@@ -1046,17 +1049,51 @@ export function drawParts(g, k, S, fx, opts = {}) {
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t, opts.still);
-  // the plunger, drawn back as it is pulled, and the skill band washed in red on the scale
-  const pull = opts.pull || 0, x0 = (LANE + 0.016) * k, w = (0.96 - LANE - 0.032) * k;
-  if (S.wait) {
-    const y = (1.92 - S.skill * 0.3) * k, h = 0.03 * k;
-    g.fillStyle = hexA(VERM, 0.28); g.fillRect(x0, y - h / 2, w, h);
-    if (pull) { g.fillStyle = INK; g.fillRect(x0, (1.92 - pull * 0.3) * k - 1, w, Math.max(2, k / 300)); }
-  }
-  const py = (1.968 + pull * 0.03) * k, ph = 0.032 * k;
-  g.fillStyle = gold(g, x0, py, x0 + w, py + ph); g.fillRect(x0 + 0.004 * k, py, w - 0.008 * k, ph);
-  g.strokeStyle = INK; g.lineWidth = Math.max(1, k / 700); g.strokeRect(x0 + 0.004 * k, py, w - 0.008 * k, ph);
+  plunger(g, k, S, opts.pull || 0);
   g.restore();
+}
+
+// The plunger: the skill band laid in gold leaf on the lane's scale, a pointer that climbs it
+// as the rod is drawn back, and the rod itself on a coiled spring that tightens as it goes.
+// pull runs 0 to 1; just after a launch it swings a little below 0 as the rod springs back.
+function plunger(g, k, S, pull) {
+  const x0 = (LANE + 0.016) * k, w = (0.96 - LANE - 0.032) * k, hair = Math.max(1, k / 700);
+  // the lit landing near the top: a gilt star in a ring, breathing, until the ball has had its try
+  const A = S.aim;
+  if (A && (A.state === 'lit' || A.state === 'flying')) {
+    const x = A.x * k, y = AIM.y * k, r = AIM.r * k, br = 0.5 + 0.5 * Math.sin(S.t * 4);
+    g.globalAlpha = 0.18 + 0.14 * br; g.fillStyle = '#f6dd8c'; g.beginPath(); g.arc(x, y, r * 1.25, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = INK; g.lineWidth = hair; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+    g.setLineDash([hair * 2, hair * 3]); g.beginPath(); g.arc(x, y, r * 0.78, 0, 7); g.stroke(); g.setLineDash([]);
+    goldStar(g, x, y, r * (0.42 + 0.06 * br), 8, hair);
+  }
+  if (S.wait) {
+    const sk = skillAt(S);
+    const lo = gaugeY(Math.min(1, sk + SKILL_BAND / 2)) * k, hi = gaugeY(Math.max(0, sk - SKILL_BAND / 2)) * k;
+    const inb = pull > 0 && Math.abs(pull - sk) <= SKILL_BAND / 2;
+    g.fillStyle = gold(g, x0, lo, x0 + w, hi); g.globalAlpha = inb ? 0.95 : 0.6; g.fillRect(x0, lo, w, hi - lo); g.globalAlpha = 1;
+    g.strokeStyle = INK; g.lineWidth = hair; g.strokeRect(x0, lo, w, hi - lo);
+    if (pull > 0) {
+      // the pointer: an inked wedge on the scale's left rule, in red until it's in the band
+      const y = gaugeY(pull) * k, s = 0.014 * k;
+      g.fillStyle = inb ? '#8a5f16' : VERM;
+      g.fillRect(x0, y - Math.max(1, k / 500), w, Math.max(2, k / 250));
+      g.beginPath(); g.moveTo(x0 - s, y - s * 0.7); g.lineTo(x0, y); g.lineTo(x0 - s, y + s * 0.7); g.closePath(); g.fill();
+    }
+  }
+  // the rod: its head under the ball, drawn down toward the foot of the page
+  const top = LANE_FLOOR, travel = 0.075, base = 1.985;
+  const py = (top + Math.max(-0.2, pull) * travel) * k, ph = 0.018 * k;
+  const cx = x0 + w / 2, sw = w * 0.62;
+  // the spring between the head and the base: as many coils always, so drawn tighter as it shortens
+  const y0 = py + ph, y1 = base * k, coils = 7;
+  g.strokeStyle = INK; g.lineWidth = Math.max(1, k / 520);
+  g.beginPath(); g.moveTo(cx, y0);
+  for (let i = 0; i <= coils * 2; i++) g.lineTo(cx + (i % 2 ? sw / 2 : -sw / 2) * (i && i < coils * 2 ? 1 : 0), y0 + (y1 - y0) * i / (coils * 2));
+  g.stroke();
+  g.fillStyle = INK; g.fillRect(x0 + 0.006 * k, y1, w - 0.012 * k, Math.max(2, k / 300));
+  g.fillStyle = gold(g, x0, py, x0 + w, py + ph); g.fillRect(x0 + 0.004 * k, py, w - 0.008 * k, ph);
+  g.strokeStyle = INK; g.lineWidth = hair; g.strokeRect(x0 + 0.004 * k, py, w - 0.008 * k, ph);
 }
 
 // A finished picture, small or large: the page, the chart and the path, with no moving parts.

@@ -17,6 +17,9 @@ import { realForChart, realForNight, nightOf, realStories } from './pinballreal.
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
 export const LANE = 0.885;              // the plunger lane runs from here to the right wall
+// The plunger's tip, where a waiting ball rests: high enough that the rod and its spring show
+// below it on the screen as they are drawn back.
+export const LANE_FLOOR = 1.87;
 export const BALLS = 3;
 // Finishing a chart earns a ball (Jack's pick, 2026-12-09), up to this many in a game.
 export const EXTRA_MAX = 2;
@@ -176,7 +179,7 @@ export const WALLS = [
   seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.59, 0.27, 1.7),
   seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.59, 0.645, 1.7),
   seg(LANE, 1.3, 0.852, 1.355),           // a lip over the right outlane, so a ball dropping down the wall is not sure to drain
-  seg(LANE, 1.965, 0.96, 1.965),
+  seg(LANE, LANE_FLOOR, 0.96, LANE_FLOOR),
   // the one-way gate at the top of the lane: a ball coming down the arch goes onto the table
   seg(0.96, 0.4, LANE, 0.5, { oneway: [-0.8, -0.6] }),
   // the left orbit lane's guide
@@ -498,7 +501,7 @@ export const windowOf = chartOf;
 
 // ---------- a game ----------
 
-const LANE_X = 0.9225, LANE_Y = 1.965 - R;
+const LANE_X = 0.9225, LANE_Y = LANE_FLOOR - R;
 
 export function newGame(seed = 1, windowN = 1) {
   const S = {
@@ -531,17 +534,37 @@ export function newBall(S) {
   S.kick = true;                          // the kickback in the left outlane, lit for each new ball
   if (S.mult) S.mult = { x: 1, until: 0 }; // a new ball starts at ×1
   S.nudges = [];
-  S.skill = 0.3 + rand(S) * 0.5;
+  freshShot(S);
   S.path.push(null);
 }
 
 export const SKILL_BAND = 0.1;
+// The skill shot takes timing (Jack, 2026-12-11): the gold band drifts up and down the scale
+// while a ball waits, so a pull has to be let go as the band passes it.
+export const SKILL = { drift: 0.12, period: 2.6 };
+export const skillAt = (S, t = S.t) => Math.max(0.12, Math.min(0.95, S.skill + SKILL.drift * Math.sin(2 * Math.PI * (t - (S.skillT0 || 0)) / SKILL.period)));
+// The lit landing, a second skill shot that needs the table learned: strength picks where
+// across the top the ball comes down (measured: from x 0.74 at the softest pull to about 0.09
+// at 0.42; harder pulls go on round into the left orbit). Each ball one spot on that line is
+// lit; a ball that comes down through it in its first seconds pays and lights the stars there.
+export const AIM = { y: 0.45, r: 0.045, secs: 3, points: 2500, stars: 0.1, lo: 0.04, hi: 0.36 };
+export const aimX = p => 0.74 - 1.55 * p;
+// a new ball's band and lit landing (the landing from the band's draw, so no extra dice)
+function freshShot(S) {
+  S.skill = 0.3 + rand(S) * 0.5;
+  S.skillT0 = S.t;
+  const f = (S.skill * 7.31) % 1;
+  S.aim = { x: aimX(AIM.lo + f * (AIM.hi - AIM.lo)), state: 'lit' };
+}
+// Launch speed (before gravity scaling): even the softest pull clears the lane's curve onto the
+// table, and strength chooses how hard the ball comes round the top.
+export const PLUNGE = { min: 3.0, span: 0.95 };
 // Lets the plunger go with power p (0 to 1). Returns the events.
 export function launch(S, p, f = FEEL) {
   if (!S.wait || S.over) return [];
-  const b = S.balls.find(q => q.x > LANE && q.y > 1.8);
+  const b = S.balls.find(q => q.x > LANE && q.y > LANE_FLOOR - 0.16);
   if (!b) { S.wait = false; return []; }
-  const v = (2.5 + 1.5 * Math.max(0, Math.min(1, p))) * Math.sqrt(gravity(f) / 2.07);
+  const v = (PLUNGE.min + PLUNGE.span * Math.max(0, Math.min(1, p))) * Math.sqrt(gravity(f) / 2.07);
   b.vy = -v; b.vx = 0;
   S.wait = false;
   S.launchedAt = S.t;
@@ -549,7 +572,8 @@ export function launch(S, p, f = FEEL) {
   b.charge = 1; b.col = 5;                 // the launch lights the ball for its trip over the top
   b.clean = true;                          // touching nothing yet (a moment of wonder if it finds the sun)
   const out = [{ type: 'plunge', p }];
-  if (Math.abs(p - S.skill) <= SKILL_BAND / 2) {
+  if (S.aim && S.aim.state === 'lit') { S.aim.state = 'flying'; S.aim.until = S.t + AIM.secs; }
+  if (Math.abs(p - skillAt(S)) <= SKILL_BAND / 2) {
     out.push({ type: 'skill', pts: pay(S, POINTS.skill) });
     S.starlight = S.t + STARLIGHT.secs;
     out.push({ type: 'starlight', secs: STARLIGHT.secs });
@@ -603,6 +627,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   }
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : S.t < (S.spinUntil || 0) ? 6 : 1)) % (2 * Math.PI);
   wonders(S, dt, keys, out);
+  aimCheck(S, out);
   sunTimer(S, out);
   if (S.align === 'on' && (S.t > S.alignUntil || (S.balls.length < 2 && S.t > S.alignUntil - ALIGN_SECS + 4))) endAlign(S, out);
   if (S.mult.x > 1 && S.t >= S.mult.until) { S.mult = { x: 1, until: 0 }; out.push({ type: 'multend' }); }
@@ -800,7 +825,7 @@ function lock(S, b, out) {
   pay(S, POINTS.lock);
   S.balls = [makeBall(LANE_X, LANE_Y)];
   S.wait = true;
-  S.skill = 0.3 + rand(S) * 0.5;
+  freshShot(S);
   out.push({ type: 'lock', n: S.locked });
   if (S.locked >= 2) { S.multi = 'lit'; out.push({ type: 'lit' }); }
 }
@@ -1005,8 +1030,8 @@ function sense(S, b, out) {
     charge(b, COLORS.lane);
     out.push({ type: 'kickback' });
   }
-  if (S.wait && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.05) { b.vx = 0; b.vy = 0; }
-  if (!S.wait && S.balls.length === 1 && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.03) S.wait = true;   // fell back down the lane
+  if (S.wait && b.x > LANE && b.y > LANE_FLOOR - 0.065 && Math.abs(b.vy) < 0.05) { b.vx = 0; b.vy = 0; }
+  if (!S.wait && S.balls.length === 1 && b.x > LANE && b.y > LANE_FLOOR - 0.065 && Math.abs(b.vy) < 0.03) S.wait = true;   // fell back down the lane
 }
 
 // Every star the ball passes lights. A ball that has just struck something carries that
@@ -1127,6 +1152,19 @@ function toChart(S, C, x, y) {
 export function cometAt(cm, t) {
   const f = (t - cm.t0) / COMET.secs;
   return { f, x: cm.x0 + (cm.x1 - cm.x0) * f, y: cm.y0 + (cm.y1 - cm.y0) * f };
+}
+// The lit landing: did the launched ball come down through it?
+function aimCheck(S, out) {
+  const A = S.aim;
+  if (!A || A.state !== 'flying') return;
+  if (S.t > A.until) { A.state = 'missed'; return; }
+  if (!S.balls.some(b => b.on === 'table' && b.vy > 0 && Math.hypot(b.x - A.x, b.y - AIM.y) < AIM.r)) return;
+  A.state = 'hit';
+  const C = chartOf(S.win), n0 = Object.keys(S.lit).length;
+  const [cx, cy] = toChart(S, C, A.x, AIM.y);
+  for (const i of C.near(cx, cy, AIM.stars)) if (S.lit[i] == null) lightOne(S, C, i, 3, out);
+  out.push({ type: 'aimshot', x: A.x, y: AIM.y, n: Object.keys(S.lit).length - n0, pts: pay(S, AIM.points) });
+  charted(S, C, out);
 }
 function newComet(S) {
   const left = rand(S) < 0.5, y0 = 0.12 + rand(S) * 0.35, y1 = 0.35 + rand(S) * 0.6;

@@ -45,7 +45,7 @@ export const howto = {
       },
       steps: [{ say: 'Light all its stars to draw a constellation in.' }] }) },
   ],
-  fine: 'Hold the lane at the bottom right and let go to launch. Let go in the gold band for a skill shot.\nShoot the sun in the middle of the planets to start a mission.\nFlick a thumb up the screen to bump the table. Three bumps in five seconds tilt it.\nThree balls a game, and finishing a chart earns one more, up to two. Your lit stars carry over from game to game until the chart’s first seal. When a game ends, the ball’s path is drawn over the chart. Keep the ones you like.',
+  fine: 'Drag down low on the right to pull the plunger, then let go. Let go in the gold band for a skill shot.\nShoot the sun in the middle of the planets to start a mission.\nFlick a thumb up the screen to bump the table. Three bumps in five seconds tilt it.\nThree balls a game, and finishing a chart earns one more, up to two. Your lit stars carry over from game to game until the chart’s first seal. When a game ends, the ball’s path is drawn over the chart. Keep the ones you like.',
 };
 
 // Three levels, as every guide has them (Jack, 2026-12-09). No puzzles: this game is about

@@ -25,7 +25,7 @@ test('a new game waits in the lane, and letting go launches', () => {
   const S = P.newGame(7);
   assert.ok(S.wait);
   run(S, 30);
-  assert.ok(S.balls[0].x > P.LANE && S.balls[0].y > 1.9, 'the ball rests in the lane');
+  assert.ok(S.balls[0].x > P.LANE && S.balls[0].y > P.LANE_FLOOR - 0.065, 'the ball rests in the lane');
   const ev = P.launch(S, 0.6);
   assert.ok(ev.some(e => e.type === 'plunge'));
   assert.ok(!S.wait && S.balls[0].vy < 0);
@@ -33,12 +33,34 @@ test('a new game waits in the lane, and letting go launches', () => {
   assert.ok(S.balls[0].x < P.LANE, 'the ball comes round onto the table');
 });
 
-test('a skill shot needs the gold band', () => {
+test('a skill shot needs the gold band, which drifts while the ball waits', () => {
   const S = P.newGame(8);
-  const hit = P.launch(S, S.skill);
+  const hit = P.launch(S, P.skillAt(S));
   assert.ok(hit.some(e => e.type === 'skill'));
   const T = P.newGame(8);
-  assert.ok(!P.launch(T, T.skill > 0.5 ? 0 : 1).some(e => e.type === 'skill'));
+  assert.ok(!P.launch(T, P.skillAt(T) > 0.5 ? 0 : 1).some(e => e.type === 'skill'));
+  // the band moves: a pull held where it was a moment ago misses
+  const U = P.newGame(8), was = P.skillAt(U);
+  for (let i = 0; i < 39; i++) P.tick(U, 1 / 60);   // about a quarter of its swing
+  assert.ok(Math.abs(P.skillAt(U) - was) > P.SKILL_BAND / 2, 'the band has moved on');
+  assert.ok(!P.launch(U, was).some(e => e.type === 'skill'), 'so the old spot misses');
+});
+
+test('the lit landing: the strength that brings the ball down through it pays and lights stars there', () => {
+  const hits = [], misses = [];
+  for (const seed of [3, 8, 21, 40, 77]) {
+    const S = P.newGame(seed, 1), A = S.aim;
+    assert.ok(A && A.state === 'lit' && A.x > 0.1 && A.x < 0.74, 'each ball lights a spot across the top');
+    P.launch(S, (0.74 - A.x) / 1.55);
+    let ev = []; for (let t = 0; t < 3.2; t += DT) ev.push(...P.tick(S, DT, [false, false]));
+    (ev.some(e => e.type === 'aimshot') ? hits : misses).push(seed);
+    const T = P.newGame(seed, 1);
+    P.launch(T, Math.min(1, (0.74 - T.aim.x) / 1.55 + 0.12));
+    ev = []; for (let t = 0; t < 3.2; t += DT) ev.push(...P.tick(T, DT, [false, false]));
+    assert.ok(!ev.some(e => e.type === 'aimshot'), 'a pull well off the mark misses it');
+    assert.equal(T.aim.state, 'missed');
+  }
+  assert.deepEqual(misses, [], 'the measured strength finds it every time');
 });
 
 test('a flipper sends a ball coming down back up the table', () => {
@@ -221,7 +243,7 @@ test('a step for a part not yet on the table gives way to one that is', () => {
 
 test('starlight: a skill shot lets every star light from twice as far for a while', () => {
   const S = P.newGame(19, 1);
-  const ev = P.launch(S, S.skill);
+  const ev = P.launch(S, P.skillAt(S));
   assert.ok(ev.some(e => e.type === 'starlight'));
   const b = S.balls[0], r1 = P.reach(S, b); S.t = S.starlight + 0.1;
   assert.ok(Math.abs(r1 / P.reach(S, b) - P.STARLIGHT.x) < 1e-9);
@@ -617,10 +639,14 @@ test('one timed thing at a time: a comet waits for a mission, then the table is 
   play(S, 2);
   assert.ok(!S.comet, 'no comet during the mission');
   S.ms.on = null; S.hurry = null; S.calm.until = 0; S.calm.was = 'mission';
-  play(S, P.CALM.gap - 1);
-  assert.ok(!S.comet, 'none in the quiet seconds after it');
-  S.hurry = null; play(S, 2);
-  assert.ok(S.comet, 'then the comet comes');
+  // the sun kept dark from here, so the ball's path can't start another mission
+  // (and the comet's arrival counted, since the ball may catch it straight away)
+  let came = false;
+  const dark = n => { const end = S.t + n; while (S.t < end && !S.over) { S.ms.sun = false; if (S.wait) P.launch(S, 0.6); if (P.tick(S, DT, P.autoKeys(S)).some(e => e.type === 'cometin')) came = true; } };
+  dark(P.CALM.gap - 1);
+  assert.ok(!S.comet && !came, 'none in the quiet seconds after it');
+  S.hurry = null; dark(2);
+  assert.ok(came, 'then the comet comes');
 });
 
 test('one timed thing at a time: a shower that comes due waits its turn', () => {
@@ -756,8 +782,10 @@ test('a part not yet reached does nothing: no moons, spinner, lock, multiplier, 
   assert.ok(ev.some(e => e.type === 'climb') && !ev.some(e => e.type === 'lock'), 'the ramp holds no ball');
   // a robot game on the plain table
   const R = P.newGame(62, 1); R.parts = []; const seen = {};
-  P.launch(R, 0.6);
-  while (!R.over && R.t < 1500) { for (const e of P.tick(R, DT, P.autoKeys(R))) seen[e.type] = (seen[e.type] || 0) + 1; if (R.charted) P.nextWindow(R); if (R.wait) P.launch(R, 0.6); }
+  // (each ball launched a little differently, so one unlucky path can't decide the game)
+  const pull = () => 0.45 + 0.15 * (R.ball % 3);
+  P.launch(R, pull());
+  while (!R.over && R.t < 1500) { for (const e of P.tick(R, DT, P.autoKeys(R))) seen[e.type] = (seen[e.type] || 0) + 1; if (R.charted) P.nextWindow(R); if (R.wait) P.launch(R, pull()); }
   for (const k of ['mult', 'hurry', 'cometin', 'shower', 'chain', 'lock', 'jacklit']) assert.ok(!seen[k], `no ${k}`);
   assert.ok(seen.star > 0 && seen.climb > 0 && seen.loop > 0, 'stars, the ramp and the orbit still play');
 });
@@ -959,4 +987,13 @@ test('moments of wonder: the idle orrery, the sun at rest, a fireball on a showe
   assert.equal(n, 0);
   // every moment has its atlas page; three carry riddles
   assert.equal(Sk.WONDERS.length, 8); assert.equal(Sk.WONDERS.filter(w => w.riddle).length, 3);
+});
+
+test('plunger: every pull, even the softest, puts the ball on the table', () => {
+  for (const gentle of [false, true]) for (const p of [0, 0.05, 0.2, 0.5, 1]) {
+    const S = P.newGame(9, 1); S.gentle = gentle; P.launch(S, p);
+    let out = false;
+    for (let t = 0; t < 4 && !out; t += DT) { P.tick(S, DT, [false, false]); if (S.balls[0] && S.balls[0].x < P.LANE - 0.01) out = true; }
+    assert.ok(out, `power ${p}${gentle ? ' (gentle table)' : ''} reaches the table`);
+  }
 });
