@@ -108,7 +108,9 @@ export default class Golf extends CardGame {
 
   deal(opts) {
     const seed = opts.seed || dealSeed({ deal: s => dealGolf(s, this.wrap), hopeless, avoid: this.state ? this.state.seed : 0 });
-    return dealGolf(seed, this.wrap);
+    // The same deal again keeps its rules, even if a change waits for the next deal.
+    const same = opts.seed && this.state && this.state.seed === opts.seed;
+    return dealGolf(seed, same ? this.state.wrap : this.wrap);
   }
 
   layout(W, H) {
@@ -208,18 +210,25 @@ export default class Golf extends CardGame {
     return [['Left', left(S.piles)], ['Stock', S.piles.stock.length], ['Time', fmtTime(S.time)]];
   }
 
+  // Starts now or with the next deal (the player's pick, when a game is under way).
   setWrap(on) {
     if (on === this.wrap) return;
-    this.wrap = on;
-    store.set('opt:golf:wrap', on);
-    this.newGame();
-    this.shell.toast(on ? 'Kings and aces connect' : 'Classic rules');
+    const apply = () => { this.wrap = on; store.set('opt:golf:wrap', on); };
+    if (this.state && this.state.wrap === on) { apply(); return; }
+    const name = on ? 'Kings and aces connect' : 'Classic rules';
+    this.shell.change({
+      title: name + '?', noun: 'deal', underway: this.underway(),
+      now: () => { apply(); this.newGame(); this.shell.toast(name); },
+      later: () => { apply(); this.shell.toast(name + ' start with your next deal'); },
+    });
   }
+
+  nextOnly(on) { return this.wrap === on && !!this.state && this.state.wrap !== on; }
 
   extraMenu() {
     return [
-      { label: 'Classic rules', hint: 'Kings stop a run', checked: !this.wrap, onTap: () => this.setWrap(false) },
-      { label: 'Kings and aces connect', hint: 'Easier', checked: this.wrap, onTap: () => this.setWrap(true) },
+      { label: 'Classic rules', hint: this.nextOnly(false) ? 'Next deal' : 'Kings stop a run', checked: !this.wrap, onTap: () => this.setWrap(false) },
+      { label: 'Kings and aces connect', hint: this.nextOnly(true) ? 'Next deal' : 'Easier', checked: this.wrap, onTap: () => this.setWrap(true) },
     ];
   }
 

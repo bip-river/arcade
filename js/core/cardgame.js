@@ -117,6 +117,17 @@ export class CardGame {
     this.newGame({ seed: this.state.seed });
   }
 
+  // The same deal from the start. It ends this game, so it counts as a loss, like New game.
+  askRestart() {
+    if (!this.underway()) { this.restart(); return; }
+    this.shell.dialog({
+      title: 'Restart this deal?',
+      text: 'This one will count as a loss.',
+      center: true,
+      actions: [{ label: 'Keep playing' }, { label: 'Restart', primary: true, onTap: () => this.restart() }],
+    });
+  }
+
   pause() { if (this.state && !this.state.won && !this.state.over) this.save(); }
 
   // A deal that was started and then dropped ends the winning streak.
@@ -306,10 +317,15 @@ export class CardGame {
     return this.startLost.lost;
   }
 
+  // A game far enough along that giving it up should be asked about: it counts as a loss.
+  underway() {
+    const S = this.state;
+    return !this.lesson && !!(S && S.counted && !S.won && !S.over && !S.closed && S.moves > 3);
+  }
+
   askNew() {
     if (this.lesson) return;
-    const S = this.state;
-    if (S && S.counted && !S.won && !S.over && S.moves > 3) {
+    if (this.underway()) {
       this.shell.dialog({
         title: 'Deal a new game?',
         text: 'This one will count as a loss.',
@@ -349,7 +365,7 @@ export class CardGame {
     return [
       ...this.extraMenu(),
       { label: 'New game', onTap: () => this.askNew() },
-      { label: 'Restart this deal', onTap: () => this.restart() },
+      { label: 'Restart this deal', onTap: () => this.askRestart() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto(this.ctx.def.id, this.ctx.def.name, this.rules, this.howtoOpts ? this.howtoOpts() : {}) },
       ...guide,

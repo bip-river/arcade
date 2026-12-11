@@ -298,6 +298,8 @@ input { font: inherit; }
 .key:active { background: #1c191718; }
 .key svg { width: 26px; height: 26px; }
 .dialog-actions { display: flex; gap: 10px; margin-top: 20px; }
+.dialog-actions.stack { flex-direction: column-reverse; }
+.dialog-actions.stack .btn { flex: none; }
 .btn { flex: 1; height: 46px; padding: 0 12px; border-radius: 8px; border: 1px solid #1c191766; font-size: 16px; color: var(--ink); }
 .btn:active { background: #1c191712; }
 .btn.primary { background: var(--felt); border-color: var(--felt); color: var(--ivory); font-weight: 700; }

@@ -273,8 +273,10 @@ export default class Klondike extends CardGame {
   deal(opts) {
     const avoid = this.state ? this.state.seed : 0;
     if (opts.seed) {
-      const S = dealKlondike(opts.seed, this.draw);
-      if (this.state && this.state.seed === opts.seed && this.state.winnable) S.winnable = true;
+      // The same deal again keeps the draw it was dealt with, even if a change waits for the next deal.
+      const same = this.state && this.state.seed === opts.seed;
+      const S = dealKlondike(opts.seed, same ? this.state.draw : this.draw);
+      if (same && this.state.winnable) S.winnable = true;
       return S;
     }
     if (this.winnable) {
@@ -466,26 +468,37 @@ export default class Klondike extends CardGame {
 
   refreshTools() { this.shell.tool('finish', { hidden: !this.canFinish() }); }
 
+  // A change of draw or deals starts now or with the next deal (the player's pick, when a
+  // game is under way). The deal on the table keeps what it was dealt with.
   setDraw(n) {
     if (n === this.draw) return;
-    this.draw = n;
-    store.set('opt:klondike:draw', n);
-    this.newGame();
-    this.shell.toast(n === 3 ? 'New deal, drawing three at a time' : 'New deal, drawing one at a time');
+    const apply = () => { this.draw = n; store.set('opt:klondike:draw', n); };
+    if (this.state && this.state.draw === n) { apply(); return; }
+    const name = n === 3 ? 'Draw three' : 'Draw one';
+    this.shell.change({
+      title: name + '?', noun: 'deal', underway: this.underway(),
+      now: () => { apply(); this.newGame(); this.shell.toast(n === 3 ? 'New deal, drawing three at a time' : 'New deal, drawing one at a time'); },
+      later: () => { apply(); this.shell.toast(name + ' starts with your next deal'); },
+    });
   }
 
   setWinnable(on) {
     if (on === this.winnable) return;
-    this.winnable = on;
-    store.set('opt:klondike:winnable', on);
-    this.newGame();
-    this.shell.toast(on ? 'New deal. Every deal can be won.' : 'New deal. Any deal, as it comes.');
+    const apply = () => { this.winnable = on; store.set('opt:klondike:winnable', on); };
+    this.shell.change({
+      title: on ? 'Winnable deals?' : 'Any deal?', noun: 'deal', underway: this.underway(),
+      now: () => { apply(); this.newGame(); this.shell.toast(on ? 'New deal. Every deal can be won.' : 'New deal. Any deal, as it comes.'); },
+      later: () => { apply(); this.shell.toast(on ? 'Winnable deals start with your next deal' : 'Any deal starts with your next deal'); },
+    });
   }
+
+  // Chosen, but waiting for the next deal.
+  nextOnly(n) { return this.draw === n && !!this.state && this.state.draw !== n; }
 
   extraMenu() {
     return [
-      { label: 'Draw one', hint: 'Easier', checked: this.draw === 1, onTap: () => this.setDraw(1) },
-      { label: 'Draw three', hint: 'Classic', checked: this.draw === 3, onTap: () => this.setDraw(3) },
+      { label: 'Draw one', hint: this.nextOnly(1) ? 'Next deal' : 'Easier', checked: this.draw === 1, onTap: () => this.setDraw(1) },
+      { label: 'Draw three', hint: this.nextOnly(3) ? 'Next deal' : 'Classic', checked: this.draw === 3, onTap: () => this.setDraw(3) },
       { label: 'Deals', seg: [
         { label: 'Any deal', checked: () => !this.winnable, onTap: () => this.setWinnable(false) },
         { label: 'Winnable', checked: () => this.winnable, onTap: () => this.setWinnable(true) },
