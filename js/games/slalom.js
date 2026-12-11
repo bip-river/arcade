@@ -422,6 +422,15 @@ export const chancesLeft = S => Math.max(0, CHANCES - S.missed - S.falls);
 export const total = S => Math.round((S.time + S.missed * PENALTY - (S.bonus || 0)) * 100) / 100;
 
 // Where the skier is heading: the thumb's place across the slope.
+// Where across the slope, at the skier's distance down, the straight way from the last gate
+// to the next one runs. Nothing is ever put on it, so it's where a fallen skier gets up.
+export function clearX(S) {
+  const b = S.gates[S.next];
+  if (!b) return S.x;
+  const a = S.next > 0 ? S.gates[S.next - 1] : { x: WIDE / 2, y: 0 };
+  const u = clamp((S.y - a.y) / ((b.y - a.y) || 1), 0, 1);
+  return clamp(a.x + (b.x - a.x) * u, EDGE, WIDE - EDGE);
+}
 export function steer(S, tx) { S.tx = clamp(tx, EDGE, WIDE - EDGE); }
 
 // What the skier is on: 'deep', 'ice', 'moguls', 'berm' or null. A berm is only its outer half.
@@ -444,7 +453,17 @@ export function step(S, dt) {
   if (S.ended) return ev;
   S.started = true;
   S.time += dt;
-  if (S.down > 0) { S.down = Math.max(0, S.down - dt); return ev; }
+  if (S.down > 0) {
+    // Getting up after a fall: the skier picks themselves up and steps back onto the clear
+    // line between the gates, then sets off straight down it (Jack, 2026-12-11: in the
+    // narrows a skier got up among the trees and fell again in the same spot).
+    S.down = Math.max(0, S.down - dt);
+    if (S.rise != null) {
+      S.x += (S.rise - S.x) * Math.min(1, dt * 6);
+      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; ev.push({ up: true }); }
+    }
+    return ev;
+  }
   const g = grade(S, passed(S));
   const flying = S.air > 0;
   const y0 = S.y;
@@ -543,6 +562,7 @@ export function step(S, dt) {
       if (struck) {
         o.hit = true;
         S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0;
+        S.rise = clearX(S);
         ev.push({ fall: o });
         break;
       }
@@ -853,12 +873,13 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     if (this.loop.held) { this.go(); return; }
-    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x };
+    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX };
     if (this.wrap.setPointerCapture) try { this.wrap.setPointerCapture(e.pointerId); } catch { /* not held */ }
   }
   move(e) {
     const d = this.drag;
     if (!d || d.id !== e.pointerId || this.loop.held) return;
+    d.at = e.clientX;
     steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * 1.15);
   }
 
@@ -878,6 +899,8 @@ export default class Slalom {
     while (this.trail.length && this.trail[0].y < S.y - 60) this.trail.shift();
     if (this.tape) while (this.tape.x.length * GHOST_STEP <= S.time) { this.tape.x.push(Math.round(S.x * 10) / 10); this.tape.y.push(Math.round(S.y * 10) / 10); }
     for (const e of events) {
+      // back on their feet somewhere new: a thumb still down steers from here, not from before
+      if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; }
       if (e.gate) {
         // In a Score: a gate made is the tune, every fifth in a row adds a bell, and a
         // course's last gate is a landmark. A miss is the soft "not that".

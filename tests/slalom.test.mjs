@@ -319,3 +319,24 @@ test('a hit pole swings the way the skier went, springs back past upright, and s
   assert.ok(at(0.35).ay < 0, 'springs back past upright');
   assert.ok(!at(1.2) || Math.abs(at(1.2).ay) < 0.03, 'settles within about a second');
 });
+
+test('after a fall the skier gets up on the clear line and does not fall again in the same spot', async () => {
+  const M = await import('../js/games/slalom.js');
+  let checked = 0;
+  for (const n of [19, 2, 12, 24]) {
+    const S = M.newCourse(n);
+    // ski the hint line, then swerve into the first tree beside it
+    while (!S.ended && S.time < 200 && !S.falls) {
+      const near = S.obs.find(o => o.kind !== 'log' && o.y > S.y + 4 && o.y < S.y + 14);
+      M.steer(S, near ? near.x : M.follow(S)); M.step(S, 1 / 60);
+    }
+    if (!S.falls) continue;
+    while (S.down > 0) M.step(S, 1 / 60);
+    assert.ok(Math.abs(S.x - M.clearX(S)) < 1.5, `course ${n}: up on the clear line`);
+    const falls = S.falls, y0 = S.y;
+    while (!S.ended && S.y < y0 + 12) M.step(S, 1 / 60);       // no steering: straight on
+    assert.equal(S.falls, falls, `course ${n}: no second fall`);
+    checked++;
+  }
+  assert.ok(checked >= 2);
+});
