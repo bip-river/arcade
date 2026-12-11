@@ -32,6 +32,7 @@ export const GAMES = {
   marblerun:  { name: 'Marble run', motion: 'flowing', mpm: 90, focus: 2, frantic: 1, fast: 3, arc: 'bursts', session: 4, world: ['wood', 'metal', 'brass', 'toy', 'clock'] },
   escape:     { name: 'Escape', motion: 'mixed', mpm: 40, focus: 3, frantic: 0, fast: 2, arc: 'ladder', session: 5, world: ['stone', 'night', 'lantern', 'mystery'] },
   dominoes:   { name: 'Dominoes', motion: 'discrete', mpm: 12, focus: 2, frantic: 0, fast: 1, arc: 'duel', session: 8, world: ['ivory', 'ink', 'wood', 'table', 'sun'] },
+  reversi:    { name: 'Reversi', motion: 'discrete', mpm: 8, focus: 3, frantic: 0, fast: 1, arc: 'duel', session: 8, world: ['night', 'brass', 'sky', 'table'] },
   checkers:   { name: 'Checkers', motion: 'discrete', mpm: 8, focus: 3, frantic: 0, fast: 1, arc: 'duel', session: 10, world: ['wood', 'porch', 'rural', 'table'] },
   liarsdice:  { name: 'Liar’s Dice', motion: 'discrete', mpm: 12, focus: 2, frantic: 0, fast: 1, arc: 'duel', session: 8, world: ['tavern', 'wood', 'dice', 'table', 'people'] },
   chess:      { name: 'Chess', motion: 'discrete', mpm: 5, focus: 3, frantic: 0, fast: 1, arc: 'duel', session: 20, world: ['wood', 'intellect', 'ivory', 'table'] },
@@ -76,6 +77,7 @@ export function stretch(game, seconds = 20) {
       case 'checkers': go(between(3.5, 6), r() < 0.2 ? 'jump' : 'step', { n: 1 }); break;
       case 'liarsdice': go(between(2.5, 4.5), r() < 0.3 ? 'draw' : 'card'); break;
       case 'chess': go(between(4, 8), 'chess', { taken: r() < 0.2 ? 3 : 0 }); break;
+      case 'reversi': go(between(3.5, 6), 'reversi', { n: 1 + Math.floor(r() * 6), corner: r() < 0.06 }); break;
       case 'go': go(between(3.5, 6), 'stone', { captured: r() < 0.1 ? 2 : 0 }); break;
       case 'backgammon': go(between(2, 3.5), 'dice'); go(0.9, 'move'); go(0.6, 'move', { hit: r() < 0.15 }); break;
       case 'blueribbon': go(between(3, 5), r() < 0.3 ? 'flip' : 'card'); break;

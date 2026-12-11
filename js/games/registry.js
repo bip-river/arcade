@@ -7,6 +7,7 @@ import { winsVsComputer } from '../core/opponents.js';
 import { EMBLEM as DICE } from './liarsdiceart.js';
 import { EMBLEM as RIBBON } from './blueribbonart.js';
 import { EMBLEM as ORRERY } from './pinballart.js';
+import { EMBLEM as REVERSI } from './reversiart.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -27,8 +28,8 @@ export const vsNote = id => won(winsVsComputer(id));
 export const SECTIONS = [
   { id: 'solitaire', name: 'Solitaire', sub: 'Clear the table', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
   { id: 'board', name: 'Board and table', sub: 'Computer or a friend',
-    games: ['tictactoe', 'checkers', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
-  { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'pipes', 'slide', 'catmouse'] },
+    games: ['tictactoe', 'checkers', 'reversi', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
+  { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'sudoku', 'pipes', 'slide', 'catmouse', 'nonogram'] },
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'chimes', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
@@ -107,6 +108,17 @@ export const GAMES = [
       `<g stroke="#1e6b4a" stroke-width="2.6"><path d="M39 43.500v-5M43 43.500v-5"/></g></g>`),
   },
   {
+    id: 'sudoku', name: 'Sudoku', blurb: 'One to nine, once each',
+    load: () => import('./sudoku.js'),
+    note: () => { const d = store.get('sudoku:solved', {}); const n = Object.values(d).reduce((a, m) => a + Object.keys(m).length, 0); return n ? `Solved ${fmtNum(n)}` : null; },
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="5" fill="#fdfdf9" stroke="#1d3c87" stroke-width="2.2"/>` +
+      `<path d="M22.300 8V52M37.700 8V52M8 22.300H52M8 37.700H52" stroke="#1d3c87" stroke-width="1.4"/>` +
+      `<g fill="#1d3c87" stroke="none" font-family="Libre Caslon Text, Georgia, serif" font-weight="700" font-size="12" text-anchor="middle">` +
+      `<text x="15" y="19.500">5</text><text x="45" y="34.800">3</text><text x="30" y="50">9</text></g>` +
+      `<text x="30" y="34.800" fill="#3f6fc0" stroke="none" font-family="Libre Caslon Text, Georgia, serif" font-size="12" text-anchor="middle">7</text>`),
+  },
+  {
     id: 'pipes', name: 'Pipes', blurb: 'Race the water',
     load: () => import('./pipes.js'),
     note: () => {
@@ -182,6 +194,14 @@ export const GAMES = [
       `<g stroke="none"><rect x="9" y="9" width="12" height="26" rx="2.5" fill="#c79a63"/><rect x="24" y="9" width="27" height="12" rx="2.5" fill="#c79a63"/>` +
       `<rect x="9" y="38" width="27" height="12" rx="2.5" fill="#c79a63"/><rect x="39" y="24" width="12" height="26" rx="2.5" fill="#c79a63"/>` +
       `<rect x="24" y="24" width="12" height="11" rx="2.5" fill="${RED}"/></g>`),
+  },
+  {
+    id: 'nonogram', name: 'Nonograms', blurb: 'Numbers make a picture',
+    load: () => import('./nonogram.js'),
+    note: () => { const n = Object.keys(store.get('nonogram:done', {})).length; return n ? `Stitched ${fmtNum(n)}` : null; },
+    emblem: svg(
+      `<rect x="5" y="5" width="50" height="50" rx="4" fill="#efe5cf" stroke="#c6b48f"/>` +
+      `<path d="M18.5 10.5l6 6m0 -6l-6 6M36.5 10.5l6 6m0 -6l-6 6M9.5 19.5l6 6m0 -6l-6 6M18.5 19.5l6 6m0 -6l-6 6M27.5 19.5l6 6m0 -6l-6 6M36.5 19.5l6 6m0 -6l-6 6M45.5 19.5l6 6m0 -6l-6 6M9.5 28.5l6 6m0 -6l-6 6M18.5 28.5l6 6m0 -6l-6 6M27.5 28.5l6 6m0 -6l-6 6M36.5 28.5l6 6m0 -6l-6 6M45.5 28.5l6 6m0 -6l-6 6M18.5 37.5l6 6m0 -6l-6 6M27.5 37.5l6 6m0 -6l-6 6M36.5 37.5l6 6m0 -6l-6 6M27.5 46.5l6 6m0 -6l-6 6" stroke="${RED}" stroke-width="2.2"/>`),
   },
   {
     id: 'bubbles', name: 'Bubbles', blurb: 'Aim, bounce, pop',
@@ -293,6 +313,12 @@ export const GAMES = [
       `<path d="M30 8h22v22H30zM8 30h22v22H8z" fill="#5a3a1e" stroke="none"/><rect x="8" y="8" width="44" height="44" rx="3"/>` +
       `<circle cx="41" cy="20.500" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="4.200" stroke-width="1"/>` +
       `<circle cx="19" cy="42.500" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="4.200" stroke-width="1"/>`),
+  },
+  {
+    id: 'reversi', name: 'Reversi', blurb: 'Trap and turn',
+    load: () => import('./reversi.js'),
+    note: () => vsNote('reversi'),
+    emblem: REVERSI,
   },
   {
     id: 'liarsdice', name: 'Liar’s Dice', blurb: 'Bid, bluff, call',
