@@ -1202,11 +1202,11 @@ function spinBlade(g, k, sp, lean, still) {
 function laneChannel(g, k) {
   const hair = Math.max(0.8, k / 1100), x0 = 0.04 * k, x1 = ORBIT_X * k, y0 = 0.47 * k, y1 = 1.03 * k;
   g.save();
-  const gr = g.createLinearGradient(0, y0, 0, 0.6 * k); gr.addColorStop(0, sep(0)); gr.addColorStop(1, sep(0.09));
-  g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, 0.6 * k - y0); g.fillStyle = sep(0.09); g.fillRect(x0, 0.6 * k, x1 - x0, y1 - 0.6 * k);
+  const gr = g.createLinearGradient(0, y0, 0, 0.6 * k); gr.addColorStop(0, sep(0)); gr.addColorStop(1, sep(0.15));
+  g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, 0.6 * k - y0); g.fillStyle = sep(0.15); g.fillRect(x0, 0.6 * k, x1 - x0, y1 - 0.6 * k);
   const side = g.createLinearGradient(x0, 0, x1, 0); side.addColorStop(0, sep(0.12)); side.addColorStop(0.25, sep(0)); side.addColorStop(0.75, sep(0)); side.addColorStop(1, sep(0.12));
   g.fillStyle = side; g.fillRect(x0, 0.56 * k, x1 - x0, y1 - 0.56 * k);
-  g.strokeStyle = sep(0.45); g.lineWidth = 0.8 * hair; g.setLineDash([0.012 * k, 0.006 * k]);
+  g.strokeStyle = sep(0.6); g.lineWidth = hair; g.setLineDash([0.012 * k, 0.006 * k]);
   for (const x of [0.058, 0.097]) { g.beginPath(); g.moveTo(x * k, 0.58 * k); g.lineTo(x * k, 1.02 * k); g.stroke(); }
   g.setLineDash([]); g.restore();
 }
