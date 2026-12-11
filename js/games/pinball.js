@@ -633,6 +633,8 @@ export default class Pinball {
     for (let i = 0; i < 3; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
     if (events.length) this.happened(events);
     this.juice.step(dt, S);
+    // the spinner's points, shown once as a total when it slows
+    if (this.spinTally && (!S.spin || S.spin.w < 1.2 || performance.now() - this.spinLast > 600)) { this.juice.pop(P.SPINNER.x + 0.075, P.SPINNER.y, this.spinTally); this.spinTally = 0; }
     this.stardust(dt);
     if (S.t - (this.shownAt || 0) > 0.5) { this.shownAt = S.t; this.refresh(); }
   }
@@ -696,7 +698,7 @@ export default class Pinball {
       case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
       case 'aimshot': J.pop(e.x, e.y - 0.05, e.pts || 0, 'Landing!', true); J.burst(e.x, e.y, GOLD, 30, 1, 0.15, still); J.shake(0.4, still); break;
       case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, e.pts || PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
-      case 'spin': J.pop(P.SPINNER.x, P.SPINNER.y, e.pts || PT.spin); break;
+      case 'spin': if (P.ORBIT_LOOK.tally) { this.spinTally = (this.spinTally || 0) + (e.pts || PT.spin); this.spinLast = performance.now(); } else J.pop(P.SPINNER.x, P.SPINNER.y, e.pts || PT.spin); break;
       case 'star': { const [x, y] = this.starXY(e.i); J.pop(x, y, e.pts || PT.pane); J.burst(x, y, e.col != null ? rgbOf(e.col) : WHITE, 5, 0.35, 0, still); break; }
       case 'meteor': case 'nova': { const [x, y] = this.starXY(e.i); J.burst(x, y, WHITE, 14, 0.6, 0.1, still); break; }
       case 'constellation': { const [x, y] = e.sec != null ? this.sectionXY(e.sec) : this.ballXY(); J.pop(x, y, e.pts || PT.figure, e.name, true); J.burst(x, y, GOLD, 40, 0.9, 0.16, still); J.shake(0.4, still); break; }
@@ -748,7 +750,7 @@ export default class Pinball {
           break;
         }
         case 'chart': chart = true; this.chartDone(e.n); break;
-        case 'spin': if (this.ready('spin', 0.07)) sound.play('target', { i: 1 }); break;
+        case 'spin': if (P.ORBIT_LOOK.tally) this.punch('tick', Math.min(0.16, 0.05 + 0.008 * (S.spin ? S.spin.w : 0)), 0.02); else if (this.ready('spin', 0.07)) sound.play('target', { i: 1 }); break;
         case 'lock': sound.play('bank'); if (e.n < 2) this.note('Ball held', 'Hold one more for multiball'); break;
         case 'cometin': sound.play('loop'); this.note('A comet!', 'Catch its head with the ball'); break;
         case 'comet': chart = true; sound.play('constellation', { n: 5 }); this.firstTime('comet', 'Your first comet caught'); break;

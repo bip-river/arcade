@@ -26,7 +26,7 @@ export const EXTRA_MAX = 2;
 export const ballsOf = S => BALLS + (S.extra || 0);
 export const SAVE_SECS = 10;            // ball save after each launch
 export const GENTLE = { save: 20, speed: 0.85 };   // the gentle table: a longer ball save, and a slower ball (speed is for the UI's clock)
-export const SPINNER = { x: 0.075, y: 0.5, w: 0.07 };   // the spinner across the left orbit lane
+export const SPINNER = { x: 0.0775, y: 0.755, w: 0.062 };   // the spinner across the left orbit lane (see ORBIT_LOOK)
 export const SUB = 8;                   // physics steps to each tick
 export let DRAG = 0.35, VMAX = 5.5;        // rolling loss per second, and the fastest a ball goes
 export const tune = o => { if (o.drag != null) DRAG = o.drag; if (o.vmax != null) VMAX = o.vmax; };
@@ -79,6 +79,23 @@ export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end
 // Everything scored goes through here, so the multiplier counts for all of it.
 function pay(S, base) { const p = Math.round(base * multOf(S)); S.score += p; return p; }
 export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250 };
+// The orbit and its spinner (refined 2026-12-11; first build in the _V1 consts).
+//   spinner  'plate' a gilt plate off the wall above the lane | 'blade' a blade on a wire between
+//            two brackets, inside the lane, flickering edge-on as it turns
+//   lane     'rod' the lane's guide alone | 'channel' the lane's floor engraved, its foot a brass flap
+//   path     'none' | 'marks' arrows along the arch and a star where the orbit counts |
+//            'lamps' the same, with lamps along the arch that run after a made orbit
+//   tally    false a points pop at each half turn | true a tick each half turn and one pop
+//            with the total as it stops
+// ORBIT_FEEL: spin = points a half turn, loop = points for going round, up = the spinner
+// is turned only by a ball going up the lane (a ball falling back passes it by).
+export const ORBIT_LOOK = { spinner: 'blade', lane: 'channel', path: 'marks', tally: true };
+export const ORBIT_LOOK_V1 = { spinner: 'plate', lane: 'rod', path: 'none', tally: false };
+export const ORBIT_FEEL = { spin: 20, loop: 600, up: false };
+export const ORBIT_FEEL_V1 = { spin: 40, loop: 200, up: false };
+export function setOrbitLook(o) { Object.assign(ORBIT_LOOK, o); Object.assign(SPINNER, ORBIT_LOOK.spinner === 'plate' ? { x: 0.075, y: 0.5, w: 0.07 } : { x: 0.0775, y: 0.755, w: 0.062 }); }
+export function setOrbitFeel(o) { Object.assign(ORBIT_FEEL, o); POINTS.spin = ORBIT_FEEL.spin; POINTS.loop = ORBIT_FEEL.loop; }
+setOrbitFeel({});
 
 // ---------- the table ----------
 
@@ -964,9 +981,9 @@ function lock(S, b, out) {
 
 // The spinner: a ball through the orbit lane sets it turning, faster for a faster ball; each
 // half turn scores.
-function spinHit(S, v, out) {
-  if (!partOn(S, 'spinner')) return;
-  S.spin.w = Math.min(14, S.spin.w + v * 5);
+function spinHit(S, vy, out) {
+  if (!partOn(S, 'spinner') || (ORBIT_FEEL.up && vy > 0)) return;
+  S.spin.w = Math.min(14, S.spin.w + Math.abs(vy) * 5);
 }
 function spinTurn(S, dt, out) {
   const sp = S.spin;
@@ -1175,7 +1192,7 @@ function ballsMeet(balls, e) {
 function sense(S, b, out) {
   if (b.x < ORBIT_X && b.y < 0.62 && b.y > 0.45 && b.vy < 0) { if (!b.orb) charge(b, COLORS.lane); b.orb = S.t; }
   if (b.orb && b.y < 0.14 && b.x > 0.62 && S.t - b.orb < 2.5) {
-    b.orb = 0; S.hits.loop++;
+    b.orb = 0; S.hits.loop++; S.loopAt = S.t;
     charge(b, COLORS.loop);
     out.push({ type: 'loop', pts: pay(S, POINTS.loop) });
     if (partOn(S, 'mult')) raiseMult(S, out);
@@ -1184,7 +1201,7 @@ function sense(S, b, out) {
     mission(S, 'loop', -1, out);
   }
   if (b.orb && (b.y > 0.75 || S.t - b.orb > 2.5)) b.orb = 0;
-  if (b.x < ORBIT_X && b.ly != null && (b.ly - SPINNER.y) * (b.y - SPINNER.y) < 0) spinHit(S, Math.abs(b.vy), out);
+  if (b.x < ORBIT_X && b.ly != null && (b.ly - SPINNER.y) * (b.y - SPINNER.y) < 0) spinHit(S, b.vy, out);
   b.ly = b.y;
   // The kickback: a lit crescent at the foot of the left outlane throws the ball back up.
   if (S.kick && !S.tilt && S.t >= S.saveUntil && b.x < OUT_L && b.y > 1.74 && b.vy > 0) {
