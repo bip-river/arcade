@@ -200,9 +200,13 @@ input { font: inherit; }
 
 /* isolation keeps card and effect layers underneath the sheets and dialogs */
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; isolation: isolate; }
-/* The Loom (a music toy): one canvas filling the stage */
-.loom { position: absolute; inset: 0; background: #2c2018; }
-.loom-cv { display: block; touch-action: none; }
+/* Bell drops (a music toy): one canvas filling the stage, and an idea to try at the foot */
+.bd { position: absolute; inset: 0; background: #0f2a33; }
+.bd-cv { display: block; touch-action: none; }
+.bd-idea { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  font: italic 15px/1.35 "Libre Caslon Text", Georgia, serif; color: #f3ead6; background: rgba(8, 24, 28, .72); border: 1px solid rgba(201, 165, 91, .45);
+  border-radius: 18px; padding: 8px 16px; min-height: 36px; text-align: center; cursor: pointer; transition: background .4s, color .4s; }
+.bd-idea.met { background: rgba(201, 165, 91, .9); color: #1c1917; font-style: normal; }
 
 .tools {
   flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;

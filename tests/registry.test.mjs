@@ -34,7 +34,7 @@ test('the families, in order', () => {
   assert.equal(familyOf('catmouse').id, 'puzzles');
   assert.equal(familyOf('powder').id, 'motion');
   assert.equal(familyOf('pinball').id, 'pinball');
-  assert.equal(familyOf('loom').id, 'toys');
+  assert.equal(familyOf('belldrops').id, 'toys');
   // every music toy is in the Music toys family, and only toys are
   for (const g of GAMES) assert.equal(familyOf(g.id).id === 'toys', !!g.toy, g.id);
 });
