@@ -49,6 +49,7 @@ export const FEEL = {
   checkers: { ...ENDS, step: tap('light'), jump: tap('medium'), crown: tap('heavy') },
   liarsdice: { ...ENDS, deal: tap('medium'), draw: tap('light') },
   chess: { ...ENDS, chess: tap('medium') },
+  reversi: { ...ENDS, reversi: tap('medium') },
   go: { ...ENDS, stone: tap('medium') },
   backgammon: { ...ENDS, move: tap('light'), bear: tap('medium'), dice: app('rigid') },
   blueribbon: { ...ENDS, card: app('light'), home: app('medium') },

@@ -1,0 +1,76 @@
+/* Reversi: the board in the middle, a name and a count above and below it. */
+
+.rv-wrap {
+  --board: 340px; --n: 8;
+  position: absolute; inset: 0; overflow: hidden; padding: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: radial-gradient(120% 90% at 50% 10%, #2a335c 0%, #161c38 60%, #0d1126 100%);
+  color: #efe6cb;
+}
+.rv-wrap.rv-ink { background: radial-gradient(120% 90% at 50% 10%, #fbf6e9 0%, #efe5cb 70%, #e2d5b3 100%); color: #2a2520; }
+.rv-wrap.rv-pearl { background: radial-gradient(120% 90% at 50% 10%, #3e2a1a 0%, #2a1b10 60%, #1a100a 100%); }
+
+.rv-who {
+  flex: none; height: 30px; display: flex; align-items: center; gap: 8px;
+  font-style: italic; font-size: 15.5px; opacity: .55; transition: opacity .3s ease;
+}
+.rv-who.on { opacity: 1; }
+.rv-who b { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2ch; }
+.rv-chip { width: 24px; height: 24px; display: block; }
+.rv-chip svg { display: block; width: 100%; height: 100%; }
+
+.rv-board {
+  position: relative; flex: none; width: var(--board); height: var(--board);
+  border-radius: calc(var(--board) * .018); box-shadow: 0 0 0 calc(var(--board) * .018) var(--rv-frame, #0e1226), 0 8px 22px #00000066;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.rv-ink .rv-board { --rv-frame: #2a2520; }
+.rv-pearl .rv-board { --rv-frame: #2f1d10; }
+.rv-ground, .rv-grid { position: absolute; inset: 0; }
+.rv-ground svg { display: block; width: 100%; height: 100%; }
+.rv-grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); }
+
+.rv-sq {
+  position: relative; border: 0; padding: 0; margin: 0; background: none; cursor: pointer;
+  perspective: 300px; -webkit-tap-highlight-color: transparent;
+}
+.rv-sq::after {
+  content: ""; position: absolute; inset: 41%; border-radius: 50%;
+  background: currentColor; opacity: 0; transition: opacity .25s ease; pointer-events: none;
+}
+.rv-sq.can::after { opacity: .5; }
+.rv-wrap.rv-ink .rv-sq.can::after { opacity: .35; }
+.rv-sq.hint::after { inset: 34%; opacity: 1; background: #e6cf94; animation: rv-hint 1.05s ease-in-out infinite; }
+.rv-ink .rv-sq.hint::after { background: #c8412c; }
+.rv-sq.last .rv-disc::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 12%; height: 12%; margin: -6% 0 0 -6%;
+  border-radius: 50%; background: #e6cf94; opacity: .9; transform: translateZ(1px);
+}
+.rv-ink .rv-sq.last .rv-disc::after { background: #c8412c; }
+.rv-sq.shake { animation: rv-shake .3s ease-in-out; }
+
+.rv-disc {
+  position: absolute; inset: 6%; transform-style: preserve-3d;
+  transition: transform .38s cubic-bezier(.4, 0, .2, 1);
+}
+.rv-disc.light { transform: rotateY(180deg); }
+.rv-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.rv-face svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px #00000059); }
+.rv-face.b { transform: rotateY(180deg); }
+.rv-disc.drop { animation: rv-drop .28s cubic-bezier(.3, 1.4, .5, 1); }
+
+.rv-wrap.rv-wait .rv-sq { cursor: default; }
+
+@keyframes rv-drop { from { scale: 1.25; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes rv-hint { 50% { opacity: .45; } }
+@keyframes rv-shake { 25% { translate: -3px 0; } 50% { translate: 2.5px 0; } 75% { translate: -1.5px 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-disc { transition: none; }
+  .rv-disc.drop, .rv-sq.hint::after, .rv-sq.shake { animation: none; }
+}
+
+/* The dots take the look's own line color. */
+.rv-sky .rv-sq { color: #e6cf94; }
+.rv-ink .rv-sq { color: #2a2520; }
+.rv-pearl .rv-sq { color: #f4efe6; }
