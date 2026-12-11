@@ -14,6 +14,7 @@ export const SUGGESTED = {
   freecell: 'nocturne',
   pyramid: 'cathedral',
   golf: 'harbour',
+  spider: 'parlour',
   mines: 'cabinet',
   2048: 'neon',
   mahjong: 'veranda',

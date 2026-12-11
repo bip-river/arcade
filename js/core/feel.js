@@ -29,6 +29,7 @@ export const FEEL = {
   freecell: { ...CARDS, card: tap('light'), home: tap('medium') },
   pyramid: { ...CARDS, pair: tap('medium'), single: tap('medium'), draw: tap('light'), gather: tap('soft') },
   golf: { ...CARDS, chain: tap('light'), draw: tap('light') },
+  spider: { ...CARDS, card: tap('light'), flip: tap('light'), draw: tap('light'), clear: app('success') },
   mines: { ...ENDS, dig: tap('light'), clear: tap('medium'), boom: tap('heavy'), flag: tap('rigid'), unflag: tap('soft') },
   2048: { ...ENDS, slide: app('light'), merge: app('medium') },
   mahjong: { ...CARDS, match: tap('medium') },

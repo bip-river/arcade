@@ -26,7 +26,7 @@ export const vsNote = id => won(winsVsComputer(id));
 // A family's `sub` is a short, plain line (2 to 4 words); a game's card line shouldn't
 // repeat it.
 export const SECTIONS = [
-  { id: 'solitaire', name: 'Solitaire', sub: 'Clear the table', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
+  { id: 'solitaire', name: 'Solitaire', sub: 'Clear the table', games: ['klondike', 'freecell', 'pyramid', 'golf', 'spider', 'mahjong'] },
   { id: 'board', name: 'Board and table', sub: 'Computer or a friend',
     games: ['tictactoe', 'checkers', 'reversi', 'dominoes', 'hearts', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
   { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'sudoku', 'pipes', 'slide', 'catmouse', 'nonogram'] },
@@ -71,6 +71,15 @@ export const GAMES = [
       `<path d="M8 50Q30 38 52 50"/><path d="M28 44V9"/>` +
       `<path d="M28 9 46 15.5 28 22Z" fill="${RED}" stroke="${RED}"/>` +
       `<circle cx="39" cy="45" r="2.6" fill="${PAPER}"/>`),
+  },
+  {
+    id: 'spider', name: 'Spider', blurb: '1, 2 or 4 suits',
+    load: () => import('./spider.js'),
+    note: () => won(wins(['spider-1', 'spider-2', 'spider-4'])),
+    emblem: svg(
+      card(9, 22) + card(20, 26) + card(31, 30) + suit(3, 36, 39, 12, INK) +
+      `<path d="M47 4V15"/><circle cx="47" cy="18" r="3" fill="${INK}"/>` +
+      `<path d="M44 16 39 13M44 18H38M44 20 39 23M50 16 55 13M50 18H56M50 20 55 23"/>`),
   },
   {
     id: 'mines', name: 'Mines', blurb: 'Three sizes',
