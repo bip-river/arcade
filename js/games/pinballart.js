@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -743,11 +743,13 @@ const BANDS = { saturn: [-0.4, -0.1, 0.25], neptune: [-0.5, 0, 0.45], jupiter: [
 // Each planet is engraved once at its size and kept, so a frame only stamps it.
 const SPRITES = new Map();
 function planetSprite(look, r) {
-  const key = look + '|' + Math.round(r);
+  const key = look + '|' + Math.round(r) + '|' + PLANET_LOOK.rings;
   if (SPRITES.has(key)) return SPRITES.get(key);
   const W = r * 4, H = r * 3, cv = canvas(W, H), g = cv.getContext('2d'), x = cv.width / 2, y = cv.height / 2;
   const ring = look === 'saturn' ? -0.35 : look === 'uranus' ? 1.25 : null, lw = Math.max(1.2, r / 30);
-  if (ring != null) { g.strokeStyle = INK; g.lineWidth = lw; g.beginPath(); g.ellipse(x, y, r * 1.75, r * 0.42, ring, Math.PI, 2 * Math.PI); g.stroke(); }
+  // tucked, the ring reaches only a little past the globe, about where a ball meets it
+  const RX = PLANET_LOOK.rings === 'tucked' ? 1.22 : 1.75, RY = PLANET_LOOK.rings === 'tucked' ? 0.34 : 0.42;
+  if (ring != null) { g.strokeStyle = INK; g.lineWidth = lw; g.beginPath(); g.ellipse(x, y, r * RX, r * RY, ring, Math.PI, 2 * Math.PI); g.stroke(); }
   hatchSphere(g, x, y, r, LOOKS[look] || LOOKS.saturn, {
     bands: BANDS[look], alpha: 0.55,
     extra: m => {
@@ -765,25 +767,52 @@ function planetSprite(look, r) {
       if (look === 'venus' || look === 'titan') { m.strokeStyle = sep(0.5); m.lineWidth = lw * 0.7; for (const d of [-0.4, 0.1, 0.5]) { m.beginPath(); m.moveTo(x - r, y + d * r); m.bezierCurveTo(x - r * 0.3, y + (d - 0.3) * r, x + r * 0.3, y + (d + 0.3) * r, x + r, y + d * r); m.stroke(); } }
     },
   });
-  if (ring != null) { g.strokeStyle = INK; g.lineWidth = lw * 1.2; g.beginPath(); g.ellipse(x, y, r * 1.75, r * 0.42, ring, 0, Math.PI); g.stroke(); g.lineWidth = lw * 0.6; g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.33, ring, 0, Math.PI); g.stroke(); }
+  if (ring != null) { g.strokeStyle = INK; g.lineWidth = lw * 1.2; g.beginPath(); g.ellipse(x, y, r * RX, r * RY, ring, 0, Math.PI); g.stroke(); g.lineWidth = lw * 0.6; g.beginPath(); g.ellipse(x, y, r * RX * 0.86, r * RY * 0.79, ring, 0, Math.PI); g.stroke(); }
   SPRITES.set(key, cv);
   return cv;
 }
 function planet(g, look, x, y, r, flash, t) {
-  const sp = planetSprite(look, r);
-  g.drawImage(sp, x - sp.width / 2, y - sp.height / 2);
-  if (look === 'mars' || look === 'earth') {
-    const a = t * 0.9, mx = x + Math.cos(a) * r * 1.5, my = y + Math.sin(a) * r * 0.6, mr = r * 0.22;
-    g.fillStyle = PAPER; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill();
-    g.fillStyle = sep(0.5); g.beginPath(); g.arc(mx, my, mr, Math.PI * 0.3, Math.PI * 1.3); g.fill();
-    g.strokeStyle = INK; g.lineWidth = Math.max(1, r / 40); g.beginPath(); g.arc(mx, my, mr, 0, 7); g.stroke();
+  const L = PLANET_LOOK, ringOut = L.hit === 'ring' && flash > 0;
+  // struck (refined): the globe swells a touch and a warm light comes up behind it
+  if (ringOut) {
+    const gl = g.createRadialGradient(x, y, r * 0.8, x, y, r * 1.9);
+    gl.addColorStop(0, `rgba(246,221,140,${0.5 * flash})`); gl.addColorStop(1, 'rgba(246,221,140,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.fill();
   }
-  if (flash > 0) {
+  const sw = ringOut ? 1 + 0.07 * flash : 1, sp = planetSprite(look, r);
+  g.drawImage(sp, x - sp.width * sw / 2, y - sp.height * sw / 2, sp.width * sw, sp.height * sw);
+  if (look === 'mars' || look === 'earth') {
+    const a = t * 0.9, mr = r * 0.22;
+    // tucked, the moon crosses the planet's face and is hidden while it goes round behind
+    const tucked = L.rings === 'tucked', mx = x + Math.cos(a) * r * (tucked ? 0.62 : 1.5), my = y + Math.sin(a) * r * (tucked ? 0.3 : 0.6);
+    if (!tucked || Math.sin(a) > -0.15) {
+      g.fillStyle = PAPER; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill();
+      g.fillStyle = sep(0.5); g.beginPath(); g.arc(mx, my, mr, Math.PI * 0.3, Math.PI * 1.3); g.fill();
+      g.strokeStyle = INK; g.lineWidth = Math.max(1, r / 40); g.beginPath(); g.arc(mx, my, mr, 0, 7); g.stroke();
+    }
+  }
+  if (flash > 0 && L.hit === 'ring') {
+    // a gilt rim round the globe, and an inked ring going out from it as the strike fades
+    g.strokeStyle = gold(g, x - r, y - r, x + r, y + r); g.lineWidth = Math.max(1.5, r * 0.11 * flash); g.beginPath(); g.arc(x, y, r * sw, 0, 7); g.stroke();
+    g.strokeStyle = hexA(INK, 0.7 * flash); g.lineWidth = Math.max(1, r / 28); g.beginPath(); g.arc(x, y, r * (1.12 + 0.55 * (1 - flash)), 0, 7); g.stroke();
+  } else if (flash > 0) {
     // struck: the paper shows through bright, and short ink rays stand out round it
     g.fillStyle = `rgba(250,244,226,${flash * 0.55})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     g.strokeStyle = hexA(INK, Math.min(1, flash)); g.lineWidth = Math.max(1, r / 30);
     for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r0 = r * 1.12, r1 = r * (1.2 + flash * (i % 2 ? 0.2 : 0.38)); g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.stroke(); }
   }
+}
+// The planets' brass arms, from the hub out to each globe, with their shadow. Refined, they're
+// drawn after the balls: raised arms the ball runs under.
+function planetArms(g, k, S, lean, align) {
+  const sx = SUN.x * k, sy = SUN.y * k, Ps = [0, 1, 2].map(i => planetAt(S, i)), r1 = 0.03 * k;
+  const sh = [(0.005 + lean.x * 0.004) * k, (0.008 + lean.y * 0.004) * k];
+  const arms = () => { g.beginPath(); for (const P of Ps) { const dx = P.x * k - sx, dy = P.y * k - sy, d = Math.hypot(dx, dy), e = (d - P.r * k * 0.9) / d, s0 = r1 / d; g.moveTo(sx + dx * s0, sy + dy * s0); g.lineTo(sx + dx * e, sy + dy * e); } };
+  g.save(); g.lineCap = 'round';
+  g.save(); g.translate(sh[0] * 1.6, sh[1] * 1.6); arms(); g.strokeStyle = sep(0.22); g.lineWidth = 0.009 * k; g.stroke(); g.restore();
+  arms(); g.strokeStyle = INK; g.lineWidth = 0.0065 * k; g.stroke();
+  arms(); g.strokeStyle = align ? '#e0b44c' : '#e7d3a1'; g.lineWidth = 0.003 * k; g.stroke();
+  g.restore();
 }
 
 // The working orrery: inked arms from the sun carry the planets round; a gilt wheel at the
@@ -796,9 +825,17 @@ function orrery(g, k, S, fx, lean, t, still) {
   const align = S.align === 'on', sh = [(0.005 + lean.x * 0.004) * k, (0.008 + lean.y * 0.004) * k];
   const arms = () => { g.beginPath(); for (const P of Ps) { g.moveTo(sx, sy); g.lineTo(P.x * k, P.y * k); } };
   g.lineCap = 'round';
-  g.save(); g.translate(sh[0], sh[1]); arms(); g.strokeStyle = sep(0.2); g.lineWidth = 0.009 * k; g.stroke(); g.restore();
-  arms(); g.strokeStyle = INK; g.lineWidth = 0.0065 * k; g.stroke();
-  arms(); g.strokeStyle = align ? '#e0b44c' : '#e7d3a1'; g.lineWidth = 0.003 * k; g.stroke();
+  if (PLANET_LOOK.paths) {
+    // each planet's orbit, engraved faintly round the sun, so you can see where it is going
+    g.save(); g.strokeStyle = hexA(INK, 0.28); g.lineWidth = hair; g.setLineDash([hair * 1.5, hair * 4]);
+    for (const A of ARMS) { g.beginPath(); g.arc(sx, sy, A.r * PLANET_FEEL.arm * k, 0, 7); g.stroke(); }
+    g.restore();
+  }
+  if (PLANET_LOOK.arms !== 'over') {
+    g.save(); g.translate(sh[0], sh[1]); arms(); g.strokeStyle = sep(0.2); g.lineWidth = 0.009 * k; g.stroke(); g.restore();
+    arms(); g.strokeStyle = INK; g.lineWidth = 0.0065 * k; g.stroke();
+    arms(); g.strokeStyle = align ? '#e0b44c' : '#e7d3a1'; g.lineWidth = 0.003 * k; g.stroke();
+  }
   // the hub: a gilt toothed wheel turning with the arms
   const teeth = 14, r0 = 0.026 * k, r1 = 0.032 * k, a0 = S.turn || 0;
   g.beginPath();
@@ -1212,6 +1249,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
     g.fillStyle = 'rgba(42,29,18,.45)'; g.beginPath(); g.arc(b.x * k, b.y * k, R * k, 0, 7); g.fill();
     g.restore();
   }
+  if (PLANET_LOOK.arms === 'over') planetArms(g, k, S, lean, S.align === 'on');
   // the wire return from the ramp's mouth to the left inlane: two thin rails
   for (const o of [-0.016, 0.016]) rail(g, () => rampPath(g, k, o, RAMP_BACK), k * 0.004);
   if (RAMP_LOOK.ret === 'lip') returnClips(g, k);

@@ -192,7 +192,20 @@ export const BUMPERS = [{ x: 0.33, y: 0.6, r: 0.056 }, { x: 0.6, y: 0.57, r: 0.0
 // BUMPERS above are where they start. During the Grand Alignment they turn three times as fast.
 export const SUN = { x: 0.47, y: 0.66 }, TURN = 100;
 export const ARMS = BUMPERS.map(B => ({ r: Math.hypot(B.x - SUN.x, B.y - SUN.y), a: Math.atan2(B.y - SUN.y, B.x - SUN.x) }));
-export const planetAt = (S, i) => { const a = ARMS[i].a + (S ? S.turn || 0 : 0); return { x: SUN.x + ARMS[i].r * Math.cos(a), y: SUN.y + ARMS[i].r * Math.sin(a), r: BUMPERS[i].r }; };
+// How the planets play (refined 2026-12-11; the first build's values in PLANET_V1):
+//   kick   the push a struck planet gives, on top of the bounce
+//   arm    how far out on their arms the planets ride (1 = where BUMPERS puts them)
+//   rest   a planet's pause after a kick before it can kick again, in seconds
+export const PLANET_FEEL = { kick: 1.5, arm: 1, rest: 0 };
+export const PLANET_V1 = { kick: 1.5, arm: 1, rest: 0 };
+// How the planets look (refined 2026-12-11; first build in PLANET_LOOK_V1):
+//   hit    'bleach' a struck planet washes pale | 'ring' it keeps its colour, rims in gilt, rings out
+//   rings  'wide' Saturn's ring and the moons reach far past what the ball can hit | 'tucked'
+//   arms   'under' the ball rolls over the brass arms | 'over' the arms ride above it
+//   paths  false | true: each planet's orbit engraved faintly round the sun
+export const PLANET_LOOK = { hit: 'ring', rings: 'tucked', arms: 'over', paths: true };
+export const PLANET_LOOK_V1 = { hit: 'bleach', rings: 'wide', arms: 'under', paths: false };
+export const planetAt = (S, i) => { const a = ARMS[i].a + (S ? S.turn || 0 : 0), r = ARMS[i].r * PLANET_FEEL.arm; return { x: SUN.x + r * Math.cos(a), y: SUN.y + r * Math.sin(a), r: BUMPERS[i].r }; };
 
 // Missions: one planet at a time glows; strike it to take on its task. Finish all three
 // and the ramp lights for the Grand Alignment. Each round after asks half as much again.
@@ -1101,7 +1114,10 @@ function collide(S, b, e, g, f, out) {
     b.x = B.x + nx * (R + B.r); b.y = B.y + ny * (R + B.r);
     bounce(b, nx, ny, e);
     if (S.tilt) return;
-    const k = 1.5 * kickScale;
+    const ready = S.planetReady || (S.planetReady = [0, 0, 0]);
+    if (S.t < ready[i]) return;
+    ready[i] = S.t + PLANET_FEEL.rest;
+    const k = PLANET_FEEL.kick * kickScale;
     b.vx += nx * k; b.vy += ny * k;
     charge(b, COLORS.bumper[i]);
     S.hits.bumper++;
