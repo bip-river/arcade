@@ -105,7 +105,7 @@ const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
 function grade(S, n) {
   const t = timed(S) ? hardness(S) : Math.min(1, n / 90);
   const extra = S.mode === 'open' ? Math.min(14, Math.max(0, n - 90) * 0.1) : 0;
-  return { t, speed: 40 + 28 * t + extra, width: 22 - 6 * t, swing: 11 + 11 * t, dy: 56 + 8 * t + extra * 0.8 };
+  return { t, speed: 40 + 28 * t + extra + (S.fast || 0), width: (22 - 6 * t) * (S.wide || 1), swing: 11 + 11 * t, dy: 56 + 8 * t + extra * 0.8 };
 }
 
 // A random number from the run's own seed, kept in the run so a saved run carries on the same.
@@ -153,7 +153,7 @@ function addGate(S) {
     y = G.y + (G.n ? g.dy * (0.9 + 0.25 * rnd(S)) : START);
   }
   let what = null;
-  if (feat.length && !second && !stacked && G.n >= 2 && rnd(S) < (S.mix ? 0.6 : 0.45)) {
+  if (feat.length && !second && !stacked && G.n >= 2 && rnd(S) < (S.p || (S.mix ? 0.6 : 0.45))) {
     // A mixed course takes its things in turn, so each one comes up; the others draw one.
     what = S.mix ? feat[(G.k = (G.k || 0) + 1) % feat.length] : feat[Math.floor(rnd(S) * feat.length)];
     if (what === 'tight' && S.count && G.n >= S.count - 1) what = null;      // a pair needs a gate after it
@@ -262,6 +262,9 @@ export function newRun(mode, course, seed, spec = null) {
     Object.assign(S, { t: sp.t, feat: sp.feat, count: sp.gates, patches: [], ramps: [], crests: [], air: 0, jumps: 0, bonus: 0 });
     if (sp.light) S.light = sp.light;
     if (sp.mix) S.mix = true;
+    // Dials for a course's difficulty: extra speed, a gate-width factor, and the share of
+    // gates that bring a new thing. None of the first twelve courses sets them.
+    for (const k of ['fast', 'wide', 'p']) if (sp[k] != null) S[k] = sp[k];
     for (let i = 0; i < sp.gates; i++) addGate(S);
     S.finish = S.gen.y + RUNOUT;
   } else {
