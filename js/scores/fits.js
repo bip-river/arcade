@@ -58,6 +58,10 @@ export const FITS = {
     keep: ['silentpicture', 'stack', 'parlour', 'pizzicato', 'barndance', 'cabinet', 'noir'],
     hidden: ['sunday', 'veranda', 'invention', 'ballroom', 'mesa', 'stillwater', 'processional', 'snowfall', 'pastorale', 'starfield', 'cathedral'],
   },
+  sudoku: {
+    keep: ['stillwater', 'nocturne', 'musicbox', 'cabinet', 'veranda', 'invention'],
+    hidden: ['fizz', 'neon', 'barndance', 'ballroom', 'tavern', 'pizzicato'],
+  },
   slide: {
     keep: ['workshop', 'invention', 'harbour', 'parlour', 'stillwater', 'frontporch'],
     hidden: ['alpine', 'island', 'fizz', 'pizzicato', 'rainyday', 'starfield', 'cafe', 'ballroom'],
