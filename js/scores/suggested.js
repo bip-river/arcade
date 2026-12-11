@@ -23,6 +23,7 @@ export const SUGGESTED = {
   tictactoe: 'pizzicato',
   catmouse: 'silentpicture',
   slide: 'workshop',
+  sudoku: 'stillwater',  // a placeholder: Sudoku gets its own Score at polish time
   bubbles: 'fizz',
   slalom: 'alpine',
   walls: 'starfield',

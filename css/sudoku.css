@@ -1,0 +1,83 @@
+/* Sudoku: blue and white porcelain. White glaze, cobalt lines and given digits, lighter
+   cobalt for the player's own, a glazed blue ground with a painted border round the board. */
+
+.sd-wrap {
+  --cobalt: #1d3c87; --mine: #3f6fc0; --glaze: #fdfdf9; --thin: #c3cfe6; --note: #6f83ad;
+  --peer: #eef2fa; --same: #d6e2f8; --sel: #c2d4f3; --shade: #e3ebfa; --ring: #b3261e;
+  position: absolute; inset: 0; display: grid; place-items: center; touch-action: manipulation;
+  background:
+    radial-gradient(circle at 50% 0%, #ffffff 0%, transparent 60%),
+    repeating-radial-gradient(circle at 50% 120%, #1d3c870a 0 2px, transparent 2px 22px),
+    linear-gradient(#e8eef6, #d5dfec);
+  color: var(--cobalt); -webkit-user-select: none; user-select: none;
+}
+.sd-box { --side: 340px; width: var(--side); display: grid; gap: calc(var(--side) * .03); }
+
+/* The board: a glazed tile with a painted double border. */
+.sd-board {
+  position: relative; display: grid; grid-template-columns: repeat(9, 1fr); width: var(--side); height: var(--side);
+  background: var(--glaze); border: 2.5px solid var(--cobalt); border-radius: calc(var(--side) * .03); overflow: hidden;
+  box-shadow: 0 0 0 4px var(--glaze), 0 0 0 5.5px var(--cobalt), 0 calc(var(--side) * .03) calc(var(--side) * .06) -8px #1d3c8766;
+}
+.sd-cell {
+  all: unset; box-sizing: border-box; position: relative; display: grid; place-items: center;
+  font: 400 calc(var(--side) * .068)/1 var(--serif); color: var(--mine);
+  border-right: 1px solid var(--thin); border-bottom: 1px solid var(--thin); background: var(--glaze);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .12s;
+}
+.sd-cell:nth-child(9n+3), .sd-cell:nth-child(9n+6) { border-right: 2px solid var(--cobalt); }
+.sd-cell:nth-child(9n) { border-right: 0; }
+.sd-cell:nth-child(n+19):nth-child(-n+27), .sd-cell:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--cobalt); }
+.sd-cell:nth-child(n+73) { border-bottom: 0; }
+.sd-cell.given { color: var(--cobalt); font-weight: 700; }
+.sd-cell.peer { background: var(--peer); }
+.sd-cell.shade { background: var(--shade); }
+.sd-cell.same { background: var(--same); }
+.sd-cell.sel { background: var(--sel); }
+.sd-cell:focus-visible { outline: 2px solid var(--cobalt); outline-offset: -3px; }
+/* A clash: the digit turns red and is underlined, so it reads without colour too. */
+.sd-cell.bad { color: var(--ring); }
+.sd-cell.bad::after { content: ""; position: absolute; left: 28%; right: 28%; bottom: 14%; border-bottom: 2px solid var(--ring); opacity: .7; }
+/* A hint: the pattern ringed in red underglaze, the square to fill ringed and glowing. */
+.sd-cell.ring { box-shadow: inset 0 0 0 2px var(--ring); }
+.sd-cell.target { box-shadow: inset 0 0 0 3px var(--ring); background: var(--shade); animation: sd-glow 1.6s ease-in-out infinite; }
+@keyframes sd-glow { 50% { box-shadow: inset 0 0 0 3px var(--ring), inset 0 0 10px 2px #b3261e33; } }
+
+.sd-notes {
+  position: absolute; inset: 1px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  font: 500 calc(var(--side) * .026)/1 system-ui, -apple-system, sans-serif; color: var(--note);
+}
+.sd-notes i { font-style: normal; display: grid; place-items: center; }
+.sd-notes i.on { color: var(--cobalt); font-weight: 800; }
+
+/* The keypad: nine glazed keys. A held digit is pressed in; a finished digit fades. */
+.sd-pad { display: grid; grid-template-columns: repeat(9, 1fr); gap: calc(var(--side) * .012); }
+.sd-key {
+  height: max(48px, calc(var(--side) * .14)); border-radius: 10px; display: grid; place-items: center;
+  font: 400 calc(var(--side) * .07)/1 var(--serif); color: var(--cobalt);
+  background: linear-gradient(#ffffff, #f2f5fb); border: 1px solid var(--thin); box-shadow: 0 2px 0 #b8c6e0;
+  -webkit-tap-highlight-color: transparent;
+}
+.sd-key:active { transform: translateY(1px); box-shadow: 0 1px 0 #b8c6e0; }
+.sd-key.held { background: var(--cobalt); color: var(--glaze); border-color: var(--cobalt); box-shadow: 0 1px 0 #0d1f4a; }
+.sd-key.done { opacity: .3; }
+.sd-key.noting span { font-size: .62em; font-family: system-ui, -apple-system, sans-serif; font-weight: 600; }
+.sd-low { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* What Hint says, or what a held digit does: three lines kept, so nothing moves when it changes. */
+.sd-say { flex: 1; margin: 0; height: 5.2em; display: flex; align-items: center; font: 13px/1.3 system-ui, -apple-system, sans-serif; color: #4a5d86; text-wrap: pretty; }
+.sd-say.hint { color: var(--cobalt); }
+/* The digit Hint has found, shown faintly in its square until it is placed. */
+.sd-ghost { color: var(--ring); opacity: .55; }
+.sd-fill {
+  min-height: 44px; padding: 0 16px; border-radius: 10px; font: 600 15px system-ui, -apple-system, sans-serif;
+  color: var(--cobalt); background: #ffffffb3; border: 1px solid var(--thin);
+}
+.sd-fill:disabled { opacity: .4; }
+
+/* Solved: a wave of light runs across the glaze. */
+.sd-board.won .sd-cell { animation: sd-wave .9s ease both; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes sd-wave { 40% { background: var(--same); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-cell.target, .sd-board.won .sd-cell { animation: none; }
+}
