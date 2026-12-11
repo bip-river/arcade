@@ -30,7 +30,7 @@ export const SECTIONS = [
     games: ['tictactoe', 'checkers', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
   { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'pipes', 'slide', 'catmouse'] },
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
-    games: ['blocks', 'bubbles', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
+    games: ['blocks', 'bubbles', 'chimes', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
 ];
 
@@ -194,6 +194,20 @@ export const GAMES = [
       `<circle cx="18" cy="15" r="10" fill="#b5372c"/><circle cx="40" cy="15" r="10" fill="#2f6fae"/>` +
       `<circle cx="29" cy="34" r="10" fill="#2f6fae"/>` +
       `<path d="M30 55 36 46" stroke-dasharray="1 4.500" stroke-width="2.200"/><circle cx="22" cy="52" r="5.500" fill="#dcb04c"/>`),
+  },
+  {
+    id: 'chimes', name: 'Chimes', blurb: 'Every brick a note',
+    load: () => import('./chimes.js'),
+    note: () => {
+      const s = stats.get('chimes');
+      return s.bestScore == null ? null : `Best ${fmtNum(s.bestScore)}`;
+    },
+    emblem: svg(
+      `<rect x="6" y="6" width="48" height="48" rx="5" fill="#13123a" stroke="none"/>` +
+      [[9, 11, '#b07cf0'], [22, 11, '#7d86f4'], [35, 11, '#5fb2f2'], [9, 18, '#55d6c6'], [35, 18, '#7fdc7a'], [22, 25, '#f0c35a']]
+        .map(([x, y, c]) => `<rect x="${x}" y="${y}" width="11" height="5" rx="1.6" fill="${c}" stroke="none"/>`).join('') +
+      `<path d="M30 49 42 33 47 40" stroke="#f0c35a" stroke-opacity=".7" stroke-width="1.4" fill="none"/>` +
+      `<circle cx="42" cy="33" r="2.4" fill="#fffbea" stroke="none"/><rect x="20" y="48" width="20" height="3" rx="1.5" fill="#eef0ff" stroke="none"/>`),
   },
   {
     id: 'slalom', name: 'Slalom', blurb: 'Through the gates',

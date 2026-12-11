@@ -35,7 +35,7 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', move: 'place', bear: 'home', dice: 'flip',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
-  plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid' };
+  plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -79,7 +79,11 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             the ramp rings higher each time up; the orbit and a skill shot are a landmark;
 //             a constellation drawn in is a peal, and a finished chart a long one; the
 //             launch moves the harmony
+//   Chimes    every bar broken is the tune, and its row rings a bell above it: the higher the
+//             row, the higher the bell. The ball off the paddle is a soft ornament; a wall
+//             cleared is a peal
 const WAYS = {
+  chime: o => ['place', { ...o, ring: o.row || 0 }],
   rows: o => (o.n >= 3 ? ['home', { ...o, peal: o.n + 2 }] : ['place', { ...o, ring: o.n * 2 - 1 }]),
   level: o => ['home', { ...o, rank: o.level || 2 }],
 //   Marble run  every stud rolled over is the tune; a wall or peg struck is a soft ornament;
@@ -233,6 +237,12 @@ export const SOUNDS = {
   ],
   lower: () => [[0, 2, 0.3, 2.2, 0], [0.14, 0, 0.3, 2.6, 0]],
 
+  // Chimes: a glass bar broken, higher for a higher row; the ball off the paddle, barely
+  // there; a ball lost, two low notes.
+  chime: o => [[0, step(3 + (o.row || 0)), 0.34, 2.2, -0.3 + (o.row || 0) * 0.1]],
+  paddle: () => [[0, 1, 0.12, 1, 0]],
+  miss: () => [[0, 2, 0.28, 1.4, 0], [0.13, 0, 0.28, 1.8, 0]],
+
   // Slalom: a gate made, from the side of the slope it is on; every fifth in a row, and a
   // course's last gate, reach higher. A fall: two low notes, close together.
   gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
@@ -342,6 +352,9 @@ export const CATALOG = [
   ['Bubbles: bubble stays', 'stick'],
   ['Bubbles: group pops', 'pop'],
   ['Bubbles: ceiling comes down', 'lower'],
+  ['Chimes: a bar broken, higher for a higher row', 'chime'],
+  ['Chimes: ball off the paddle', 'paddle'],
+  ['Chimes: ball lost', 'miss'],
   ['Slalom: gate made', 'gate'],
   ['Slalom: a fall', 'spill'],
   ['Slalom: a flag brushed', 'brush'],
@@ -713,7 +726,7 @@ function strike_up() {
 const REST = { think: 60, cards: 30, fast: 10 };
 const KIND = {
   chess: 'think', go: 'think', checkers: 'think', backgammon: 'think', freecell: 'think', blueribbon: 'think', slide: 'think',
-  blocks: 'fast', bubbles: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', escape: 'fast', pinball: 'fast', walls: 'fast',
+  blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', escape: 'fast', pinball: 'fast', walls: 'fast',
 };
 export const restFor = id => REST[KIND[id] || 'cards'];
 const MENU_IDLE = 180, AHEAD = 0.9, RING_OUT = 8;

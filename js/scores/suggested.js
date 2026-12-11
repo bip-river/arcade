@@ -24,6 +24,7 @@ export const SUGGESTED = {
   catmouse: 'silentpicture',
   slide: 'workshop',
   bubbles: 'fizz',
+  chimes: 'snowfall',
   slalom: 'alpine',
   walls: 'starfield',
   pinball: 'clockwork',      // a placeholder: Orrery gets its own Score once it plays well
