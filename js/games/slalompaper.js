@@ -13,7 +13,9 @@ let dpr = 1;
 export const setDpr = d => { dpr = d || 1; };
 // Small signs of life (Jack wanted all four): flags in the wind, snow shaken off trees you
 // pass close to, spray off the skis in a hard turn, chairs going up the lift.
-export const LIFE = { wind: true, shake: true, spray: true, chairs: true };
+export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true };
+// spill (Jack, 2026-12-11: "try it"): ski close to a ridge's edge and crumbs of snow break
+// off and tumble down its side; fly off a cornice and a piece of its lip goes with you.
 export const setLife = o => Object.assign(LIFE, o);
 
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -221,12 +223,28 @@ export function lifeStep(S, near) {
   const dt = lastRun === S ? Math.max(0, Math.min(0.1, S.time - lastT)) : 0;
   if (lastRun !== S) bits.length = 0;
   lastRun = S; lastT = S.time;
-  for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.z = Math.max(0, b.z + b.vz * dt); b.vz -= 30 * dt; b.life -= dt; }
+  for (const b of bits) { if (b.vd != null) { b.drop += b.vd * dt; b.vd += 22 * dt; } b.x += b.vx * dt; b.y += b.vy * dt; b.z = Math.max(0, b.z + b.vz * dt); b.vz -= 30 * dt; b.life -= dt; }
   for (let i = bits.length - 1; i >= 0; i--) if (bits[i].life <= 0) bits.splice(i, 1);
   if (!dt || S.down > 0 || S.air > 0 || S.ended) return;
   if (LIFE.spray && Math.abs(S.vx) > 14 && S.speed > 12) {
     const k = Math.min(3, Math.floor(Math.abs(S.vx) / 12));
     for (let i = 0; i < k; i++) bits.push({ x: S.x - Math.sign(S.vx) * 1.2 + (Math.random() - 0.5), y: S.y + 1.5, vx: -S.vx * (0.25 + Math.random() * 0.25), vy: S.speed * 0.55, z: 0.3, vz: 6 + Math.random() * 5, life: 0.45 + Math.random() * 0.25, r: 0.25 + Math.random() * 0.3 });
+  }
+  if (LIFE.spill) {
+    for (const r of S.ridges || []) {
+      if (S.y < r.y0 + 2 || S.y > r.y1 - 2) continue;
+      const cx = r.x0 + (r.x1 - r.x0) * (S.y - r.y0) / (r.y1 - r.y0), off = S.x - cx;
+      if (Math.abs(off) > r.half - 1.6 && S.speed > 6 && Math.random() < 0.55) {
+        const sd = Math.sign(off) || 1;
+        bits.push({ x: cx + sd * (r.half + 0.3), y: S.y + Math.random() * 1.5, vx: sd * (2 + Math.random() * 3), vy: S.speed * 0.15, z: 0, vz: 0, drop: 0, vd: 4 + Math.random() * 4, life: 0.7 + Math.random() * 0.4, r: 0.2 + Math.random() * 0.3 });
+      }
+      break;
+    }
+    for (const c of S.cornices || []) {
+      if (c.spilt || S.y < c.y - 0.5 || S.y > c.y + 3) continue;
+      c.spilt = true;
+      for (let i = 0; i < 16; i++) bits.push({ x: S.x + (Math.random() - 0.5) * 6, y: c.y + Math.random(), vx: (Math.random() - 0.5) * 4, vy: S.speed * 0.2, z: 0, vz: 0, drop: 0, vd: 5 + Math.random() * 6, life: 0.8 + Math.random() * 0.5, r: 0.25 + Math.random() * 0.4 });
+    }
   }
   if (LIFE.shake) for (const o of near) {
     if (o.shook || (o.kind && o.kind !== 'tree')) continue;
@@ -238,8 +256,10 @@ export function lifeStep(S, near) {
 }
 export function lifeDraw(g, u, sx, sy) {
   for (const b of bits) {
+    // a crumb falling down a drop sinks (drawn lower, smaller) as it goes further down
+    const k = b.drop ? 1 / (1 + b.drop * 0.12) : 1;
     g.fillStyle = `rgba(255,255,255,${Math.min(1, b.life * 2.2) * 0.95})`;
-    g.beginPath(); g.arc(sx(b.x), sy(b.y) - b.z * u, b.r * u, 0, 7); g.fill();
+    g.beginPath(); g.arc(sx(b.x), sy(b.y) - b.z * u + (b.drop || 0) * 0.6 * u, b.r * u * k, 0, 7); g.fill();
   }
 }
 // How hard a flag's cloth is flapping after a skier went under it: 1 falling to 0.
