@@ -58,6 +58,10 @@ export const FITS = {
     keep: ['silentpicture', 'stack', 'parlour', 'pizzicato', 'barndance', 'cabinet', 'noir'],
     hidden: ['sunday', 'veranda', 'invention', 'ballroom', 'mesa', 'stillwater', 'processional', 'snowfall', 'pastorale', 'starfield', 'cathedral'],
   },
+  sudoku: {
+    keep: ['stillwater', 'nocturne', 'musicbox', 'cabinet', 'veranda', 'invention'],
+    hidden: ['fizz', 'neon', 'barndance', 'ballroom', 'tavern', 'pizzicato'],
+  },
   nonogram: {
     keep: ['parlour', 'stillwater', 'sunday', 'musicbox', 'frontporch', 'veranda'],
     hidden: ['fizz', 'neon', 'barndance', 'ballroom', 'countdown', 'alpine'],
@@ -109,6 +113,10 @@ export const FITS = {
   go: {
     keep: ['stillwater', 'invention', 'workshop', 'frontporch', 'pastorale', 'gardenatdusk'],
     hidden: ['starfield', 'barndance', 'rainyday', 'alpine', 'cabinet', 'stack', 'island', 'ballroom', 'cafe', 'pizzicato', 'fizz'],
+  },
+  reversi: {
+    keep: ['stillwater', 'starfield', 'invention', 'workshop', 'pastorale', 'gardenatdusk'],
+    hidden: ['barndance', 'rainyday', 'alpine', 'cabinet', 'stack', 'island', 'ballroom', 'cafe', 'pizzicato', 'fizz'],
   },
   backgammon: {
     keep: ['courtyard', 'frontporch', 'workshop', 'invention', 'parlour', 'tavern'],

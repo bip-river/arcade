@@ -23,6 +23,7 @@ export const SUGGESTED = {
   tictactoe: 'pizzicato',
   catmouse: 'silentpicture',
   slide: 'workshop',
+  sudoku: 'stillwater',  // a placeholder: Sudoku gets its own Score at polish time
   nonogram: 'parlour',
   bubbles: 'fizz',
   slalom: 'alpine',
@@ -33,6 +34,7 @@ export const SUGGESTED = {
   escape: 'countdown',
   dominoes: 'island',
   checkers: 'frontporch',
+  reversi: 'stillwater',
   liarsdice: 'tavern',
   blueribbon: 'noir',
   chess: 'invention',

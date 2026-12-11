@@ -7,6 +7,7 @@ import { winsVsComputer } from '../core/opponents.js';
 import { EMBLEM as DICE } from './liarsdiceart.js';
 import { EMBLEM as RIBBON } from './blueribbonart.js';
 import { EMBLEM as ORRERY } from './pinballart.js';
+import { EMBLEM as REVERSI } from './reversiart.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -27,8 +28,8 @@ export const vsNote = id => won(winsVsComputer(id));
 export const SECTIONS = [
   { id: 'solitaire', name: 'Solitaire', sub: 'Clear the table', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
   { id: 'board', name: 'Board and table', sub: 'Computer or a friend',
-    games: ['tictactoe', 'checkers', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
-  { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'pipes', 'slide', 'catmouse', 'nonogram'] },
+    games: ['tictactoe', 'checkers', 'reversi', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
+  { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'sudoku', 'pipes', 'slide', 'catmouse', 'nonogram'] },
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
@@ -105,6 +106,17 @@ export const GAMES = [
       `<rect x="13" y="10" width="24" height="32" rx="3.5" fill="#b8944d"/><rect x="10" y="7" width="24" height="32" rx="3.5" fill="${PAPER}"/>` +
       `<circle cx="22" cy="23" r="6.2" stroke="#213a5c" stroke-width="3"/><circle cx="22" cy="23" r="1.9" fill="#213a5c" stroke="none"/>` +
       `<g stroke="#1e6b4a" stroke-width="2.6"><path d="M39 43.500v-5M43 43.500v-5"/></g></g>`),
+  },
+  {
+    id: 'sudoku', name: 'Sudoku', blurb: 'One to nine, once each',
+    load: () => import('./sudoku.js'),
+    note: () => { const d = store.get('sudoku:solved', {}); const n = Object.values(d).reduce((a, m) => a + Object.keys(m).length, 0); return n ? `Solved ${fmtNum(n)}` : null; },
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="5" fill="#fdfdf9" stroke="#1d3c87" stroke-width="2.2"/>` +
+      `<path d="M22.300 8V52M37.700 8V52M8 22.300H52M8 37.700H52" stroke="#1d3c87" stroke-width="1.4"/>` +
+      `<g fill="#1d3c87" stroke="none" font-family="Libre Caslon Text, Georgia, serif" font-weight="700" font-size="12" text-anchor="middle">` +
+      `<text x="15" y="19.500">5</text><text x="45" y="34.800">3</text><text x="30" y="50">9</text></g>` +
+      `<text x="30" y="34.800" fill="#3f6fc0" stroke="none" font-family="Libre Caslon Text, Georgia, serif" font-size="12" text-anchor="middle">7</text>`),
   },
   {
     id: 'pipes', name: 'Pipes', blurb: 'Race the water',
@@ -287,6 +299,12 @@ export const GAMES = [
       `<path d="M30 8h22v22H30zM8 30h22v22H8z" fill="#5a3a1e" stroke="none"/><rect x="8" y="8" width="44" height="44" rx="3"/>` +
       `<circle cx="41" cy="20.500" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="4.200" stroke-width="1"/>` +
       `<circle cx="19" cy="42.500" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="4.200" stroke-width="1"/>`),
+  },
+  {
+    id: 'reversi', name: 'Reversi', blurb: 'Trap and turn',
+    load: () => import('./reversi.js'),
+    note: () => vsNote('reversi'),
+    emblem: REVERSI,
   },
   {
     id: 'liarsdice', name: 'Liar’s Dice', blurb: 'Bid, bluff, call',
