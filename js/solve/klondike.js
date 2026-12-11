@@ -15,7 +15,10 @@ const T = ['t0', 't1', 't2', 't3', 't4', 't5', 't6'], F = ['f0', 'f1', 'f2', 'f3
 const rank = c => (c >> 2) + 1;
 const red = c => { const s = c & 3; return s === 1 || s === 2; };
 
-// result: { moves } when a win was found, otherwise { moves: null, gaveUp }
+// result: { moves } when a win was found, otherwise { moves: null, gaveUp, best }, where
+// `best` is the line to the position seen with the most progress (cards home, and
+// face-down cards turned up), for a hint when there is no win to show. It is empty when
+// no move gets any further than where things stand.
 // A move is { from, count, to } for table cards ('f' means a foundation),
 // { talon: cardId, to } for a card from the stock or waste, or
 // { back: cardId, to } for a card taken back off a foundation.
@@ -139,6 +142,9 @@ export function solveKlondike(S, { nodes = 150000, all = false } = {}) {
   const seen = new Set();
   const path = [];
   let count = 0, gaveUp = false;
+  // Progress: each card home counts one, each face-down card turned up two (it opens play).
+  const progress = () => fnd[0] + fnd[1] + fnd[2] + fnd[3] - 2 * (down[0] + down[1] + down[2] + down[3] + down[4] + down[5] + down[6]);
+  let bestScore = progress(), best = [];
 
   function search() {
     if (done()) return true;
@@ -146,6 +152,8 @@ export function solveKlondike(S, { nodes = 150000, all = false } = {}) {
     const k = key();
     if (seen.has(k)) return false;
     seen.add(k);
+    const p = progress();
+    if (p > bestScore || (p === bestScore && best.length && path.length < best.length)) { bestScore = p; best = path.slice(); }
     for (const m of generate()) {
       const kind = m[0];
       let card, oldDown, oldPos, moved;
@@ -187,5 +195,5 @@ export function solveKlondike(S, { nodes = 150000, all = false } = {}) {
   }
 
   const won = search();
-  return won ? { moves: path.slice(), nodes: count } : { moves: null, gaveUp, nodes: count };
+  return won ? { moves: path.slice(), nodes: count } : { moves: null, gaveUp, best, nodes: count };
 }

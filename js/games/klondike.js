@@ -195,7 +195,8 @@ const stillWins = (S, plan, replay) => {
 // What to suggest from here. `plan` is the line from the last hint, if any.
 //   win:    `move` is the first step of a line that wins (found with every card known)
 //   finish: nothing left to work out; the Finish button will play it through
-//   lost:   every line has been tried and none wins
+//   lost:   every line has been tried and none wins; `move`, if any, is the first step
+//           towards the most progress still possible (null when nothing gets further)
 //   any:    no winning line was found in the time allowed; `move` is merely a sensible one
 export function hintFor(S, plan = null) {
   const P = S.piles;
@@ -206,8 +207,9 @@ export function hintFor(S, plan = null) {
   let r = solveKlondike(S, { nodes: 40000 });
   if (!r.moves) r = solveKlondike(S, { nodes: 40000, all: true });
   if (r.moves && r.moves.length) return { kind: 'win', move: r.moves[0], line: r.moves };
-  if (!r.moves && !r.gaveUp) return { kind: 'lost' };
-  return { kind: 'any', move: anyMove(S) };
+  const best = r.best && r.best.length ? r.best[0] : null;
+  if (!r.moves && !r.gaveUp) return { kind: 'lost', move: best };
+  return { kind: 'any', move: anyMove(S) || best };
 }
 
 // True when every legal line from here has been tried and none wins. Only small
@@ -250,7 +252,16 @@ export default class Klondike extends CardGame {
   dropped() { if (this.pond) this.pond.carried(null); if (this.depth) this.depth.dropped(); }
   gameOver(...a) { super.gameOver(...a); if (this.pond) this.pond.lose(); }
   newGame(o) { const before = this.state; super.newGame(o); if (this.pond && this.state !== before) this.pond.dealt(); }
-  showHint() { super.showHint(); if (this.pond && this.table.hinted) this.pond.hint(this.table.hinted); }
+  showHint() {
+    // After "No winning moves left" is closed, Hint says so again instead of doing nothing.
+    const S = this.state;
+    if (S && S.over && !S.won && !this.table.busy) {
+      this.shell.toast(this.undoStack.length ? 'No winning moves left. Tap Undo to go back, or New for another deal.' : 'No winning moves left. Tap New for another deal.');
+      return;
+    }
+    super.showHint();
+    if (this.pond && this.table.hinted) this.pond.hint(this.table.hinted);
+  }
   streak() { return stats.get(this.statsKey()).streak; }
   celebrate(order) { return (this.pond && this.pond.celebrate(order)) || super.celebrate(order); }
 
@@ -367,19 +378,23 @@ export default class Klondike extends CardGame {
     const S = this.state, P = S.piles, h = hintFor(S, this.plan);
     this.plan = h.line || null;
     if (h.kind === 'finish') return { say: 'Every card is face up. Tap Finish to win!' };
+    // A deal that can't be won still gets a move while one gets further (more cards
+    // home or turned up), so the player can play it out; the words say it can't be won.
+    let say = h.kind === 'any' ? 'No sure win found, but this move is open.' : '';
     if (h.kind === 'lost') {
       const never = this.lostFromStart(() => hintFor(dealKlondike(S.seed, S.draw)).kind === 'lost');
-      return { say: never ? 'This deal can’t be won. Tap New for another.' : 'This deal can’t be won from here. Undo to try another way.' };
+      if (!h.move) return { say: never ? 'This deal can’t be won. Tap New for another.' : 'This deal can’t be won from here. Undo to try another way.' };
+      say = never ? 'This deal can’t be won. Tap New for another, or play on.' : 'This deal can’t be won from here. Undo to try another way, or play on.';
     }
+    const lead = h.kind === 'lost' ? say + ' ' : '';
     const m = h.move;
-    if (!m) return null;
-    const say = h.kind === 'any' ? 'No sure win found, but this move is open.' : '';
+    if (!m) return { say: 'No useful moves left. Tap New for another deal.' };
     if (m.turn) return { aim: ['stock'], say };
     const home = v => F.find(f => toFoundation(P, v, f));
     if (m.talon != null) {
       const w = P.waste, v = w[w.length - 1];
       if (w.length && v >> 1 === m.talon) return { lift: [['waste', w.length - 1]], aim: [m.to === 'f' ? home(v) : m.to], say };
-      return { aim: ['stock'], say: `Turn the stock until the ${cardWords(mk(m.talon))} shows.` };
+      return { aim: ['stock'], say: `${lead}Turn the stock until the ${cardWords(mk(m.talon))} shows.` };
     }
     if (m.back != null) {
       const f = F.find(x => P[x].length && P[x][P[x].length - 1] >> 1 === m.back);
@@ -466,7 +481,11 @@ export default class Klondike extends CardGame {
 
   extraTools() { return [{ id: 'finish', label: 'Finish', primary: true, hidden: true, onTap: () => this.finish() }]; }
 
-  refreshTools() { this.shell.tool('finish', { hidden: !this.canFinish() }); }
+  refreshTools() {
+    this.shell.tool('finish', { hidden: !this.canFinish() });
+    // Hint stays on after a dead end, so a tap can say why there is nothing to show.
+    if (this.state && this.state.over && !this.state.won) this.shell.tool('hint', { disabled: false });
+  }
 
   // A change of draw or deals starts now or with the next deal (the player's pick, when a
   // game is under way). The deal on the table keeps what it was dealt with.
