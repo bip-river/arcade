@@ -20,7 +20,9 @@
 //   reveal  how far before the top the far side starts to show, in hill units (6 to 20)
 import { layer } from './slalompaper.js';
 
-export const CREST = { near: 'rise', far: 'fade', lip: 'round', post: 'sign', tracks: true, float: true, label: true, reveal: 10 };
+// Jack's picks (2026-12-11): fade, rise, round, sign, tracks, float on, far side shows from
+// 15 (was 10), and no label: How to play says what a crest is instead.
+export const CREST = { near: 'rise', far: 'fade', lip: 'round', post: 'sign', tracks: true, float: true, label: false, reveal: 15 };
 export const CREST_V1 = { near: 'none', far: 'haze', lip: 'line', post: 'arrow', tracks: false, float: false, label: false, reveal: 10 };
 export const setCrest = o => Object.assign(CREST, o);
 
