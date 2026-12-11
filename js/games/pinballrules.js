@@ -135,6 +135,14 @@ function track(raw) {
 //   release 'lane' multiball balls come from the plunger | 'cradle' the held balls roll out
 export const RAMP_LOOK = { mouth: 'funnel', glide: true, ret: 'lip', exit: 'inlane', hold: 'crest', release: 'cradle' };
 export const RAMP_V1 = { mouth: 'posts', glide: false, ret: 'centre', exit: 'post', hold: 'track', release: 'lane' };
+// The drain, refined (2026-12-11): an apron with a brass lip across the foot of the table
+// that a lost ball sinks under (first build: no apron; a ball rolled off the bottom of the
+// screen), and a lamp in the lip's middle that is lit while the ball save is on.
+//   apron 'none' | 'lip'     sink false | true     lamp false | true
+export const DRAIN_LOOK = { apron: 'lip', sink: true, lamp: true };
+export const DRAIN_V1 = { apron: 'none', sink: false, lamp: false };
+export const DRAIN = { lip: 1.85, sink: 0.32 };
+export function setDrainLook(o) { Object.assign(DRAIN_LOOK, o); }
 export const RAMP = { mouth: { x1: 0.16, x2: 0.28, y: 0.955, top: 0.9, in1: 0.197, in2: 0.243 } };
 export const RAMP_BACK = {};
 // The path stars are laid along when a chart is drawn up: always the first ramp's, so every
@@ -675,6 +683,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
       if (b.on === 'back') { backStep(S, b, h, g); continue; }
       if (b.on === 'lockin' || b.on === 'lockout') { cradleStep(S, b, out); continue; }
       if (b.on === 'sun') { if (S.t >= b.until) sunEject(S, b); continue; }
+      if (b.on === 'sink') { b.y += (2.4 * R / DRAIN.sink) * h; continue; }
       b.vy += g * h;
       const dr = 1 - DRAG * h; b.vx *= dr; b.vy *= dr;
       b.x += b.vx * h; b.y += b.vy * h;
@@ -685,7 +694,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
       // A ball come to rest anywhere but a flipper or the lane is shaken loose.
       if (Math.hypot(b.vx, b.vy) < 0.03 && b.y < 1.6 && b.x < LANE) { b.still = (b.still || 0) + h; if (b.still > 3) { b.still = 0; b.vy = -0.6; b.vx = b.x < 0.46 ? 0.4 : -0.4; } } else b.still = 0;
     }
-    if (n % 2) for (const b of S.balls) if (b.on !== 'sun' && b.on !== 'lockin' && b.on !== 'lockout') light(S, b, out);
+    if (n % 2) for (const b of S.balls) if (b.on !== 'sun' && b.on !== 'lockin' && b.on !== 'lockout' && b.on !== 'sink') light(S, b, out);
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : S.t < (S.spinUntil || 0) ? 6 : 1)) % (2 * Math.PI);
@@ -1361,7 +1370,9 @@ function trace(S, b) {
 }
 
 function drains(S, out) {
-  const gone = S.balls.filter(b => b.on === 'table' && (b.y > 2.08 || b.x < 0 || b.x > 1));
+  // a ball past the apron's lip sinks under it, and is gone once it has
+  for (const b of S.balls) if (b.on === 'table' && DRAIN_LOOK.sink && b.y > DRAIN.lip - 0.004 && b.y <= 2.08 && b.x > 0.04 && b.x < LANE) { b.on = 'sink'; b.t0 = S.t; b.vx = 0; b.vy = 0; }
+  const gone = S.balls.filter(b => (b.on === 'table' && (b.y > 2.08 || b.x < 0 || b.x > 1)) || (b.on === 'sink' && S.t - b.t0 >= DRAIN.sink));
   if (!gone.length) return;
   S.balls = S.balls.filter(b => !gone.includes(b));
   if (S.balls.length) {

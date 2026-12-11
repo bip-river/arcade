@@ -1089,3 +1089,16 @@ test('the ramp: a made ramp comes out slowed, for a calm catch', () => {
   assert.ok(ev.some(e => e.type === 'climb'));
   assert.ok(Math.hypot(b.vx, b.vy) <= P.RAMP_FEEL.exitV + 0.1, "about the exit speed, not the 4 it climbed with");
 });
+
+test('the drain: a lost ball sinks under the apron lip and is gone within a moment; the lane ball never sinks', () => {
+  const S = P.newGame(31, 1); P.launch(S, 0.5); S.saveUntil = 0;
+  Object.assign(S.balls[0], { on: 'table', x: 0.46, y: P.DRAIN.lip - 0.01, vx: 0, vy: 1 });
+  const ev = []; let sank = false;
+  for (let i = 0; i < 60 && !ev.some(e => e.type === 'drain'); i++) { ev.push(...P.tick(S, 1 / 60)); if (S.balls[0] && S.balls[0].on === 'sink') sank = true; }
+  assert.ok(sank, 'it sank first');
+  assert.ok(ev.some(e => e.type === 'drain'), 'then drained');
+  // the next ball waits in the plunger lane, beside the apron, and stays there
+  assert.ok(S.wait && S.balls[0].x > P.LANE);
+  for (let i = 0; i < 60; i++) P.tick(S, 1 / 60);
+  assert.equal(S.balls[0].on, 'table'); assert.equal(S.ball, 2);
+});

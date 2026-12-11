@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -322,8 +322,6 @@ function page(k, sky, C) {
   for (let i = 0; i <= 12; i++) { const y = gaugeY(i / 12) * k; g.lineWidth = (i % 3 ? 0.6 : 1.2) * hair; g.beginPath(); g.moveTo(x0, y); g.lineTo(i % 3 ? x0 + (x1 - x0) * 0.45 : x1, y); g.stroke(); }
   if (STYLE.lower > 0) lowerOrnament(g, k, STYLE.lower);
   if (STYLE.ornament > 0) arcOrnament(g, k, C, STYLE.ornament);
-  // the apron's cartouche, where the mission is written
-  cartouche(g, k, 0.458, 1.93);
   g.restore();
   if (STYLE.ornament > 0) bindingOrnament(g, k, STYLE.ornament);
   // a gilt rule round the page
@@ -472,7 +470,35 @@ export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null, rubber
     poly(g, t, k); g.strokeStyle = INK; g.lineWidth = Math.max(1.5, k / 500) * (1 + STYLE.swell * 0.8); g.lineJoin = 'round'; g.stroke();
     if (rubber) slingRubber(g, k, i);
   });
+  // the apron's cartouche, where the mission is written (with an apron, it sits on the plate)
+  if (DRAIN_LOOK.apron === 'lip') apron(g, k); else cartouche(g, k, 0.458, 1.93);
   g.restore();
+}
+// The apron: a plate of parchment across the foot of the table, from wall to plunger lane,
+// its top a brass lip like a horizon. Above the lip, a shadowed gap: where a lost ball sinks
+// out of sight. The mission's cartouche sits on the plate.
+function apron(g, k) {
+  const y = DRAIN.lip, x0 = 0.046, x1 = LANE - 0.006, hair = Math.max(0.8, k / 1100);
+  // the gap under the lip's edge
+  const gr = g.createLinearGradient(0, (y - 0.03) * k, 0, y * k);
+  gr.addColorStop(0, 'rgba(42,29,18,0)'); gr.addColorStop(1, 'rgba(42,29,18,.42)');
+  g.fillStyle = gr; g.fillRect(x0 * k, (y - 0.03) * k, (x1 - x0) * k, 0.03 * k);
+  // the plate
+  const pg = g.createLinearGradient(0, y * k, 0, 2.06 * k);
+  pg.addColorStop(0, '#e9dab3'); pg.addColorStop(0.12, '#f1e5c6'); pg.addColorStop(1, '#eadcb8');
+  g.fillStyle = pg; g.fillRect(x0 * k, y * k, (x1 - x0) * k, (2.06 - y) * k);
+  // engraved lines below the lip: the horizon's sea, fading down the plate
+  g.strokeStyle = INK; g.lineCap = 'round';
+  for (let i = 1; i <= 4; i++) {
+    g.globalAlpha = 0.32 - i * 0.06; g.lineWidth = hair * 0.8; g.beginPath();
+    const yy = (y + 0.006 + i * 0.0045) * k;
+    for (let x = x0 + 0.01; x <= x1 - 0.01; x += 0.004) { const w = Math.sin(x * 140 + i * 1.7) * 0.0012 * k; x === x0 + 0.01 ? g.moveTo(x * k, yy + w) : g.lineTo(x * k, yy + w); }
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  // the lip itself: a gilt rail
+  rail(g, () => { g.beginPath(); g.moveTo(x0 * k, y * k); g.lineTo(x1 * k, y * k); }, k * 0.012);
+  cartouche(g, k, 0.458, 1.93);
 }
 
 // A slingshot's rubber, bowed by bow (table units, + out toward the play) at the point at
@@ -668,7 +694,7 @@ export function drawFinish(g, k, C, e) {
 function kickback(g, k, on, t, still, kicked = 9, moons = true) {
   const x = (0.04 + OUT_L) / 2 * k, y = 1.8 * k, r = (OUT_L - 0.04) * 0.36 * k, hair = Math.max(0.8, k / 1100);
   const up = still || kicked > 0.25 ? 0 : kicked < 0.04 ? kicked / 0.04 : 1 - (kicked - 0.04) / 0.21;
-  const bw = (OUT_L - 0.04 - 0.012) * k, by = (1.845 - 0.03 * up) * k, bh = 0.012 * k;
+  const bw = (OUT_L - 0.04 - 0.012) * k, by = ((DRAIN_LOOK.apron === 'lip' ? DRAIN.lip - 0.021 : 1.845) - 0.03 * up) * k, bh = 0.012 * k;
   g.fillStyle = gold(g, x - bw / 2, by, x + bw / 2, by + bh); g.fillRect(x - bw / 2, by, bw, bh);
   g.strokeStyle = INK; g.lineWidth = hair; g.strokeRect(x - bw / 2, by, bw, bh);
   if (kicked < 0.5 && !still) { const f = 1 - kicked / 0.5; g.fillStyle = `rgba(255,214,120,${0.55 * f})`; g.beginPath(); g.arc(x, y, r * (1.6 + f), 0, 7); g.fill(); }
@@ -1177,7 +1203,15 @@ export function drawParts(g, k, S, fx, opts = {}) {
   orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   const up = b => b.on === 'ramp' || b.on === 'lockin' || b.on === 'lockout';
-  for (const b of S.balls) if (!up(b) && b.on !== 'back') ball(g, k, b, lean, 0, opts.outline !== false);
+  for (const b of S.balls) if (!up(b) && b.on !== 'back' && b.on !== 'sink') ball(g, k, b, lean, 0, opts.outline !== false);
+  if (DRAIN_LOOK.lamp && DRAIN_LOOK.apron === 'lip') saveLamp(g, k, S, t, opts.still);
+  // a lost ball going down under the apron's lip, darkening as it goes
+  for (const b of S.balls) if (b.on === 'sink') {
+    g.save(); g.beginPath(); g.rect(0, 0, k, DRAIN.lip * k); g.clip();
+    ball(g, k, b, lean, 0, false);
+    g.fillStyle = 'rgba(42,29,18,.45)'; g.beginPath(); g.arc(b.x * k, b.y * k, R * k, 0, 7); g.fill();
+    g.restore();
+  }
   // the wire return from the ramp's mouth to the left inlane: two thin rails
   for (const o of [-0.016, 0.016]) rail(g, () => rampPath(g, k, o, RAMP_BACK), k * 0.004);
   if (RAMP_LOOK.ret === 'lip') returnClips(g, k);
@@ -1190,6 +1224,20 @@ export function drawParts(g, k, S, fx, opts = {}) {
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t, opts.still, opts.kicked == null ? 9 : opts.kicked, partOn(S, 'moons'));
   plunger(g, k, S, opts.pull || 0);
+  g.restore();
+}
+
+// The ball-save lamp, set in the middle of the apron's lip: a gilt star lit while a lost ball
+// would be given back, blinking in its last two seconds; dark otherwise.
+function saveLamp(g, k, S, t, still) {
+  const x = 0.458 * k, y = DRAIN.lip * k, r = 0.017 * k, hair = Math.max(0.8, k / 1100);
+  const left = (S.saveUntil || 0) - S.t, on = !S.wait && !S.tilt && left > 0;
+  const lit = on ? (left < 2 && !still ? (Math.sin(t * 14) > 0 ? 1 : 0.25) : 1) : 0;
+  g.save();
+  if (lit) { const gl = g.createRadialGradient(x, y, r * 0.5, x, y, r * 2.6); gl.addColorStop(0, `rgba(246,221,140,${0.55 * lit})`); gl.addColorStop(1, 'rgba(246,221,140,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 2.6, 0, 7); g.fill(); }
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#efe3c4'; g.fill(); g.strokeStyle = INK; g.lineWidth = hair * 1.3; g.stroke();
+  if (lit) { g.globalAlpha = 0.4 + 0.6 * lit; goldStar(g, x, y, r * 0.72, 8, hair); }
+  else { g.globalAlpha = 0.55; engravedStar(g, x, y, r * 0.6, 8); g.strokeStyle = INK; g.lineWidth = hair; g.stroke(); }
   g.restore();
 }
 
