@@ -340,3 +340,19 @@ test('after a fall the skier gets up on the clear line and does not fall again i
   }
   assert.ok(checked >= 2);
 });
+
+test('after falling off a ridge the skier gets up on its lane and keeps to it until steered', async () => {
+  const M = await import('../js/games/slalom.js');
+  const S = M.newCourse(22);
+  // ski the hint line to the first ridge, then steer off its side
+  while (!S.ended && S.time < 200 && !S.falls) {
+    const r = S.ridges.find(r => S.y > r.y0 + 4 && S.y < r.y1 - 10);
+    M.steer(S, r ? M.laneX(S, S.y) + 12 : M.follow(S)); M.step(S, 1 / 60);
+  }
+  assert.equal(S.falls, 1);
+  const r = S.ridges.find(r => S.y >= r.y0 && S.y <= r.y1);
+  while (S.down > 0) M.step(S, 1 / 60);
+  assert.ok(Math.abs(S.x - M.laneX(S, S.y)) < 0.5, 'up in the middle of the lane');
+  while (!S.ended && S.y < r.y1 + 2) M.step(S, 1 / 60);     // no steering
+  assert.equal(S.falls, 1, 'keeps to the lane, no second fall');
+});

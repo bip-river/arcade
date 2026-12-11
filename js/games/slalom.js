@@ -424,14 +424,21 @@ export const total = S => Math.round((S.time + S.missed * PENALTY - (S.bonus || 
 // Where the skier is heading: the thumb's place across the slope.
 // Where across the slope, at the skier's distance down, the straight way from the last gate
 // to the next one runs. Nothing is ever put on it, so it's where a fallen skier gets up.
-export function clearX(S) {
+export function clearX(S, y = S.y) {
   const b = S.gates[S.next];
   if (!b) return S.x;
   const a = S.next > 0 ? S.gates[S.next - 1] : { x: WIDE / 2, y: 0 };
-  const u = clamp((S.y - a.y) / ((b.y - a.y) || 1), 0, 1);
+  const u = clamp((y - a.y) / ((b.y - a.y) || 1), 0, 1);
   return clamp(a.x + (b.x - a.x) * u, EDGE, WIDE - EDGE);
 }
-export function steer(S, tx) { S.tx = clamp(tx, EDGE, WIDE - EDGE); }
+// The safe way at distance y down: the middle of a ridge's lane if there is one there,
+// otherwise the clear line between the gates.
+export function laneX(S, y) {
+  for (const r of S.ridges || []) if (y >= r.y0 && y <= r.y1) return r.x0 + (r.x1 - r.x0) * (y - r.y0) / ((r.y1 - r.y0) || 1);
+  return clearX(S, y);
+}
+// The player steering (thumb, keys or Hint's autopilot) ends any hold after getting up.
+export function steer(S, tx) { S.hold = false; S.tx = clamp(tx, EDGE, WIDE - EDGE); }
 
 // What the skier is on: 'deep', 'ice', 'moguls', 'berm' or null. A berm is only its outer half.
 export function under(S) {
@@ -460,7 +467,7 @@ export function step(S, dt) {
     S.down = Math.max(0, S.down - dt);
     if (S.rise != null) {
       S.x += (S.rise - S.x) * Math.min(1, dt * 6);
-      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; ev.push({ up: true }); }
+      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = true; ev.push({ up: true }); }
     }
     return ev;
   }
@@ -478,6 +485,9 @@ export function step(S, dt) {
       ev.push({ land: true, zone: inZone });
     }
   } else {
+    // Just up after a fall, and not steered yet: keep to the clear way (along a ridge's
+    // lane, or toward the next gate) until the player steers.
+    if (S.hold) S.tx = clamp(laneX(S, S.y + 3), EDGE, WIDE - EDGE);
     const on = under(S);
     const want = clamp((S.tx - S.x) * TUNE.follow, -TUNE.maxv, TUNE.maxv);
     const d = on === 'moguls' ? dip(S) : 1;
@@ -547,7 +557,8 @@ export function step(S, dt) {
       const u = (S.y - r.y0) / (r.y1 - r.y0), cx = r.x0 + (r.x1 - r.x0) * u;
       if (Math.abs(S.x - cx) > r.half) {
         S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0;
-        S.x = cx;
+        S.x = clamp(S.x, cx - r.half - 1.5, cx + r.half + 1.5);
+        S.rise = cx;                    // climbs back up onto the middle of the lane
         ev.push({ fall: r, ridge: true });
       }
       break;
