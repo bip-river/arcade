@@ -94,6 +94,10 @@ export const FITS = {
     keep: ['frontporch', 'invention', 'harbour', 'workshop', 'pastorale', 'stillwater'],
     hidden: ['barndance', 'rainyday', 'island', 'starfield', 'cafe', 'alpine', 'cabinet', 'stack', 'ballroom', 'pizzicato', 'fizz'],
   },
+  hearts: {
+    keep: ['parlour', 'frontporch', 'cafe', 'tavern', 'courtyard', 'veranda'],
+    hidden: ['barndance', 'alpine', 'cabinet', 'stack', 'pizzicato', 'ballroom', 'fizz'],
+  },
   liarsdice: {
     keep: ['tavern', 'frontporch', 'workshop', 'parlour', 'noir', 'cafe'],
     hidden: ['barndance', 'alpine', 'cabinet', 'stack', 'pizzicato', 'ballroom', 'fizz'],

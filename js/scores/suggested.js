@@ -33,6 +33,7 @@ export const SUGGESTED = {
   dominoes: 'island',
   checkers: 'frontporch',
   liarsdice: 'tavern',
+  hearts: 'parlour',          // a placeholder: music comes last, once Hearts plays well
   blueribbon: 'noir',
   chess: 'invention',
   go: 'stillwater',

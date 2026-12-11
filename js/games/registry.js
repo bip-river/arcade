@@ -27,7 +27,7 @@ export const vsNote = id => won(winsVsComputer(id));
 export const SECTIONS = [
   { id: 'solitaire', name: 'Solitaire', sub: 'Clear the table', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
   { id: 'board', name: 'Board and table', sub: 'Computer or a friend',
-    games: ['tictactoe', 'checkers', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
+    games: ['tictactoe', 'checkers', 'dominoes', 'hearts', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
   { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'pipes', 'slide', 'catmouse'] },
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
@@ -269,6 +269,14 @@ export const GAMES = [
       `<g transform="rotate(-14 30 30)"><rect x="9" y="19" width="42" height="22" rx="4" fill="#b8944d" stroke="none"/><rect x="9" y="17" width="42" height="22" rx="4" fill="${PAPER}"/>` +
       `<path d="M30 21v14" stroke-width="1"/>` +
       [[15, 23], [25, 33], [20, 28], [35, 23], [45, 23], [35, 33], [45, 33], [40, 28]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.1" fill="${INK}" stroke="none"/>`).join('') + `</g>`),
+  },
+  {
+    id: 'hearts', name: 'Hearts', blurb: 'Dodge the queen',
+    load: () => import('./hearts.js'),
+    note: () => vsNote('hearts'),
+    emblem: svg(
+      `<g transform="rotate(-12 24 32)">${card(9, 14, 24, 33)}${suit(2, 14, 21, 14, RED)}</g>` +
+      `<g transform="rotate(10 36 32)">${card(27, 12, 24, 33)}<text x="31" y="24" font-size="10" font-family="Georgia,serif" fill="${INK}" stroke="none">Q</text>${suit(3, 32, 27, 14, INK)}</g>`),
   },
   {
     id: 'checkers', name: 'Checkers', blurb: 'Jump to capture',
