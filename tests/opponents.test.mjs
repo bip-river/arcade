@@ -102,6 +102,6 @@ test('wins, losses and ties are counted per level, and apart for friends', () =>
 
 test('every game against the computer or a friend is in the Board and table family', () => {
   const board = SECTIONS.find(s => s.id === 'board').games;
-  for (const id of ['tictactoe', 'checkers', 'dominoes', 'hearts', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'])
+  for (const id of ['tictactoe', 'checkers', 'reversi', 'dominoes', 'hearts', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'])
     assert.ok(board.includes(id), id);
 });

@@ -58,6 +58,14 @@ export const FITS = {
     keep: ['silentpicture', 'stack', 'parlour', 'pizzicato', 'barndance', 'cabinet', 'noir'],
     hidden: ['sunday', 'veranda', 'invention', 'ballroom', 'mesa', 'stillwater', 'processional', 'snowfall', 'pastorale', 'starfield', 'cathedral'],
   },
+  sudoku: {
+    keep: ['stillwater', 'nocturne', 'musicbox', 'cabinet', 'veranda', 'invention'],
+    hidden: ['fizz', 'neon', 'barndance', 'ballroom', 'tavern', 'pizzicato'],
+  },
+  nonogram: {
+    keep: ['parlour', 'stillwater', 'sunday', 'musicbox', 'frontporch', 'veranda'],
+    hidden: ['fizz', 'neon', 'barndance', 'ballroom', 'countdown', 'alpine'],
+  },
   slide: {
     keep: ['workshop', 'invention', 'harbour', 'parlour', 'stillwater', 'frontporch'],
     hidden: ['alpine', 'island', 'fizz', 'pizzicato', 'rainyday', 'starfield', 'cafe', 'ballroom'],
@@ -65,6 +73,10 @@ export const FITS = {
   bubbles: {
     keep: ['fizz', 'musicbox', 'island', 'neon', 'stack', 'clockwork', 'frontporch'],
     hidden: ['veranda', 'invention', 'cathedral', 'mesa', 'stillwater', 'nocturne', 'noir', 'processional', 'pastorale', 'rainyday'],
+  },
+  chimes: {
+    keep: ['snowfall', 'starfield', 'musicbox', 'neon', 'bluehour', 'fizz'],
+    hidden: ['ballroom', 'pizzicato', 'barndance', 'tavern'],
   },
   slalom: {
     keep: ['alpine', 'harbour', 'silentpicture', 'snowfall', 'noir', 'pastorale'],
@@ -109,6 +121,10 @@ export const FITS = {
   go: {
     keep: ['stillwater', 'invention', 'workshop', 'frontporch', 'pastorale', 'gardenatdusk'],
     hidden: ['starfield', 'barndance', 'rainyday', 'alpine', 'cabinet', 'stack', 'island', 'ballroom', 'cafe', 'pizzicato', 'fizz'],
+  },
+  reversi: {
+    keep: ['stillwater', 'starfield', 'invention', 'workshop', 'pastorale', 'gardenatdusk'],
+    hidden: ['barndance', 'rainyday', 'alpine', 'cabinet', 'stack', 'island', 'ballroom', 'cafe', 'pizzicato', 'fizz'],
   },
   backgammon: {
     keep: ['courtyard', 'frontporch', 'workshop', 'invention', 'parlour', 'tavern'],

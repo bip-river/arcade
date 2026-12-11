@@ -1,0 +1,45 @@
+/* Nonograms: cross-stitch on linen. The board is drawn on a canvas (js/games/nonogram.js);
+   the sampler, where every picture has its place, is plain buttons on the same cloth. */
+
+.ng-wrap {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; touch-action: none; overflow: hidden;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.ng-title {
+  min-height: 1.5em; color: #f8f3e4; font-family: var(--serif, "Libre Caslon Text", Georgia, serif);
+  font-style: italic; font-size: 19px; letter-spacing: .01em;
+}
+.ng-board {
+  display: block; border-radius: 6px;
+  box-shadow: 0 0 0 1px #c9a55b80, 0 16px 28px -14px #000c;
+}
+.ng-board[hidden], .ng-title[hidden] { display: none; }
+
+/* The sampler: one cloth, a hemmed row per chapter. */
+.ng-sampler {
+  position: absolute; inset: 8px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  background: #efe5cf; color: #3b2f22; border-radius: 8px; padding: 14px 12px 22px;
+  box-shadow: 0 0 0 1px #c9a55b80, inset 0 0 0 6px #e3d6b9, inset 0 0 0 7px #c6b48f;
+  background-image: repeating-linear-gradient(90deg, #7864460d 0 1px, transparent 1px 3px), repeating-linear-gradient(0deg, #7864460d 0 1px, transparent 1px 3px);
+}
+.ng-sampler[hidden] { display: none; }
+.ng-sampler h2 { margin: 2px 4px 2px; font: italic 22px/1.2 var(--serif, "Libre Caslon Text", Georgia, serif); }
+.ng-sub { margin: 0 4px 10px; font-size: 14px; color: #6a5f50; }
+.ng-sampler h3 {
+  margin: 12px 4px 6px; font: 16px/1.2 var(--serif, "Libre Caslon Text", Georgia, serif);
+  display: flex; align-items: center; gap: 8px;
+}
+.ng-sampler h3::after { content: ""; flex: 1; border-top: 2px dashed #b2452c66; }
+.ng-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 7px; }
+.ng-spot {
+  aspect-ratio: 1; min-height: 44px; display: grid; place-items: center; padding: 3px;
+  background: transparent; color: #9c8c6c; border: 1.5px dashed #c6b48f; border-radius: 4px;
+  font: 13px/1 var(--serif, "Libre Caslon Text", Georgia, serif); cursor: pointer;
+}
+.ng-spot.done { border-style: solid; border-color: #d8c9a8; background: #f6f0e1; }
+.ng-spot.here { border-color: #b2452c; color: #b2452c; }
+.ng-spot canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.ng-spot:focus-visible { outline: 3px solid #b2452c; outline-offset: 2px; }
