@@ -246,9 +246,11 @@ function dialog(opts) {
     }
     box.append(shown, pad);
   }
-  const row = el('div', { class: 'dialog-actions' });
+  const actions = opts.actions || [{ label: 'Close', primary: true }];
+  // Three or more buttons are stacked, the main one on top, so none of them wraps.
+  const row = el('div', { class: 'dialog-actions' + (actions.length > 2 ? ' stack' : '') });
   let primary = null;
-  for (const a of opts.actions || [{ label: 'Close', primary: true }]) {
+  for (const a of actions) {
     const b = el('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });
     b.addEventListener('click', () => {
       const keep = a.onTap ? a.onTap(opts.keypad ? typed : undefined) : undefined;
@@ -266,6 +268,19 @@ function dialog(opts) {
     else if (press && e.key === 'Backspace') press('del');
   };
   return () => closeNode(s);
+}
+
+// A choice that changes how a game is dealt (draw three, a level, a layout). With a game
+// under way, the player says whether it starts now, which counts this game as a loss, or
+// with the next game, which costs nothing. Otherwise it starts now.
+function change({ title, noun = 'game', underway, now, later }) {
+  if (!underway) { now(); return; }
+  dialog({
+    title,
+    text: `Start a new ${noun} now, or from your next ${noun}? Starting now counts this one as a loss.`,
+    center: true,
+    actions: [{ label: 'Cancel' }, { label: 'Start now', onTap: now }, { label: `Next ${noun}`, primary: true, onTap: later }],
+  });
 }
 
 function toast(text) {
@@ -410,7 +425,7 @@ const shell = {
   status: setStatus,
   tools: setTools,
   tool: patchTool,
-  sheet, dialog, toast,
+  sheet, dialog, toast, change,
   lesson: lessonBar,
   guide: openGuide,
   howto: openHowto,

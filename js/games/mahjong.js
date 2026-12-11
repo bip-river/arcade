@@ -308,8 +308,7 @@ export default class Mahjong {
     ]);
     const saved = store.get('save:mahjong');
     if (valid(saved) && !saved.won) {
-      this.S = saved;
-      this.layout = saved.layout;
+      this.S = saved;          // this.layout stays the chosen shape: it may be waiting for the next game
       this.plan = null;
       this.plans = [];
       this.build();
@@ -551,16 +550,23 @@ export default class Mahjong {
     if (pair) this.hintTimer = setTimeout(() => this.setHint(null), 4200);
   }
 
+  // A shape starts now or with the next game (the player's pick, when a game is under way).
+  // The shape already chosen does nothing.
   setLayout(id) {
-    if (id === this.layout && this.S && !this.S.hist.length) return;
-    this.layout = id;
-    store.set('opt:mahjong:layout', id);
-    this.newGame();
+    if (id === this.layout) return;
+    const apply = () => { this.layout = id; store.set('opt:mahjong:layout', id); };
+    const S = this.S;
+    if (S && S.layout === id) { apply(); return; }
+    this.shell.change({
+      title: LAYOUTS[id].name + '?', underway: !!(S && S.counted && !S.won && S.hist.length > 3),
+      now: () => { apply(); this.newGame(); },
+      later: () => { apply(); this.shell.toast(LAYOUTS[id].name + ' starts with your next game'); },
+    });
   }
 
   menu() {
     return [
-      ...LAYOUT_IDS.map(id => ({ label: LAYOUTS[id].name, hint: `${LAYOUTS[id].places.length} tiles`, checked: id === this.layout, onTap: () => this.setLayout(id) })),
+      ...LAYOUT_IDS.map(id => ({ label: LAYOUTS[id].name, hint: id === this.layout && this.S && this.S.layout !== id ? 'Next game' : `${LAYOUTS[id].places.length} tiles`, checked: id === this.layout, onTap: () => this.setLayout(id) })),
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('mahjong', 'Mahjong', this.rules) },

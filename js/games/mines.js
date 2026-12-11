@@ -176,7 +176,7 @@ export default class Mines {
       return;
     }
     this.shell.tools([
-      { id: 'new', label: 'New', face: FACE.play, onTap: () => this.newGame() },
+      { id: 'new', label: 'New', face: FACE.play, onTap: () => this.askNew() },
       { id: 'mode', label: 'Tap action', seg: [{ value: 'dig', label: 'Dig' }, { value: 'flag', label: 'Flag' }], value: this.mode, onChange: v => { this.mode = v; } },
       { id: 'level', label: LEVELS[this.level].name, onTap: () => this.pickLevel() },
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
@@ -187,8 +187,7 @@ export default class Mines {
     this.tools();
     const saved = store.get('save:mines');
     if (saved && saved.mine && !saved.over && LEVELS[saved.level] && saved.mine.length === saved.cols * saved.rows) {
-      this.B = saved;
-      this.level = saved.level;
+      this.B = saved;          // this.level stays the chosen level: it may be waiting for the next game
       this.build();
     } else this.newGame();
   }
@@ -479,17 +478,37 @@ export default class Mines {
 
   // ---- options ----
 
+  // A game is under way once its first dig counts it; giving it up counts as a loss.
+  underway() { const B = this.B; return !this.lesson && !!(B && B.counted && !B.over); }
+
+  askNew() {
+    if (this.lesson) return;
+    if (!this.underway()) { this.newGame(); return; }
+    this.shell.dialog({
+      title: 'Start a new game?',
+      text: 'This one will count as a loss.',
+      center: true,
+      actions: [{ label: 'Keep playing' }, { label: 'New game', primary: true, onTap: () => this.newGame() }],
+    });
+  }
+
+  // A level starts now or with the next game (the player's pick, when a game is under way).
+  // The level already chosen does nothing.
   setLevel(level) {
-    if (level === this.level && !this.B.over && !this.B.placed) return;
-    this.level = level;
-    store.set('opt:mines:level', level);
-    this.newGame();
+    if (level === this.level) return;
+    const apply = () => { this.level = level; store.set('opt:mines:level', level); };
+    if (this.B && this.B.level === level) { apply(); return; }
+    this.shell.change({
+      title: LEVELS[level].name + '?', underway: this.underway(),
+      now: () => { apply(); this.newGame(); },
+      later: () => { apply(); this.shell.toast(LEVELS[level].name + ' starts with your next game'); },
+    });
   }
 
   levelItems() {
     return Object.entries(LEVELS).map(([id, L]) => ({
       label: L.name,
-      hint: `${Math.min(L.cols, L.rows)} × ${Math.max(L.cols, L.rows)}, ${L.mines} mines`,
+      hint: id === this.level && this.B && this.B.level !== id ? 'Next game' : `${Math.min(L.cols, L.rows)} × ${Math.max(L.cols, L.rows)}, ${L.mines} mines`,
       checked: id === this.level,
       onTap: () => this.setLevel(id),
     }));
@@ -512,7 +531,7 @@ export default class Mines {
         label: 'Shrink the board to fit the screen', hint: this.fitScreen ? 'On' : 'Off', checked: this.fitScreen,
         onTap: () => { this.fitScreen = !this.fitScreen; store.set('opt:mines:fit', this.fitScreen); this.fit(); },
       },
-      { label: 'New game', onTap: () => this.newGame() },
+      { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('mines', 'Mines', this.rules) },
       { label: 'Strategy', hint: guideHint('mines'), onTap: () => this.shell.guide('mines') },
