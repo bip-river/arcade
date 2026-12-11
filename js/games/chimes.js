@@ -417,7 +417,7 @@ export default class Chimes {
       if (!open || q[2] !== hue) {
         end();
         hue = q[2];
-        g.strokeStyle = `hsl(${HUES[hue]} 95% 62% / .16)`;
+        g.strokeStyle = `hsl(${HUES[hue]} 95% 64% / .24)`;
         g.beginPath(); g.moveTo(p[0] * k, p[1] * k); open = true;
       }
       g.lineTo(q[0] * k, q[1] * k);
