@@ -238,6 +238,19 @@ export const ALIGN_SECS = 45;
 // star lights from twice as far.
 export const RELIGHT = { stars: 12, secs: 30 }, SPEED = { secs: 60 }, GRACE = 15, STARLIGHT = { secs: 20, x: 2 }, MISSIONS_TO_ALIGN = 3;
 export const SUN_R = 0.04, SUN_HOLD = 0.9;
+// How the sun looks (refined 2026-12-11; first build in SUN_LOOK_V1):
+//   rays   'page' the rays are painted on the page and gilt rays turn over them when the sun
+//          is open | 'light' the rays are the sun's own: faint ink while it is dark, gilt and
+//          glowing and slowly turning while it is open (vermilion for the Alignment)
+//   beacon false | true: a ring pulses on the table round the open sun
+//   over   false the ball rolls over the hub | true the hub and sun stand above the ball, as
+//          the raised arms do, and a caught ball goes in under the sun, which flares
+//   studs  'dots' three pale dots | 'sockets' three engraved sockets that fill with gilt stars
+// SUN_FEEL: r = how near the ball must pass to be caught, hold = seconds the sun keeps it.
+export const SUN_LOOK = { rays: 'light', beacon: false, over: true, studs: 'sockets' };
+export const SUN_LOOK_V1 = { rays: 'page', beacon: false, over: false, studs: 'dots' };
+export const SUN_FEEL = { r: 0.04, hold: 0.9 };
+export const SUN_FEEL_V1 = { r: 0.04, hold: 0.9 };
 // The bonus count as a ball ends: stars, figures and missions this ball, times one more for
 // each mission. A tilted ball loses it.
 export const BONUS = { star: 10, fig: 250, mission: 1000, maxX: 5 };
@@ -739,7 +752,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   if (S.bankAt && S.t > S.bankAt) { S.targets = [true, true, true]; S.bankAt = 0; out.push({ type: 'reset' }); }
   for (const b of S.balls) {
     if (b.on === 'table') sense(S, b, out);
-    if (b.on === 'table' && S.t > (b.sunCool || 0) && Math.hypot(b.x - SUN.x, b.y - SUN.y) < SUN_R && sunOpen(S)) sunCatch(S, b, out);
+    if (b.on === 'table' && S.t > (b.sunCool || 0) && Math.hypot(b.x - SUN.x, b.y - SUN.y) < SUN_FEEL.r && sunOpen(S)) sunCatch(S, b, out);
     trace(S, b);
   }
   spinTurn(S, dt, out);
@@ -902,7 +915,7 @@ function sunTimer(S, out) {
 // The sun holds a ball a moment, then sends it back toward a flipper.
 function sunCatch(S, b, out) {
   if (b.clean) { b.clean = false; out.push({ type: 'wonder', id: 'plunger' }); }
-  Object.assign(b, { on: 'sun', x: SUN.x, y: SUN.y, vx: 0, vy: 0, until: S.t + SUN_HOLD });
+  Object.assign(b, { on: 'sun', x: SUN.x, y: SUN.y, vx: 0, vy: 0, until: S.t + SUN_FEEL.hold, caught: S.t });
   out.push({ type: 'sun', pts: pay(S, POINTS.sun) });
   if (S.align === 'lit') startAlign(S, out);
   else if (S.ms.on) mission(S, 'sun', -1, out);

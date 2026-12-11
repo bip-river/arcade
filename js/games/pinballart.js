@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X, SUN_LOOK,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -271,7 +271,7 @@ function washes(g, k, C, sky, R) {
 // never moves or leans. Up to three pages are kept (the game, and a picture or two).
 const PAGES = new Map();
 function page(k, sky, C) {
-  const key = `${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}|${JSON.stringify(STYLE)}|${new Date().toDateString()}`;
+  const key = `${k}|${C ? C.n + '.' + C.v : 0}|${sky.time}|${JSON.stringify(STYLE)}|${SUN_LOOK.rays}|${new Date().toDateString()}`;
   if (PAGES.has(key)) return PAGES.get(key);
   const cv = canvas(k, 2 * k), g = cv.getContext('2d'), R = mulberry(C ? C.n * 31 + 5 : 5), hair = Math.max(0.8, k / 1100);
   // the binding round the page: dark leather, faintly grained
@@ -307,8 +307,9 @@ function page(k, sky, C) {
     g.moveTo(A.cx * k + Math.cos(t) * ax * k, A.cy * k + Math.sin(t) * ay * k); g.lineTo(A.cx * k + Math.cos(t) * (ax - l) * k, A.cy * k + Math.sin(t) * (ay - l) * k); g.stroke();
   }
   // the sun's rays round the hub, straight and wavy by turns, as engravers drew it
+  // (with SUN_LOOK.rays 'light' they are the sun's own, drawn each frame: sunRays)
   g.lineWidth = 1.2 * hair;
-  for (let i = 0; i < 32; i++) {
+  if (SUN_LOOK.rays === 'page') for (let i = 0; i < 32; i++) {
     const a = i * Math.PI / 16, r0 = 0.034 * k, r1 = (i % 2 ? 0.062 : 0.078) * k;
     g.beginPath();
     if (i % 2) { g.moveTo(sx + Math.cos(a) * r0, sy + Math.sin(a) * r0); g.lineTo(sx + Math.cos(a) * r1, sy + Math.sin(a) * r1); }
@@ -837,20 +838,10 @@ function orrery(g, k, S, fx, lean, t, still) {
     arms(); g.strokeStyle = INK; g.lineWidth = 0.0065 * k; g.stroke();
     arms(); g.strokeStyle = align ? '#e0b44c' : '#e7d3a1'; g.lineWidth = 0.003 * k; g.stroke();
   }
-  // the hub: a gilt toothed wheel turning with the arms
-  const teeth = 14, r0 = 0.026 * k, r1 = 0.032 * k, a0 = S.turn || 0;
-  g.beginPath();
-  for (let i = 0; i < teeth * 2; i++) { const a = a0 + i * Math.PI / teeth, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
-  g.closePath(); g.fillStyle = gold(g, sx - r1, sy - r1, sx + r1, sy + r1); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.lineJoin = 'round'; g.stroke();
-  sunDisc(g, sx, sy, 0.02 * k, align || (isDaily(S.win) && (chartOf(S.win).night || {}).kind === 'eclipse'), hair);   // a total eclipse of the sun on its real day
-  // the missions done toward the Alignment: studs above the hub
-  for (let j = 0; j < MISSIONS_TO_ALIGN; j++) {
-    const a = -Math.PI / 2 + (j - 1) * 0.5, x = sx + Math.cos(a) * 0.043 * k, y = sy + Math.sin(a) * 0.043 * k, r = 0.0065 * k;
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = (M.count || 0) > j || align || S.align === 'lit' ? gold(g, x - r, y - r, x + r, y + r) : PAPER; g.fill();
-    g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
-  }
+  if (SUN_LOOK.rays === 'light') sunRays(g, k, S, t, still);
+  if (!SUN_LOOK.over) sunHub(g, k, S, t, still);
   // the sun calling for a shot: rays turning round it (red for the Alignment)
-  if (!align && sunOpen(S)) {
+  if (SUN_LOOK.rays === 'page' && !align && sunOpen(S)) {
     const pulse = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 4), turn = still ? 0 : t * 0.6, red = S.align === 'lit';
     g.save(); g.translate(sx, sy); g.rotate(turn);
     for (let j = 0; j < 12; j++) {
@@ -877,7 +868,84 @@ function orrery(g, k, S, fx, lean, t, still) {
     }
   });
 }
-function sunDisc(g, x, y, r, eclipse, hair) {
+// The hub, the sun on it and the studs that count the missions toward the Alignment. With
+// SUN_LOOK.over it is drawn over the balls (the hub stands up with the arms), and a ball the
+// sun has taken in is under it: the sun flares while it holds one.
+function sunHub(g, k, S, t, still) {
+  const sx = SUN.x * k, sy = SUN.y * k, M = S.ms || {}, hair = Math.max(0.8, k / 1100), align = S.align === 'on';
+  const held = S.balls.find(b => b.on === 'sun'), since = held ? S.t - (held.caught == null ? S.t : held.caught) : 9;
+  const L = SUN_LOOK, open = L.rays === 'light' && !align && sunOpen(S);
+  g.save();
+  if (L.over) { g.fillStyle = sep(0.2); g.beginPath(); g.arc(sx + 0.006 * k, sy + 0.009 * k, 0.033 * k, 0, 7); g.fill(); }
+  // the hub: a gilt toothed wheel turning with the arms
+  const teeth = 14, r0 = 0.026 * k, r1 = 0.032 * k, a0 = S.turn || 0;
+  g.beginPath();
+  for (let i = 0; i < teeth * 2; i++) { const a = a0 + i * Math.PI / teeth, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+  g.closePath(); g.fillStyle = gold(g, sx - r1, sy - r1, sx + r1, sy + r1); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2 * hair; g.lineJoin = 'round'; g.stroke();
+  const eclipse = align || (isDaily(S.win) && (chartOf(S.win).night || {}).kind === 'eclipse');   // a total eclipse of the sun on its real day
+  const dark = L.rays === 'light' && !eclipse && !open && !held && S.align !== 'lit';
+  sunDisc(g, sx, sy, 0.02 * k * (held && !still ? 1 + 0.15 * Math.max(0, 1 - since / 0.9) : 1), eclipse, hair, dark);
+  // a ball taken in: a ring of light goes out from the sun
+  if (held && !still) {
+    const f = Math.min(1, since / 0.7), rr = (0.03 + 0.07 * f) * k;
+    g.strokeStyle = `rgba(214,160,40,${0.85 * (1 - f)})`; g.lineWidth = 0.006 * k * (1 - f) + hair; g.beginPath(); g.arc(sx, sy, rr, 0, 7); g.stroke();
+  }
+  // the missions done toward the Alignment
+  for (let j = 0; j < MISSIONS_TO_ALIGN; j++) {
+    const a = -Math.PI / 2 + (j - 1) * 0.5, x = sx + Math.cos(a) * 0.043 * k, y = sy + Math.sin(a) * 0.043 * k, done = (M.count || 0) > j || align || S.align === 'lit';
+    if (L.studs === 'sockets') {
+      const r = 0.0078 * k;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = done ? '#f1e2b6' : '#5a4020'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.1 * hair; g.stroke();
+      if (done) { engravedStar(g, x, y, r * 0.85, 5); g.fillStyle = S.align === 'lit' ? VERM : gold(g, x - r, y - r, x + r, y + r); g.fill(); g.lineWidth = 0.7 * hair; g.stroke(); }
+      else { g.beginPath(); g.arc(x, y, r * 0.45, 0, 7); g.strokeStyle = 'rgba(241,226,182,.45)'; g.lineWidth = 0.7 * hair; g.stroke(); }
+    } else {
+      const r = 0.0065 * k;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = done ? gold(g, x - r, y - r, x + r, y + r) : PAPER; g.fill();
+      g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+    }
+  }
+  g.restore();
+}
+// The sun's own rays (SUN_LOOK.rays 'light'): faint ink while the sun is dark; gilt, glowing
+// and slowly turning while it takes a shot; vermilion when it calls for the Alignment.
+function sunRays(g, k, S, t, still) {
+  const sx = SUN.x * k, sy = SUN.y * k, hair = Math.max(0.8, k / 1100), align = S.align === 'on';
+  const held = S.balls.some(b => b.on === 'sun'), open = !align && (sunOpen(S) || held), red = S.align === 'lit';
+  const pulse = still ? 0.7 : 0.5 + 0.5 * Math.sin(t * 3.2), turn = open && !still ? t * 0.25 : 0, flare = held && !still ? 1 : 0;
+  g.save();
+  if (open) {
+    const R0 = (0.1 + 0.01 * pulse + 0.02 * flare) * k, gl = g.createRadialGradient(sx, sy, 0.02 * k, sx, sy, R0);
+    gl.addColorStop(0, red ? 'rgba(200,70,40,.35)' : 'rgba(236,190,80,.55)'); gl.addColorStop(1, 'rgba(236,190,80,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(sx, sy, R0, 0, 7); g.fill();
+  }
+  g.lineCap = 'round';
+  const path = (i, grow) => { const a = turn + i * Math.PI / 16, r0 = 0.034 * k, r1 = ((i % 2 ? 0.062 : 0.078) + grow) * k;
+    g.beginPath();
+    if (i % 2) { g.moveTo(sx + Math.cos(a) * r0, sy + Math.sin(a) * r0); g.lineTo(sx + Math.cos(a) * r1, sy + Math.sin(a) * r1); }
+    else for (let j = 0; j <= 12; j++) { const rr = r0 + (r1 - r0) * j / 12, w = Math.sin(j * 0.8 + (open && !still ? t * 2 : 0)) * 0.0022 * k; g[j ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * rr - Math.sin(a) * w, sy + Math.sin(a) * rr + Math.cos(a) * w); } };
+  for (let i = 0; i < 32; i++) {
+    if (!open) { path(i, 0); g.strokeStyle = hexA(INK, 0.55); g.lineWidth = 1.1 * hair; g.stroke(); continue; }
+    const grow = 0.008 * pulse + 0.012 * flare;
+    path(i, grow); g.strokeStyle = INK; g.lineWidth = 2.7 * hair; g.stroke();
+    path(i, grow); g.strokeStyle = red ? VERM : '#e8bb52'; g.lineWidth = 1.4 * hair; g.stroke();
+  }
+  if (SUN_LOOK.beacon && open) {
+    const rr = (0.094 + 0.006 * pulse) * k;
+    g.setLineDash([0.01 * k, 0.007 * k]); g.lineDashOffset = still ? 0 : -t * 0.02 * k;
+    g.strokeStyle = red ? hexA(VERM, 0.5 + 0.4 * pulse) : `rgba(200,150,42,${0.45 + 0.45 * pulse})`; g.lineWidth = 0.004 * k; g.beginPath(); g.arc(sx, sy, rr, 0, 7); g.stroke();
+    g.setLineDash([]);
+  }
+  g.restore();
+}
+function sunDisc(g, x, y, r, eclipse, hair, dark = false) {
+  if (dark) {
+    g.fillStyle = '#7a5a2c'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = INK; g.lineWidth = 1.4 * hair; g.stroke();
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); g.strokeStyle = 'rgba(30,20,8,.5)'; g.lineWidth = 0.7 * hair;
+    for (let d = -r; d < r; d += r / 4) { g.beginPath(); g.moveTo(x + d, y - r); g.lineTo(x + d + r, y + r); g.stroke(); }
+    g.restore(); g.strokeStyle = INK; g.lineWidth = 0.7 * hair; g.beginPath(); g.arc(x, y, r * 0.62, 0, 7); g.stroke();
+    return;
+  }
   if (!eclipse) {
     g.fillStyle = gold(g, x - r, y - r, x + r, y + r); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     g.strokeStyle = INK; g.lineWidth = 1.4 * hair; g.stroke();
@@ -1329,6 +1397,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
     g.restore();
   }
   if (PLANET_LOOK.arms === 'over') planetArms(g, k, S, lean, S.align === 'on');
+  if (SUN_LOOK.over) sunHub(g, k, S, t, opts.still);
   // the wire return from the ramp's mouth to the left inlane: two thin rails
   for (const o of [-0.016, 0.016]) rail(g, () => rampPath(g, k, o, RAMP_BACK), k * 0.004);
   if (RAMP_LOOK.ret === 'lip') returnClips(g, k);

@@ -1118,3 +1118,13 @@ test('the orbit as refined: the spinner sits in the lane, an orbit pays more tha
     assert.ok(run(-2.2) > 2);
   } finally { P.setOrbitLook({ spinner: 'blade', lane: 'channel', path: 'marks', tally: true }); P.setOrbitFeel({ spin: 20, loop: 600, up: false }); }
 });
+
+test('the sun as refined: it catches by SUN_FEEL, notes when, and the first build is kept', () => {
+  const run = r => { const S = P.newGame(5, 1); S.parts = null; S.ms.sun = true; const b = S.balls[0]; Object.assign(b, { on: 'table', x: P.SUN.x + 0.035, y: P.SUN.y, vx: 0, vy: 0.01 }); P.SUN_FEEL.r = r; const ev = P.tick(S, 1 / 120); return { caught: ev.some(e => e.type === 'sun'), b }; };
+  try {
+    const a = run(0.04); assert.ok(a.caught && a.b.on === 'sun' && a.b.caught != null && a.b.until - a.b.caught === P.SUN_FEEL.hold);
+    assert.ok(!run(0.03).caught);
+    assert.deepEqual(P.SUN_FEEL_V1, { r: 0.04, hold: 0.9 });
+    assert.deepEqual(Object.keys(P.SUN_LOOK_V1).sort(), Object.keys(P.SUN_LOOK).sort());
+  } finally { P.SUN_FEEL.r = 0.04; }
+});
