@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -458,6 +458,7 @@ export function drawTable(g, k, sky, lean = { x: 0, y: 0 }, chart = null, rubber
   g.drawImage(page(k, sky, chart), 0, 0);
   g.save(); tablePath(g, k); g.clip();
   const sh = [(0.004 + lean.x * 0.004) * k, (0.006 + lean.y * 0.004) * k];
+  if (ORBIT_LOOK.lane === 'channel') laneChannel(g, k);
   rail(g, () => { g.beginPath(); for (const s of WALLS) { if (s.sling != null) continue; g.moveTo(s.x1 * k, s.y1 * k); g.lineTo(s.x2 * k, s.y2 * k); } }, k * 0.011, sh);
   // slingshots: hatched blocks with a heavy red-brown rubber edge
   SLINGS.forEach((t, i) => {
@@ -1173,6 +1174,83 @@ function spinner(g, k, a, lean) {
   g.lineWidth = 1.4 * hair; g.beginPath(); g.moveTo(x - w / 2 - 0.006 * k, y); g.lineTo(x + w / 2 + 0.006 * k, y); g.stroke();
 }
 
+// The spinner as refined: a blade on a wire across the lane, its ends in two brass brackets.
+// Seen from above it shows its gilt face, thins to an edge, then shows its dark back; turning
+// fast it blurs into a faint gilt band.
+function spinBlade(g, k, sp, lean, still) {
+  const hair = Math.max(0.8, k / 1100), cx = SPINNER.x * k, y = SPINNER.y * k, bw = SPINNER.w * k;
+  const c = Math.cos((sp ? sp.a : 0) * 2 * Math.PI), w = sp ? sp.w : 0, d = Math.max(1.4 * hair, 0.026 * k * Math.abs(c));
+  const x0 = (SPINNER.x - SPINNER.w / 2) * k, x1 = (SPINNER.x + SPINNER.w / 2) * k;
+  g.save();
+  g.fillStyle = sep(0.16); g.fillRect(x0 + (0.004 + lean.x * 0.003) * k, y - d / 2 + (0.007 + lean.y * 0.003) * k, bw, d);
+  if (!still && w > 2.5) { g.fillStyle = `rgba(200,150,42,${Math.min(0.3, (w - 2.5) * 0.035)})`; g.fillRect(x0, y - 0.013 * k, bw, 0.026 * k); }
+  g.fillStyle = c > 0 ? gold(g, 0, y - d / 2, 0, y + d / 2) : '#6b4a22'; g.fillRect(x0, y - d / 2, bw, d);
+  g.strokeStyle = INK; g.lineWidth = 1.1 * hair; g.strokeRect(x0, y - d / 2, bw, d);
+  if (c > 0.35) { engravedStar(g, cx, y, 0.0085 * k * c); g.lineWidth = hair; g.stroke(); }
+  else if (c < -0.35) { g.strokeStyle = 'rgba(30,20,8,.55)'; g.lineWidth = hair * 0.8; for (let i = 1; i < 9; i++) { const x = x0 + bw * i / 9; g.beginPath(); g.moveTo(x, y - d / 2); g.lineTo(x, y + d / 2); g.stroke(); } }
+  g.strokeStyle = INK; g.lineWidth = 1.4 * hair; g.beginPath(); g.moveTo(0.04 * k, y); g.lineTo(ORBIT_X * k, y); g.stroke();
+  for (const bx of [x0, x1]) {
+    g.beginPath(); g.arc(bx, y, 0.0068 * k, 0, 7); g.fillStyle = gold(g, bx - 0.007 * k, y - 0.007 * k, bx + 0.007 * k, y + 0.007 * k); g.fill();
+    g.lineWidth = 1.1 * hair; g.stroke(); g.beginPath(); g.arc(bx, y, 0.0022 * k, 0, 7); g.fillStyle = INK; g.fill();
+  }
+  g.restore();
+}
+
+// The orbit lane as refined: its floor sunk a little and engraved with the two lines a ball
+// runs between, fading out where the lane opens under the arch; at its foot, the one-way
+// gate drawn as a brass flap hung from the wall.
+function laneChannel(g, k) {
+  const hair = Math.max(0.8, k / 1100), x0 = 0.04 * k, x1 = ORBIT_X * k, y0 = 0.47 * k, y1 = 1.03 * k;
+  g.save();
+  const gr = g.createLinearGradient(0, y0, 0, 0.6 * k); gr.addColorStop(0, sep(0)); gr.addColorStop(1, sep(0.15));
+  g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, 0.6 * k - y0); g.fillStyle = sep(0.15); g.fillRect(x0, 0.6 * k, x1 - x0, y1 - 0.6 * k);
+  const side = g.createLinearGradient(x0, 0, x1, 0); side.addColorStop(0, sep(0.12)); side.addColorStop(0.25, sep(0)); side.addColorStop(0.75, sep(0)); side.addColorStop(1, sep(0.12));
+  g.fillStyle = side; g.fillRect(x0, 0.56 * k, x1 - x0, y1 - 0.56 * k);
+  g.strokeStyle = sep(0.6); g.lineWidth = hair; g.setLineDash([0.012 * k, 0.006 * k]);
+  for (const x of [0.058, 0.097]) { g.beginPath(); g.moveTo(x * k, 0.58 * k); g.lineTo(x * k, 1.02 * k); g.stroke(); }
+  g.setLineDash([]); g.restore();
+}
+function laneFlap(g, k) {
+  const hair = Math.max(0.8, k / 1100), ax = 0.04 * k, ay = 1.07 * k, bx = 0.108 * k, by = 1.131 * k;
+  g.save(); g.lineCap = 'round';
+  g.strokeStyle = INK; g.lineWidth = 0.009 * k; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  g.strokeStyle = gold(g, ax, ay - 0.006 * k, ax, ay + 0.006 * k); g.lineWidth = 0.0055 * k; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  g.beginPath(); g.arc(ax + 0.005 * k, ay + 0.004 * k, 0.0055 * k, 0, 7); g.fillStyle = gold(g, ax, ay - 0.006 * k, ax + 0.01 * k, ay + 0.01 * k); g.fill(); g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+  g.restore();
+}
+
+// Where an orbit goes and where it counts: small engraved arrows along the inside of the arch,
+// a star where the orbit is made (gilt for a moment when it is), and with 'lamps', a row of
+// lamps along the arch that run round after a made orbit.
+const archAt = (th, ins) => [ARCH.cx + (ARCH.rx - ins) * Math.cos(th), ARCH.cy + (ARCH.ry - ins) * Math.sin(th)];
+export const ORBIT_STAR = [0.655, 0.088];
+function orbitMarks(g, k, S, still) {
+  const hair = Math.max(0.8, k / 1100), L = ORBIT_LOOK, since = S.t - (S.loopAt == null ? -99 : S.loopAt);
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const f of [0.1, 0.24, 0.78, 0.9]) {
+    const th = Math.PI * (1 + f), [x, y] = archAt(th, 0.036), tx = -ARCH.rx * Math.sin(th), ty = ARCH.ry * Math.cos(th), n = Math.hypot(tx, ty), ux = tx / n, uy = ty / n, s = 0.011 * k;
+    g.beginPath(); g.moveTo(x * k + ux * s, y * k + uy * s); g.lineTo(x * k - ux * s + uy * s * 0.7, y * k - uy * s - ux * s * 0.7); g.lineTo(x * k - ux * s * 0.45, y * k - uy * s * 0.45); g.lineTo(x * k - ux * s - uy * s * 0.7, y * k - uy * s + ux * s * 0.7); g.closePath();
+    g.fillStyle = sep(0.55); g.fill(); g.strokeStyle = INK; g.lineWidth = 0.8 * hair; g.stroke();
+  }
+  if (L.path === 'lamps') {
+    const N = 11;
+    for (let i = 0; i < N; i++) {
+      const f = 0.06 + 0.88 * i / (N - 1), [x, y] = archAt(Math.PI * (1 + f), 0.036), lit = !still && since < 1.1 && Math.abs(since / 0.9 - f) < 0.14;
+      if (f > 0.2 && f < 0.3 || f > 0.74 && f < 0.84) continue;   // the arrows sit there
+      g.beginPath(); g.arc(x * k, y * k, 0.0055 * k, 0, 7);
+      g.fillStyle = lit ? gold(g, x * k, (y - 0.006) * k, x * k, (y + 0.006) * k) : 'rgba(236,224,191,.8)'; g.fill();
+      g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+    }
+  }
+  const [sx, sy] = ORBIT_STAR, glow = still ? 0 : Math.max(0, 1 - since / 0.7);
+  g.beginPath(); g.arc(sx * k, sy * k, 0.014 * k, 0, 7); g.fillStyle = 'rgba(236,224,191,.85)'; g.fill(); g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+  engravedStar(g, sx * k, sy * k, 0.0095 * k);
+  if (glow > 0) { g.fillStyle = gold(g, (sx - 0.01) * k, (sy - 0.01) * k, (sx + 0.01) * k, (sy + 0.01) * k); g.fill(); g.lineWidth = hair; g.stroke();
+    g.strokeStyle = `rgba(200,150,42,${glow})`; g.lineWidth = 1.4 * hair; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo((sx + Math.cos(a) * 0.018) * k, (sy + Math.sin(a) * 0.018) * k); g.lineTo((sx + Math.cos(a) * (0.022 + 0.012 * glow)) * k, (sy + Math.sin(a) * (0.022 + 0.012 * glow)) * k); g.stroke(); } }
+  else { g.lineWidth = hair; g.stroke(); }
+  g.restore();
+}
+
 // The cradle at the foot of the ramp, holding the locked balls (as first built).
 function cradle(g, k, n, lean) {
   for (let i = 0; i < 2; i++) {
@@ -1238,6 +1316,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
   tablePath(g, k); g.clip();
   if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night)); }
   orrery(g, k, S, fx, lean, t, opts.still);
+  if (ORBIT_LOOK.path !== 'none') orbitMarks(g, k, S, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   const up = b => b.on === 'ramp' || b.on === 'lockin' || b.on === 'lockout';
   for (const b of S.balls) if (!up(b) && b.on !== 'back' && b.on !== 'sink') ball(g, k, b, lean, 0, opts.outline !== false);
@@ -1257,7 +1336,8 @@ export function drawParts(g, k, S, fx, opts = {}) {
   ramp(g, k, 0.012 * k);
   rampLamps(g, k, S, t, opts.still);
   if (partOn(S, 'lock')) { if (RAMP_LOOK.hold === 'crest') crestCradle(g, k, S, t, opts.still, lean); else cradle(g, k, S.locked || 0, lean); }
-  if (partOn(S, 'spinner')) spinner(g, k, S.spin ? S.spin.a : 0, lean);
+  if (ORBIT_LOOK.lane === 'channel') laneFlap(g, k);
+  if (partOn(S, 'spinner')) { if (ORBIT_LOOK.spinner === 'blade') spinBlade(g, k, S.spin, lean, opts.still); else spinner(g, k, S.spin ? S.spin.a : 0, lean); }
   for (const b of S.balls) if (up(b)) ball(g, k, b, lean, 1, opts.outline !== false);
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t, opts.still, opts.kicked == null ? 9 : opts.kicked, partOn(S, 'moons'));
