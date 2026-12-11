@@ -534,11 +534,28 @@ export function newBall(S) {
   S.kick = true;                          // the kickback in the left outlane, lit for each new ball
   if (S.mult) S.mult = { x: 1, until: 0 }; // a new ball starts at ×1
   S.nudges = [];
-  S.skill = 0.3 + rand(S) * 0.5;
+  freshShot(S);
   S.path.push(null);
 }
 
 export const SKILL_BAND = 0.1;
+// The skill shot takes timing (Jack, 2026-12-11): the gold band drifts up and down the scale
+// while a ball waits, so a pull has to be let go as the band passes it.
+export const SKILL = { drift: 0.12, period: 2.6 };
+export const skillAt = (S, t = S.t) => Math.max(0.12, Math.min(0.95, S.skill + SKILL.drift * Math.sin(2 * Math.PI * (t - (S.skillT0 || 0)) / SKILL.period)));
+// The lit landing, a second skill shot that needs the table learned: strength picks where
+// across the top the ball comes down (measured: from x 0.74 at the softest pull to about 0.09
+// at 0.42; harder pulls go on round into the left orbit). Each ball one spot on that line is
+// lit; a ball that comes down through it in its first seconds pays and lights the stars there.
+export const AIM = { y: 0.45, r: 0.045, secs: 3, points: 2500, stars: 0.1, lo: 0.04, hi: 0.36 };
+export const aimX = p => 0.74 - 1.55 * p;
+// a new ball's band and lit landing (the landing from the band's draw, so no extra dice)
+function freshShot(S) {
+  S.skill = 0.3 + rand(S) * 0.5;
+  S.skillT0 = S.t;
+  const f = (S.skill * 7.31) % 1;
+  S.aim = { x: aimX(AIM.lo + f * (AIM.hi - AIM.lo)), state: 'lit' };
+}
 // Launch speed (before gravity scaling): even the softest pull clears the lane's curve onto the
 // table, and strength chooses how hard the ball comes round the top.
 export const PLUNGE = { min: 3.0, span: 0.95 };
@@ -555,7 +572,8 @@ export function launch(S, p, f = FEEL) {
   b.charge = 1; b.col = 5;                 // the launch lights the ball for its trip over the top
   b.clean = true;                          // touching nothing yet (a moment of wonder if it finds the sun)
   const out = [{ type: 'plunge', p }];
-  if (Math.abs(p - S.skill) <= SKILL_BAND / 2) {
+  if (S.aim && S.aim.state === 'lit') { S.aim.state = 'flying'; S.aim.until = S.t + AIM.secs; }
+  if (Math.abs(p - skillAt(S)) <= SKILL_BAND / 2) {
     out.push({ type: 'skill', pts: pay(S, POINTS.skill) });
     S.starlight = S.t + STARLIGHT.secs;
     out.push({ type: 'starlight', secs: STARLIGHT.secs });
@@ -609,6 +627,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   }
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : S.t < (S.spinUntil || 0) ? 6 : 1)) % (2 * Math.PI);
   wonders(S, dt, keys, out);
+  aimCheck(S, out);
   sunTimer(S, out);
   if (S.align === 'on' && (S.t > S.alignUntil || (S.balls.length < 2 && S.t > S.alignUntil - ALIGN_SECS + 4))) endAlign(S, out);
   if (S.mult.x > 1 && S.t >= S.mult.until) { S.mult = { x: 1, until: 0 }; out.push({ type: 'multend' }); }
@@ -806,7 +825,7 @@ function lock(S, b, out) {
   pay(S, POINTS.lock);
   S.balls = [makeBall(LANE_X, LANE_Y)];
   S.wait = true;
-  S.skill = 0.3 + rand(S) * 0.5;
+  freshShot(S);
   out.push({ type: 'lock', n: S.locked });
   if (S.locked >= 2) { S.multi = 'lit'; out.push({ type: 'lit' }); }
 }
@@ -1133,6 +1152,19 @@ function toChart(S, C, x, y) {
 export function cometAt(cm, t) {
   const f = (t - cm.t0) / COMET.secs;
   return { f, x: cm.x0 + (cm.x1 - cm.x0) * f, y: cm.y0 + (cm.y1 - cm.y0) * f };
+}
+// The lit landing: did the launched ball come down through it?
+function aimCheck(S, out) {
+  const A = S.aim;
+  if (!A || A.state !== 'flying') return;
+  if (S.t > A.until) { A.state = 'missed'; return; }
+  if (!S.balls.some(b => b.on === 'table' && b.vy > 0 && Math.hypot(b.x - A.x, b.y - AIM.y) < AIM.r)) return;
+  A.state = 'hit';
+  const C = chartOf(S.win), n0 = Object.keys(S.lit).length;
+  const [cx, cy] = toChart(S, C, A.x, AIM.y);
+  for (const i of C.near(cx, cy, AIM.stars)) if (S.lit[i] == null) lightOne(S, C, i, 3, out);
+  out.push({ type: 'aimshot', x: A.x, y: AIM.y, n: Object.keys(S.lit).length - n0, pts: pay(S, AIM.points) });
+  charted(S, C, out);
 }
 function newComet(S) {
   const left = rand(S) < 0.5, y0 = 0.12 + rand(S) * 0.35, y1 = 0.35 + rand(S) * 0.6;

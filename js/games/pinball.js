@@ -45,7 +45,14 @@ const KEY = 'pinball';
 const PULL_FULL = 900;            // ms of holding space or enter for a full pull
 // The plunger is pulled by dragging down: the drag sets the strength, sliding back to where
 // the touch began puts it back without a launch.
-const PULL = { drag: 0.2, least: 0.08, cancel: 0.04, clicks: 12 };
+// The harder the pull, the more the hand shakes: a strong skill shot needs a steady thumb.
+const PULL = { drag: 0.2, least: 0.08, cancel: 0.04, clicks: 12, shake: [0.006, 0.03] };
+// the tremble: two wobbles out of step, so it never settles into a rhythm to wait out
+const shaken = (q, now) => {
+  if (q <= 0) return 0;
+  const s = now / 1000, a = PULL.shake[0] + PULL.shake[1] * q;
+  return Math.max(0, Math.min(1, q + a * (0.65 * Math.sin(s * 37) + 0.35 * Math.sin(s * 23.3 + 1.7))));
+};
 const FLIP_ZONE = 2 / 3;          // the flippers answer touches below this share of the screen
 const SPEED = P.FEEL.speed;       // the game runs at this share of real time
 const ALIVE_MS = 1700;           // a constellation comes alive for this long when drawn in
@@ -214,7 +221,8 @@ export default class Pinball {
       'Voyage: Charts come in legs of four, each with its own three planets. Later in the voyage, the third chart of each leg asks for something else, such as three named figures or the gold stars, and each chart has a twist. Open Voyage in the menu to see the map.\n' +
       'New parts: The first leg starts with the planets, the slingshots, the ramp, the orbit, the kickback and missions. Each chart after the first brings one more part, such as the moon targets, the spinner or multiball, with a short show-me the first time. A part you have reached stays in every game after.\n' +
       'Flippers: Tap the bottom third of the screen, on the left for the left flipper and on the right for the right. Hold to keep a flipper up, and a ball that lands on it settles there so you can aim.\n' +
-      'Launch: Put your right thumb low on the screen and drag down to pull the plunger. The farther you pull, the harder it shoots, and every launch reaches the table. Let go in the gold band for a skill shot. Slide back up to put the plunger back without launching.\n' +
+      'Launch: Put your right thumb low on the screen and drag down to pull the plunger. The farther you pull, the harder it shoots, and every launch reaches the table. Slide back up to put the plunger back without launching.\n' +
+      'Skill shots: The gold band drifts up and down the scale; let go as it passes your pull. A lit landing glows near the top: a soft pull drops the ball on the right, a harder one farther left. Bring the ball down through it for 2,500 and the stars around it. The harder you pull, the more the plunger shakes.\n' +
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
       'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Each of your first two trips up the ramp holds the ball in a cradle at its foot, and a new ball comes to the lane. The third trip lets both go: multiball, once a game.\n' +
       'Spinner: A ball up the left lane turns the spinner, and every half turn scores.\n' +
@@ -676,6 +684,7 @@ export default class Pinball {
       case 'bank': J.pop(0.7, 1.05, e.pts || PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
       case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); break; }
       case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
+      case 'aimshot': J.pop(e.x, e.y - 0.05, e.pts || 0, 'Landing!', true); J.burst(e.x, e.y, GOLD, 30, 1, 0.15, still); J.shake(0.4, still); break;
       case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, e.pts || PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
       case 'spin': J.pop(P.SPINNER.x, P.SPINNER.y, e.pts || PT.spin); break;
       case 'star': { const [x, y] = this.starXY(e.i); J.pop(x, y, e.pts || PT.pane); J.burst(x, y, e.col != null ? rgbOf(e.col) : WHITE, 5, 0.35, 0, still); break; }
@@ -718,6 +727,7 @@ export default class Pinball {
         case 'multi': sound.play('climb', { n: 6 }); this.firstTime('multi', 'Your first multiball'); break;
         case 'loop': sound.play('loop'); break;
         case 'skill': sound.play('loop'); break;
+        case 'aimshot': sound.play('constellation'); break;
         case 'star': { chart = true; const n = S.chain ? S.chain.n : this.juice.chainStep(S.t); if (this.ready('twinkle', 0.06)) { if (n >= 3) sound.play('chain', { n: Math.min(8, n - 1) }); else sound.play('twinkle', { c: e.col }); } break; }
         case 'constellation': {
           chart = true; if (!reducedMotion() && e.sec != null) this.alive.push({ sec: e.sec, t0: performance.now() }); sound.play('constellation', { n: e.n }); saveSky(S); sound.progress(P.progress(S));
@@ -923,7 +933,7 @@ export default class Pinball {
       const power = this.pull.p;
       this.pull = null;
       if (cancel || this.loop.held || power < PULL.cancel) return;   // slid back up: no launch
-      this.letGo(power);
+      this.letGo(shaken(power, performance.now()));
     }
   }
 
@@ -932,7 +942,7 @@ export default class Pinball {
   pullNow(now) {
     if (this.pull) {
       if (this.pull.key) this.feelPull(Math.min(1, (now - this.pull.t0) / PULL_FULL));
-      return this.pull.p;
+      return shaken(this.pull.p, now);
     }
     if (this.spring) {
       const t = (now - this.spring.t0) / 1000;
@@ -942,17 +952,13 @@ export default class Pinball {
     return 0;
   }
 
-  // The plunger answers as it moves: a ratchet click for each notch drawn back, and a bright
-  // ping when it enters the skill band.
+  // The plunger answers as it moves: a ratchet click for each notch drawn back.
   feelPull(p) {
     const q = this.pull;
     q.p = p;
     const step = Math.floor(p * PULL.clicks + 1e-6);
     if (step > q.step) this.punch('ratchet', 0.07, 0.02);
     q.step = step;
-    const inb = Math.abs(p - this.S.skill) <= P.SKILL_BAND / 2;
-    if (inb && !q.inb) this.punch('band', 0.12, 0.08);
-    q.inb = inb;
   }
 
   letGo(power) {

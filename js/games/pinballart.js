@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -1058,9 +1058,19 @@ export function drawParts(g, k, S, fx, opts = {}) {
 // pull runs 0 to 1; just after a launch it swings a little below 0 as the rod springs back.
 function plunger(g, k, S, pull) {
   const x0 = (LANE + 0.016) * k, w = (0.96 - LANE - 0.032) * k, hair = Math.max(1, k / 700);
+  // the lit landing near the top: a gilt star in a ring, breathing, until the ball has had its try
+  const A = S.aim;
+  if (A && (A.state === 'lit' || A.state === 'flying')) {
+    const x = A.x * k, y = AIM.y * k, r = AIM.r * k, br = 0.5 + 0.5 * Math.sin(S.t * 4);
+    g.globalAlpha = 0.18 + 0.14 * br; g.fillStyle = '#f6dd8c'; g.beginPath(); g.arc(x, y, r * 1.25, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = INK; g.lineWidth = hair; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+    g.setLineDash([hair * 2, hair * 3]); g.beginPath(); g.arc(x, y, r * 0.78, 0, 7); g.stroke(); g.setLineDash([]);
+    goldStar(g, x, y, r * (0.42 + 0.06 * br), 8, hair);
+  }
   if (S.wait) {
-    const lo = gaugeY(Math.min(1, S.skill + SKILL_BAND / 2)) * k, hi = gaugeY(Math.max(0, S.skill - SKILL_BAND / 2)) * k;
-    const inb = pull > 0 && Math.abs(pull - S.skill) <= SKILL_BAND / 2;
+    const sk = skillAt(S);
+    const lo = gaugeY(Math.min(1, sk + SKILL_BAND / 2)) * k, hi = gaugeY(Math.max(0, sk - SKILL_BAND / 2)) * k;
+    const inb = pull > 0 && Math.abs(pull - sk) <= SKILL_BAND / 2;
     g.fillStyle = gold(g, x0, lo, x0 + w, hi); g.globalAlpha = inb ? 0.95 : 0.6; g.fillRect(x0, lo, w, hi - lo); g.globalAlpha = 1;
     g.strokeStyle = INK; g.lineWidth = hair; g.strokeRect(x0, lo, w, hi - lo);
     if (pull > 0) {

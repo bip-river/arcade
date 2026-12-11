@@ -33,12 +33,34 @@ test('a new game waits in the lane, and letting go launches', () => {
   assert.ok(S.balls[0].x < P.LANE, 'the ball comes round onto the table');
 });
 
-test('a skill shot needs the gold band', () => {
+test('a skill shot needs the gold band, which drifts while the ball waits', () => {
   const S = P.newGame(8);
-  const hit = P.launch(S, S.skill);
+  const hit = P.launch(S, P.skillAt(S));
   assert.ok(hit.some(e => e.type === 'skill'));
   const T = P.newGame(8);
-  assert.ok(!P.launch(T, T.skill > 0.5 ? 0 : 1).some(e => e.type === 'skill'));
+  assert.ok(!P.launch(T, P.skillAt(T) > 0.5 ? 0 : 1).some(e => e.type === 'skill'));
+  // the band moves: a pull held where it was a moment ago misses
+  const U = P.newGame(8), was = P.skillAt(U);
+  for (let i = 0; i < 39; i++) P.tick(U, 1 / 60);   // about a quarter of its swing
+  assert.ok(Math.abs(P.skillAt(U) - was) > P.SKILL_BAND / 2, 'the band has moved on');
+  assert.ok(!P.launch(U, was).some(e => e.type === 'skill'), 'so the old spot misses');
+});
+
+test('the lit landing: the strength that brings the ball down through it pays and lights stars there', () => {
+  const hits = [], misses = [];
+  for (const seed of [3, 8, 21, 40, 77]) {
+    const S = P.newGame(seed, 1), A = S.aim;
+    assert.ok(A && A.state === 'lit' && A.x > 0.1 && A.x < 0.74, 'each ball lights a spot across the top');
+    P.launch(S, (0.74 - A.x) / 1.55);
+    let ev = []; for (let t = 0; t < 3.2; t += DT) ev.push(...P.tick(S, DT, [false, false]));
+    (ev.some(e => e.type === 'aimshot') ? hits : misses).push(seed);
+    const T = P.newGame(seed, 1);
+    P.launch(T, Math.min(1, (0.74 - T.aim.x) / 1.55 + 0.12));
+    ev = []; for (let t = 0; t < 3.2; t += DT) ev.push(...P.tick(T, DT, [false, false]));
+    assert.ok(!ev.some(e => e.type === 'aimshot'), 'a pull well off the mark misses it');
+    assert.equal(T.aim.state, 'missed');
+  }
+  assert.deepEqual(misses, [], 'the measured strength finds it every time');
 });
 
 test('a flipper sends a ball coming down back up the table', () => {
@@ -221,7 +243,7 @@ test('a step for a part not yet on the table gives way to one that is', () => {
 
 test('starlight: a skill shot lets every star light from twice as far for a while', () => {
   const S = P.newGame(19, 1);
-  const ev = P.launch(S, S.skill);
+  const ev = P.launch(S, P.skillAt(S));
   assert.ok(ev.some(e => e.type === 'starlight'));
   const b = S.balls[0], r1 = P.reach(S, b); S.t = S.starlight + 0.1;
   assert.ok(Math.abs(r1 / P.reach(S, b) - P.STARLIGHT.x) < 1e-9);

@@ -100,7 +100,6 @@ export const PUNCH = {
   flipper: r => thump(r, 140, 70, 55, 0.5, 9),
   click: r => thump(r, 3100, 2300, 14, 0.9, 19),   // the crisp click of the coil on top of the clack
   ratchet: r => thump(r, 2400, 1700, 9, 1.1, 23),   // one notch of the plunger drawn back
-  band: r => thump(r, 1568, 1568, 180, 0.02, 31),   // a bright ping: the pull is in the skill band
   thunk: r => thump(r, 170, 62, 120, 0.45, 29),     // the rod striking the ball
   target: r => thump(r, 420, 260, 50, 0.4, 11),
   ramp: r => whoosh(r, 380, true),
