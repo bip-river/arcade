@@ -14,7 +14,7 @@
 // paper, never added light: light added to a pale page only washes it out.
 
 import {
-  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM,
+  cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -132,8 +132,8 @@ function rail(g, draw, w, shade) {
   draw(); g.strokeStyle = 'rgba(200,150,42,.6)'; g.lineWidth = w * 0.2; g.stroke();
 }
 const poly = (g, p, k) => { g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); };
-function rampPath(g, k, off = 0) {
-  const pts = RAMP.pts; g.beginPath();
+function rampPath(g, k, off = 0, T = RAMP) {
+  const pts = T.pts; g.beginPath();
   for (let i = 0; i < pts.length; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
     const x = (pts[i][0] - dy / d * off) * k, y = (pts[i][1] + dx / d * off) * k;
@@ -1077,8 +1077,12 @@ export function drawParts(g, k, S, fx, opts = {}) {
   if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night)); }
   orrery(g, k, S, fx, lean, t, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
-  for (const b of S.balls) if (b.on !== 'ramp') ball(g, k, b, lean, 0, opts.outline !== false);
+  for (const b of S.balls) if (b.on !== 'ramp' && b.on !== 'back') ball(g, k, b, lean, 0, opts.outline !== false);
+  // the wire return from the ramp's mouth to the left inlane: two thin rails
+  for (const o of [-0.016, 0.016]) rail(g, () => rampPath(g, k, o, RAMP_BACK), k * 0.004);
+  for (const b of S.balls) if (b.on === 'back') ball(g, k, b, lean, 0, opts.outline !== false);
   ramp(g, k, 0.012 * k);
+  rampLamps(g, k, S, t, opts.still);
   if (partOn(S, 'lock')) cradle(g, k, S.locked || 0, lean);
   if (partOn(S, 'spinner')) spinner(g, k, S.spin ? S.spin.a : 0, lean);
   for (const b of S.balls) if (b.on === 'ramp') ball(g, k, b, lean, 1, opts.outline !== false);
@@ -1086,6 +1090,24 @@ export function drawParts(g, k, S, fx, opts = {}) {
   kickback(g, k, S.kick, t, opts.still, opts.kicked == null ? 9 : opts.kicked, partOn(S, 'moons'));
   plunger(g, k, S, opts.pull || 0);
   g.restore();
+}
+
+// Three lamps along the ramp: what the next ride gives. Lit gold for each ball held in the
+// cradle; all three pulse when the next ride lets multiball loose, and race during multiball
+// (a jackpot). Before ball lock is reached they stay dark.
+function rampLamps(g, k, S, t, still) {
+  if (!partOn(S, 'lock')) return;
+  const hair = Math.max(0.8, k / 1100), r = 0.011 * k;
+  [0.3, 0.5, 0.7].forEach((f, i) => {
+    const p = onRamp(RAMP.total * f), x = p.x * k, y = p.y * k;
+    let on = 0;
+    if (S.multi === 'on') on = still ? 1 : 0.35 + 0.65 * Math.max(0, Math.sin(t * 9 - i * 1.4));
+    else if (S.multi === 'lit') on = still ? 1 : 0.5 + 0.5 * Math.sin(t * 5);
+    else on = i < (S.locked || 0) ? 1 : 0;
+    g.beginPath(); g.arc(x, y, r, 0, 7);
+    g.fillStyle = on > 0 ? gold(g, x - r, y - r, x + r, y + r) : 'rgba(236,224,191,.85)'; g.globalAlpha = on > 0 ? 0.35 + 0.65 * on : 1; g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = INK; g.lineWidth = hair; g.stroke();
+  });
 }
 
 // The plunger: the skill band laid in gold leaf on the lane's scale, a pointer that climbs it
