@@ -29,6 +29,7 @@ export const COURSES = 24;
 export const PENALTY = 3;          // seconds a missed gate adds to a course time
 export const CHANCES = 3;          // misses and falls an open hill run allows
 export const SKIER = 1.6;          // the skier's radius
+export const GRACE = 0.6;          // seconds a skier just up keeps to the clear way unsteered
 // Touching a flag's pole. Jack's pick (2026-12-11): 'flex', it bends back like a real hinged
 // gate and costs up to 4% of your speed (a square hit; a glancing one less); the gate still counts, and touching counts for nothing
 // else. The rules also know 'none' (pass through, as before 0.48), 'down' (knocked flat for
@@ -437,7 +438,7 @@ export function laneX(S, y) {
   for (const r of S.ridges || []) if (y >= r.y0 && y <= r.y1) return r.x0 + (r.x1 - r.x0) * (y - r.y0) / ((r.y1 - r.y0) || 1);
   return clearX(S, y);
 }
-// The player steering (thumb, keys or Hint's autopilot) ends any hold after getting up.
+// The player steering (thumb, keys or Hint's autopilot) ends the moment's hold after getting up.
 export function steer(S, tx) { S.hold = false; S.tx = clamp(tx, EDGE, WIDE - EDGE); }
 
 // What the skier is on: 'deep', 'ice', 'moguls', 'berm' or null. A berm is only its outer half.
@@ -467,7 +468,7 @@ export function step(S, dt) {
     S.down = Math.max(0, S.down - dt);
     if (S.rise != null) {
       S.x += (S.rise - S.x) * Math.min(1, dt * 6);
-      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = true; ev.push({ up: true }); }
+      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; ev.push({ up: true }); }
     }
     return ev;
   }
@@ -485,9 +486,11 @@ export function step(S, dt) {
       ev.push({ land: true, zone: inZone });
     }
   } else {
-    // Just up after a fall, and not steered yet: keep to the clear way (along a ridge's
-    // lane, or toward the next gate) until the player steers.
-    if (S.hold) S.tx = clamp(laneX(S, S.y + 3), EDGE, WIDE - EDGE);
+    // Just up after a fall: for a moment (GRACE), unless the player steers first, keep to the
+    // clear way (along a ridge's lane, or toward the next gate). Only a moment, so not
+    // steering never skis a course for you (Jack, 2026-12-11).
+    if (S.hold && S.time < S.hold) S.tx = clamp(laneX(S, S.y + 3), EDGE, WIDE - EDGE);
+    else S.hold = false;
     const on = under(S);
     const want = clamp((S.tx - S.x) * TUNE.follow, -TUNE.maxv, TUNE.maxv);
     const d = on === 'moguls' ? dip(S) : 1;
