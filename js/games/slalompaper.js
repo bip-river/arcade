@@ -248,12 +248,13 @@ export const flapOf = (f, now) => (f ? Math.max(0, Math.exp(-(now - f.at) * 3.5)
 // The pole is hinged at the snow on a spring, so the knock is a damped spring set going by
 // one push: it swings the way the skier was going, past upright once or twice, and settles
 // in under a second. One knocked flat ('down') goes over and stays.
-const SPRING = 13, DAMP = 3.4;      // rad/s it swings at, and how fast the swing dies
+// spring: rad/s it swings at; damp: how fast the swing dies; knock: how far a hit sends it.
+export const POLE_SPRING = { spring: 13, damp: 3.4, knock: 1 };
 export function poleTilt(hit, now) {
   if (!hit) return null;
   const d = Math.max(0, now - hit.at);
   const th = hit.mode === 'down' ? 1.45 * Math.min(1, d / 0.18)
-    : (hit.a || 1) * 1.45 * Math.exp(-DAMP * d) * Math.sin(SPRING * d);
+    : (hit.a || 1) * 1.45 * POLE_SPRING.knock * Math.exp(-POLE_SPRING.damp * d) * Math.sin(POLE_SPRING.spring * d);
   if (Math.abs(th) < 0.002 && d > 0.2) return null;
   const ux = hit.ux != null ? hit.ux : hit.dir * 0.6, uy = hit.uy != null ? hit.uy : 0.8;
   return { ax: th * ux, ay: th * uy };

@@ -33,32 +33,43 @@ export const SKIER = 1.6;          // the skier's radius
 // gate and costs up to 4% of your speed (a square hit; a glancing one less); the gate still counts, and touching counts for nothing
 // else. The rules also know 'none' (pass through, as before 0.48), 'down' (knocked flat for
 // the run) and 'fall' (a spill), which he tried and didn't pick.
-// How near the skier's middle a pole must be to touch it: as wide as the skier is drawn
-// (Jack, 2026-12-11: at 0.9 a pole drawn right through the skier often did nothing). The
-// hint line keeps 3 units from every pole. Nearer than FLAP on the side the flag's cloth
-// hangs, the cloth flaps as you go by: no cost, only a sign you were close.
-export const POLE = 2.2, FLAP = 4.4;
-export const FLAG_HIT = { mode: 'flex', cost: { flex: 0.04, down: 0.12 } };
+// A pole is touched as near as the skier is drawn wide (TUNE.pole; Jack, 2026-12-11: at 0.9
+// a pole drawn right through the skier often did nothing). The hint line keeps 3 units from
+// every pole. Nearer than TUNE.flap on the side the flag's cloth hangs, the cloth flaps as
+// you go by: no cost, only a sign you were close.
+export const FLAG_HIT = { mode: 'flex', cost: { down: 0.12 } };
 // The poles a skier crossing gate's line at x would touch: [{ x, i }], i 0 the first pole.
-export function polesAt(gate, x, near = POLE) {
+export function polesAt(gate, x, near = TUNE.pole) {
   const xs = gate.kind === 'single' ? [gate.pole] : [gate, gate.alt, gate.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
   return xs.map((px, i) => ({ x: px, i })).filter(p => Math.abs(p.x - x) < near);
 }
 const EDGE = 3;                    // how near the sides the skier can go
-const MAXV = 70;                   // fastest sideways, units a second
-const CARVE = 300;                 // how fast a turn builds
-const FOLLOW = 7;                  // how hard the skier heads for the thumb
-const PUSH = 34, BRAKE = 60;       // gaining and losing speed
-const SCRUB = 0.22;                // share of speed a full turn costs
-const DOWN = 1.1;                  // seconds on the snow after a fall
+// How the skier and the flags handle. One object, so a preview can tune it live; the game
+// never changes it.
+//   follow    how hard the skier heads for the thumb
+//   maxv      fastest sideways, units a second
+//   carve     how fast a turn builds
+//   scrub     share of speed a full turn costs
+//   push, brake   gaining and losing speed
+//   down      seconds on the snow after a fall
+//   pole      how near the skier's middle a pole must be to touch it
+//   flap      how near, under a flag's cloth, to make it flap
+//   hitCost   share of speed a square hit on a pole costs (a glancing one, less)
+//   nudge     how hard a glancing hit pushes the skier off the pole
+//   iceCarve, iceFast, deep, bermFast   ice turns poorly and runs fast; deep snow slows;
+//             a banked turn keeps your speed and a little more
+export const TUNE = {
+  follow: 7, maxv: 70, carve: 300, scrub: 0.22, push: 34, brake: 60, down: 1.1,
+  pole: 2.2, flap: 4.4, hitCost: 0.04, nudge: 0.08,
+  iceCarve: 0.2, iceFast: 1.08, deep: 0.55, bermFast: 1.06,
+};
+export const TUNED = { ...TUNE };   // as the game has it
 const START = 70;                  // distance to the first gate
 const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
 const LONG_AIR = 0.85;             // and off a long jump's ramp
 export const BONUS = 0.3;          // seconds off for landing a long jump in its zone
 const BUMP = 6;                    // distance between moguls
-const BERM_FAST = 1.06;            // a banked turn keeps your speed, and a little more
-const DEEP = 0.55, ICE_FAST = 1.08, ICE_CARVE = 0.2;      // deep snow slows; ice is quick and hardly turns
 
 // The new things, in the order the courses teach them: what each is called and the one
 // line that says how to take it.
@@ -449,13 +460,13 @@ export function step(S, dt) {
     }
   } else {
     const on = under(S);
-    const want = clamp((S.tx - S.x) * FOLLOW, -MAXV, MAXV);
+    const want = clamp((S.tx - S.x) * TUNE.follow, -TUNE.maxv, TUNE.maxv);
     const d = on === 'moguls' ? dip(S) : 1;
     S.bump = on === 'moguls' ? 1 - d : 0;
-    const carve = CARVE * (on === 'ice' ? ICE_CARVE : on === 'moguls' ? 0.15 + 0.85 * d : on === 'berm' ? 1.3 : 1) * dt;
+    const carve = TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'moguls' ? 0.15 + 0.85 * d : on === 'berm' ? 1.3 : 1) * dt;
     S.vx += clamp(want - S.vx, -carve, carve);
-    const top = g.speed * (on === 'ice' ? ICE_FAST : on === 'berm' ? BERM_FAST : 1 - SCRUB * Math.abs(S.vx) / MAXV) * (on === 'deep' ? DEEP : on === 'moguls' ? 0.92 : 1);
-    S.speed += clamp(top - S.speed, -BRAKE * dt, PUSH * dt);
+    const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 : 1);
+    S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * dt);
   }
   S.x += S.vx * dt;
   if (S.x < EDGE || S.x > WIDE - EDGE) { S.x = clamp(S.x, EDGE, WIDE - EDGE); S.vx = 0; }
@@ -475,18 +486,18 @@ export function step(S, dt) {
       // way the skier is going (mostly down the hill), harder the faster and the more square
       // the hit; then it springs back. A square hit takes the most speed; a glancing one
       // takes less and nudges the skier away from the pole.
-      const v = Math.hypot(S.vx, S.speed) || 1, k = clamp(1 - Math.abs(S.x - hit.x) / POLE, 0, 1);
+      const v = Math.hypot(S.vx, S.speed) || 1, k = clamp(1 - Math.abs(S.x - hit.x) / TUNE.pole, 0, 1);
       gate.hit = { i: hit.i, x: hit.x, at: S.time, ux: S.vx / v, uy: S.speed / v, a: clamp((0.45 + 0.9 * k) * Math.min(1, v / 24), 0.3, 1.35), dir: Math.sign(S.vx) || 1, mode };
-      if (mode === 'fall') { S.falls++; S.streak = 0; S.down = DOWN; S.vx = 0; S.speed = 0; ev.push({ fall: gate, pole: true }); }
+      if (mode === 'fall') { S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0; ev.push({ fall: gate, pole: true }); }
       else {
-        const most = S.hitCost != null ? S.hitCost : FLAG_HIT.cost[mode];
+        const most = S.hitCost != null ? S.hitCost : mode === 'flex' ? TUNE.hitCost : FLAG_HIT.cost[mode];
         S.speed *= 1 - most * (0.3 + 0.7 * k);
-        S.vx += Math.sign(S.x - hit.x || 1) * (1 - k) * 0.08 * v;
+        S.vx += Math.sign(S.x - hit.x || 1) * (1 - k) * TUNE.nudge * v;
         ev.push({ pole: gate, mode, square: k });
       }
     } else if (!flying) {
       // under the cloth: which way each flag's cloth hangs, from its pole into the gate
-      const near = polesAt(gate, S.x, FLAP).find(p => (S.x - p.x) * (gate.kind === 'single' ? gate.pass : p.i % 2 ? -1 : 1) > 0);
+      const near = polesAt(gate, S.x, TUNE.flap).find(p => (S.x - p.x) * (gate.kind === 'single' ? gate.pass : p.i % 2 ? -1 : 1) > 0);
       if (near) gate.flap = { i: near.i, at: S.time };
     }
   }
@@ -516,7 +527,7 @@ export function step(S, dt) {
       if (S.y < r.y0 + 2 || S.y > r.y1 - 2) continue;
       const u = (S.y - r.y0) / (r.y1 - r.y0), cx = r.x0 + (r.x1 - r.x0) * u;
       if (Math.abs(S.x - cx) > r.half) {
-        S.falls++; S.streak = 0; S.down = DOWN; S.vx = 0; S.speed = 0;
+        S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0;
         S.x = cx;
         ev.push({ fall: r, ridge: true });
       }
@@ -531,7 +542,7 @@ export function step(S, dt) {
         : Math.hypot(o.x - S.x, o.y - S.y) < o.r + SKIER;
       if (struck) {
         o.hit = true;
-        S.falls++; S.streak = 0; S.down = DOWN; S.vx = 0; S.speed = 0;
+        S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0;
         ev.push({ fall: o });
         break;
       }
