@@ -50,6 +50,10 @@ await page.locator('.rt-banner').click();
 await page.waitForTimeout(3500);
 const gh = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return p ? { ahead: p.y - g.S.y } : null; });
 ok(gh && Math.abs(gh.ahead) < 40, 'the ghost is skiing alongside: ' + JSON.stringify(gh));
+// it is a light, not a skier, shown only when near, and each gate says how far behind or ahead of it you are
+const near = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return { show: p.show, tail: p.tail.length, gap: g.gap }; });
+ok(near.tail > 5 && near.show >= 0 && near.show <= 1, 'the ghost has a tail and a strength: ' + JSON.stringify(near));
+ok(near.gap && typeof near.gap.v === 'number', 'a gate showed the gap to the ghost');
 await page.screenshot({ path: `${SHOTS}/slalom-ghost.png` });
 // the list of courses, and the course of the day
 await page.click('.tool >> text=Courses');

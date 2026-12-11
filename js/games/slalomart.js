@@ -1,6 +1,7 @@
 // Slalom's drawing: the slope, seen from above, on a canvas. The skier stays a quarter of
 // the way down the screen and the hill slides up past it. Nothing here knows the rules.
 
+const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it
 const INK = '#1c1917', RED = '#a52a21', NAVY = '#213a5c', BRASS = '#c9a55b', SHADE = 'rgba(126,150,172,.42)';
 export const SKIER_AT = 0.25;      // how far down the screen the skier is drawn
 // Things are drawn a little larger than the rules count them, so a near miss is a miss.
@@ -42,6 +43,21 @@ function flag(g, u, color, dir, fade) {
   g.fillStyle = color;
   g.beginPath(); g.moveTo(0, -5.6 * u); g.lineTo(dir * 3.3 * u, -4.5 * u); g.lineTo(0, -3.3 * u); g.closePath(); g.fill();
   g.globalAlpha = 1;
+}
+
+// The ghost of the best run: no skier, so it can't be taken for yours. A soft ice-blue
+// light with a short fading tail of where it just was, as strong as p.show (0 to 1).
+function wisp(g, u, p, sx, sy) {
+  const k = 0.45 * p.show, pts = [...(p.tail || []), p];
+  g.lineCap = 'butt';
+  for (let i = 1; i < pts.length; i++) {
+    const f = i / pts.length;
+    g.strokeStyle = `rgba(${GHOST},${k * f * 0.9})`; g.lineWidth = u * (0.4 + 1.6 * f);
+    g.beginPath(); g.moveTo(sx(pts[i - 1].x), sy(pts[i - 1].y)); g.lineTo(sx(pts[i].x), sy(pts[i].y)); g.stroke();
+  }
+  const x = sx(p.x), y = sy(p.y), r = 3.2 * u, gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${GHOST},${Math.min(1, k * 1.9)})`); gr.addColorStop(0.35, `rgba(${GHOST},${k * 0.9})`); gr.addColorStop(1, `rgba(${GHOST},0)`);
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
 }
 
 // lift: 0 on the snow, up to 1 at the top of a jump (the shadow falls away and the skier looms).
@@ -153,7 +169,8 @@ function curve(g, p) {
 
 // view: { w, h, dpr, unit }. S: the run. o: { x, y } where to draw the skier (between two
 // steps of the rules), trail: where it has been, line: the hint line or null, ghost: where
-// the kept best run is now ({ x, y, lean }) or null.
+// the kept best run is now ({ x, y, lean, tail, show }) or null, gap: the last gate's gap to
+// the ghost ({ v: seconds, fade }) or null.
 export function drawScene(g, view, S, o) {
   const { w, h, dpr, unit: u } = view;
   const top = o.y - (h * SKIER_AT) / u;             // the distance down the hill at the top of the screen
@@ -222,7 +239,7 @@ export function drawScene(g, view, S, o) {
   const things = [];
   for (const t of S.obs) if (t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
-  if (o.ghost && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
+  if (o.ghost && o.ghost.show > 0.01 && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
   things.push({ y: o.y, me: true });
   things.sort((a, b) => a.y - b.y);
   const nextGate = S.gates[S.next];
@@ -254,11 +271,23 @@ export function drawScene(g, view, S, o) {
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / 0.6)) : 0;
       skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0, air);
     } else if (it.ghost) {
-      g.globalAlpha = 0.3;
-      g.translate(sx(o.ghost.x), sy(o.ghost.y));
-      skier(g, u * 1.4, -Math.atan(o.ghost.lean) * 0.9, false);
-      g.globalAlpha = 1;
+      wisp(g, u, o.ghost, sx, sy);
     }
+    g.restore();
+  }
+
+  // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was
+  if (o.gap) {
+    const v = o.gap.v, even = Math.abs(v) < 0.05, text = (even ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' s';
+    g.save();
+    g.globalAlpha = o.gap.fade;
+    g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(text).width, ph = Math.max(22, 6 * u), y = Math.max(14, 4 * u) + ph / 2;
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    g.beginPath(); g.roundRect(w / 2 - tw / 2 - ph / 2, y - ph / 2, tw + ph, ph, ph / 2); g.fill();
+    g.fillStyle = even ? INK : v < 0 ? GO : RED;
+    g.fillText(text, w / 2, y + 0.5);
     g.restore();
   }
 }

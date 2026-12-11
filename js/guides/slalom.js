@@ -40,7 +40,7 @@ export const howto = (o = {}) => ({
         { say: 'Hit one and you fall. That costs time.', set: { s: { at: [46, 64], svg: skier(0) } }, bad: ['t1', 'r1'], marks: track([[48, 6], [62, 26], [44, 50], [46, 64]]) },
       ] }) },
   ],
-  fine: `Twelve set courses, and one more that is new every day. Each missed gate adds ${o.penalty || 3} seconds. A fast time earns a bronze, silver or gold medal.\nFrom course 7 on: pass a single flag on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log.\nOpen hill never ends and keeps getting faster. You get ${o.chances || 3} chances: a missed gate or a fall uses one.\nHint draws a good line through the next gates. Your best run skis beside you as a ghost; you can turn it off in the menu.`,
+  fine: `Twelve set courses, and one more that is new every day. Each missed gate adds ${o.penalty || 3} seconds. A fast time earns a bronze, silver or gold medal.\nFrom course 7 on: pass a single flag on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log.\nOpen hill never ends and keeps getting faster. You get ${o.chances || 3} chances: a missed gate or a fall uses one.\nHint draws a good line through the next gates. Your best run shows as a soft blue light when it’s near you, and each gate shows how far ahead or behind it you are. You can turn it off in the menu.`,
 });
 
 // Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
@@ -66,7 +66,7 @@ export const guide = {
     { head: 'Go around deep snow, unless the way around is long.', text: 'It takes nearly half your speed while you’re in it. A small swerve early is cheaper than plowing through the middle.' },
     { head: 'Be on your line before the ice.', text: 'Ice is the fastest snow there is, and you can hardly turn on it. Point the skier where you want to come out, then cross.' },
     { head: 'Line up with the ramp early.', text: 'It lifts you over the log, and in the air you keep going the way you were heading. Miss the ramp and the log is right there.' },
-    { head: 'Race your ghost.', text: 'Your best run on a course skis beside you. Where it pulls ahead is where your time is.' },
+    { head: 'Race your ghost.', text: 'The blue light is your best run. A red number at a gate means it got there first: that stretch is where your time is.' },
     ] },
   ]),
   fine: 'The twelve courses are the same every time, so a best time is a fair measure. Medal times are set from a clean run along the line Hint draws: gold is within a second of it. Today’s course changes at midnight. Hint draws a good line through the next four gates. It doesn’t steer, and a run with it counts the same as one without.',
