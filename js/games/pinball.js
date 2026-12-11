@@ -43,6 +43,7 @@ const chartLine = C => `${C.leg.daily ? `Tonight’s sky, ${new Date().toLocaleD
 export const NAME = 'Orrery';
 const KEY = 'pinball';
 const PULL_FULL = 900;            // ms of holding the plunger for a full pull
+const FLIP_ZONE = 2 / 3;          // the flippers answer touches below this share of the screen
 const SPEED = P.FEEL.speed;       // the game runs at this share of real time
 const ALIVE_MS = 1700;           // a constellation comes alive for this long when drawn in
 const OPEN_MS = 2200;            // the first game of a visit opens from the sun
@@ -209,7 +210,7 @@ export default class Pinball {
       'Sky events: Now and then a comet crosses the sky. Catch its head with the ball to light the stars along its tail. Every fourth constellation you draw in a game brings a meteor shower: falling stars light the chart, and stars count double while it lasts. In the Grand Alignment the moon covers the sun.\n' +
       'Voyage: Charts come in legs of four, each with its own three planets. Later in the voyage, the third chart of each leg asks for something else, such as three named figures or the gold stars, and each chart has a twist. Open Voyage in the menu to see the map.\n' +
       'New parts: The first leg starts with the planets, the slingshots, the ramp, the orbit, the kickback and missions. Each chart after the first brings one more part, such as the moon targets, the spinner or multiball, with a short show-me the first time. A part you have reached stays in every game after.\n' +
-      'Flippers: Tap the left half of the screen for the left flipper, the right half for the right. Hold to keep a flipper up.\n' +
+      'Flippers: Tap the bottom third of the screen, on the left for the left flipper and on the right for the right. Hold to keep a flipper up, and a ball that lands on it settles there so you can aim.\n' +
       'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
       'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Each of your first two trips up the ramp holds the ball in a cradle at its foot, and a new ball comes to the lane. The third trip lets both go: multiball, once a game.\n' +
@@ -604,7 +605,7 @@ export default class Pinball {
     if (this.input.mode === 'tilt') { const l = this.input.read(dt); this.lean = { x: l.x, y: l.y }; }
     this.keys = this.oneThumb ? [this.anyHeld(), this.anyHeld()] : [this.sideHeld(0), this.sideHeld(1)];
     // the flippers clack as they go up
-    for (let i = 0; i < 2; i++) { if (this.keys[i] && !this.flipWas[i] && !S.tilt) this.punch('flipper', 0.16); this.flipWas[i] = this.keys[i]; }
+    for (let i = 0; i < 2; i++) { if (this.keys[i] && !this.flipWas[i] && !S.tilt) { this.punch('flipper', 0.16); this.punch('click', 0.1); } this.flipWas[i] = this.keys[i]; }
     // a moment of slow motion as multiball or the Grand Alignment begins
     const slow = this.slowAt ? Math.min(1, (performance.now() - this.slowAt) / 900) : 1;
     if (slow >= 1) this.slowAt = 0;
@@ -886,7 +887,10 @@ export default class Pinball {
       this.pullAt = performance.now();
       return;
     }
-    this.ptrs.set(e.pointerId, { side: this.oneThumb ? 0 : w.half, y0: e.clientY, t0: performance.now() });
+    // The flippers answer only in the bottom third, where thumbs rest; a touch higher up can still
+    // flick a nudge but never flips by mistake.
+    const box = this.canvas.getBoundingClientRect(), low = e.clientY >= box.top + box.height * FLIP_ZONE;
+    this.ptrs.set(e.pointerId, { side: !low ? 'n' : this.oneThumb ? 0 : w.half, y0: e.clientY, t0: performance.now() });
   }
 
   // A quick flick up the screen nudges the table, once per touch.

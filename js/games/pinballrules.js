@@ -152,10 +152,19 @@ export const newMissions = (round = 0) => ({ sun: true, on: null, used: [], coun
 export const SLINGS = [[[0.155, 1.4], [0.155, 1.555], [0.255, 1.625]], [[0.76, 1.4], [0.76, 1.555], [0.66, 1.625]]];
 export const TARGETS = [0, 1, 2].map(i => ({ x: 0.79, y1: 0.985 + i * 0.077, y2: 1.052 + i * 0.077 }));
 export const FLIPPERS = [
-  { x: 0.29, y: 1.735, rest: 0.52, up: -0.5 },
-  { x: 0.625, y: 1.735, rest: Math.PI - 0.52, up: Math.PI + 0.5 },
+  { x: 0.29, y: 1.735, rest: 0.58, up: -0.54 },
+  { x: 0.625, y: 1.735, rest: Math.PI - 0.58, up: Math.PI + 0.54 },
 ];
-export const FLIP_LEN = 0.14, FLIP_R = 0.017;
+// A little longer than a real flipper's share of the table, with a wider swing: more reach and
+// flatter cross shots. The rest angle droops a touch more so the gap between the tips stays
+// about one and a half balls.
+export const FLIP_LEN = 0.152, FLIP_R = 0.017;
+// The rubber. catch: how much a held, still flipper gives back when a ball lands on it (a real
+// held flipper is soft, so a ball settles instead of bouncing off). grip: how much of the ball's
+// slide along a swinging flipper the rubber takes away, so a flip from one spot sends the ball
+// out along the flipper's face, the same way each time. drag: 0.4how much of a landing ball's slide
+// a held flipper's rubber takes away, so a fast ball doesn't skid off the end.
+export const FLIP = { catch: 0.06, grip: 0.35, drag: 0.4 };
 export const ORBIT_X = 0.115;            // the left orbit lane is between the wall and this guide
 export const OUT_L = 0.09, OUT_R = 0.826;   // the posts between the outlanes and the inlanes
 
@@ -163,8 +172,9 @@ export const WALLS = [
   ...arch(),
   seg(0.04, 0.36, 0.04, 2.1), seg(0.96, 0.36, 0.96, 2.05), seg(LANE, 0.5, LANE, 2.0),
   // the posts between each outlane (which drains) and inlane (which feeds a flipper)
-  seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.6, 0.27, 1.71),
-  seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.6, 0.645, 1.71),
+  // each inlane ends a hair above the resting flipper's top, so a ball rolls on without a bump
+  seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.59, 0.27, 1.7),
+  seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.59, 0.645, 1.7),
   seg(LANE, 1.3, 0.852, 1.355),           // a lip over the right outlane, so a ball dropping down the wall is not sure to drain
   seg(LANE, 1.965, 0.96, 1.965),
   // the one-way gate at the top of the lane: a ball coming down the arch goes onto the table
@@ -945,8 +955,14 @@ function collide(S, b, e, g, f, out) {
     b.x = qx + nx * (R + rr); b.y = qy + ny * (R + rr);
     const rx = qx - F.x, ry = qy - F.y, sx = -st.w * ry, sy = st.w * rx;
     let ux = b.vx - sx, uy = b.vy - sy;
-    const vn = ux * nx + uy * ny, ee = Math.min(e, 0.4);
-    if (vn < 0) { ux -= (1 + ee) * vn * nx; uy -= (1 + ee) * vn * ny; b.vx = ux + sx; b.vy = uy + sy; }
+    const held = st.w === 0 && Math.abs(st.a - F.up) < 1e-6;
+    const vn = ux * nx + uy * ny, ee = held ? FLIP.catch : Math.min(e, 0.4);
+    if (vn < 0) {
+      ux -= (1 + ee) * vn * nx; uy -= (1 + ee) * vn * ny;
+      const ut = -ux * ny + uy * nx, k = st.w !== 0 ? FLIP.grip : held && vn < -0.3 ? FLIP.drag : 0;
+      ux += k * ut * ny; uy -= k * ut * nx;
+      b.vx = ux + sx; b.vy = uy + sy;
+    }
   });
   // into the ramp's mouth, going up
   const m = RAMP.mouth;

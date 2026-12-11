@@ -775,7 +775,8 @@ test('hurry-ups come every third figure and wait their turn on a busy table', ()
   assert.ok(out.some(e => e.type === 'constellation') && S.figs === 3);
   assert.ok(!S.hurry && S.calm.hurry, 'busy: the hurry-up waits');
   S.ms.on = null; S.ms.sun = false;
-  let ev = []; for (let i = 0; i < 60 * 8 && !S.hurry; i++) { if (S.wait) P.launch(S, 0.6); ev.push(...P.tick(S, 1 / 60, P.autoKeys(S))); }
+  // keep the sun dark while waiting, so a lucky ball into the sun doesn't start a mission first
+  let ev = []; for (let i = 0; i < 60 * 8 && !S.hurry; i++) { if (S.wait) P.launch(S, 0.6); S.ms.sun = false; ev.push(...P.tick(S, 1 / 60, P.autoKeys(S))); }
   assert.ok(S.hurry || ev.some(e => e.type === 'hurry'), 'then it starts, after the quiet gap');
 });
 

@@ -98,6 +98,7 @@ export const PUNCH = {
   bumper: r => thump(r, 210, 82, 110, 0.35, 3),
   sling: r => thump(r, 320, 140, 60, 0.6, 5),
   flipper: r => thump(r, 140, 70, 55, 0.5, 9),
+  click: r => thump(r, 3100, 2300, 14, 0.9, 19),   // the crisp click of the coil on top of the clack
   target: r => thump(r, 420, 260, 50, 0.4, 11),
   ramp: r => whoosh(r, 380, true),
   drain: r => whoosh(r, 520, false),

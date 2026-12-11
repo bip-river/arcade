@@ -918,6 +918,9 @@ function flipper(g, k, F, a, lean) {
   shape((0.005 + lean.x * 0.004) * k, (0.008 + lean.y * 0.004) * k); g.fillStyle = sep(0.2); g.fill();
   shape(0, 0); g.fillStyle = gold(g, px, py - r0, tx, ty + r0); g.fill();
   g.strokeStyle = INK; g.lineWidth = Math.max(1.5, k / 500); g.lineJoin = 'round'; g.stroke();
+  // lit as it swings up: a flash of pale gold that fades as it comes back down
+  const up = Math.max(0, Math.min(1, (a - F.rest) / (F.up - F.rest)));
+  if (up > 0.02) { g.save(); g.globalAlpha = 0.6 * up; shape(0, 0); g.fillStyle = '#fff4cf'; g.fill(); g.globalAlpha = 0.5 * up; g.strokeStyle = '#ffe9a8'; g.lineWidth = Math.max(2, k / 260); g.stroke(); g.restore(); }
   g.fillStyle = INK; g.beginPath(); g.arc(px, py, r0 * 0.35, 0, 7); g.fill();
 }
 
