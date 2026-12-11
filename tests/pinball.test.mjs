@@ -1128,3 +1128,16 @@ test('the sun as refined: it catches by SUN_FEEL, notes when, and the first buil
     assert.deepEqual(Object.keys(P.SUN_LOOK_V1).sort(), Object.keys(P.SUN_LOOK).sort());
   } finally { P.SUN_FEEL.r = 0.04; }
 });
+
+test('the moon targets as refined: a hard hit drops one and notes when, the bank stands up after TARGET_FEEL.reset, the first build is kept', () => {
+  const S = P.newGame(5, 1); S.parts = null; S.saveUntil = 1e9;
+  const T = P.TARGETS[1], b = S.balls[0];
+  Object.assign(b, { on: 'table', x: T.x - P.R - 0.01, y: (T.y1 + T.y2) / 2, vx: 1.2, vy: 0 });
+  let ev = []; for (let i = 0; i < 20 && S.targets[1]; i++) ev = ev.concat(P.tick(S, 1 / 120));
+  assert.ok(!S.targets[1] && ev.some(e => e.type === 'target' && e.i === 1) && S.dropAt[1] > 0);
+  S.targets = [false, false, true]; Object.assign(S.balls[0], { on: 'table', x: P.TARGETS[2].x - P.R - 0.01, y: (P.TARGETS[2].y1 + P.TARGETS[2].y2) / 2, vx: 1.2, vy: 0 });
+  ev = []; for (let i = 0; i < 20 && !ev.some(e => e.type === 'bank'); i++) ev = ev.concat(P.tick(S, 1 / 120));
+  assert.ok(ev.some(e => e.type === 'bank') && Math.abs(S.bankAt - S.t - P.TARGET_FEEL.reset) < 0.05);
+  assert.deepEqual(P.TARGET_FEEL_V1, { hit: 0.25, reset: 3 });
+  assert.deepEqual(Object.keys(P.TARGET_LOOK_V1).sort(), Object.keys(P.TARGET_LOOK).sort());
+});
