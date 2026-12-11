@@ -354,7 +354,33 @@ function dailyStats(day = dayOf()) {
 }
 const statsOf = (mode, course) => (mode === 'daily' ? dailyStats() : stats.get(keyOf(mode, course)));
 // The run kept to ski beside: { time, x: [...], y: [...] }, one place every GHOST_STEP seconds.
-const GHOST_STEP = 0.1;
+// Jack found a second skier too distracting (2026-12-11), so the ghost is drawn as a soft
+// light with a short tail, shown only when it is within GHOST_NEAR of the skier, and each
+// gate shows how far ahead or behind the ghost you are.
+export const GHOST_STEP = 0.1;
+export const GHOST_NEAR = 20;      // down-the-hill distance within which the ghost shows
+const GHOST_FADE = 8;              // and over which it fades in and out
+const GHOST_TAIL = 0.7;            // seconds of tail behind it
+const GAP_FOR = 1.4;               // seconds a gate's gap stays on screen
+
+// Where a kept run was at `time` on its own clock: { x, y, lean }, or null once it has finished.
+export function ghostPlace(G, time) {
+  if (!G || !G.x || !G.x.length || time < 0) return null;
+  const f = time / GHOST_STEP, i = Math.floor(f), n = G.x.length - 1;
+  if (i >= n) return null;
+  const u = f - i;
+  return { x: G.x[i] + (G.x[i + 1] - G.x[i]) * u, y: G.y[i] + (G.y[i + 1] - G.y[i]) * u, lean: (G.x[i + 1] - G.x[i]) / Math.max(0.5, G.y[i + 1] - G.y[i]) };
+}
+// How strongly to show the ghost, 0 to 1, when the skier is at y: full when near, none far off.
+export const ghostShown = (p, y) => (p ? clamp(1 - (Math.abs(p.y - y) - GHOST_NEAR) / GHOST_FADE, 0, 1) : 0);
+// When, on its own clock, a kept run came down to y; null if it never did.
+export function ghostTimeAt(G, y) {
+  if (!G || !G.y) return null;
+  for (let i = 1; i < G.y.length; i++) {
+    if (G.y[i] >= y) return (i - 1 + clamp((y - G.y[i - 1]) / ((G.y[i] - G.y[i - 1]) || 1), 0, 1)) * GHOST_STEP;
+  }
+  return null;
+}
 const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course);
 
 export default class Slalom {
@@ -409,7 +435,7 @@ export default class Slalom {
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Today’s course: One more course, new every day.\n' +
       `Open hill: It never ends and keeps getting faster. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make.\n\n` +
-      'Anything that interrupts a run holds it until you tap. Hint draws a good line through the next gates. Your best run on a course skis beside you as a ghost; you can turn it off in the menu.';
+      'Anything that interrupts a run holds it until you tap. Hint draws a good line through the next gates. Your best run on a course shows as a soft blue light when it’s near you, and each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
   }
 
   start() {
@@ -467,6 +493,7 @@ export default class Slalom {
     this.lineTo = 0;
     this.prev = { x: S.x, y: S.y };
     this.ghost = null;
+    this.gap = null;               // the last gate's gap to the ghost, while it shows
     if (timed(S)) {
       const kept = store.get(ghostKey(S));
       if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
@@ -557,6 +584,10 @@ export default class Slalom {
         if (e.made) sound.play('gate', { streak: e.streak, last: e.last, side: e.gate.x < WIDE / 2 ? -1 : 1 });
         else sound.play('invalid');
         sound.progress(progress(S));
+        if (this.ghostOn && this.ghost) {
+          const t = ghostTimeAt(this.ghost, e.gate.y);
+          if (t != null) this.gap = { v: Math.round((S.time - t) * 10) / 10, at: S.time };
+        }
       }
       if (e.jump) { sound.play('ramp'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
@@ -676,14 +707,16 @@ export default class Slalom {
     this.dpr = dpr;
   }
 
-  // Where the kept run was at this moment of its own clock.
+  // Where the kept run was at this moment of its own clock, with its tail and how strongly
+  // to show it (by how near it is to the skier).
   ghostAt(time) {
-    const G = this.ghost;
-    if (!G || !this.ghostOn || !G.x.length) return null;
-    const f = time / GHOST_STEP, i = Math.floor(f), n = G.x.length - 1;
-    if (i >= n) return null;                 // it has finished: nothing left to show
-    const u = f - i;
-    return { x: G.x[i] + (G.x[i + 1] - G.x[i]) * u, y: G.y[i] + (G.y[i + 1] - G.y[i]) * u, lean: (G.x[i + 1] - G.x[i]) / Math.max(0.5, G.y[i + 1] - G.y[i]) };
+    if (!this.ghostOn) return null;
+    const p = ghostPlace(this.ghost, time);
+    if (!p) return null;
+    p.show = ghostShown(p, this.S ? this.S.y : p.y);
+    p.tail = [];
+    for (let d = GHOST_TAIL; d > 0.001; d -= 0.05) { const q = ghostPlace(this.ghost, Math.max(0, time - d)); if (q) p.tail.push(q); }
+    return p;
   }
 
   draw(alpha) {
@@ -695,6 +728,7 @@ export default class Slalom {
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
+      gap: this.gap && !S.ended && S.time - this.gap.at < GAP_FOR ? { v: this.gap.v, fade: clamp((GAP_FOR - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
       line: !S.ended && passed(S) < this.lineTo ? line(S, Math.max(1, this.lineTo - passed(S))) : null,
     });
   }

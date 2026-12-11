@@ -253,3 +253,19 @@ test('medals: the line’s own time is gold, and slower times earn less', () => 
     assert.equal(medal(S, medalTime(S, 1)), 1);
   }
 });
+
+test('the ghost is found along its run, shows only when near, and knows when it reached each gate', async () => {
+  const { ghostPlace, ghostShown, ghostTimeAt, GHOST_STEP, GHOST_NEAR } = await import('../js/games/slalom.js');
+  const G = { time: 2, x: [], y: [] };
+  for (let i = 0; i <= 20; i++) { G.x.push(50 + i); G.y.push(i * 10); }       // 10 units every GHOST_STEP
+  const p = ghostPlace(G, 0.55);
+  assert.ok(Math.abs(p.y - 55) < 1e-9 && Math.abs(p.x - 55.5) < 1e-9);
+  assert.equal(ghostPlace(G, 2.5), null, 'nothing once it has finished');
+  assert.equal(ghostPlace(null, 1), null);
+  assert.equal(ghostShown(p, p.y), 1, 'full when level with the skier');
+  assert.equal(ghostShown(p, p.y + GHOST_NEAR), 1, 'full at the edge of near');
+  assert.equal(ghostShown(p, p.y - GHOST_NEAR - 20), 0, 'gone when far ahead');
+  assert.ok(ghostShown(p, p.y + GHOST_NEAR + 4) > 0 && ghostShown(p, p.y + GHOST_NEAR + 4) < 1, 'fades between');
+  assert.ok(Math.abs(ghostTimeAt(G, 125) - 12.5 * GHOST_STEP) < 1e-9);
+  assert.equal(ghostTimeAt(G, 500), null);
+});
