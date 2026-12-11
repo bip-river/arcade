@@ -33,7 +33,7 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
-  stone: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place',
+  stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid' };
 
@@ -77,6 +77,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //   Chess     every move is the tune; a capture adds a bell, higher for a bigger piece;
 //             castling moves the harmony; check and a pawn made into a piece are landmarks
 //   Go        every stone is the tune; a capture adds a bell, higher the more stones it takes
+//   Reversi   every disc is the tune; turning five or more adds a bell, higher the more it
+//             turns; taking a corner is a landmark
 //   Orrery    every planet struck is the tune (no closer than a tenth of a second); a lit star
 //             is a soft ornament; a moon target adds a bell, and all three down a landmark;
 //             the ramp rings higher each time up; the orbit and a skill shot are a landmark;
@@ -110,6 +112,7 @@ const WAYS = {
   crown: o => ['home', { ...o, rank: 6 }],
   chess: o => (o.promo ? ['home', { ...o, rank: 6 }] : o.check ? ['home', { ...o, rank: 3 }] : o.castle ? ['stock', o] : ['place', o.taken ? { ...o, ring: o.taken } : o]),
   stone: o => ['place', o.captured ? { ...o, ring: Math.min(5, o.captured) } : o],
+  reversi: o => (o.corner ? ['home', { ...o, rank: 6 }] : ['place', o.n >= 5 ? { ...o, ring: Math.min(5, o.n - 4) } : o]),
   match: o => (o.layer ? ['home', { ...o, rank: o.layer * 2 }] : ['place', o.bell ? { ...o, ring: 2 } : o]),
   scurry: o => ['place', o],
   push: o => ['place', o.n >= 3 ? { ...o, ring: Math.min(4, o.n - 2) } : o],
@@ -294,6 +297,13 @@ export const SOUNDS = {
 
   // Go: a stone played; a capture adds a higher note.
   stone: (o, m) => { const a = m.walk('stone', 1, 6); return o.captured ? [[0, a, 0.34, 2.0, -0.12], [0.1, step(a + 4), 0.38, 2.4, 0.12]] : [[0, a, 0.34, 2.0, m.side(0.15)]]; },
+  // Reversi: a disc placed walks the tune; one that turns many adds a note above it, and a
+  // corner is a brighter pair.
+  reversi: (o, m) => {
+    const a = m.walk('reversi', 2, 6);
+    if (o.corner) return [[0, a, 0.36, 2.2, -0.1], [0.1, step(a + 4), 0.4, 2.6, 0.1]];
+    return o.n >= 5 ? [[0, a, 0.34, 2.0, -0.12], [0.09, step(a + 2 + Math.min(3, o.n - 5)), 0.3, 2.2, 0.12]] : [[0, a, 0.34, 2.0, m.side(0.15)]];
+  },
   // Backgammon: a checker moved walks the tune (a hit adds a note above it); each checker
   // taken off is a step higher; the dice are two quick, quiet notes.
   move: (o, m) => { const a = m.walk('move', 2, 7); return o.hit ? [[0, a, 0.36, 2.0, m.side(0.15)], [0.08, step(a + 4), 0.4, 2.4, 0]] : [[0, a, 0.34, 2.0, m.side(0.15)]]; },
@@ -364,6 +374,7 @@ export const CATALOG = [
   ['Checkers: king made', 'crown'],
   ['Chess: a move', 'chess'],
   ['Go: stone played', 'stone'],
+  ['Reversi: disc placed', 'reversi'],
   ['Backgammon: checker moved', 'move'],
   ['Backgammon: checker taken off', 'bear'],
   ['Backgammon: dice', 'dice'],
@@ -719,7 +730,7 @@ function strike_up() {
 // until the next touch, to spare the battery.
 const REST = { think: 60, cards: 30, fast: 10 };
 const KIND = {
-  chess: 'think', go: 'think', checkers: 'think', backgammon: 'think', freecell: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think',
+  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think',
   blocks: 'fast', bubbles: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', escape: 'fast', pinball: 'fast', walls: 'fast',
 };
 export const restFor = id => REST[KIND[id] || 'cards'];

@@ -33,6 +33,7 @@ export const SUGGESTED = {
   escape: 'countdown',
   dominoes: 'island',
   checkers: 'frontporch',
+  reversi: 'stillwater',
   liarsdice: 'tavern',
   blueribbon: 'noir',
   chess: 'invention',
