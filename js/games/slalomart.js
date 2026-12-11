@@ -314,11 +314,19 @@ export function drawScene(g, view, S, o) {
     g.fillText('FINISH', sx(50), y - 3.4 * u);
   }
 
+  // cornices are ground: drawn under everything standing on the snow, so a skier flying
+  // off one is drawn over it (Jack, 2026-12-11: the skier went under the cliff)
+  for (const c of S.cornices || []) {
+    if (c.y < top - 4 || c.y > bottom + 6) continue;
+    E.cornice(g, u, c, sx, sy, w, 'ground');
+  }
+
   // everything standing on the snow, far to near
   const things = [];
   for (const t of S.obs) if (t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
   if (o.ghost && o.ghost.show > 0.01 && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
+  for (const c of S.cornices || []) if (c.y > top - 4 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
   things.push({ y: o.y, me: true });
   things.sort((a, b) => a.y - b.y);
   const nextGate = S.gates[S.next];
@@ -362,6 +370,8 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(o.x), sy(o.y));
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : (S.bump || 0) * 0.12;
       skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0, air);
+    } else if (it.edge) {
+      E.cornice(g, u, it.edge, sx, sy, w, 'poles');
     } else if (it.ghost) {
       wisp(g, u, o.ghost, sx, sy);
     }
@@ -370,10 +380,6 @@ export function drawScene(g, view, S, o) {
 
   P.lifeDraw(g, u, sx, sy);
   if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3, 50 + 3.6 * 1.3]);
-  for (const c of S.cornices || []) {
-    if (c.y < top - 4 || c.y > bottom + 6) continue;
-    E.cornice(g, u, c, sx, sy, w);
-  }
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
     crest(g, u, c, sx, sy, w, Math.max(0, Math.min(1, (c.y - 2 - o.y) / 10)));
