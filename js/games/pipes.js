@@ -241,7 +241,7 @@ export function hint(S) {
 
 export function hintWords(S, h) {
   if (!h) return '';
-  if (h.why === 'long') return `Your pipe is ${h.total} long, enough for this board. Lay more for extra points, or tap Flow to finish.`;
+  if (h.why === 'long') return `Your pipe is ${h.total} long, enough for this board. Lay more for extra points, or tap Start water to finish.`;
   if (h.why === 'extend') return 'This piece fits the end of your pipe. Lay it there.';
   if (h.why === 'swap') return 'The piece at the end of your pipe doesn’t connect. Lay this one over it.';
   if (h.why === 'park') return 'This piece doesn’t fit the end yet. Lay it one square beyond, so the pipe can reach it.';
@@ -326,7 +326,7 @@ export default class Pipes {
     this.shell.tools([
       { id: 'new', label: 'New', onTap: () => this.askNew() },
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
-      { id: 'flow', label: 'Flow', onTap: () => this.flowNow() },
+      { id: 'flow', label: 'Start water', onTap: () => this.flowNow() },
     ]);
     const saved = store.get('save:pipes');
     if (valid(saved) && !saved.over && OFFERED.includes(saved.mode)) {

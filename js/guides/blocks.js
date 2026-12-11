@@ -46,7 +46,7 @@ export const howto = {
       items: { s: { svg: shape(1, [[0, 7], [1, 7], [2, 7], [4, 7], [5, 7], [0, 6], [1, 6], [3, 6], [4, 6]]) + shape(4, [[1, 5], [3, 5], [4, 5], [5, 5], [1, 4], [2, 4], [4, 4]]) + shape(6, [[2, 3], [3, 3], [4, 3], [2, 2], [3, 2], [3, 1], [3, 0], [2, 0]]), at: spot(0, 0), r: 0 } },
       steps: [{ say: 'No room for a new shape? Game over.' }] }) },
   ],
-  fine: 'Two or more rows at once score extra. Every 8 rows is a new level, and the shapes fall faster.\nKeep sets the falling shape aside and brings back the one you kept, once for each shape.\nThe dashed outline shows where the shape will land. Hint outlines a good place for it. Leaving the game or opening a menu pauses it until you tap.',
+  fine: 'Two or more rows at once score extra. Every 8 rows is a new level, and the shapes fall faster.\nHold sets the falling shape aside and brings back the one you held, once for each shape.\nThe dashed outline shows where the shape will land. Hint outlines a good place for it. Leaving the game or opening a menu pauses it until you tap.',
 };
 
 // Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
@@ -65,9 +65,9 @@ export const guide = {
     { head: 'Slide under an overhang.', text: 'A shape that has landed can still slide for a moment, so tuck it under to fill a gap.' },
     ] },
     { name: 'Advanced', tips: [
-    { head: 'Keep the long bar.', text: 'Leave one side column open and hold the bar of four in Keep. Four rows at once score seven times as much as one.' },
+    { head: 'Keep the long bar.', text: 'Leave one side column open and keep the bar of four in Hold. Four rows at once score seven times as much as one.' },
     { head: 'Stay low when it gets fast.', text: 'From about level 5, clear rows as they come and give up on big clears. Height is time to think.' },
     ] },
   ]),
-  fine: 'Hint weighs each place a straight drop can reach by the stack it would leave: rows cleared, gaps covered, height and bumps. It also checks that the next shape would still have a good place. It doesn’t look at Keep, at slides under an overhang, or more than one shape ahead.',
+  fine: 'Hint weighs each place a straight drop can reach by the stack it would leave: rows cleared, gaps covered, height and bumps. It also checks that the next shape would still have a good place. It doesn’t look at Hold, at slides under an overhang, or more than one shape ahead.',
 };

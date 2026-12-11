@@ -712,7 +712,8 @@ export default class Backgammon {
 
   menu() {
     return [
-      { label: 'New game', hint: setupLabel(this.setup) + (lengthOf(this.setup) > 1 ? `, to ${lengthOf(this.setup)}` : ''), onTap: () => this.askNew() },
+      { label: 'New game', onTap: () => this.askNew() },
+      { label: 'Playing', hint: setupLabel(this.setup) + (lengthOf(this.setup) > 1 ? `, to ${lengthOf(this.setup)}` : ''), onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => showStats(this.shell, ID, { names: SIDES, ties: false }) },
       { label: 'How to play', onTap: () => this.shell.howto('backgammon', 'Backgammon', this.rules) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },

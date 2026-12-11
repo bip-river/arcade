@@ -7,7 +7,7 @@ import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
 import { guideHint } from '../guides/index.js';
-import { loadSetup, askSetup, isNew, makeSeats, Turns, turnText, outcome, record, showStats, LEVEL_NAMES } from '../core/opponents.js';
+import { setupLabel, loadSetup, askSetup, isNew, makeSeats, Turns, turnText, outcome, record, showStats, LEVEL_NAMES } from '../core/opponents.js';
 import { newGame, moves, play, choose, hint, keyOf, count, lastOf, DARK, LIGHT } from '../solve/checkers.js';
 import { puzzleState, puzzleStep, puzzleTitle } from '../guides/ckpuzzle.js';
 import { boardSvg, pieceSvg, LOOKS, LOOK, KING } from './checkersart.js';
@@ -577,6 +577,7 @@ export default class Checkers {
   menu() {
     return [
       { label: 'New game', onTap: () => this.askNew() },
+      ...(this.setup && this.setup.mode ? [{ label: 'Playing', hint: setupLabel(this.setup), onTap: () => this.askNew() }] : []),
       { label: 'Statistics', onTap: () => showStats(this.shell, 'checkers', { names: SIDES }) },
       { label: 'How to play', onTap: () => this.shell.howto('checkers', 'Checkers', this.rules) },
       { label: 'Strategy', hint: guideHint('checkers'), onTap: () => this.shell.guide('checkers') },

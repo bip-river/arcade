@@ -75,7 +75,7 @@ export const guide = {
     ] },
     { name: 'Advanced', tips: [
     { head: 'Use each crossing twice.', text: 'Water can run through a crossing both ways, for 50 extra points. A loop that comes back through one is worth planning for.', fig: crossing() },
-    { head: 'Past the target, every pipe counts double.', text: 'Once the pipe is long enough, keep laying while you have time. Tap Flow when you don’t.' },
+    { head: 'Past the target, every pipe counts double.', text: 'Once the pipe is long enough, keep laying while you have time. Tap Start water when you don’t.' },
     ] },
   ]),
   fine: 'Hint looks one piece ahead. It finds a square for the next piece that adds to the pipe or gets it ready, but it doesn’t plan a whole route.',

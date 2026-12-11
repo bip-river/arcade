@@ -63,14 +63,14 @@ export default class Escape {
   }
 
   get rules() {
-    return 'Goal: Reach the stairs in each room.\nWalk: Lean the phone the way you want to go. Hold it level to stop. If tilt is off, drag a finger on the screen, or use the arrow keys.\nKeys: Walk over a key to pick it up. It opens one door of its color, then it’s gone.\nDoors: Lean into a door for a moment to open it with its key.\nGates: Stepping on a switch opens every shut gate and shuts every open one.\n\nUndo takes back your last key, door or switch. Hint shows what to do next and says why. Level sets the way you’re holding the phone now as standing still.';
+    return 'Goal: Reach the stairs in each room.\nWalk: Lean the phone the way you want to go. Hold it level to stop. If tilt is off, drag a finger on the screen, or use the arrow keys.\nKeys: Walk over a key to pick it up. It opens one door of its color, then it’s gone.\nDoors: Lean into a door for a moment to open it with its key.\nGates: Stepping on a switch opens every shut gate and shuts every open one.\n\nUndo takes back your last key, door or switch. Hint shows what to do next and says why. Set flat sets the way you’re holding the phone now as standing still.';
   }
 
   start() {
     this.shell.tools([
       { id: 'undo', label: 'Undo', onTap: () => this.undo() },
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
-      { id: 'level', label: 'Level', onTap: () => this.setLevel() },
+      { id: 'level', label: 'Set flat', onTap: () => this.setLevel() },
     ]);
     const s = store.get(SAVE);
     const room = s && s.gen === GEN ? makeRoom(s.n) : null;
@@ -294,11 +294,11 @@ export default class Escape {
   }
 
   setLevel() {
-    if (!this.asked) { this.shell.toast('Tap to go first. Then Level sets how you’re holding the phone as standing still.'); return; }
+    if (!this.asked) { this.shell.toast('Tap to go first. Then Set flat sets how you’re holding the phone as standing still.'); return; }
     if (this.input.mode !== 'tilt') { this.shell.toast('Tilt is off. Drag a finger on the screen to walk.'); return; }
     this.input.setLevel();
     this.input.rest();
-    this.shell.toast('Level set. Hold the phone this way to stand still.');
+    this.shell.toast('Flat is set. Hold the phone this way to stand still.');
   }
 
   setSteer(which) {
@@ -375,7 +375,7 @@ export default class Escape {
 
   menu() {
     return [
-      { label: 'Steer by', seg: [
+      { label: 'Steer', seg: [
         { label: 'Tilt', checked: () => this.want === 'tilt', onTap: () => this.setSteer('tilt') },
         { label: 'Touch', checked: () => this.want === 'touch', onTap: () => this.setSteer('touch') },
       ] },

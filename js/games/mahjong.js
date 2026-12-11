@@ -566,7 +566,7 @@ export default class Mahjong {
 
   menu() {
     return [
-      ...LAYOUT_IDS.map(id => ({ label: LAYOUTS[id].name, hint: id === this.layout && this.S && this.S.layout !== id ? 'Next game' : `${LAYOUTS[id].places.length} tiles`, checked: id === this.layout, onTap: () => this.setLayout(id) })),
+      ...LAYOUT_IDS.map(id => ({ label: LAYOUTS[id].name, group: 'Shape', hint: id === this.layout && this.S && this.S.layout !== id ? 'Next game' : '', checked: id === this.layout, onTap: () => this.setLayout(id) })),
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('mahjong', 'Mahjong', this.rules) },

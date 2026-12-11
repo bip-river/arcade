@@ -8,7 +8,7 @@ import { guideHint } from '../guides/index.js';
 import { el, fmtNum, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
-import { loadSetup, askSetup, isNew, makeSeats, Turns, turnText, handOff, outcome, record, statsGroups, LEVEL_NAMES } from '../core/opponents.js';
+import { setupLabel, loadSetup, askSetup, isNew, makeSeats, Turns, turnText, handOff, outcome, record, statsGroups, LEVEL_NAMES } from '../core/opponents.js';
 import { newGame, bid, call, nextRound, legalBid, lowestBid, canCall, canSpot, countIn, counts, totalDice, choose, hint, bidWords, numWord } from './liarsdicerules.js';
 import { DEFS, dieSvg, cupSvg, faceSvg, badgeSvg, PEOPLE } from './liarsdiceart.js';
 import { rattle } from './liarsdicesound.js';
@@ -579,6 +579,7 @@ export default class LiarsDice {
   menu() {
     return [
       { label: 'New game', onTap: () => this.askNew() },
+      ...(this.setup && this.setup.mode ? [{ label: 'Playing', hint: setupLabel(this.setup), onTap: () => this.askNew() }] : []),
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('liarsdice', 'Liar’s Dice', this.rules, { wild: !this.G || this.G.wild, spot: OFFERED.spot }) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },

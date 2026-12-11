@@ -15,6 +15,20 @@ const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
 const strip = () => S.STRIP || Object.keys(INSTRUMENTS);
 const leadIcon = v => ICONS[(LEADS[v] && LEADS[v].icon) || v];
 
+// A small picture at the head of a row, so each is known at a glance.
+const ART = {
+  sound: '<path d="M4 10v4h3l4 3.5v-11L7 10zM15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10"/>',
+  music: '<path d="M9 17.5V6l10-2v11.5"/><circle cx="6.8" cy="17.5" r="2.3"/><circle cx="16.8" cy="15.5" r="2.3"/>',
+  bell: '<path d="M6.5 16.5c1-1.2 1.2-3 1.2-5a4.3 4.3 0 0 1 8.6 0c0 2 .2 3.8 1.2 5zM10.5 19h3"/>',
+  buzz: '<rect x="9" y="5" width="6" height="14" rx="1.5"/><path d="M5.5 9v6M18.5 9v6"/>',
+  save: '<path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/>',
+  open: '<path d="M12 15V5M8 8.5l4-4 4 4M5 19h14"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
+  tilt: '<rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(18 12 12)"/>',
+  fix: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4.5 16.5l3 3 5-5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.500z"/>',
+};
+const pic = name => { const i = el('i', { class: 'set-art' }); i.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[name]}</svg>`; return i; };
+
 export function soundSummary() {
   return `${sound.volume ? `Volume ${sound.volume}` : 'Off'}, ${sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name}`;
 }
@@ -50,17 +64,17 @@ export function openSettings(ctx, page = 'home') {
   };
   const note = text => el('p', { class: 'set-note', text });
   // A row that goes somewhere or does something.
-  const row = (label, hint, onTap, { chev = true } = {}) => {
+  const row = (label, hint, onTap, { chev = true, art = '' } = {}) => {
     const h = el('span', { class: 'set-hint' });
-    const b = el('button', { class: 'set-row' + (chev ? ' chev' : ''), type: 'button' }, el('span', { text: label }), h);
+    const b = el('button', { class: 'set-row' + (chev ? ' chev' : ''), type: 'button' }, art ? pic(art) : null, el('span', { class: 'set-what', text: label }), h);
     if (typeof hint === 'function') marks.push(() => { h.textContent = hint(); }); else h.textContent = hint || '';
     b.addEventListener('click', onTap);
     return b;
   };
   const fact = (label, value) => el('div', { class: 'set-row' }, el('span', { text: label }), el('span', { class: 'set-hint', text: value }));
-  const toggle = (label, small, isOn, onTap) => {
+  const toggle = (label, small, isOn, onTap, art = '') => {
     const b = el('button', { class: 'set-row own-sound', type: 'button', role: 'switch' },
-      el('span', {}, label, small ? el('small', { text: small }) : null), el('span', { class: 'set-switch' }));
+      art ? pic(art) : null, el('span', { class: 'set-what' }, label, small ? el('small', { text: small }) : null), el('span', { class: 'set-switch' }));
     marks.push(() => b.setAttribute('aria-checked', String(!!isOn())));
     b.addEventListener('click', onTap);
     return b;
@@ -75,50 +89,20 @@ export function openSettings(ctx, page = 'home') {
     return b;
   };
 
+  // The front page holds six things (Jack's sorting, 2026-12-10): Volume, Music, Play when
+  // silenced, Vibrate on taps, Backup, About. The lead instrument, "You and the band" and
+  // the single instruments are tucked into Music; the tilt test and Restart sound into
+  // About, under Fixing problems. The Pond slider, the list of every game sound and the
+  // list of every guide are gone.
   const pages = {
     home() {
-      // Volume (Jack, 2026-12-10, "9c"): one slider; all the way left is Off. Letting go
-      // plays a little of the music at the new level, as the old Off / Quiet / On did.
+      // Volume: one slider; all the way left is Off. Letting go plays a little of the music.
       const vol = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Volume' });
       vol.value = String(sound.volume);
       const volSays = el('small');
       marks.push(() => { volSays.textContent = sound.volume ? '' : 'Off'; vol.setAttribute('aria-valuetext', sound.volume ? `${sound.volume} percent` : 'Off'); });
       vol.addEventListener('input', () => { sound.setVolume(vol.value); sound.unlock(); redraw(); });
       vol.addEventListener('change', hear(() => {}));
-      // The chosen Score's lead instrument and the ones it can be swapped for. The first
-      // is the one the Score was written for.
-      const leadTitle = el('span'), leads = el('div', { class: 'set-picks', role: 'radiogroup', 'aria-label': 'Lead instrument' });
-      const lead = el('div', { class: 'set-row set-tall' }, leadTitle, leads);
-      let leadFor = null;
-      marks.push(() => {
-        const id = sound.score;
-        lead.hidden = !id;
-        if (!id) { leadFor = null; return; }
-        if (leadFor === id) return;
-        leadFor = id;
-        const Sc = SCORES[id];
-        leadTitle.textContent = `${Sc.name} lead`;
-        const own = marks.length;
-        leads.replaceChildren(...['', ...sound.leads].map(v => pick(
-          svg(v ? leadIcon(v) : Sc.leadIcon ? ICONS[Sc.leadIcon] : EMBLEMS[id], 28), v ? LEADS[v].name : Sc.leadName,
-          () => sound.score === id && sound.lead === v,
-          () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); })));
-        for (const m of marks.slice(own)) m();
-      });
-      // You and the band (Jack, 2026-12-10, "9c"; it took the Ambience slider's place): the
-      // middle is as written; toward You the band plays softer between your moves, toward
-      // the band it plays fuller and your notes give a little. Only a Score has a band.
-      const range = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'You and the band' });
-      range.value = String(sound.balance);
-      range.addEventListener('input', () => { sound.unlock(); sound.setBalance(range.value); });
-      const amb = el('label', { class: 'set-row' }, el('span', {}, 'You and the band', el('small', { text: 'Left: you. Right: the band.' })), range);
-      marks.push(() => { amb.hidden = !sound.score; });
-      // Water: how loud the pond answers a touch (Klondike's koi pond; Jack, 2026-12-09, 6a).
-      // Shown in Klondike, the one game with a pond.
-      const wrange = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Pond' });
-      wrange.value = String(sound.waterLevel);
-      wrange.addEventListener('input', () => { sound.unlock(); sound.setWater(wrange.value); });
-      const pond = sound.game === 'klondike' ? el('label', { class: 'set-row' }, el('span', {}, 'Pond', el('small', { text: 'Notes when you touch the pond' })), wrange) : null;
       const state = el('p', { class: 'set-note', 'aria-live': 'polite' });
       marks.push(() => {
         const w = sound.waiting;
@@ -128,31 +112,21 @@ export function openSettings(ctx, page = 'home') {
       });
       return ['Settings', [
         ...group('Sound',
-          el('label', { class: 'set-row' }, el('span', {}, 'Volume', volSays), vol),
-          row(ctx.game ? `Music for ${ctx.game.name}` : 'Music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music')),
-          lead, amb, pond,
+          el('label', { class: 'set-row' }, pic('sound'), el('span', { class: 'set-what' }, 'Volume', volSays), vol),
+          row(ctx.game ? `Music for ${ctx.game.name}` : 'Music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music'), { art: 'music' }),
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
           // whatever else is playing; offered only where Safari can do it.
-          sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced))) : null,
-          row('Hear every game sound', '', () => ctx.listen())),
+          sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced)), 'bell') : null),
         state,
         // A tick under the finger, offered only where the device can give one.
         ...(haptics.available ? group('Feel', (() => {
-          const b = toggle('Vibrate on taps', 'A light tick when a piece lands', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); });
+          const b = toggle('Vibrate on taps', 'A light tick when a piece lands', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); }, 'buzz');
           haptics.cover(b);
           return b;
         })()) : []),
-        ...group('Your saves',
-          row('Save a backup', '', () => ctx.saveBackup(), { chev: false }),
-          row('Restore a backup', '', () => ctx.pickBackup(), { chev: false })),
-        note('Your wins, games in progress and settings are saved only in this copy of the app. A backup keeps them safe, or moves them to another phone or to Safari.'),
-        ...group('Help',
-          row('Strategy guides', '', () => { close(); ctx.guides(); }),
-          row('Tilt test', '', () => ctx.tiltTest()),
-          // Starts the sound afresh and plays a little of it (Jack, 2026-12-10, "1a"), for the
-          // rare time an iPhone plays nothing and nothing else notices.
-          row('Restart sound', 'If you hear nothing', hear(() => sound.restart()), { chev: false }),
-          row('About', ctx.version, () => go('about'))),
+        ...group('More',
+          row('Backup', 'Save or restore', () => go('backup'), { art: 'save' }),
+          row('About', ctx.version, () => go('about'), { art: 'info' })),
       ]];
     },
 
@@ -172,9 +146,35 @@ export function openSettings(ctx, page = 'home') {
         b.addEventListener('click', hear(() => sound.setScore(Sc.id)));
         return b;
       };
-      // In a game (Jack, 2026-12-09): its keepers first, the rest behind a "More" row, and the
-      // Scores that work against the game (scores/fits.js) not offered at all. On the
-      // launcher, every Score, shelved by collection.
+      // Fine-tuning for the Score that plays: its lead instrument and the ones it can be
+      // swapped for (the first is the one it was written for), and the balance between your
+      // notes and the band. Shown only while a Score plays.
+      const leadTitle = el('span'), leads = el('div', { class: 'set-picks', role: 'radiogroup', 'aria-label': 'Lead instrument' });
+      const lead = el('div', { class: 'set-row set-tall' }, leadTitle, leads);
+      let leadFor = null;
+      marks.push(() => {
+        const id = sound.score;
+        if (!id || leadFor === id) return;
+        leadFor = id;
+        const Sc = SCORES[id];
+        leadTitle.textContent = 'Lead instrument';
+        const own = marks.length;
+        leads.replaceChildren(...['', ...sound.leads].map(v => pick(
+          svg(v ? leadIcon(v) : Sc.leadIcon ? ICONS[Sc.leadIcon] : EMBLEMS[id], 28), v ? LEADS[v].name : Sc.leadName,
+          () => sound.score === id && sound.lead === v,
+          () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); })));
+        for (const m of marks.slice(own)) m();
+      });
+      const range = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'You and the band' });
+      range.value = String(sound.balance);
+      range.addEventListener('input', () => { sound.unlock(); sound.setBalance(range.value); });
+      const band = el('label', { class: 'set-row' }, el('span', { class: 'set-what' }, 'You and the band', el('small', { text: 'Left: you. Right: the band.' })), range);
+      const tuneLabel = el('h3', { class: 'set-label' }), tune = el('div', { class: 'set-group' }, lead, band);
+      marks.push(() => { const id = sound.score; tuneLabel.hidden = tune.hidden = !id; if (id) tuneLabel.textContent = `Fine-tune ${SCORES[id].name}`; });
+
+      // In a game: its keepers first, the rest behind a "More" row, and the Scores that work
+      // against the game (scores/fits.js) not offered at all. From the game list, every
+      // Score, shelved by collection.
       const where = ctx.game ? sound.game : '';
       const keepers = where ? fitsOf(where).keep.filter(id => id !== tip && SCORES[id] && S.playsIn(id, where)) : [];
       const shelves = new Map();
@@ -195,14 +195,28 @@ export function openSettings(ctx, page = 'home') {
         b.setAttribute('aria-expanded', String(!box2.hidden));
         more = [...group('', b), box2];
       }
+      // A single instrument and no Score: tucked behind a row at the foot of the page.
       const one = el('div', { class: 'set-picks set-grid', role: 'radiogroup', 'aria-label': 'One instrument' }, strip().map(k => pick(
         svg(ICONS[k], 30), INSTRUMENTS[k].name, () => !sound.score && sound.instrument === k, hear(() => { sound.setScore(''); sound.setInstrument(k); }))));
+      const oneBox = el('div', { class: 'set-group' }, el('div', { class: 'set-row set-tall' }, one));
+      oneBox.hidden = !!sound.score;                                            // open when one is what plays
+      const oneRow = row('One instrument, no Score', () => (oneBox.hidden ? '' : 'Show less'), () => { oneBox.hidden = !oneBox.hidden; oneRow.setAttribute('aria-expanded', String(!oneBox.hidden)); redraw(); });
+      oneRow.setAttribute('aria-expanded', String(!oneBox.hidden));
       return ['Music', [
         ctx.game ? null : note(PLAY_SUGGESTED === 'all' ? 'Music for this screen. Each game keeps its own.' : 'Music for every game you haven’t set.'),
+        tuneLabel, tune,
         ...(tip ? group(`For ${ctx.game.name}`, score(SCORES[tip], 'Suggested'), ...keepers.map(id => score(SCORES[id]))) : keepers.length ? group(`For ${ctx.game.name}`, ...keepers.map(id => score(SCORES[id]))) : []),
         ...more,
-        ...group('One instrument', el('div', { class: 'set-row set-tall' }, one)),
-        note('Tap any one to hear it.'),
+        ...group('', oneRow), oneBox,
+      ]];
+    },
+
+    backup() {
+      return ['Backup', [
+        note('Your wins, games in progress and settings are saved only in this copy of the app. A backup keeps them safe, or moves them to another phone or to Safari.'),
+        ...group('',
+          row('Save a backup', '', () => ctx.saveBackup(), { chev: false, art: 'save' }),
+          row('Restore a backup', '', () => ctx.pickBackup(), { chev: false, art: 'open' })),
       ]];
     },
 
@@ -212,17 +226,21 @@ export function openSettings(ctx, page = 'home') {
           fact('Version', ctx.version),
           fact('Works offline', navigator.serviceWorker && navigator.serviceWorker.controller ? 'Ready' : 'Not yet'),
           fact('On your Home Screen', ctx.standalone ? 'Yes' : 'No'),
+          sound.trouble ? fact('Sound problem', sound.trouble) : null),
+        // Fixes, not settings: for the rare time something isn't working.
+        ...group('Fixing problems',
+          row('Restart sound', 'If you hear nothing', hear(() => sound.restart()), { chev: false, art: 'sound' }),
+          row('Tilt test', 'If tilting does nothing', () => ctx.tiltTest(), { art: 'tilt' }),
+          row('Details', 'To send along', () => ctx.details(), { art: 'fix' })),
+        ...group('Credits',
           fact('Recorded instruments', 'Versilian Studios, public domain'),
           fact('Recorded voices', 'VocalSet, CC BY 4.0'),
           fact('Sung voice', 'Vocal: CHiAKi (DiffSinger)'),
           fact('Pond frog', 'OpenGameArt, public domain'),
-          fact('Orrery’s real constellations', 'd3-celestial, BSD-3-Clause'),
-          sound.trouble ? fact('Sound problem', sound.trouble) : null),
+          fact('Orrery’s real constellations', 'd3-celestial, BSD-3-Clause')),
         note('Voices: singers of VocalSet by J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo (2018), doi.org/10.5281/zenodo.1442513. Choir mixed by epic-choir. Notes were cut, shortened and blended. License: creativecommons.org/licenses/by/4.0.'),
         note('Sung voice: CHiAKi (DiffSinger) by chiaki.ch. Terms: chiaki.ch/character/chiaki.'),
         note('Constellation lines and star positions in Orrery: d3-celestial, copyright (c) 2015 Olaf Frohn, used under the BSD 3-Clause License (github.com/ofrohn/d3-celestial). Planet positions: JPL’s approximate Keplerian elements (E. M. Standish).'),
-        ...group('', row('Details for fixing problems', '', () => ctx.details())),
-        note('Screen sizes and other details to send along if something looks wrong.'),
       ]];
     },
   };
@@ -239,7 +257,7 @@ export function openSettings(ctx, page = 'home') {
     for (const m of marks) m();
     if (name === 'music') requestAnimationFrame(() => { const on = body.querySelector('.set-score[aria-checked="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' }); });
   }
-  pages.home.label = 'Settings'; pages.music.label = 'Music'; pages.about.label = 'About';
+  pages.home.label = 'Settings'; pages.music.label = 'Music'; pages.about.label = 'About'; pages.backup.label = 'Backup';
   function go(name) { stack.push(name); show(); }
   back.addEventListener('click', () => { stack.pop(); if (stack.length) show(); else close(); });
 

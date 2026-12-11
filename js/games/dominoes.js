@@ -10,7 +10,7 @@ import { el, fmtNum, clamp, randomSeed } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { guideHint } from '../guides/index.js';
-import { loadSetup, askSetup, isNew, makeSeats, Turns, turnText, handOff, outcome, record, showStats } from '../core/opponents.js';
+import { setupLabel, loadSetup, askSetup, isNew, makeSeats, Turns, turnText, handOff, outcome, record, showStats } from '../core/opponents.js';
 import { newMatch, deal, legal, apply, choose, hint, ends, same, VARIANTS } from './dominoesrules.js';
 import { face, back, tileSvg, fit } from './dominoesart.js';
 
@@ -392,6 +392,7 @@ export default class Dominoes {
   menu() {
     return [
       { label: 'New game', onTap: () => this.askNew() },
+      ...(this.setup && this.setup.mode ? [{ label: 'Playing', hint: setupLabel(this.setup), onTap: () => this.askNew() }] : []),
       { label: 'Statistics', onTap: () => showStats(this.shell, 'dominoes', { names: NAMES, ties: !+this.setup.length }) },
       { label: 'How to play', onTap: () => this.shell.howto('dominoes', 'Dominoes', this.rules, { variant: this.G ? this.G.variant : 'draw', target: this.G ? this.G.target : 50 }) },
       { label: 'Strategy', hint: guideHint('dominoes'), onTap: () => this.shell.guide('dominoes') },

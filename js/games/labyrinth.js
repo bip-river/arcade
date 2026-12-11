@@ -302,17 +302,17 @@ export default class Labyrinth {
 
   get rules() {
     return 'Goal: Roll the marble into the cup with the flag.\n' +
-      'Play: Tilt the phone and the marble rolls downhill. The way you’re holding the phone when you start counts as level. Tap Level to set it again.\n' +
+      'Play: Tilt the phone and the marble rolls downhill. The way you’re holding the phone when you start counts as flat. Tap Set flat to set it again.\n' +
       'Holes: A marble that drops into a hole starts the board again. The clock keeps running.\n' +
       'Without tilting: Drag on the board and it leans the way you drag. Lift your finger to level it. On a keyboard, use the arrow keys.\n\n' +
-      'Route shows the way through for a few seconds. Each board keeps your best time and whether you finished it without a fall.';
+      'Hint shows the way through for a few seconds. Each board keeps your best time and whether you finished it without a fall.';
   }
 
   start() {
     this.shell.tools([
       { id: 'again', label: 'Restart', onTap: () => this.open(this.R.n) },
-      { id: 'level', label: 'Level', onTap: () => this.setLevel() },
-      { id: 'route', label: 'Route', onTap: () => this.showRoute() },
+      { id: 'level', label: 'Set flat', onTap: () => this.setLevel() },
+      { id: 'route', label: 'Hint', onTap: () => this.showRoute() },
     ]);
     this.open(clamp(store.get('labyrinth:at', 1) | 0, 1, this.farthest()));
   }
@@ -390,12 +390,12 @@ export default class Labyrinth {
   sleep() { const a = this.awake; this.awake = null; if (a) a.then(r => r.release && r.release()); }
 
   setLevel() {
-    if (this.input.mode !== 'tilt') { this.shell.toast(this.touch ? 'Level is for tilting. You’re steering by touch.' : 'Start the board first, then tap Level.'); return; }
+    if (this.input.mode !== 'tilt') { this.shell.toast(this.touch ? 'Set flat is for tilting. You’re steering by touch.' : 'Start the board first, then tap Set flat.'); return; }
     this.input.setLevel();
     store.set('opt:labyrinth:level', this.input.level);
     this.input.rest();
     sound.play('select');
-    this.shell.toast('Level set to how you’re holding the phone now.');
+    this.shell.toast('Flat is now how you’re holding the phone.');
   }
 
   showRoute() {
@@ -507,8 +507,11 @@ export default class Labyrinth {
   menu() {
     this.loop.hold('menu');
     return [
-      { label: 'Tilt the phone', checked: !this.touch, onTap: () => this.setTouch(false) },
-      { label: 'Drag on the board', hint: 'No tilting', checked: this.touch, onTap: () => this.setTouch(true) },
+      { label: 'Restart this board', onTap: () => this.open(this.R.n) },
+      { label: 'Steer', seg: [
+        { label: 'Tilt', checked: () => !this.touch, onTap: () => this.setTouch(false) },
+        { label: 'Touch', checked: () => this.touch, onTap: () => this.setTouch(true) },
+      ], note: () => (this.touch ? 'Drag on the board. No tilting.' : '') },
       { label: 'Boards', hint: `Reached ${this.farthest()}`, onTap: () => this.pickBoard() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('labyrinth', NAME, this.rules) },

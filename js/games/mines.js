@@ -507,7 +507,7 @@ export default class Mines {
 
   levelItems() {
     return Object.entries(LEVELS).map(([id, L]) => ({
-      label: L.name,
+      label: L.name, group: 'Level',
       hint: id === this.level && this.B && this.B.level !== id ? 'Next game' : `${Math.min(L.cols, L.rows)} × ${Math.max(L.cols, L.rows)}, ${L.mines} mines`,
       checked: id === this.level,
       onTap: () => this.setLevel(id),
