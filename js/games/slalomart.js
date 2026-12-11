@@ -201,6 +201,63 @@ function berm(g, u, p) {
   g.restore();
 }
 
+// A birch: a thin white trunk with dark marks and a light yellow-green crown.
+function birch(g, u, n) {
+  g.fillStyle = SHADE;
+  g.beginPath(); g.ellipse(1.0 * u, 1.2 * u, 2.4 * u, 0.9 * u, 0, 0, 7); g.fill();
+  g.fillStyle = '#9fb36a';
+  g.beginPath(); g.ellipse(0, -5.2 * u, 2.2 * u, 3.0 * u, 0, 0, 7); g.fill();
+  g.fillStyle = '#c3cf8a';
+  g.beginPath(); g.ellipse(-0.6 * u, -6.0 * u, 1.2 * u, 1.8 * u, 0, 0, 7); g.fill();
+  g.fillStyle = '#f4f1ea'; g.strokeStyle = INK; g.lineWidth = 0.18 * u;
+  g.beginPath(); g.rect(-0.35 * u, -4.2 * u, 0.7 * u, 5.2 * u); g.fill(); g.stroke();
+  g.fillStyle = INK;
+  for (let k = 0; k < 3; k++) g.fillRect(-0.35 * u, (-3.4 + k * 1.5 + hash(n + k) * 0.6) * u, (0.3 + hash(n + k + 0.5) * 0.3) * u, 0.22 * u);
+}
+
+// A chairlift tower: a steel post with a cross-arm, seen from above and a little behind.
+function tower(g, u) {
+  g.fillStyle = SHADE;
+  g.beginPath(); g.ellipse(2.4 * u, 1.0 * u, 4.6 * u, 0.9 * u, 0, 0, 7); g.fill();
+  g.strokeStyle = '#4a4f57'; g.lineWidth = 0.9 * u; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(0, 0.6 * u); g.lineTo(0, -8 * u); g.stroke();
+  g.lineWidth = 0.6 * u;
+  g.beginPath(); g.moveTo(-4.2 * u, -8 * u); g.lineTo(4.2 * u, -8 * u); g.stroke();
+  g.fillStyle = BRASS;
+  for (const x of [-3.6, 3.6]) { g.beginPath(); g.arc(x * u, -8 * u, 0.6 * u, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(74,79,87,.5)'; g.lineWidth = 0.18 * u;
+  g.beginPath(); g.moveTo(-3.6 * u, -8 * u); g.lineTo(-3.6 * u, -40 * u); g.moveTo(3.6 * u, -8 * u); g.lineTo(3.6 * u, -40 * u); g.stroke();
+}
+
+// A cornice: an overhanging lip of snow right across the slope, and the shadow it throws.
+function cornice(g, u, c, sx, sy, w) {
+  const y = sy(c.y);
+  const drop = g.createLinearGradient(0, y, 0, y + 9 * u);
+  drop.addColorStop(0, 'rgba(110,134,158,.55)'); drop.addColorStop(1, 'rgba(110,134,158,0)');
+  g.fillStyle = drop; g.fillRect(0, y, w, 9 * u);
+  g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(28,25,23,.45)'; g.lineWidth = 0.3 * u;
+  g.beginPath(); g.moveTo(0, y - 1.2 * u);
+  for (let x = 0; x <= 100; x += 4) g.lineTo(sx(x), y + Math.sin(x * 0.37 + c.y) * 0.7 * u);
+  g.lineTo(w, y - 2.4 * u); g.lineTo(0, y - 2.4 * u); g.closePath(); g.fill();
+  g.beginPath();
+  for (let x = 0; x <= 100; x += 4) { const yy = y + Math.sin(x * 0.37 + c.y) * 0.7 * u; x ? g.lineTo(sx(x), yy) : g.moveTo(sx(x), yy); }
+  g.stroke();
+}
+
+// A ridge: a raised lane, bright on top, with the slope falling away on both sides.
+function ridge(g, u, r, sx, sy, w) {
+  const a = { x: sx(r.x0), y: sy(r.y0) }, b = { x: sx(r.x1), y: sy(r.y1) }, h = r.half * u;
+  g.save();
+  g.fillStyle = 'rgba(96,122,148,.42)';
+  g.beginPath(); g.moveTo(0, a.y); g.lineTo(a.x - h, a.y); g.lineTo(b.x - h, b.y); g.lineTo(0, b.y); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(w, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(w, b.y); g.closePath(); g.fill();
+  g.fillStyle = '#fdfcf8';
+  g.beginPath(); g.moveTo(a.x - h, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(b.x - h, b.y); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(28,25,23,.5)'; g.lineWidth = 0.3 * u;
+  g.beginPath(); g.moveTo(a.x - h, a.y); g.lineTo(b.x - h, b.y); g.moveTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.stroke();
+  g.restore();
+}
+
 // Where a long jump should land: a marked oval with a dashed edge.
 function zone(g, u, z) {
   g.save();
@@ -213,12 +270,13 @@ function zone(g, u, z) {
 // points to the side the next gate is on.
 function crest(g, u, c, sx, sy, w, hide) {
   const y = sy(c.y);
+  const far = c.far ? 120 : 72;
   if (hide > 0) {
     // the far side of the crest: the slope drops away, so nothing on it shows yet
-    const fall = g.createLinearGradient(0, y, 0, y + 72 * u);
+    const fall = g.createLinearGradient(0, y, 0, y + far * u);
     fall.addColorStop(0, `rgba(222,230,238,${hide})`); fall.addColorStop(0.12, `rgba(240,244,247,${hide})`);
     fall.addColorStop(0.8, `rgba(240,244,247,${hide})`); fall.addColorStop(1, 'rgba(240,244,247,0)');
-    g.fillStyle = fall; g.fillRect(0, y, w, 72 * u);
+    g.fillStyle = fall; g.fillRect(0, y, w, far * u);
   }
   // the lip of the crest: a soft shadow under a bright edge
   const lip = x => y + Math.sin(x * 0.21 + c.y) * 0.8 * u;
@@ -242,6 +300,17 @@ function crest(g, u, c, sx, sy, w, hide) {
 let shade = null;
 function lights(g, view, S, o, sx, sy, u, top, bottom) {
   const { w, h, dpr } = view, night = S.light === 'night';
+  if (S.light === 'dawn') {
+    // first light: a pink wash, brighter where the sun comes over the hill at the top
+    const sky = g.createLinearGradient(0, 0, w * 0.4, h);
+    sky.addColorStop(0, 'rgba(255,176,150,.32)'); sky.addColorStop(0.5, 'rgba(255,200,190,.16)'); sky.addColorStop(1, 'rgba(150,140,200,.14)');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    const sun = g.createRadialGradient(w * 0.85, 0, 0, w * 0.85, 0, w * 0.7);
+    sun.addColorStop(0, 'rgba(255,232,190,.55)'); sun.addColorStop(1, 'rgba(255,232,190,0)');
+    g.fillStyle = sun; g.fillRect(0, 0, w, h);
+    return;
+  }
+  const lampOnly = S.sig === 'lamp';
   if (!shade && typeof document !== 'undefined') shade = document.createElement('canvas');
   if (!shade) return;
   if (shade.width !== Math.round(w * dpr) || shade.height !== Math.round(h * dpr)) { shade.width = Math.round(w * dpr); shade.height = Math.round(h * dpr); }
@@ -254,11 +323,12 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   d.fillStyle = sky; d.fillRect(0, 0, w, h);
   d.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a) => { const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill(); };
-  hole(sx(o.x), sy(o.y + (night ? 12 : 8)), (night ? 30 : 40) * u, night ? 0.95 : 0.8);
+  hole(sx(o.x), sy(o.y + (night ? 12 : 8) + (lampOnly ? 8 : 0)), (lampOnly ? 38 : night ? 30 : 40) * u, night ? 0.95 : 0.8);
   const lamps = [];
   for (const q of S.gates) {
     if (q.y < top - 10 || q.y > bottom + 10) continue;
-    const xs = q.kind === 'single' ? [q.pole] : [q.x - q.w / 2, q.x + q.w / 2, ...(q.alt ? [q.alt.x - q.alt.w / 2, q.alt.x + q.alt.w / 2] : [])];
+    if (lampOnly) break;
+    const xs = q.kind === 'single' ? [q.pole] : [q, q.alt, q.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
     for (const x of xs) { lamps.push([sx(x), sy(q.y) - 6 * u]); hole(sx(x), sy(q.y) - 3 * u, 11 * u, night ? 0.85 : 0.6); }
   }
   d.globalCompositeOperation = 'source-over';
@@ -301,6 +371,10 @@ export function drawScene(g, view, S, o) {
     g.save(); g.translate(sx(p.x), sy(p.y));
     if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'berm') berm(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
     g.restore();
+  }
+  for (const r of S.ridges || []) {
+    if (r.y1 < top - 2 || r.y0 > bottom + 2) continue;
+    ridge(g, u, r, sx, sy, view.w);
   }
   for (const r of S.ramps || []) {
     if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); zone(g, u, r.zone); g.restore(); }
@@ -355,7 +429,9 @@ export function drawScene(g, view, S, o) {
     g.save();
     if (it.t) {
       g.translate(sx(it.t.x), sy(it.t.y));
-      if (it.t.kind === 'log') log(g, u, it.t.half); else if (it.t.kind === 'rock') rock(g, u * 1.25); else tree(g, u * 1.3);
+      const k = it.t.kind;
+      if (k === 'log') log(g, u, it.t.half); else if (k === 'rock') rock(g, u * 1.25); else if (k === 'birch') birch(g, u * 1.3, it.t.x * 3 + it.t.y);
+      else if (k === 'tower') tower(g, u * 1.3); else tree(g, u * (it.t.big ? 1.75 : 1.3));
     } else if (it.gate) {
       const q = it.gate, y = sy(q.y), color = q.n % 2 ? RED : NAVY, fade = q.state === 1 ? 0.45 : 1;
       if (q === nextGate && q.kind !== 'single') {
@@ -365,7 +441,7 @@ export function drawScene(g, view, S, o) {
       }
       if (q.kind === 'single') {
         g.save(); g.translate(sx(q.pole), y); single(g, u * 1.35, color, q.pass, fade); g.restore();
-      } else for (const o of [q, ...(q.alt ? [q.alt] : [])]) for (const side of [-1, 1]) {
+      } else for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {
         g.save(); g.translate(sx(o.x + side * o.w / 2), y); flag(g, u * 1.35, color, -side, fade); g.restore();
       }
       if (q.state === 2) {
@@ -384,6 +460,10 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 
+  for (const c of S.cornices || []) {
+    if (c.y < top - 4 || c.y > bottom + 6) continue;
+    cornice(g, u, c, sx, sy, w);
+  }
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
     crest(g, u, c, sx, sy, w, Math.max(0, Math.min(1, (c.y - 2 - o.y) / 10)));

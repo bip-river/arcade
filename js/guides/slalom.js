@@ -40,7 +40,7 @@ export const howto = (o = {}) => ({
         { say: 'Hit one and you fall. That costs time.', set: { s: { at: [46, 64], svg: skier(0) } }, bad: ['t1', 'r1'], marks: track([[48, 6], [62, 26], [44, 50], [46, 64]]) },
       ] }) },
   ],
-  fine: `24 set courses in four runs (Green, Blue, Black, Double black), and one more that is new every day. Each course has three goals: every gate, no falls, gold. Each missed gate adds ${o.penalty || 3} seconds. A fast time earns a bronze, silver or gold medal.\nFrom course 7 on: pass a single flag on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log.\nBlack and Double black add moguls, hairpins, forks, crests, banked turns, tree chutes and landing zones, and some run at dusk or night.\nOpen hill never ends, keeps getting faster, and brings in the new things as you go. You get ${o.chances || 3} chances: a missed gate or a fall uses one.\nHint draws a good line through the next gates. Your best run shows as a soft blue light when it’s near you, and each gate shows how far ahead or behind it you are. You can turn it off in the menu.`,
+  fine: `24 set courses in four runs (Green, Blue, Black, Double black), and one more that is new every day. Each course has three goals: every gate, no falls, gold. Each missed gate adds ${o.penalty || 3} seconds. A fast time earns a bronze, silver or gold medal.\nFrom course 7 on: pass a single flag on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log.\nEvery course has its own idea, named before you start. Black and Double black are faster and narrower, with moguls, hairpins, forks, crests, banked turns, cornices, tree chutes, long jumps, ridges, and dusk and night.\nOpen hill never ends, keeps getting faster, and brings in the new things as you go. You get ${o.chances || 3} chances: a missed gate or a fall uses one.\nHint draws a good line through the next gates. Your best run shows as a soft blue light when it’s near you, and each gate shows how far ahead or behind it you are. You can turn it off in the menu.`,
 });
 
 // Three levels (Jack, 2026-12-09). No puzzles: this game is about timing and touch.
@@ -70,6 +70,8 @@ export const guide = {
     { head: 'Ride the bank high.', text: 'Banked snow round a turn keeps all your speed. Cut inside it and you lose speed like any turn.' },
     { head: 'Drift before a crest.', text: 'Its arrow shows the side of the next gate. Be over there when you reach the top.' },
     { head: 'Straight at a long jump.', text: 'How far you fly depends on your speed at the ramp. Don’t turn just before it, and you land in the zone.' },
+    { head: 'Point before the edge.', text: 'Off a cornice you fly wherever you cross it, and you can’t steer in the air. Aim at the next gate before you reach it.' },
+    { head: 'On a ridge, steer gently.', text: 'Off the edge is a fall. Small moves keep you in the middle of the lane.' },
     { head: 'Race your ghost.', text: 'The blue light is your best run. A red number at a gate means it got there first: that stretch is where your time is.' },
     ] },
   ]),

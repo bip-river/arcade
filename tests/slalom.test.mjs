@@ -147,20 +147,9 @@ test('progress and times read as they should', () => {
 
 // ----- the new things (courses 7 to 12 and the course of the day) -----
 
-test('courses 1 to 6 are exactly the courses they were before the new things came', () => {
-  const was = { 1: [16, 22, 9341.6, 11440.2, 961.4], 2: [18, 33, 11605.4, 20186.8, 1117.7], 3: [20, 55, 14416.3, 36805.2, 1288.8],
-    4: [22, 83, 17760.8, 63011.3, 1440.9], 5: [24, 101, 20788.3, 87231.8, 1587.9], 6: [26, 127, 25093.2, 116598.7, 1762.6] };
-  for (let n = 1; n <= 6; n++) {
-    const S = newCourse(n);
-    assert.deepEqual([S.gates.length, S.obs.length, +S.gates.reduce((a, g) => a + g.x + g.y + g.w, 0).toFixed(1), +S.obs.reduce((a, o) => a + o.x + o.y, 0).toFixed(1), S.finish], was[n], 'course ' + n);
-    assert.deepEqual(featuresOf(n), []);
-    assert.equal(S.patches.length + S.ramps.length + S.gates.filter(g => g.kind).length, 0);
-  }
-});
-
-test('courses 7 to 12 are exactly the courses they were before courses 13 to 24 came', () => {
+test('courses 7, 8, 10, 11 and 12 are exactly the courses they were (Jack chose new ideas for 1 to 6 and 9)', () => {
   const was = {"7": [20, 59, 14297.3, 36285, 1265.8], "8": [20, 47, 14318.6, 34241.2, 1251.9], "9": [22, 63, 17300.6, 48970.3, 1428.1], "10": [22, 73, 15703.3, 49746.1, 1234.1], "11": [22, 81, 19430.4, 66435.1, 1714.7], "12": [28, 139, 29288.2, 147352.8, 1903.8]};
-  for (let n = 7; n <= 12; n++) {
+  for (const n of [7, 8, 10, 11, 12]) {
     const S = newCourse(n);
     assert.deepEqual([S.gates.length, S.obs.length, +S.gates.reduce((a, g) => a + g.x + g.y + g.w, 0).toFixed(1), +S.obs.reduce((a, o) => a + o.x + o.y, 0).toFixed(1), S.finish], was[n], 'course ' + n);
     assert.equal(S.crests.length + S.gates.filter(g => g.alt).length + S.patches.filter(p => p.kind === 'moguls' || p.kind === 'berm').length, 0);
@@ -176,27 +165,41 @@ test('the open hill brings in the new things the deeper you go', async () => {
   assert.ok(S.made > 200, 'a long run: ' + S.made);
 });
 
-test('courses 7 to 11 and 13 to 17, 19 and 20 each bring one new thing, and 12 and 24 have them all', () => {
-  const has = S => ({
-    single: S.gates.some(g => g.kind === 'single'), deep: S.patches.some(p => p.kind === 'deep'), ice: S.patches.some(p => p.kind === 'ice'),
-    tight: S.gates.some((g, i) => i && g.y - S.gates[i - 1].y < 40 && g.y - S.gates[i - 1].y > 25), jump: S.ramps.some(r => !r.zone) && S.obs.some(o => o.kind === 'log'),
-    moguls: S.patches.some(p => p.kind === 'moguls'), flush: S.gates.some((g, i) => i && g.y - S.gates[i - 1].y <= 21),
-    fork: S.gates.some(g => g.alt), crest: S.crests.length > 0, berm: S.patches.some(p => p.kind === 'berm'),
-    chute: S.obs.some(o => o.lane), landing: S.ramps.some(r => r.zone),
-  });
-  const order = Object.keys(FEATURES);
-  const teaches = { 7: 'single', 8: 'deep', 9: 'ice', 10: 'tight', 11: 'jump', 13: 'moguls', 14: 'flush', 15: 'fork', 16: 'crest', 17: 'berm', 19: 'chute', 20: 'landing' };
-  for (const [n, f] of Object.entries(teaches)) {
-    assert.deepEqual(featuresOf(+n), [f]);
-    const h = has(newCourse(+n));
-    for (const k of order) assert.equal(h[k], k === f, `course ${n} ${k}`);
-  }
-  assert.deepEqual(featuresOf(12), order.slice(0, 5));
-  assert.ok(Object.values(has(newCourse(12))).slice(0, 5).every(Boolean), JSON.stringify(has(newCourse(12))));
-  assert.deepEqual(featuresOf(24), order);
-  const all = has(newCourse(24));
-  for (const k of order) assert.ok(all[k], 'course 24 has ' + k + ' ' + JSON.stringify(all));
-  assert.ok(newCourse(24).light === 'night' && newCourse(18).light === 'dusk' && !newCourse(17).light);
+test('every course has its own idea, and each idea is on the slope', async () => {
+  const { SIGS, sigOf, lightOf } = await import('../js/games/slalom.js');
+  const sigs = Array.from({ length: COURSES }, (_, i) => sigOf(i + 1));
+  assert.equal(new Set(sigs).size, COURSES, 'no two courses share an idea');
+  for (const s of sigs) assert.ok(SIGS[s] && SIGS[s].name && SIGS[s].how, s);
+  const S = n => newCourse(n);
+  const kinds = (n, k) => S(n).obs.filter(o => o.kind === k).length;
+  assert.ok(S(1).gates[0].w > S(2).gates[0].w + 4 && S(1).obs.some(o => o.big), 'wide open, with a lone pine');
+  assert.ok(kinds(2, 'birch') > 30, 'birch glade');
+  const r = S(3).gates.slice(1), gaps = r.slice(1).map((g, i) => g.y - r[i].y);
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.2 && r.every(g => Math.abs(Math.abs(g.x - 50) - r[0].x + 50) < 0.2 || Math.abs(Math.abs(g.x - 50) - Math.abs(r[0].x - 50)) < 0.2), 'even rhythm');
+  assert.ok(kinds(4, 'tower') >= 8, 'lift line');
+  const gap = n => { const g = S(n).gates; return (g[g.length - 1].y - g[0].y) / (g.length - 1); };
+  assert.ok(S(5).gates.length < 16 && gap(5) > gap(4) * 1.4, 'giant slalom: fewer gates, far apart');
+  const six = S(6).gates; assert.ok(six[six.length - 1].w < six[0].w * 0.7, 'narrowing');
+  assert.ok(S(9).patches.some(p => p.kind === 'ice' && p.ry > 100), 'frozen lake');
+  assert.equal(lightOf(12), 'dawn');
+  assert.ok(S(13).patches.some(p => p.kind === 'moguls' && p.rx > 50 && p.ry > 300), 'mogul field');
+  assert.ok(S(14).gates.filter((g, i) => i && g.y - S(14).gates[i - 1].y <= 21).length > 12, 'hairpin alley');
+  assert.ok(S(15).gates.some(g => g.alt && g.alt2), 'three-way forks');
+  assert.ok(S(16).crests.length >= 8 && S(16).crests.every(c => c.far), 'rollers');
+  assert.ok(S(17).patches.filter(p => p.kind === 'berm').length >= 18, 'gully');
+  assert.ok(S(18).cornices.length >= 1 && lightOf(18) === 'dusk', 'cornice at dusk');
+  const n19 = S(19).gates; assert.ok(S(19).obs.filter(o => o.lane).length > 100 && n19[n19.length - 1].w < n19[0].w * 0.75, 'the narrows');
+  assert.ok(S(20).ramps.filter(r => r.zone).length >= 10 && S(20).ramps.some(r => r.zone.rx < 7), 'kicker line');
+  assert.equal(lightOf(21), 'night');
+  assert.ok(S(22).ridges.length >= 10, 'the ridge');
+  assert.ok(S(23).gates.length <= 16 && S(23).patches.some(p => p.kind === 'ice'), 'super-G');
+  assert.ok(S(24).cornices.length + S(24).ridges.length >= 2 && lightOf(24) === 'night', 'the summit');
+});
+
+test('Black and Double black are faster and narrower than Green and Blue, and climb', () => {
+  const speed = n => { const T = ski(newCourse(n)); return T.y / T.time; };
+  assert.ok(speed(14) > speed(6) && speed(17) > speed(6) && speed(20) > speed(14) && speed(24) > speed(18), 'faster run by run (moguls, on 13, slow anyone)');
+  assert.ok(newCourse(13).gates[2].w < newCourse(6).gates[2].w && newCourse(22).gates[2].w < newCourse(13).gates[2].w, 'narrower run by run');
 });
 
 test('a single flag is made on the side its pennant points to', () => {
@@ -260,7 +263,7 @@ test('the course of the day is the same all day, changes with the day, and can b
     S.feat.forEach(f => seen.add(f));
     ski(S);
     assert.ok(S.ended && !S.missed && !S.falls, `${d}: ${S.missed} missed, ${S.falls} falls`);
-    assert.equal(S.jumps, S.ramps.length, `${d}: every ramp taken`);
+    assert.equal(S.jumps, S.ramps.length + S.cornices.length, `${d}: every ramp and cornice taken`);
     assert.ok(valid(JSON.parse(JSON.stringify(S))));
   }
   assert.equal(seen.size, Object.keys(FEATURES).length, 'a month of days uses every new thing');
