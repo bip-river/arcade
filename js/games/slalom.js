@@ -33,7 +33,11 @@ export const SKIER = 1.6;          // the skier's radius
 // gate and costs 4% of your speed; the gate still counts, and touching counts for nothing
 // else. The rules also know 'none' (pass through, as before 0.48), 'down' (knocked flat for
 // the run) and 'fall' (a spill), which he tried and didn't pick.
-export const POLE = 0.9;           // how near the skier's middle a pole must be to touch it
+// How near the skier's middle a pole must be to touch it: as wide as the skier is drawn
+// (Jack, 2026-12-11: at 0.9 a pole drawn right through the skier often did nothing). The
+// hint line keeps 3 units from every pole. Nearer than FLAP on the side the flag's cloth
+// hangs, the cloth flaps as you go by: no cost, only a sign you were close.
+export const POLE = 2.2, FLAP = 4.4;
 export const FLAG_HIT = { mode: 'flex', cost: { flex: 0.04, down: 0.12 } };
 // The poles a skier crossing gate's line at x would touch: [{ x, i }], i 0 the first pole.
 export function polesAt(gate, x, near = POLE) {
@@ -470,6 +474,10 @@ export function step(S, dt) {
       gate.hit = { i: hit.i, x: hit.x, at: S.time, dir: Math.sign(S.vx) || 1, mode };
       if (mode === 'fall') { S.falls++; S.streak = 0; S.down = DOWN; S.vx = 0; S.speed = 0; ev.push({ fall: gate, pole: true }); }
       else { S.speed *= 1 - (S.hitCost != null ? S.hitCost : FLAG_HIT.cost[mode]); ev.push({ pole: gate, mode }); }
+    } else if (!flying) {
+      // under the cloth: which way each flag's cloth hangs, from its pole into the gate
+      const near = polesAt(gate, S.x, FLAP).find(p => (S.x - p.x) * (gate.kind === 'single' ? gate.pass : p.i % 2 ? -1 : 1) > 0);
+      if (near) gate.flap = { i: near.i, at: S.time };
     }
   }
   if (!flying && S.cornices) {

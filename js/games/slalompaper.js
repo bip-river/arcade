@@ -136,7 +136,7 @@ export function log(g, u, half, n = 0) {
 
 // One pole of a gate, standing from where it is planted, with its flag. lean: radians,
 // how far it is bent back (a hit). t: time, for the wind. tall: a single flag.
-export function pole(g, u, color, dir, fade, t = 0, n = 0, lean = 0, tall = false) {
+export function pole(g, u, color, dir, fade, t = 0, n = 0, lean = 0, tall = false, flap = 0) {
   g.globalAlpha = fade;
   const H = tall ? 7.4 : 5.6, F = tall ? 5.2 : 3.4;
   layer(g, u, () => g.ellipse(0, 0.15 * u, 0.9 * u, 0.4 * u, 0, 0, 7), 'snow', SNOW);   // packed snow at its foot
@@ -147,7 +147,8 @@ export function pole(g, u, color, dir, fade, t = 0, n = 0, lean = 0, tall = fals
   // the hinge near the foot, as on a real gate
   layer(g, u, () => g.roundRect(-0.38 * u, -1.0 * u, 0.76 * u, 0.5 * u, 0.15 * u), 'accent', '#c9a55b');
   // the flag: a panel of cloth, rippling when there's wind
-  const wave = LIFE.wind ? Math.sin(t * 7 + n) * 0.45 : 0, wave2 = LIFE.wind ? Math.sin(t * 7 + n + 1.7) * 0.35 : 0;
+  // flap: 1 just after a skier went under the cloth, falling to 0
+  const wind = LIFE.wind ? 1 : 0, wave = wind * Math.sin(t * 7 + n) * 0.45 + flap * Math.sin(t * 24) * 1.3, wave2 = wind * Math.sin(t * 7 + n + 1.7) * 0.35 + flap * Math.sin(t * 24 + 1.4) * 1.1;
   layer(g, u, () => {
     g.moveTo(0, -H * u);
     g.quadraticCurveTo(dir * F * 0.5 * u, (-H - 0.3 + wave) * u, dir * F * u, (-H + 0.9 + wave2) * u);
@@ -235,11 +236,13 @@ export function lifeDraw(g, u, sx, sy) {
     g.beginPath(); g.arc(sx(b.x), sy(b.y) - b.z * u, b.r * u, 0, 7); g.fill();
   }
 }
+// How hard a flag's cloth is flapping after a skier went under it: 1 falling to 0.
+export const flapOf = (f, now) => (f ? Math.max(0, Math.exp(-(now - f.at) * 3.5)) : 0);
 // How far a touched pole leans, in radians: a hinged pole whips back and settles; one
 // knocked flat stays down.
 export function poleLean(hit, now) {
   if (!hit) return 0;
   const d = Math.max(0, now - hit.at);
   if (hit.mode === 'down') return hit.dir * 1.45 * Math.min(1, d / 0.18);
-  return hit.dir * 1.05 * Math.exp(-d * 4.2) * Math.cos(d * 17);
+  return hit.dir * 1.1 * Math.exp(-d * 3) * Math.cos(d * 13);
 }

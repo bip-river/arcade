@@ -353,22 +353,23 @@ export function drawScene(g, view, S, o) {
       else if (k === 'tower') P.tower(g, u * 1.3, S.time);
       else P.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
     } else if (it.gate) {
-      const q = it.gate, y = sy(q.y), color = q.n % 2 ? RED : NAVY, fade = q.state === 1 ? 0.45 : 1;
+      const q = it.gate, y = sy(q.y), color = q.n % 2 ? RED : NAVY, fade = q.state !== 1 ? 1 : Math.max(0.45, 1 - Math.max(0, S.time - Math.max(q.hit ? q.hit.at : -9, q.flap ? q.flap.at : -9) - 0.5));
       if (q === nextGate && q.kind !== 'single') {
         g.strokeStyle = 'rgba(28,25,23,.28)'; g.lineWidth = 0.3 * u; g.setLineDash([0.9 * u, 1.3 * u]);
         g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
         g.setLineDash([]);
       }
       const lean = i => q.hit && q.hit.i === i ? P.poleLean(q.hit, S.time) : 0;
+      const flap = i => q.flap && q.flap.i === i ? P.flapOf(q.flap, S.time) : 0;
       if (q.kind === 'single') {
         g.save(); g.translate(sx(q.pole), y);
-        singleMarks(g, u * 1.35, color, q.pass, fade); P.pole(g, u * 1.35, color, q.pass, fade, S.time, q.n, lean(0), true);
+        singleMarks(g, u * 1.35, color, q.pass, fade); P.pole(g, u * 1.35, color, q.pass, fade, S.time, q.n, lean(0), true, flap(0));
         g.restore();
       } else {
         let i = 0;
         for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {
           g.save(); g.translate(sx(o.x + side * o.w / 2), y);
-          P.pole(g, u * 1.35, color, -side, fade, S.time, q.n * 2 + i, lean(i));
+          P.pole(g, u * 1.35, color, -side, fade, S.time, q.n * 2 + i, lean(i), false, flap(i));
           g.restore(); i++;
         }
       }
