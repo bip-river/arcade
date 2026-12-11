@@ -692,6 +692,7 @@ export default class Pinball {
       case 'bank': J.pop(0.7, 1.05, e.pts || PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
       case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); this.punch('clatter', 0.22, 0.2); break; }
       case 'ramptop': this.punch('click', 0.14, 0.2); break;
+      case 'cradleout': this.punch('clatter', 0.2, 0.2); break;
       case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
       case 'aimshot': J.pop(e.x, e.y - 0.05, e.pts || 0, 'Landing!', true); J.burst(e.x, e.y, GOLD, 30, 1, 0.15, still); J.shake(0.4, still); break;
       case 'skill': { const [x, y] = this.ballXY(); J.pop(Math.max(0.3, x - 0.2), y, e.pts || PT.skill, 'Skill shot', true); J.burst(x, y, GOLD, 24, 0.9, 0.12, still); J.shake(0.4, still); break; }
@@ -700,8 +701,8 @@ export default class Pinball {
       case 'meteor': case 'nova': { const [x, y] = this.starXY(e.i); J.burst(x, y, WHITE, 14, 0.6, 0.1, still); break; }
       case 'constellation': { const [x, y] = e.sec != null ? this.sectionXY(e.sec) : this.ballXY(); J.pop(x, y, e.pts || PT.figure, e.name, true); J.burst(x, y, GOLD, 40, 0.9, 0.16, still); J.shake(0.4, still); break; }
       case 'chart': J.pop(0.47, 0.5, e.pts || 0, 'Chart finished', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 90, 1.3, 0.5, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); break;
-      case 'lock': J.pop(0.22, 0.92, PT.lock, 'Ball held', true); J.burst(0.22, 0.95, GOLD, 18, 0.7, 0.1, still); J.shake(0.4, still); this.punch('boom', 0.3, 0.5); break;
-      case 'multi': J.pop(0.47, 0.9, 0, 'Multiball!', true); J.burst(0.22, 0.95, GOLD, 50, 1.1, 0.3, still); J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
+      case 'lock': { const c = e.at || { x: 0.22, y: 0.95 }; J.pop(c.x, c.y + 0.1, PT.lock, 'Ball held', true); J.burst(c.x, c.y, GOLD, 18, 0.7, 0.1, still); } J.shake(0.4, still); this.punch('boom', 0.3, 0.5); break;
+      case 'multi': { const c = P.RAMP_LOOK.release === 'cradle' ? P.CRADLE[0] : { x: 0.22, y: 0.95 }; J.pop(0.47, 0.9, 0, 'Multiball!', true); J.burst(c.x, c.y, GOLD, 50, 1.1, 0.3, still); } J.shake(1, still); this.punch('boom', 0.45, 0.5); if (!still) this.slowAt = performance.now(); break;
       case 'comet': J.pop(e.x, e.y, e.pts || 0, 'Comet', true); J.burst(e.x, e.y, WHITE, 50, 1.0, 0.25, still); J.shake(0.8, still); this.punch('boom', 0.4, 0.5); break;
       case 'mdone': J.pop(P.SUN.x, P.SUN.y - 0.08, (e.pts || 0) + (e.speed || 0), e.speed ? 'Mission · speed bonus' : 'Mission', true); J.burst(P.SUN.x, P.SUN.y, GOLD, 40, 1.0, 0.2, still); J.shake(0.5, still); this.punch('boom', 0.35, 0.5); break;
       case 'sun': J.burst(P.SUN.x, P.SUN.y, GOLD, 22, 0.8, 0.12, still); J.shake(0.3, still); this.punch('ramp', 0.3, 0.2); break;

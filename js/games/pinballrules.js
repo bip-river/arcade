@@ -100,6 +100,8 @@ function arch(n = 32) {
 // The ramp: a raised track from its mouth on the left, up and over the top, down the right
 // side to the right inlane. A ball goes up only if it is going fast enough.
 const RAMP_PTS = [[0.22, 0.99], [0.215, 0.74], [0.215, 0.5], [0.29, 0.33], [0.44, 0.25], [0.6, 0.27], [0.73, 0.37], [0.81, 0.56], [0.835, 0.8], [0.84, 1.08], [0.835, 1.34], [0.82, 1.47]];
+// the refined end: the ramp comes down into the middle of the right inlane, clear of its post
+const RAMP_PTS_INLANE = [[0.22, 0.99], [0.215, 0.74], [0.215, 0.5], [0.29, 0.33], [0.44, 0.25], [0.6, 0.27], [0.73, 0.37], [0.81, 0.56], [0.835, 0.8], [0.84, 1.08], [0.832, 1.3], [0.795, 1.44]];
 function smooth(pts, per = 10) {
   const out = [];
   const P = i => pts[Math.max(0, Math.min(pts.length - 1, i))];
@@ -123,11 +125,59 @@ function track(raw) {
   for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   return { pts, len, total: len[len.length - 1] };
 }
-export const RAMP = { ...track(RAMP_PTS), mouth: { x1: 0.16, x2: 0.28, y: 0.955 } };
-// how far along the ramp its highest point is (the click as a ball tips over it)
-RAMP.top = (() => { let j = 0; RAMP.pts.forEach((p, i) => { if (p[1] < RAMP.pts[j][1]) j = i; }); return RAMP.len[j]; })();
-// the wire return from the ramp's mouth, down past the slingshot onto the left inlane
-export const RAMP_BACK = track([[0.22, 0.975], [0.2, 1.1], [0.15, 1.27], [0.122, 1.42], [0.13, 1.53]]);
+// The ramp's entrance, exit and hold, refined (2026-12-11). Each can be set back to how it
+// was (the first value in each comment), for comparing:
+//   mouth   'posts' two loose posts either side | 'funnel' the posts become a funnel's sides
+//   glide   false: the ball jumps to the ramp's middle | true: it eases in from where it came
+//   ret     'centre' the wire return starts inside the mouth | 'lip' it leaves from under the lip
+//   exit    'post' the ramp ends over the inlane's post | 'inlane' it comes down into the inlane
+//   hold    'track' held balls sit on the ramp's own track | 'crest' a cradle above the crest
+//   release 'lane' multiball balls come from the plunger | 'cradle' the held balls roll out
+export const RAMP_LOOK = { mouth: 'funnel', glide: true, ret: 'lip', exit: 'inlane', hold: 'crest', release: 'cradle' };
+export const RAMP_V1 = { mouth: 'posts', glide: false, ret: 'centre', exit: 'post', hold: 'track', release: 'lane' };
+// The drain, refined (2026-12-11): an apron with a brass lip across the foot of the table
+// that a lost ball sinks under (first build: no apron; a ball rolled off the bottom of the
+// screen), and a lamp in the lip's middle that is lit while the ball save is on.
+//   apron 'none' | 'lip'     sink false | true     lamp false | true
+export const DRAIN_LOOK = { apron: 'lip', sink: true, lamp: true };
+export const DRAIN_V1 = { apron: 'none', sink: false, lamp: false };
+export const DRAIN = { lip: 1.85, sink: 0.32 };
+export function setDrainLook(o) { Object.assign(DRAIN_LOOK, o); }
+export const RAMP = { mouth: { x1: 0.16, x2: 0.28, y: 0.955, top: 0.9, in1: 0.197, in2: 0.243 } };
+export const RAMP_BACK = {};
+// The path stars are laid along when a chart is drawn up: always the first ramp's, so every
+// chart (and every saved one) keeps its stars where they were.
+const RAMP_STARS = track(RAMP_PTS);
+function shapeRamp() {
+  const L = RAMP_LOOK;
+  Object.assign(RAMP, track(L.exit === 'inlane' ? RAMP_PTS_INLANE : RAMP_PTS));
+  // how far along the ramp its highest point is (the click as a ball tips over it)
+  let j = 0; RAMP.pts.forEach((p, i) => { if (p[1] < RAMP.pts[j][1]) j = i; }); RAMP.top = RAMP.len[j];
+  // the wire return from the ramp's mouth, down past the slingshot onto the left inlane
+  Object.assign(RAMP_BACK, track(L.ret === 'lip'
+    ? [[0.195, 1.0], [0.18, 1.1], [0.15, 1.25], [0.124, 1.4], [0.13, 1.53]]
+    : [[0.22, 0.975], [0.2, 1.1], [0.15, 1.27], [0.122, 1.42], [0.13, 1.53]]));
+  // the mouth's two sides: upright posts, or a funnel narrowing to the ramp's own rails
+  const m = RAMP.mouth, f = L.mouth === 'funnel';
+  Object.assign(MOUTH[0], { x1: m.x1, y1: 1.0, x2: f ? m.in1 : m.x1, y2: m.top });
+  Object.assign(MOUTH[1], { x1: m.x2, y1: 1.0, x2: f ? m.in2 : m.x2, y2: m.top });
+  // the cradle: two cups just over the crest, or (as first built) two places on the track
+  const T = onRamp(RAMP.top);
+  CRADLE.length = 0;
+  for (let i = 0; i < 2; i++) CRADLE.push(L.hold === 'crest'
+    ? { x: T.x - 0.028 + i * 0.056, y: T.y - 0.068, s: RAMP.top + 0.004 }
+    : { ...onRamp(RAMP.total - 0.07 - i * 0.055), s: RAMP.total - 0.07 - i * 0.055 });
+}
+const MOUTH = [{}, {}];
+export const CRADLE = [];
+export function setRampLook(o) { Object.assign(RAMP_LOOK, o); shapeRamp(); }
+// the open width of the mouth at height y (the funnel narrows as it rises)
+export function mouthAt(y) {
+  const m = RAMP.mouth;
+  if (RAMP_LOOK.mouth !== 'funnel') return [m.x1, m.x2];
+  const f = Math.max(0, Math.min(1, (1.0 - y) / (1.0 - m.top)));
+  return [m.x1 + (m.in1 - m.x1) * f, m.x2 + (m.in2 - m.x2) * f];
+}
 export function onRamp(s, T = RAMP) {
   const { pts, len } = T;
   let i = 1;
@@ -205,11 +255,13 @@ export const WALLS = [
   // throw goes out over the post onto the table, not on up the orbit lane (a falling ball passes)
   seg(0.04, KICK.defl[0], 0.04 + KICK.defl[2], KICK.defl[1], { oneway: KICK.under }),
   // the ramp's mouth: its two sides
-  seg(RAMP.mouth.x1, 0.9, RAMP.mouth.x1, 1.0), seg(RAMP.mouth.x2, 0.9, RAMP.mouth.x2, 1.0),
+  MOUTH[0], MOUTH[1],
   // the block behind the drop targets
   seg(0.79, 0.975, LANE, 0.9), seg(0.805, 1.22, LANE, 1.15), seg(0.805, 0.975, 0.805, 1.22),
   ...SLINGS.flatMap((t, i) => [seg(...t[0], ...t[2], { sling: i }), seg(...t[0], ...t[1]), seg(...t[1], ...t[2])]),
 ];
+shapeRamp();
+
 
 // Inside the table (for panes and for drawing): under the arch and between the walls.
 export function inTable(x, y) {
@@ -278,7 +330,7 @@ export function makeChart1(n) {
   // orbit lane. A good shot lights a run of them at once.
   const start = 0.08 + rnd() * 0.06;
   for (let f = start, put = 0; f < 0.96 && put < 9; f += 0.085 + rnd() * 0.03) {
-    const p = onRamp(f * RAMP.total);
+    const p = onRamp(f * RAMP_STARS.total, RAMP_STARS);
     if (add(p.x, p.y, true)) put++;
   }
   for (let y = 0.66 + rnd() * 0.05, put = 0; y < 1.0 && put < 3; y += 0.12) if (add(0.077, y, true)) put++;
@@ -402,7 +454,7 @@ export function makeChart(n) {
   // Stars for aimed shots: up the ramp, and up the orbit lane.
   const start = 0.1 + rnd() * 0.05;
   for (let f = start, n2 = 0; f < 0.96 && n2 < 6; f += 0.12 + rnd() * 0.03) {
-    const p = onRamp(f * RAMP.total);
+    const p = onRamp(f * RAMP_STARS.total, RAMP_STARS);
     if (inField(p.x, p.y) && !blocked(p.x, p.y) && clear(p.x, p.y, 0.08)) { put(p.x, p.y, { aim: true, big: false }); n2++; }
   }
   for (let y = 0.66 + rnd() * 0.05, n2 = 0; y < 1.0 && n2 < 2; y += 0.16) if (inField(0.077, y) && !blocked(0.077, y) && clear(0.077, y, 0.08)) { put(0.077, y, { aim: true, big: false }); n2++; }
@@ -629,7 +681,9 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     for (const b of S.balls) {
       if (b.on === 'ramp') { rampStep(S, b, h, g, out); continue; }
       if (b.on === 'back') { backStep(S, b, h, g); continue; }
+      if (b.on === 'lockin' || b.on === 'lockout') { cradleStep(S, b, out); continue; }
       if (b.on === 'sun') { if (S.t >= b.until) sunEject(S, b); continue; }
+      if (b.on === 'sink') { b.y += (2.4 * R / DRAIN.sink) * h; continue; }
       b.vy += g * h;
       const dr = 1 - DRAG * h; b.vx *= dr; b.vy *= dr;
       b.x += b.vx * h; b.y += b.vy * h;
@@ -640,7 +694,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
       // A ball come to rest anywhere but a flipper or the lane is shaken loose.
       if (Math.hypot(b.vx, b.vy) < 0.03 && b.y < 1.6 && b.x < LANE) { b.still = (b.still || 0) + h; if (b.still > 3) { b.still = 0; b.vy = -0.6; b.vx = b.x < 0.46 ? 0.4 : -0.4; } } else b.still = 0;
     }
-    if (n % 2) for (const b of S.balls) if (b.on !== 'sun') light(S, b, out);
+    if (n % 2) for (const b of S.balls) if (b.on !== 'sun' && b.on !== 'lockin' && b.on !== 'lockout' && b.on !== 'sink') light(S, b, out);
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : S.t < (S.spinUntil || 0) ? 6 : 1)) % (2 * Math.PI);
@@ -682,24 +736,59 @@ function rampStep(S, b, h, g, out) {
   b.v += g * p.ty * h - RAMP_FEEL.drag * b.v * h;
   const was = b.s;
   b.s += b.v * h;
-  if (was < RAMP.top && b.s >= RAMP.top) out.push({ type: 'ramptop' });
+  if (was < RAMP.top && b.s >= RAMP.top) {
+    out.push({ type: 'ramptop' });
+    // over the crest, the cradle's gate: set across the track, it turns the ball into a cup
+    if (RAMP_LOOK.hold === 'crest' && !b.free) {
+      if (lockable(S)) { climbed(S, b, out); b.on = 'lockin'; b.t0 = S.t; b.from = { x: b.x, y: b.y }; return; }
+      if (S.multi === 'lit') { b.lit = true; startMulti(S, out); }
+    }
+  }
   if (b.s >= RAMP.total) {
     const end = onRamp(RAMP.total - 1e-6), v = Math.min(b.v, RAMP_FEEL.exitV);
     b.on = 'table'; b.x = end.x; b.y = end.y; b.vx = end.tx * v; b.vy = end.ty * v;
-    S.climbs++; S.hits.climb++;
-    charge(b, COLORS.climb);
-    out.push({ type: 'climb', n: S.climbs, pts: pay(S, POINTS.climb) });
-    jackpot(S, out);
-    hurryShot(S, 'ramp', out);
-    mission(S, 'climb', -1, out);
-    if (S.multi === 'off' && S.balls.length === 1 && S.locked < 2 && partOn(S, 'lock')) lock(S, b, out);
-    else if (S.multi === 'lit') startMulti(S, out);
+    // a ball the cradle let go is not a shot; the one that let them go has had its jackpot
+    if (b.free) { b.free = false; return; }
+    climbed(S, b, out, b.lit);
+    b.lit = false;
+    if (RAMP_LOOK.hold !== 'crest') {
+      if (lockable(S)) lock(S, b, out);
+      else if (S.multi === 'lit') startMulti(S, out);
+    }
   } else if (b.s <= 0) {
     // fell back: onto the wire return
-    b.on = 'back'; b.s = 0.001; b.v = Math.max(0.3, -b.v);
+    b.on = 'back'; b.s = 0.001; b.v = Math.max(0.3, -b.v); b.ex = 0;
     const q = onRamp(b.s, RAMP_BACK); b.x = q.x; b.y = q.y;
     out.push({ type: 'rampback' });
-  } else { b.x = p.x; b.y = p.y; }
+  } else {
+    // a ball that came in off the middle eases onto the track's line over its first stretch
+    const e = b.ex ? b.ex * Math.max(0, 1 - b.s / GLIDE) : 0;
+    b.x = p.x + e; b.y = p.y;
+  }
+}
+const GLIDE = 0.1;
+const lockable = S => S.multi === 'off' && S.balls.length === 1 && S.locked < 2 && partOn(S, 'lock');
+// A made ramp: its points, and everything that counts climbs.
+function climbed(S, b, out, noJack = false) {
+  S.climbs++; S.hits.climb++;
+  charge(b, COLORS.climb);
+  out.push({ type: 'climb', n: S.climbs, pts: pay(S, POINTS.climb) });
+  if (!noJack) jackpot(S, out);
+  hurryShot(S, 'ramp', out);
+  mission(S, 'climb', -1, out);
+}
+// The cradle: a ball turned in at the crest rolls into its cup; held balls wait, then roll
+// out over the crest one after another and down the ramp.
+export const CRADLE_FEEL = { roll: 0.35, first: 0.3, gap: 0.45, v: 0.5 };
+function cradleStep(S, b, out) {
+  if (b.on === 'lockin') {
+    const c = CRADLE[Math.min(1, S.locked)], f = Math.min(1, (S.t - b.t0) / CRADLE_FEEL.roll), e = f * f * (3 - 2 * f);
+    b.x = b.from.x + (c.x - b.from.x) * e; b.y = b.from.y + (c.y - b.from.y) * e - Math.sin(Math.PI * f) * 0.02;
+    if (f >= 1) lock(S, b, out);
+  } else if (S.t >= b.at) {
+    b.on = 'ramp'; b.s = b.slot.s; b.v = CRADLE_FEEL.v; b.ex = 0;
+    out.push({ type: 'cradleout' });
+  }
 }
 function backStep(S, b, h, g) {
   const p = onRamp(b.s, RAMP_BACK);
@@ -856,7 +945,7 @@ function lock(S, b, out) {
   S.balls = [makeBall(LANE_X, LANE_Y)];
   S.wait = true;
   freshShot(S);
-  out.push({ type: 'lock', n: S.locked });
+  out.push({ type: 'lock', n: S.locked, at: CRADLE[S.locked - 1] });
   if (S.locked >= 2) { S.multi = 'lit'; out.push({ type: 'lit' }); }
 }
 
@@ -879,8 +968,14 @@ function startMulti(S, out) {
   S.multi = 'on';
   S.locked = 0;
   for (let k = 0; k < 2; k++) {
-    const nb = makeBall(LANE_X, LANE_Y - k * 0.05);
-    nb.vy = -(3.3 + k * 0.25); nb.id = S.balls.length + k;
+    let nb;
+    if (RAMP_LOOK.release === 'cradle') {
+      // the held balls roll out of the cradle, one after the other
+      const c = CRADLE[k];
+      nb = makeBall(c.x, c.y);
+      Object.assign(nb, { on: 'lockout', at: S.t + CRADLE_FEEL.first + k * CRADLE_FEEL.gap, slot: c, free: true });
+    } else { nb = makeBall(LANE_X, LANE_Y - k * 0.05); nb.vy = -(3.3 + k * 0.25); }
+    nb.id = S.balls.length + k;
     S.balls.push(nb);
   }
   S.saveUntil = S.t + (S.gentle ? GENTLE.save : SAVE_SECS);
@@ -1037,8 +1132,13 @@ function collide(S, b, e, g, f, out) {
   });
   // into the ramp's mouth, going up
   const m = RAMP.mouth;
-  if (b.x > m.x1 && b.x < m.x2 && b.y < m.y && b.y > m.y - 0.05 && b.vy < 0) {
-    b.on = 'ramp'; b.s = 0.001; b.v = Math.hypot(b.vx, b.vy) * RAMP_FEEL.enter;
+  const [m1, m2] = mouthAt(b.y);
+  if (b.x > m1 && b.x < m2 && b.y < m.y && b.y > m.y - 0.05 && b.vy < 0) {
+    b.on = 'ramp'; b.v = Math.hypot(b.vx, b.vy) * RAMP_FEEL.enter;
+    if (RAMP_LOOK.glide) {
+      // taken up at its own height, and eased across onto the track's line
+      b.s = Math.max(0.001, RAMP.pts[0][1] - b.y); b.ex = b.x - onRamp(b.s).x;
+    } else { b.s = 0.001; b.ex = 0; }
   }
 }
 
@@ -1270,7 +1370,9 @@ function trace(S, b) {
 }
 
 function drains(S, out) {
-  const gone = S.balls.filter(b => b.on === 'table' && (b.y > 2.08 || b.x < 0 || b.x > 1));
+  // a ball past the apron's lip sinks under it, and is gone once it has
+  for (const b of S.balls) if (b.on === 'table' && DRAIN_LOOK.sink && b.y > DRAIN.lip - 0.004 && b.y <= 2.08 && b.x > 0.04 && b.x < LANE) { b.on = 'sink'; b.t0 = S.t; b.vx = 0; b.vy = 0; }
+  const gone = S.balls.filter(b => (b.on === 'table' && (b.y > 2.08 || b.x < 0 || b.x > 1)) || (b.on === 'sink' && S.t - b.t0 >= DRAIN.sink));
   if (!gone.length) return;
   S.balls = S.balls.filter(b => !gone.includes(b));
   if (S.balls.length) {
