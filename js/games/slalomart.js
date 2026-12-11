@@ -167,6 +167,111 @@ function curve(g, p) {
   }
 }
 
+// Moguls: an oval of bumps, in rows BUMP apart where the rules put their tops.
+function moguls(g, u, p) {
+  const rx = p.rx * u, ry = p.ry * u;
+  g.save();
+  g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.clip();
+  g.fillStyle = 'rgba(206,218,229,.55)'; g.fillRect(-rx, -ry, 2 * rx, 2 * ry);
+  const first = Math.ceil((p.y - p.ry - 3) / 6), last = Math.floor((p.y + p.ry - 3) / 6);
+  for (let k = first; k <= last; k++) {
+    const y = (k * 6 + 3 - p.y) * u;
+    for (let i = -3; i <= 3; i++) {
+      const x = (i * 6 + (k % 2 ? 3 : 0)) * u;
+      g.fillStyle = 'rgba(126,150,172,.45)';
+      g.beginPath(); g.ellipse(x + 0.6 * u, y + 0.9 * u, 2.6 * u, 1.3 * u, 0, 0, 7); g.fill();
+      g.fillStyle = '#fbfaf5';
+      g.beginPath(); g.ellipse(x - 0.2 * u, y - 0.2 * u, 2.4 * u, 1.2 * u, 0, 0, 7); g.fill();
+    }
+  }
+  g.restore();
+}
+
+// A banked turn: snow heaped round the outside of a gate, steepest at its outer edge.
+function berm(g, u, p) {
+  const rx = p.rx * u, ry = p.ry * u, side = p.side;
+  g.save();
+  g.beginPath(); g.rect(side > 0 ? -2 * u : -rx - u, -ry - u, rx + 3 * u, 2 * ry + 2 * u); g.clip();
+  const bank = g.createLinearGradient(-side * 2 * u, 0, side * rx, 0);
+  bank.addColorStop(0, 'rgba(230,236,241,0)'); bank.addColorStop(0.5, 'rgba(196,210,223,.85)'); bank.addColorStop(1, 'rgba(132,156,180,.95)');
+  g.fillStyle = bank;
+  g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.4 * u;
+  for (const f of [0.55, 0.75, 0.92]) { g.beginPath(); g.ellipse(0, 0, rx * f, ry * f, 0, side > 0 ? -1.2 : Math.PI - 1.2, side > 0 ? 1.2 : Math.PI + 1.2); g.stroke(); }
+  g.restore();
+}
+
+// Where a long jump should land: a marked oval with a dashed edge.
+function zone(g, u, z) {
+  g.save();
+  g.fillStyle = 'rgba(201,165,91,.16)'; g.strokeStyle = 'rgba(165,42,33,.6)'; g.lineWidth = 0.35 * u; g.setLineDash([1.2 * u, 1 * u]);
+  g.beginPath(); g.ellipse(0, 0, z.rx * u, z.ry * u, 0, 0, 7); g.fill(); g.stroke();
+  g.restore();
+}
+
+// A crest: until the skier is nearly on it, the hill beyond it can't be seen. A post on top
+// points to the side the next gate is on.
+function crest(g, u, c, sx, sy, w, hide) {
+  const y = sy(c.y);
+  if (hide > 0) {
+    // the far side of the crest: the slope drops away, so nothing on it shows yet
+    const fall = g.createLinearGradient(0, y, 0, y + 72 * u);
+    fall.addColorStop(0, `rgba(222,230,238,${hide})`); fall.addColorStop(0.12, `rgba(240,244,247,${hide})`);
+    fall.addColorStop(0.8, `rgba(240,244,247,${hide})`); fall.addColorStop(1, 'rgba(240,244,247,0)');
+    g.fillStyle = fall; g.fillRect(0, y, w, 72 * u);
+  }
+  // the lip of the crest: a soft shadow under a bright edge
+  const lip = x => y + Math.sin(x * 0.21 + c.y) * 0.8 * u;
+  g.fillStyle = 'rgba(126,150,172,.45)';
+  g.beginPath(); g.moveTo(0, lip(0));
+  for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x));
+  g.lineTo(w, y + 2.4 * u); g.lineTo(0, y + 2.4 * u); g.fill();
+  g.strokeStyle = '#ffffff'; g.lineWidth = 0.5 * u;
+  g.beginPath(); g.moveTo(0, lip(0) - 0.3 * u);
+  for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x) - 0.3 * u);
+  g.stroke();
+  g.save(); g.translate(sx(c.x), y);
+  g.strokeStyle = INK; g.lineWidth = 0.45 * u; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -6 * u); g.stroke();
+  g.fillStyle = BRASS; g.strokeStyle = INK; g.lineWidth = 0.25 * u;
+  g.beginPath(); g.moveTo(-c.side * 1.2 * u, -7.4 * u); g.lineTo(c.side * 2.4 * u, -5.6 * u); g.lineTo(-c.side * 1.2 * u, -3.8 * u); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+}
+
+// Dusk and night: the slope goes dark but for lanterns at the gates and the skier's lamp.
+let shade = null;
+function lights(g, view, S, o, sx, sy, u, top, bottom) {
+  const { w, h, dpr } = view, night = S.light === 'night';
+  if (!shade && typeof document !== 'undefined') shade = document.createElement('canvas');
+  if (!shade) return;
+  if (shade.width !== Math.round(w * dpr) || shade.height !== Math.round(h * dpr)) { shade.width = Math.round(w * dpr); shade.height = Math.round(h * dpr); }
+  const d = shade.getContext('2d');
+  d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, shade.width, shade.height);
+  d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sky = d.createLinearGradient(0, 0, 0, h);
+  if (night) { sky.addColorStop(0, 'rgba(10,18,38,.86)'); sky.addColorStop(1, 'rgba(14,24,48,.8)'); }
+  else { sky.addColorStop(0, 'rgba(58,44,92,.42)'); sky.addColorStop(1, 'rgba(120,70,80,.3)'); }
+  d.fillStyle = sky; d.fillRect(0, 0, w, h);
+  d.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, r, a) => { const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill(); };
+  hole(sx(o.x), sy(o.y + (night ? 12 : 8)), (night ? 30 : 40) * u, night ? 0.95 : 0.8);
+  const lamps = [];
+  for (const q of S.gates) {
+    if (q.y < top - 10 || q.y > bottom + 10) continue;
+    const xs = q.kind === 'single' ? [q.pole] : [q.x - q.w / 2, q.x + q.w / 2, ...(q.alt ? [q.alt.x - q.alt.w / 2, q.alt.x + q.alt.w / 2] : [])];
+    for (const x of xs) { lamps.push([sx(x), sy(q.y) - 6 * u]); hole(sx(x), sy(q.y) - 3 * u, 11 * u, night ? 0.85 : 0.6); }
+  }
+  d.globalCompositeOperation = 'source-over';
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(shade, 0, 0); g.restore();
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const [x, y] of lamps) {
+    const gr = g.createRadialGradient(x, y, 0, x, y, 3 * u);
+    gr.addColorStop(0, 'rgba(255,214,140,.9)'); gr.addColorStop(1, 'rgba(255,190,110,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, 3 * u, 0, 7); g.fill();
+  }
+  g.restore();
+}
+
 // view: { w, h, dpr, unit }. S: the run. o: { x, y } where to draw the skier (between two
 // steps of the rules), trail: where it has been, line: the hint line or null, ghost: where
 // the kept best run is now ({ x, y, lean, tail, show }) or null, gap: the last gate's gap to
@@ -193,9 +298,12 @@ export function drawScene(g, view, S, o) {
   // what lies flat on the slope: deep snow, ice, ramps
   for (const p of S.patches || []) {
     if (p.y + p.ry < top || p.y - p.ry > bottom) continue;
-    g.save(); g.translate(sx(p.x), sy(p.y)); patch(g, u, p, p.x * 7 + p.y); g.restore();
+    g.save(); g.translate(sx(p.x), sy(p.y));
+    if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'berm') berm(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
+    g.restore();
   }
   for (const r of S.ramps || []) {
+    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); zone(g, u, r.zone); g.restore(); }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
     g.save(); g.translate(sx(r.x), sy(r.y)); ramp(g, u, r.half, r.used); g.restore();
   }
@@ -257,8 +365,8 @@ export function drawScene(g, view, S, o) {
       }
       if (q.kind === 'single') {
         g.save(); g.translate(sx(q.pole), y); single(g, u * 1.35, color, q.pass, fade); g.restore();
-      } else for (const side of [-1, 1]) {
-        g.save(); g.translate(sx(q.x + side * q.w / 2), y); flag(g, u * 1.35, color, -side, fade); g.restore();
+      } else for (const o of [q, ...(q.alt ? [q.alt] : [])]) for (const side of [-1, 1]) {
+        g.save(); g.translate(sx(o.x + side * o.w / 2), y); flag(g, u * 1.35, color, -side, fade); g.restore();
       }
       if (q.state === 2) {
         if (q.kind === 'single') g.translate(sx(q.pole + q.pass * 4) - sx(q.x), 0);
@@ -268,13 +376,19 @@ export function drawScene(g, view, S, o) {
       }
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
-      const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / 0.6)) : 0;
+      const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : (S.bump || 0) * 0.12;
       skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0, air);
     } else if (it.ghost) {
       wisp(g, u, o.ghost, sx, sy);
     }
     g.restore();
   }
+
+  for (const c of S.crests || []) {
+    if (c.y < top - 4 || c.y > bottom + 2) continue;
+    crest(g, u, c, sx, sy, w, Math.max(0, Math.min(1, (c.y - 2 - o.y) / 10)));
+  }
+  if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
 
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was
   if (o.gap) {

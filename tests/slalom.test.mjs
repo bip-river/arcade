@@ -40,7 +40,7 @@ test('every course can be run clean along the hint line, and harder courses ask 
     assert.equal(S.missed, 0, `course ${n} missed`);
     assert.equal(S.falls, 0, `course ${n} falls`);
     assert.equal(S.made, gatesIn(n));
-    assert.equal(total(S), Math.round(S.time * 100) / 100);
+    assert.equal(total(S), Math.round((S.time - (S.bonus || 0)) * 100) / 100);
     assert.ok(S.time > 15 && S.time < 60, `course ${n} takes ${S.time}`);
     times.push(S.time);
   }
@@ -158,19 +158,45 @@ test('courses 1 to 6 are exactly the courses they were before the new things cam
   }
 });
 
-test('courses 7 to 11 each bring one new thing, and course 12 has them all', () => {
+test('courses 7 to 12 are exactly the courses they were before courses 13 to 24 came', () => {
+  const was = {"7": [20, 59, 14297.3, 36285, 1265.8], "8": [20, 47, 14318.6, 34241.2, 1251.9], "9": [22, 63, 17300.6, 48970.3, 1428.1], "10": [22, 73, 15703.3, 49746.1, 1234.1], "11": [22, 81, 19430.4, 66435.1, 1714.7], "12": [28, 139, 29288.2, 147352.8, 1903.8]};
+  for (let n = 7; n <= 12; n++) {
+    const S = newCourse(n);
+    assert.deepEqual([S.gates.length, S.obs.length, +S.gates.reduce((a, g) => a + g.x + g.y + g.w, 0).toFixed(1), +S.obs.reduce((a, o) => a + o.x + o.y, 0).toFixed(1), S.finish], was[n], 'course ' + n);
+    assert.equal(S.crests.length + S.gates.filter(g => g.alt).length + S.patches.filter(p => p.kind === 'moguls' || p.kind === 'berm').length, 0);
+  }
+});
+
+test('the open hill brings in the new things the deeper you go', async () => {
+  const { openFeatures } = await import('../js/games/slalom.js');
+  assert.deepEqual(openFeatures(20), []);
+  assert.deepEqual(openFeatures(25), ['single']);
+  assert.equal(openFeatures(400).length, Object.keys(FEATURES).length);
+  const S = ski(newRun('open', 0, 4242), 400);
+  assert.ok(S.made > 200, 'a long run: ' + S.made);
+});
+
+test('courses 7 to 11 and 13 to 17, 19 and 20 each bring one new thing, and 12 and 24 have them all', () => {
   const has = S => ({
     single: S.gates.some(g => g.kind === 'single'), deep: S.patches.some(p => p.kind === 'deep'), ice: S.patches.some(p => p.kind === 'ice'),
-    tight: S.gates.some((g, i) => i && g.y - S.gates[i - 1].y < 40), jump: S.ramps.length > 0 && S.obs.some(o => o.kind === 'log'),
+    tight: S.gates.some((g, i) => i && g.y - S.gates[i - 1].y < 40 && g.y - S.gates[i - 1].y > 25), jump: S.ramps.some(r => !r.zone) && S.obs.some(o => o.kind === 'log'),
+    moguls: S.patches.some(p => p.kind === 'moguls'), flush: S.gates.some((g, i) => i && g.y - S.gates[i - 1].y <= 21),
+    fork: S.gates.some(g => g.alt), crest: S.crests.length > 0, berm: S.patches.some(p => p.kind === 'berm'),
+    chute: S.obs.some(o => o.lane), landing: S.ramps.some(r => r.zone),
   });
   const order = Object.keys(FEATURES);
-  for (let n = 7; n <= 11; n++) {
-    assert.deepEqual(featuresOf(n), [order[n - 7]]);
-    const h = has(newCourse(n));
-    for (const f of order) assert.equal(h[f], f === order[n - 7], `course ${n} ${f}`);
+  const teaches = { 7: 'single', 8: 'deep', 9: 'ice', 10: 'tight', 11: 'jump', 13: 'moguls', 14: 'flush', 15: 'fork', 16: 'crest', 17: 'berm', 19: 'chute', 20: 'landing' };
+  for (const [n, f] of Object.entries(teaches)) {
+    assert.deepEqual(featuresOf(+n), [f]);
+    const h = has(newCourse(+n));
+    for (const k of order) assert.equal(h[k], k === f, `course ${n} ${k}`);
   }
-  assert.deepEqual(featuresOf(12), order);
-  assert.ok(Object.values(has(newCourse(12))).every(Boolean), JSON.stringify(has(newCourse(12))));
+  assert.deepEqual(featuresOf(12), order.slice(0, 5));
+  assert.ok(Object.values(has(newCourse(12))).slice(0, 5).every(Boolean), JSON.stringify(has(newCourse(12))));
+  assert.deepEqual(featuresOf(24), order);
+  const all = has(newCourse(24));
+  for (const k of order) assert.ok(all[k], 'course 24 has ' + k + ' ' + JSON.stringify(all));
+  assert.ok(newCourse(24).light === 'night' && newCourse(18).light === 'dusk' && !newCourse(17).light);
 });
 
 test('a single flag is made on the side its pennant points to', () => {

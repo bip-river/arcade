@@ -25,7 +25,7 @@ import { drawScene } from './slalomart.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
 export const WIDE = 100;
-export const COURSES = 12;
+export const COURSES = 24;
 export const PENALTY = 3;          // seconds a missed gate adds to a course time
 export const CHANCES = 3;          // misses and falls an open hill run allows
 export const SKIER = 1.6;          // the skier's radius
@@ -39,6 +39,10 @@ const DOWN = 1.1;                  // seconds on the snow after a fall
 const START = 70;                  // distance to the first gate
 const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
+const LONG_AIR = 0.85;             // and off a long jump's ramp
+export const BONUS = 0.3;          // seconds off for landing a long jump in its zone
+const BUMP = 6;                    // distance between moguls
+const BERM_FAST = 1.06;            // a banked turn keeps your speed, and a little more
 const DEEP = 0.55, ICE_FAST = 1.08, ICE_CARVE = 0.2;      // deep snow slows; ice is quick and hardly turns
 
 // The new things, in the order the courses teach them: what each is called and the one
@@ -49,7 +53,18 @@ export const FEATURES = {
   ice: { name: 'ice', how: 'It’s fast, but you can hardly turn on it. Line up before you reach it.' },
   tight: { name: 'tight pairs', how: 'Two narrow gates close together. Set up for both at once.' },
   jump: { name: 'jumps', how: 'Hit the ramp to clear the log. You can’t steer in the air.' },
+  moguls: { name: 'moguls', how: 'Bumps lift you, so you can only steer in the dips between them. Turn early.' },
+  flush: { name: 'hairpins', how: 'Two to four gates stacked almost straight down. Make quick, small turns.' },
+  fork: { name: 'forks', how: 'Trees split a gate in two. The narrow side is the short way; the wide side is easier but longer.' },
+  crest: { name: 'blind crests', how: 'You can’t see over a crest until you’re on it. The arrow on top points to the next gate.' },
+  berm: { name: 'banked turns', how: 'Ride the banked snow round the outside of the turn and you lose no speed.' },
+  chute: { name: 'tree chutes', how: 'A narrow lane through the trees. Stay in the middle.' },
+  landing: { name: 'landing zones', how: 'Long jumps. Keep your speed up to the ramp and land in the marked zone for 0.3 seconds off.' },
 };
+// The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
+// of the run before has been finished. Today's twelve are Green and Blue.
+export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
+export const runOf = course => Math.floor((course - 1) / 6);
 // Courses 7 and up: how hard (0 to 1), how many gates, and what is on them.
 const SPECS = {
   7: { t: 0.35, gates: 20, feat: ['single'] },
@@ -58,10 +73,29 @@ const SPECS = {
   10: { t: 0.65, gates: 22, feat: ['tight'] },
   11: { t: 0.55, gates: 22, feat: ['jump'] },
   12: { t: 0.9, gates: 28, feat: ['single', 'deep', 'ice', 'tight', 'jump'] },
+  // Black: one new thing each, then all five at dusk.
+  13: { t: 0.7, gates: 22, feat: ['moguls'] },
+  14: { t: 0.75, gates: 24, feat: ['flush'] },
+  15: { t: 0.75, gates: 22, feat: ['fork'] },
+  16: { t: 0.8, gates: 22, feat: ['crest'] },
+  17: { t: 0.8, gates: 24, feat: ['berm'] },
+  18: { t: 0.9, gates: 26, feat: ['moguls', 'flush', 'fork', 'crest', 'berm'], light: 'dusk', mix: true },
+  // Double black: two more new things, night, and mixes of everything.
+  19: { t: 0.9, gates: 24, feat: ['chute'] },
+  20: { t: 0.9, gates: 24, feat: ['landing'] },
+  21: { t: 0.85, gates: 24, feat: ['single', 'tight', 'crest', 'berm'], light: 'night', mix: true },
+  22: { t: 0.95, gates: 28, feat: ['ice', 'moguls', 'fork', 'chute', 'landing'], mix: true },
+  23: { t: 1, gates: 28, feat: ['deep', 'flush', 'fork', 'crest', 'chute'], light: 'dusk', mix: true },
+  24: { t: 1, gates: 32, feat: Object.keys(FEATURES), light: 'night', mix: true },
 };
 const specOf = course => (course <= 6 ? { t: (course - 1) / 5, gates: 14 + 2 * course, feat: [] } : SPECS[course]);
 export const gatesIn = course => specOf(course).gates;
 export const featuresOf = course => specOf(course).feat;
+export const lightOf = course => specOf(course).light || null;
+// The open hill brings the new things in the deeper you go (Jack's pick, 2026-12-11): one
+// more every 15 gates from gate 25.
+const OPEN_ORDER = ['single', 'tight', 'flush', 'moguls', 'deep', 'berm', 'fork', 'crest', 'ice', 'chute', 'jump', 'landing'];
+export const openFeatures = n => OPEN_ORDER.slice(0, Math.max(0, Math.floor((n - 10) / 15)));
 
 export const timed = S => S.mode !== 'open';
 const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
@@ -96,8 +130,9 @@ const inPatch = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 <
 // one of them on it. (A course with none asks for no extra random numbers, so courses
 // 1 to 6 are exactly as they were before there were any.)
 function addGate(S) {
-  const G = S.gen, g = grade(S, G.n), feat = S.feat || [];
+  const G = S.gen, g = grade(S, G.n), feat = S.mode === 'open' ? openFeatures(G.n) : S.feat || [];
   const second = !!G.tight;                 // the second gate of a tight pair
+  const stacked = G.flush > 0;              // a gate of a hairpin or flush, after its first
   G.tight = false;
   G.side = -G.side;
   let x, y, w = g.width;
@@ -105,6 +140,11 @@ function addGate(S) {
     w *= 0.75;
     x = clamp(G.x + G.side * (5 + 4 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6);
     y = G.y + g.dy * 0.5;
+  } else if (stacked) {
+    G.flush--;
+    w *= 0.8;
+    x = clamp(G.x + G.side * (2.5 + 2 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6);
+    y = G.y + 17 + 4 * rnd(S);
   } else {
     const reach = g.swing + g.width / 2 + 6;
     G.c = clamp(G.c + (rnd(S) - 0.5) * 12, reach, WIDE - reach);
@@ -113,12 +153,28 @@ function addGate(S) {
     y = G.y + (G.n ? g.dy * (0.9 + 0.25 * rnd(S)) : START);
   }
   let what = null;
-  if (feat.length && !second && G.n >= 2 && rnd(S) < 0.45) {
-    what = feat[Math.floor(rnd(S) * feat.length)];
+  if (feat.length && !second && !stacked && G.n >= 2 && rnd(S) < (S.mix ? 0.6 : 0.45)) {
+    // A mixed course takes its things in turn, so each one comes up; the others draw one.
+    what = S.mix ? feat[(G.k = (G.k || 0) + 1) % feat.length] : feat[Math.floor(rnd(S) * feat.length)];
     if (what === 'tight' && S.count && G.n >= S.count - 1) what = null;      // a pair needs a gate after it
+    if (what === 'flush' && S.count && G.n >= S.count - 4) what = null;
   }
   if (what === 'jump') y += 34;
+  if (what === 'landing') y += 62;
+  if (what === 'chute') x = G.x + (x - G.x) * 0.5;     // a chute runs nearly straight down
+  if (what === 'crest') y += 12;
+  let alt = null;
+  if (what === 'fork') {
+    // The narrow side is on the straight way; the wide side is past a stand of trees.
+    const nw = w * 0.6, aw = w * 1.15;
+    for (const o of [G.side, -G.side]) {
+      const ax = x + o * (nw / 2 + 13 + aw / 2);
+      if (ax - aw / 2 > 6 && ax + aw / 2 < WIDE - 6) { alt = { x: r1(ax), w: r1(aw), o }; break; }
+    }
+    if (alt) w = nw; else what = null;
+  }
   const gate = { n: G.n + 1, x: r1(x), y: r1(y), w: r1(w), state: 0 };
+  if (alt) gate.alt = { x: alt.x, w: alt.w };
   const at = u => ({ x: G.x + (gate.x - G.x) * u, y: G.y + (gate.y - G.y) * u });
   const keep = [];                          // places nothing else may stand: [x, y, how near]
   if (what === 'single') {
@@ -141,6 +197,35 @@ function addGate(S) {
     S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5 });
     S.obs.push({ kind: 'log', x: r1(b.x), y: r1(b.y), half: 10, r: 10 });
     keep.push([a.x, a.y, 9], [b.x, b.y, 15]);
+  } else if (what === 'landing') {
+    // A long jump: the ramp, a log below it, and a zone where a skier at full speed lands.
+    const dy = gate.y - G.y, a = at(14 / dy), b = at(34 / dy), land = 14 + g.speed * LONG_AIR, c = at(land / dy);
+    S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5.5, air: LONG_AIR, zone: { x: r1(c.x), y: r1(c.y), rx: 9, ry: 6 } });
+    S.obs.push({ kind: 'log', x: r1(b.x), y: r1(b.y), half: 10, r: 10 });
+    keep.push([a.x, a.y, 9], [b.x, b.y, 15], [c.x, c.y, 13]);
+  } else if (what === 'moguls') {
+    const p = at(0.5);
+    S.patches.push({ kind: 'moguls', x: r1(p.x), y: r1(p.y), rx: r1(15 + 3 * rnd(S)), ry: r1(13 + 3 * rnd(S)) });
+  } else if (what === 'flush') {
+    G.flush = 1 + Math.floor(rnd(S) * 3);   // a hairpin is two gates, a flush three or four
+  } else if (what === 'berm') {
+    // banked snow round the outside of the turn this gate is on
+    const p = { x: gate.x + G.side * (gate.w / 2 - 1), y: gate.y + 3 };
+    S.patches.push({ kind: 'berm', x: r1(p.x), y: r1(p.y), rx: 12, ry: 17, side: G.side });
+    keep.push([p.x + G.side * 6, p.y, 15]);
+  } else if (what === 'crest') {
+    const c = at(0.4);
+    S.crests.push({ x: r1(c.x), y: r1(c.y), side: gate.x < c.x ? -1 : 1 });
+  } else if (what === 'fork') {
+    const tx = gate.x + alt.o * (gate.w / 2 + 6.5);
+    S.obs.push({ x: r1(tx), y: r1(gate.y - 1), r: 3.2, kind: 'tree' }, { x: r1(tx + alt.o * 1.8), y: r1(gate.y - 6.5), r: 3.2, kind: 'tree' });
+    keep.push([tx, gate.y - 3, 7]);
+  } else if (what === 'chute') {
+    const d = gate.w / 2 + 6;
+    for (let yy = G.y + 12; yy < gate.y - 7; yy += 6.5) {
+      const p = at((yy - G.y) / (gate.y - G.y));
+      for (const side of [-1, 1]) S.obs.push({ x: r1(p.x + side * d), y: r1(yy), r: 3.2, kind: 'tree', lane: 1 });
+    }
   }
   const clear = gate.w / 2 + 5.5 + (1 - g.t) * 7;
   const tries = Math.round(3 + 5 * g.t);
@@ -148,6 +233,8 @@ function addGate(S) {
     const ox = 3 + 94 * rnd(S), oy = G.y + rnd(S) * (gate.y - G.y), rock = rnd(S) < 0.25;
     if (oy < 28) continue;
     if (distToSegment(ox, oy, G.x, G.y, gate.x, gate.y) < clear) continue;
+    if (gate.alt && distToSegment(ox, oy, G.x, G.y, gate.alt.x, gate.y) < clear) continue;          // the long way round a fork
+    if (G.alt && distToSegment(ox, oy, G.alt.x, G.y, gate.x, gate.y) < clear) continue;            // and on from it
     if (S.obs.some(o => o.kind !== 'log' && Math.hypot(o.x - ox, o.y - oy) < 8)) continue;
     if (keep.some(([kx, ky, near]) => Math.hypot(kx - ox, ky - oy) < near)) continue;
     if (what && S.patches.length && inPatch({ ...S.patches[S.patches.length - 1], rx: S.patches[S.patches.length - 1].rx + 3, ry: S.patches[S.patches.length - 1].ry + 3 }, ox, oy)) continue;
@@ -156,6 +243,8 @@ function addGate(S) {
   if (what) S.obs.sort((p, q) => p.y - q.y);
   S.gates.push(gate);
   G.x = gate.x; G.y = gate.y; G.n++;
+  G.alt = gate.alt || null;
+  if (!G.alt) delete G.alt;
 }
 
 // spec: { t, gates, feat } for a run on the clock; nothing for the open hill.
@@ -170,10 +259,15 @@ export function newRun(mode, course, seed, spec = null) {
   if (rnd(S) < 0.5) S.gen.side = -1;
   if (mode !== 'open') {
     const sp = spec || specOf(S.course);
-    Object.assign(S, { t: sp.t, feat: sp.feat, count: sp.gates, patches: [], ramps: [], air: 0, jumps: 0 });
+    Object.assign(S, { t: sp.t, feat: sp.feat, count: sp.gates, patches: [], ramps: [], crests: [], air: 0, jumps: 0, bonus: 0 });
+    if (sp.light) S.light = sp.light;
+    if (sp.mix) S.mix = true;
     for (let i = 0; i < sp.gates; i++) addGate(S);
     S.finish = S.gen.y + RUNOUT;
-  } else while (S.gen.y < 320) addGate(S);
+  } else {
+    Object.assign(S, { patches: [], ramps: [], crests: [], air: 0, jumps: 0, bonus: 0 });
+    while (S.gen.y < 320) addGate(S);
+  }
   return S;
 }
 // A set course is the same every time: its seed is its number.
@@ -197,17 +291,24 @@ export const dayOf = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth()
 export const passed = S => S.made + S.missed;
 export const chancesLeft = S => Math.max(0, CHANCES - S.missed - S.falls);
 // A course's time with its penalties, to a hundredth.
-export const total = S => Math.round((S.time + S.missed * PENALTY) * 100) / 100;
+// A long jump landed in its zone takes BONUS off.
+export const total = S => Math.round((S.time + S.missed * PENALTY - (S.bonus || 0)) * 100) / 100;
 
 // Where the skier is heading: the thumb's place across the slope.
 export function steer(S, tx) { S.tx = clamp(tx, EDGE, WIDE - EDGE); }
 
-// What the skier is on: 'deep', 'ice' or null.
+// What the skier is on: 'deep', 'ice', 'moguls', 'berm' or null. A berm is only its outer half.
 export function under(S) {
   if (S.air > 0 || !S.patches) return null;
-  for (const p of S.patches) if (Math.abs(p.y - S.y) <= p.ry && inPatch(p, S.x, S.y)) return p.kind;
+  for (const p of S.patches) {
+    if (p.kind === 'zone' || Math.abs(p.y - S.y) > p.ry || !inPatch(p, S.x, S.y)) continue;
+    if (p.kind === 'berm' && (S.x - p.x) * p.side < -2) continue;
+    return p.kind;
+  }
   return null;
 }
+// On moguls, how much of the way into a dip the skier is: 1 in a dip, 0 on top of a bump.
+export const dip = S => 0.5 + 0.5 * Math.cos((2 * Math.PI * S.y) / BUMP);
 
 // Moves the run on by dt seconds. Returns what happened:
 // { gate, made }, { fall }, { jump }, { land }, { finish }, { out }.
@@ -223,13 +324,21 @@ export function step(S, dt) {
   if (flying) {
     // In the air: no turning, no slowing, nothing to hit.
     S.air = Math.max(0, S.air - dt);
-    if (!S.air) ev.push({ land: true });
+    if (!S.air) {
+      const z = S.flight && S.flight.zone;
+      const inZone = !!z && inPatch(z, S.x, S.y + S.speed * dt);
+      if (inZone) S.bonus = Math.round(((S.bonus || 0) + BONUS) * 100) / 100;
+      S.flight = null;
+      ev.push({ land: true, zone: inZone });
+    }
   } else {
     const on = under(S);
     const want = clamp((S.tx - S.x) * FOLLOW, -MAXV, MAXV);
-    const carve = CARVE * (on === 'ice' ? ICE_CARVE : 1) * dt;
+    const d = on === 'moguls' ? dip(S) : 1;
+    S.bump = on === 'moguls' ? 1 - d : 0;
+    const carve = CARVE * (on === 'ice' ? ICE_CARVE : on === 'moguls' ? 0.15 + 0.85 * d : on === 'berm' ? 1.3 : 1) * dt;
     S.vx += clamp(want - S.vx, -carve, carve);
-    const top = g.speed * (on === 'ice' ? ICE_FAST : 1 - SCRUB * Math.abs(S.vx) / MAXV) * (on === 'deep' ? DEEP : 1);
+    const top = g.speed * (on === 'ice' ? ICE_FAST : on === 'berm' ? BERM_FAST : 1 - SCRUB * Math.abs(S.vx) / MAXV) * (on === 'deep' ? DEEP : on === 'moguls' ? 0.92 : 1);
     S.speed += clamp(top - S.speed, -BRAKE * dt, PUSH * dt);
   }
   S.x += S.vx * dt;
@@ -238,7 +347,8 @@ export function step(S, dt) {
 
   while (S.next < S.gates.length && S.gates[S.next].y <= S.y) {
     const gate = S.gates[S.next++];
-    const made = gate.kind === 'single' ? (S.x - gate.pole) * gate.pass >= 1 : Math.abs(S.x - gate.x) <= gate.w / 2;
+    const made = gate.kind === 'single' ? (S.x - gate.pole) * gate.pass >= 1
+      : Math.abs(S.x - gate.x) <= gate.w / 2 || (!!gate.alt && Math.abs(S.x - gate.alt.x) <= gate.alt.w / 2);
     gate.state = made ? 1 : 2;
     if (made) { S.made++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak); } else { S.missed++; S.streak = 0; }
     ev.push({ gate, made, streak: S.streak, last: timed(S) && gate.n === S.gates.length });
@@ -247,7 +357,8 @@ export function step(S, dt) {
     for (const r of S.ramps) {
       if (r.used || r.y <= y0 || r.y > S.y || Math.abs(S.x - r.x) > r.half) continue;
       r.used = true;
-      S.air = AIR;
+      S.air = r.air || AIR;
+      S.flight = { air: S.air, zone: r.zone || null };
       S.jumps = (S.jumps || 0) + 1;
       ev.push({ jump: r });
     }
@@ -274,6 +385,7 @@ export function step(S, dt) {
     // What is well behind is forgotten.
     while (S.gates.length && S.gates[0].y < S.y - 90 && S.next > 0) { S.gates.shift(); S.next--; }
     while (S.obs.length && S.obs[0].y < S.y - 90) S.obs.shift();
+    for (const k of ['patches', 'ramps', 'crests']) while (S[k] && S[k].length && S[k][0].y < S.y - 90) S[k].shift();
   }
   return ev;
 }
@@ -345,6 +457,8 @@ export function fmtRun(t) {
 export const keyOf = (mode, course) => (mode === 'course' ? 'slalom-c' + course : mode === 'daily' ? 'slalom-daily' : 'slalom-open');
 const nameOf = (mode, course) => (mode === 'course' ? 'Course ' + course : mode === 'daily' ? 'Today’s course' : 'Open hill');
 const cap = t => t[0].toUpperCase() + t.slice(1);
+// "Every gate ✓  No falls ✓  Gold –"
+const goalLine = s => goalsMet(s).map((m, i) => GOALS[i] + (m ? ' ✓' : ' –')).join('  ');
 const listOf = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 const dateOf = day => new Date(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 // Today's statistics for the course of the day: yesterday's best is not today's.
@@ -353,6 +467,18 @@ function dailyStats(day = dayOf()) {
   return s.day === day ? s : { ...s, day, bestTime: null, medal: 0 };
 }
 const statsOf = (mode, course) => (mode === 'daily' ? dailyStats() : stats.get(keyOf(mode, course)));
+// A course's three goals (Jack's picks, 2026-12-11): every gate, no falls, gold. A clean run
+// from before there were goals counts for the first two.
+export const GOALS = ['Every gate', 'No falls', 'Gold'];
+export const goalsMet = s => [!!(s.allGates || s.clean), !!(s.noFalls || s.clean), (s.medal || 0) >= 3];
+// A run is open when every course of the run before has been finished, or when one of its
+// own courses already has been (so no one loses a course they have skied).
+export function runOpen(r, get = n => stats.get('slalom-c' + n)) {
+  if (r <= 0) return true;
+  const done = n => (get(n).won || 0) > 0;
+  const of = k => Array.from({ length: 6 }, (_, i) => k * 6 + i + 1);
+  return of(r - 1).every(done) || of(r).some(n => (get(n).played || 0) > 0);
+}
 // The run kept to ski beside: { time, x: [...], y: [...] }, one place every GHOST_STEP seconds.
 // Jack found a second skier too distracting (2026-12-11), so the ghost is drawn as a soft
 // light with a short tail, shown only when it is within GHOST_NEAR of the skier, and each
@@ -431,10 +557,12 @@ export default class Slalom {
 
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
-      `Courses: Twelve set courses. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal.\n` +
+      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal.\n` +
+      'Goals: Each course has three: make every gate, don’t fall, and win gold.\n' +
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
+      'Black and Double black: Moguls let you steer only in the dips. Hairpins are gates stacked straight down. Trees split a fork into a short narrow side and a long wide one. You can’t see past a crest until you’re on it; its arrow points to the next gate. Banked snow round a turn keeps your speed. A tree chute is a narrow lane. Land a long jump in its zone for 0.3 seconds off. Some courses are at dusk or at night, lit by lanterns.\n' +
       'Today’s course: One more course, new every day.\n' +
-      `Open hill: It never ends and keeps getting faster. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make.\n\n` +
+      `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make.\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws a good line through the next gates. Your best run on a course shows as a soft blue light when it’s near you, and each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
   }
 
@@ -526,8 +654,11 @@ export default class Slalom {
     const feat = S.feat || [];
     if (S.mode === 'daily') return `${dateOf(S.day)}. ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}`;
     if (feat.length === 1 && s.bestTime == null) return `New: ${FEATURES[feat[0]].name}. ${FEATURES[feat[0]].how}`;
+    if (S.light && s.bestTime == null && (S.course === 18 || S.course === 21)) return `${S.light === 'night' ? 'At night: lanterns light the gates, and your skier carries a lamp.' : 'At dusk: the light is going, so look ahead.'} ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.`;
     if (feat.length === 1) return `${S.gates.length} gates, with ${FEATURES[feat[0]].name}.${best}`;
-    if (feat.length) return `${S.gates.length} gates, with everything.${best}`;
+    const light = S.light === 'night' ? ' At night.' : S.light === 'dusk' ? ' At dusk.' : '';
+    if (feat.length === Object.keys(FEATURES).length || S.course === 12) return `${S.gates.length} gates, with everything.${light}${best}`;
+    if (feat.length) return `${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${light}${best}`;
     return `${S.gates.length} gates.${best}`;
   }
 
@@ -590,6 +721,7 @@ export default class Slalom {
         }
       }
       if (e.jump) { sound.play('ramp'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
+      if (e.land && e.zone) sound.play('milepost');
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.finish || e.out) this.end();
     }
@@ -614,7 +746,10 @@ export default class Slalom {
     this.loop.hold('ended');
     this.banner.hide();
     store.del('save:slalom');
+    const nextRun = S.mode === 'course' ? runOf(S.course) + 1 : 0;
+    const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
     const rec = this.record(S);
+    const opened = shut && runOpen(nextRun) ? RUNS[nextRun] : null;
     this.refresh();
     this.draw(0);
     sound.progress(progress(S));
@@ -623,19 +758,21 @@ export default class Slalom {
       if (this.dead || this.S !== S) return;
       if (timed(S)) {
         const clean = !S.missed && !S.falls;
-        const more = S.mode === 'course' && S.course < COURSES;
+        const more = S.mode === 'course' && S.course < COURSES && runOpen(runOf(S.course + 1));
         const have = rec.stats.medal || 0;
         this.shell.dialog({
           title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,
-          text: rec.medal ? `${MEDALS[rec.medal]} medal!` : '',
+          text: [rec.medal ? `${MEDALS[rec.medal]} medal!` : '', opened ? `The ${opened} run is open!` : ''].filter(Boolean).join(' '),
           center: true,
           rows: [
             ['Time', fmtRun(total(S))],
             ...(S.missed ? [['Missed gates', `${S.missed} (+${S.missed * PENALTY} s)`]] : []),
             ...(S.falls ? [['Falls', S.falls]] : []),
+            ...(S.bonus ? [['Landings', `−${S.bonus} s`]] : []),
             ['Best time', fmtRun(rec.stats.bestTime)],
             ['Medal', have ? MEDALS[have] : 'None yet'],
             ...(have < 3 ? [[`For ${MEDALS[have + 1].toLowerCase()}`, fmtRun(medalTime(S, have + 1))]] : []),
+            ...(S.mode === 'course' ? [['Goals', goalLine(rec.stats)]] : []),
           ],
           actions: [
             { label: 'Close' },
@@ -670,6 +807,8 @@ export default class Slalom {
     if (timed(S) && S.ended) {
       s.won++;
       if (!S.missed && !S.falls) s.clean = (s.clean || 0) + 1;
+      if (!S.missed) s.allGates = true;
+      if (!S.falls) s.noFalls = true;
       const t = total(S);
       if (S.mode === 'daily' && s.bestTime == null) s.days = (s.days || 0) + 1;
       if (s.bestTime == null || t < s.bestTime) { s.bestTime = t; best = true; }
@@ -744,12 +883,19 @@ export default class Slalom {
     sound.play('select');
     const g = S.gates[S.next], after = S.gates[S.next + 1];
     const between = o => o.y > S.y && g && o.y < g.y;
-    const patch = (S.patches || []).find(between);
+    const patch = (S.patches || []).find(p => between(p) && p.kind !== 'berm');
     let say;
     if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
-    else if ((S.ramps || []).some(r => !r.used && between(r))) say = 'Line up with the ramp before you reach it. It carries you over the log, and you can’t steer in the air.';
+    else if ((S.ramps || []).some(r => !r.used && !r.zone && between(r))) say = 'Line up with the ramp before you reach it. It carries you over the log, and you can’t steer in the air.';
     else if (patch && patch.kind === 'ice') say = 'Get on your line before the ice. You can hardly turn on it, but it’s fast.';
-    else if (patch) say = 'The straight way clips deep snow. Going around it is longer but quicker.';
+    else if (patch && patch.kind === 'deep') say = 'The straight way clips deep snow. Going around it is longer but quicker.';
+    else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.';
+    else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top.`;
+    else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
+    else if (patch && patch.kind === 'moguls') say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.';
+    else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
+    else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = 'Ride high on the banked snow round the outside of the next gate. You keep all your speed.';
+    else if (after && after.y - g.y < 22) say = 'Gates stacked straight down. Keep your turns small and quick, close to the middle.';
     else if (g.kind === 'single') say = `Pass the next flag on its ${g.pass < 0 ? 'left' : 'right'}, the side its pennant points to. Stay close to it.`;
     else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
     else if (after && Math.abs(after.x - g.x) > 6) say = `Pass the next gate near its ${after.x < g.x ? 'left' : 'right'} flag. The gate after it is on that side, so your turn starts sooner.`;
@@ -766,24 +912,46 @@ export default class Slalom {
     this.newRun();
   }
 
+  // The course list: the course of the day, the four runs, the open hill. A run opens its
+  // own list of six courses.
   runItems() {
     const on = (mode, course) => this.mode === mode && (mode !== 'course' || this.course === course);
-    const hintFor = n => {
-      const s = stats.get('slalom-c' + n), feat = featuresOf(n);
-      if (s.bestTime != null) return fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '');
-      return feat.length === 1 ? cap(FEATURES[feat[0]].name) : feat.length ? 'Everything' : `${gatesIn(n)} gates`;
-    };
     const d = dailyStats(), o = stats.get('slalom-open');
+    const runHint = r => {
+      if (!runOpen(r)) return `Finish ${RUNS[r - 1]} to open`;
+      const all = Array.from({ length: 6 }, (_, i) => stats.get('slalom-c' + (r * 6 + i + 1)));
+      const done = all.filter(s => s.won > 0).length, goals = all.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0);
+      return done ? `${done} of 6 finished · ${goals} of 18 goals` : 'Courses ' + (r * 6 + 1) + ' to ' + (r * 6 + 6);
+    };
     return [
       { label: 'Today’s course', hint: d.bestTime == null ? dateOf(dayOf()) : fmtRun(d.bestTime) + (d.medal ? ' · ' + MEDALS[d.medal] : ''), checked: on('daily'), onTap: () => this.setRun('daily') },
-      ...Array.from({ length: COURSES }, (_, i) => ({ label: 'Course ' + (i + 1), hint: hintFor(i + 1), checked: on('course', i + 1), onTap: () => this.setRun('course', i + 1) })),
+      ...RUNS.map((name, r) => ({ label: name + ' run', hint: runHint(r), checked: this.mode === 'course' && runOf(this.course) === r, onTap: () => this.pickCourse(r) })),
       { label: 'Open hill', hint: o.bestScore == null ? 'Never ends' : `${fmtNum(o.bestScore)} gates`, checked: on('open'), onTap: () => this.setRun('open') },
     ];
+  }
+
+  courseItems(r) {
+    const hintFor = n => {
+      const s = stats.get('slalom-c' + n), feat = featuresOf(n), light = lightOf(n);
+      const met = goalsMet(s).filter(Boolean).length;
+      if (s.bestTime != null) return fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '') + ` · ${met} of 3 goals`;
+      const what = feat.length === 1 ? cap(FEATURES[feat[0]].name) : feat.length === Object.keys(FEATURES).length || n === 12 ? 'Everything' : feat.length ? 'A mix' : `${gatesIn(n)} gates`;
+      return what + (light ? (light === 'night' ? ', at night' : ', at dusk') : '');
+    };
+    return Array.from({ length: 6 }, (_, i) => r * 6 + i + 1).map(n => ({ label: 'Course ' + n, hint: hintFor(n), checked: this.mode === 'course' && this.course === n, onTap: () => this.setRun('course', n) }));
   }
 
   pickRun() {
     this.loop.hold();
     this.shell.sheet({ title: 'Courses', items: this.runItems() });
+  }
+
+  pickCourse(r) {
+    if (!runOpen(r)) {
+      this.shell.toast(`Finish every ${RUNS[r - 1]} course to open the ${RUNS[r]} run.`);
+      return;
+    }
+    this.shell.sheet({ title: RUNS[r] + ' run', items: this.courseItems(r) });
   }
 
   menu() {
@@ -808,6 +976,7 @@ export default class Slalom {
         { name: 'Best times', rows: courses.map((s, i) => ['Course ' + (i + 1), fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '')]) },
         { name: 'Courses', rows: [
           ['Gold medals', `${count(3)} of ${COURSES}`],
+          ['Goals met', `${courses.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0)} of ${COURSES * 3}`],
           ['Any medal', `${count(1)} of ${COURSES}`],
           ['Runs finished', fmtNum(courses.reduce((n, s) => n + s.won, 0))],
           ['Clean runs', fmtNum(courses.reduce((n, s) => n + (s.clean || 0), 0))],

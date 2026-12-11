@@ -60,7 +60,17 @@ await page.click('.tool >> text=Courses');
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${SHOTS}/slalom-list.png` });
 const items = await G(() => [...document.querySelectorAll('.sheet-item')].map(b => b.textContent));
-ok(items.length === 14 && /^Today/.test(items[0]) && /Gold/.test(items[7]), 'the day, twelve courses and the open hill: ' + items.join(' / '));
+ok(items.length === 6 && /^Today/.test(items[0]) && /^Green run/.test(items[1]) && /Finish Blue to open/.test(items[3]) && /^Open hill/.test(items[5]), 'the day, four runs and the open hill: ' + items.join(' / '));
+// Blue is open because a Blue course has been skied; Black is shut until all of Blue is finished
+await page.click('.sheet-item >> text=Blue run');
+await page.waitForTimeout(300);
+const blue = await G(() => [...document.querySelectorAll('.sheet-item')].map(b => b.textContent));
+ok(blue.length === 6 && /^Course 7/.test(blue[0]) && /Gold/.test(blue[0]) && /3 of 3 goals|2 of 3 goals/.test(blue[0]), 'the Blue run lists courses 7 to 12: ' + blue.join(' / '));
+await page.screenshot({ path: `${SHOTS}/slalom-blue.png` });
+await page.click('.sheet-item >> text=Course 7');
+await page.waitForTimeout(300);
+await page.click('.tool >> text=Courses');
+await page.waitForTimeout(300);
 await page.click('.sheet-item >> text=Today');
 await page.waitForTimeout(300);
 console.log('today:', await G(() => document.querySelector('.rt-banner').textContent));
