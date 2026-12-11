@@ -24,6 +24,7 @@ export const SUGGESTED = {
   catmouse: 'silentpicture',
   slide: 'workshop',
   sudoku: 'stillwater',  // a placeholder: Sudoku gets its own Score at polish time
+  nonogram: 'parlour',
   bubbles: 'fizz',
   slalom: 'alpine',
   walls: 'starfield',

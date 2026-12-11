@@ -6,7 +6,7 @@ import { SCALE, INSTRUMENTS, DEFAULT_INSTRUMENT, piano, epiano, bowl, flute, naf
 import { SOUNDS, CATALOG } from '../js/core/sound.js';
 
 const memory = { walk: (name, lo, hi) => (lo + hi) >> 1, turn: (name, list) => list[0], side: w => w / 2 };
-const OPTS = { home: { rank: 13 }, chain: { n: 40 }, merge: { values: [4, 64, 2048, 131072, 8] } };
+const OPTS = { home: { rank: 13 }, chain: { n: 40 }, stitch: { lines: 3 }, merge: { values: [4, 64, 2048, 131072, 8] } };
 
 test('every sound is a short list of playable notes', () => {
   for (const [name, make] of Object.entries(SOUNDS)) {

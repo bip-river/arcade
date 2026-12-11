@@ -29,7 +29,7 @@ export const SECTIONS = [
   { id: 'solitaire', name: 'Solitaire', sub: 'Clear the table', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
   { id: 'board', name: 'Board and table', sub: 'Computer or a friend',
     games: ['tictactoe', 'checkers', 'reversi', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
-  { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'sudoku', 'pipes', 'slide', 'catmouse'] },
+  { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'sudoku', 'pipes', 'slide', 'catmouse', 'nonogram'] },
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
@@ -194,6 +194,14 @@ export const GAMES = [
       `<g stroke="none"><rect x="9" y="9" width="12" height="26" rx="2.5" fill="#c79a63"/><rect x="24" y="9" width="27" height="12" rx="2.5" fill="#c79a63"/>` +
       `<rect x="9" y="38" width="27" height="12" rx="2.5" fill="#c79a63"/><rect x="39" y="24" width="12" height="26" rx="2.5" fill="#c79a63"/>` +
       `<rect x="24" y="24" width="12" height="11" rx="2.5" fill="${RED}"/></g>`),
+  },
+  {
+    id: 'nonogram', name: 'Nonograms', blurb: 'Numbers make a picture',
+    load: () => import('./nonogram.js'),
+    note: () => { const n = Object.keys(store.get('nonogram:done', {})).length; return n ? `Stitched ${fmtNum(n)}` : null; },
+    emblem: svg(
+      `<rect x="5" y="5" width="50" height="50" rx="4" fill="#efe5cf" stroke="#c6b48f"/>` +
+      `<path d="M18.5 10.5l6 6m0 -6l-6 6M36.5 10.5l6 6m0 -6l-6 6M9.5 19.5l6 6m0 -6l-6 6M18.5 19.5l6 6m0 -6l-6 6M27.5 19.5l6 6m0 -6l-6 6M36.5 19.5l6 6m0 -6l-6 6M45.5 19.5l6 6m0 -6l-6 6M9.5 28.5l6 6m0 -6l-6 6M18.5 28.5l6 6m0 -6l-6 6M27.5 28.5l6 6m0 -6l-6 6M36.5 28.5l6 6m0 -6l-6 6M45.5 28.5l6 6m0 -6l-6 6M18.5 37.5l6 6m0 -6l-6 6M27.5 37.5l6 6m0 -6l-6 6M36.5 37.5l6 6m0 -6l-6 6M27.5 46.5l6 6m0 -6l-6 6" stroke="${RED}" stroke-width="2.2"/>`),
   },
   {
     id: 'bubbles', name: 'Bubbles', blurb: 'Aim, bounce, pop',
