@@ -339,10 +339,11 @@ export function drawScene(g, view, S, o) {
       }
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
-      const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : (S.bump || 0) * 0.12;
+      const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0, air);
     } else if (it.post) {
-      C.post(g, u, it.post, sx, sy);
+      if (S.firstCrest == null) S.firstCrest = it.post.y;
+      C.post(g, u, it.post, sx, sy, it.post.y === S.firstCrest);
     } else if (it.edge) {
       E.cornice(g, u, it.edge, sx, sy, w, 'poles');
     } else if (it.ghost) {

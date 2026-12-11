@@ -6,6 +6,8 @@
 //   far     'view' (over the top you see only the far valley: pale peaks and a hazy floor
 //           far below, so the hill plainly drops away), 'drop' (the far side shows, but in
 //           shadow and foreshortened, coming up into view as you near the top),
+//           'fade' (Jack, 2026-12-11: in between: shadow just over the top, fading fast
+//           into snow, so the ground plainly falls away but nothing ahead shows),
 //           'haze' (as before: a white veil)
 //   lip     'round' (a soft, rounded top lit on its near side with shadow behind it),
 //           'line' (as before: a thin white strip)
@@ -13,11 +15,13 @@
 //           mark a blind spot), 'poles' (crossed orange bamboo poles and an arrow board),
 //           'arrow' (as before: a small brass arrow board)
 //   tracks  true: earlier skiers' tracks run up to the top and vanish over it
+//   float   true: a short lift over the top, drawn only (Jack: "try it")
+//   label   true: "Blind crest" beside the first crest of a run (Jack: once)
 //   reveal  how far before the top the far side starts to show, in hill units (6 to 20)
 import { layer } from './slalompaper.js';
 
-export const CREST = { near: 'rise', far: 'view', lip: 'round', post: 'sign', tracks: true, reveal: 10 };
-export const CREST_V1 = { near: 'none', far: 'haze', lip: 'line', post: 'arrow', tracks: false, reveal: 10 };
+export const CREST = { near: 'rise', far: 'fade', lip: 'round', post: 'sign', tracks: true, float: true, label: true, reveal: 10 };
+export const CREST_V1 = { near: 'none', far: 'haze', lip: 'line', post: 'arrow', tracks: false, float: false, label: false, reveal: 10 };
 export const setCrest = o => Object.assign(CREST, o);
 
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -114,6 +118,13 @@ export function veil(g, u, c, sx, sy, w, hide) {
     g.fillStyle = mist; g.fillRect(0, top + 24 * u, w, 20 * u);
     g.fillStyle = '#eef2f6'; g.fillRect(0, top + 44 * u, w, far - 56 * u);
     g.restore();
+  } else if (CREST.far === 'fade') {
+    // shadow where the ground rolls away, fading in a few steps into plain snow that hides
+    // all of the far side; as the skier nears the top the whole of it thins away
+    const f = g.createLinearGradient(0, top, 0, top + far);
+    f.addColorStop(0, `rgba(150,170,194,${hide})`); f.addColorStop(0.05, `rgba(192,207,222,${hide})`);
+    f.addColorStop(0.14, `rgba(232,238,244,${hide})`); f.addColorStop(0.8, `rgba(241,245,248,${hide})`); f.addColorStop(1, 'rgba(241,245,248,0)');
+    g.fillStyle = f; g.fillRect(0, top, w, far);
   } else if (CREST.far === 'drop') {
     // the far side in shadow, its top part hidden; the hidden part shrinks as the skier nears
     const hid = far * hide;
@@ -129,9 +140,18 @@ export function veil(g, u, c, sx, sy, w, hide) {
 }
 
 // Stands on the top: what tells the skier a crest is here and which way the next gate is.
-export function post(g, u, c, sx, sy) {
+export function post(g, u, c, sx, sy, first = false) {
   const y = sy(c.y), d = c.side;
   g.save(); g.translate(sx(c.x), y);
+  if (first && CREST.label) {
+    // the first crest of a run says what it is, on a paper tag on the side away from the arrow
+    g.save();
+    g.font = `700 ${2.3 * u}px "Source Sans 3", system-ui, sans-serif`; g.textBaseline = 'middle';
+    const t = 'Blind crest', tw = g.measureText(t).width, px = -d * (3.2 * u) - (d > 0 ? tw + 1.6 * u : 0);
+    layer(g, u, () => g.roundRect(px, -12.4 * u, tw + 1.6 * u, 3.2 * u, 0.6 * u), 'base', '#fffdf6', 0.5);
+    g.fillStyle = INK; g.fillText(t, px + 0.8 * u, -10.8 * u);
+    g.restore();
+  }
   if (CREST.post === 'sign') {
     g.scale(1.3, 1.3);
     // a yellow warning diamond with a black arrow, on a dark post
@@ -151,4 +171,11 @@ export function post(g, u, c, sx, sy) {
     layer(g, u, () => { g.moveTo(-d * 0.8 * u, -6.0 * u); g.lineTo(d * 1.0 * u, -6.0 * u); g.lineTo(d * 1.0 * u, -6.8 * u); g.lineTo(d * 2.0 * u, -5.7 * u); g.lineTo(d * 1.0 * u, -4.6 * u); g.lineTo(d * 1.0 * u, -5.4 * u); g.lineTo(-d * 0.8 * u, -5.4 * u); g.closePath(); }, 'accent', INK, 0.15);
   }
   g.restore();
+}
+
+// A short lift over the top, for drawing only: 0 away from a crest, up to 0.35 just past it.
+export function floatAt(crests, y) {
+  if (!CREST.float) return 0;
+  for (const c of crests || []) { const d = y - c.y + 0.5; if (d > 0 && d < 4.5) return 0.35 * Math.sin(Math.PI * d / 4.5); }
+  return 0;
 }
