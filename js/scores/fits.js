@@ -58,6 +58,10 @@ export const FITS = {
     keep: ['silentpicture', 'stack', 'parlour', 'pizzicato', 'barndance', 'cabinet', 'noir'],
     hidden: ['sunday', 'veranda', 'invention', 'ballroom', 'mesa', 'stillwater', 'processional', 'snowfall', 'pastorale', 'starfield', 'cathedral'],
   },
+  nonogram: {
+    keep: ['parlour', 'stillwater', 'sunday', 'musicbox', 'frontporch', 'veranda'],
+    hidden: ['fizz', 'neon', 'barndance', 'ballroom', 'countdown', 'alpine'],
+  },
   slide: {
     keep: ['workshop', 'invention', 'harbour', 'parlour', 'stillwater', 'frontporch'],
     hidden: ['alpine', 'island', 'fizz', 'pizzicato', 'rainyday', 'starfield', 'cafe', 'ballroom'],

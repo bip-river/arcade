@@ -23,6 +23,7 @@ export const SUGGESTED = {
   tictactoe: 'pizzicato',
   catmouse: 'silentpicture',
   slide: 'workshop',
+  nonogram: 'parlour',
   bubbles: 'fizz',
   slalom: 'alpine',
   walls: 'starfield',

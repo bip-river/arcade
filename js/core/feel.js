@@ -39,6 +39,7 @@ export const FEEL = {
   tictactoe: { ...ENDS, mark: tap('medium'), reply: app('soft') },
   catmouse: { ...ENDS, scurry: app('select'), push: tap('medium'), pen: tap('heavy') },
   slide: { ...ENDS, shift: app('light') },
+  nonogram: { ...ENDS, stitch: tap('light'), tack: tap('soft') },
   bubbles: { ...ENDS, shoot: tap('light'), pop: app('medium'), clear: app('success') },
   slalom: { ...ENDS, gate: app('light'), ramp: app('medium'), spill: app('heavy') },
   walls: { ...ENDS, lay: app('light'), clear: app('success') },
