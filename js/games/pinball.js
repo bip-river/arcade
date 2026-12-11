@@ -42,7 +42,10 @@ const chartLine = C => `${C.leg.daily ? `Tonight’s sky, ${new Date().toLocaleD
 
 export const NAME = 'Orrery';
 const KEY = 'pinball';
-const PULL_FULL = 900;            // ms of holding the plunger for a full pull
+const PULL_FULL = 900;            // ms of holding space or enter for a full pull
+// The plunger is pulled by dragging down: the drag sets the strength, sliding back to where
+// the touch began puts it back without a launch.
+const PULL = { drag: 0.2, least: 0.08, cancel: 0.04, clicks: 12 };
 const FLIP_ZONE = 2 / 3;          // the flippers answer touches below this share of the screen
 const SPEED = P.FEEL.speed;       // the game runs at this share of real time
 const ALIVE_MS = 1700;           // a constellation comes alive for this long when drawn in
@@ -138,8 +141,8 @@ export default class Pinball {
     this.keys = [false, false];
     this.held = { l: false, r: false };
     this.ptrs = new Map();
-    this.pull = 0;
-    this.pullAt = 0;
+    this.pull = null;     // the plunger being drawn back: { p, step, inb, … }
+    this.spring = null;   // the rod springing back after a launch
     this.fx = { flash: [0, 0, 0] };
     this.lean = { x: 0, y: 0 };
     this.oneThumb = store.get('opt:pinball:thumb', false);
@@ -211,7 +214,7 @@ export default class Pinball {
       'Voyage: Charts come in legs of four, each with its own three planets. Later in the voyage, the third chart of each leg asks for something else, such as three named figures or the gold stars, and each chart has a twist. Open Voyage in the menu to see the map.\n' +
       'New parts: The first leg starts with the planets, the slingshots, the ramp, the orbit, the kickback and missions. Each chart after the first brings one more part, such as the moon targets, the spinner or multiball, with a short show-me the first time. A part you have reached stays in every game after.\n' +
       'Flippers: Tap the bottom third of the screen, on the left for the left flipper and on the right for the right. Hold to keep a flipper up, and a ball that lands on it settles there so you can aim.\n' +
-      'Launch: Hold the lane at the bottom right and let go. The longer you hold, the harder it shoots. Let go in the gold band for a skill shot.\n' +
+      'Launch: Put your right thumb low on the screen and drag down to pull the plunger. The farther you pull, the harder it shoots, and every launch reaches the table. Let go in the gold band for a skill shot. Slide back up to put the plunger back without launching.\n' +
       'Nudge: Flick a thumb up the screen to bump the table. Three bumps in five seconds tilt it, and the flippers stop until that ball drains.\n' +
       'Balls: Three a game. A ball lost in its first 10 seconds comes back. The glowing moon in the left outlane throws a ball back up once; clear the three moon targets to light it again. Each of your first two trips up the ramp holds the ball in a cradle at its foot, and a new ball comes to the lane. The third trip lets both go: multiball, once a game.\n' +
       'Spinner: A ball up the left lane turns the spinner, and every half turn scores.\n' +
@@ -309,8 +312,8 @@ export default class Pinball {
     sound.progress(P.progress(this.S));
     this.fit();
     const C = P.chartOf(this.S.win);
-    if (isDaily(C.n)) this.say(C.title, `${chartLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start');
-    else this.say(C.title, `${placeLine(C)} Hold the lane at the bottom right, then let go.`, 'Tap to start', sealsEl(C.n, [], [why, this.run.fresh ? '' : 'Seals 2 and 3 count when you light the whole chart in one game.'].filter(Boolean).join(' ')));
+    if (isDaily(C.n)) this.say(C.title, `${chartLine(C)} Drag down low on the right to pull the plunger, then let go.`, 'Tap to start');
+    else this.say(C.title, `${placeLine(C)} Drag down low on the right to pull the plunger, then let go.`, 'Tap to start', sealsEl(C.n, [], [why, this.run.fresh ? '' : 'Seals 2 and 3 count when you light the whole chart in one game.'].filter(Boolean).join(' ')));
     const part = this.partHere();
     if (part) this.showDemo(part, 'Tap to start');
     this.refresh();
@@ -455,7 +458,7 @@ export default class Pinball {
     if (why !== 'new') { this.demo = null; if (this.demoNote) { this.note(...this.demoNote); this.demoNote = null; } }
     this.ptrs.clear();
     this.keys = [false, false];
-    this.pull = 0;
+    this.pull = null;   // a pause lets go of the plunger without a launch
     this.sleep();
     if (this.dead || !this.S) return;
     if (why !== 'new' && why !== 'done' && why !== 'fact' && !this.S.over && !this.finished) this.say('Paused', 'The ball is waiting.', 'Tap to go on');
@@ -551,7 +554,7 @@ export default class Pinball {
       g.restore();
     }
     const now = performance.now();
-    const pull = this.pullAt ? Math.min(1, (now - this.pullAt) / PULL_FULL) : 0;
+    const pull = this.pullNow(now);
     // while a ball waits in the lane, the planets glint one after another
     if (attract && !still) for (let i = 0; i < 3; i++) this.juice.planet[i] = Math.max(this.juice.planet[i], 0.35 * Math.max(0, Math.sin(S.t * 2 - i * 2.1)) ** 4);
     if (this.reveal <= 0) this.juice.drawTable(g, u, S, S.t, still, attract);
@@ -572,7 +575,7 @@ export default class Pinball {
       g.font = font('', u * 0.08); g.textAlign = 'center'; g.fillStyle = VERM;
       g.fillText('Tilt', 0.46 * u, 1.2 * u);
     }
-    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pullAt || fin < 1 || op < 1 || (this.demo && demo < DEMO_SECS + 0.1))) {
+    if (this.loop.held && (this.reveal > 0 && this.reveal < 1 || this.pull || this.spring || fin < 1 || op < 1 || (this.demo && demo < DEMO_SECS + 0.1))) {
       if (!this.still) this.still = requestAnimationFrame(() => { this.still = 0; this.redrawHeld(); });
     }
   }
@@ -609,7 +612,7 @@ export default class Pinball {
     // a moment of slow motion as multiball or the Grand Alignment begins
     const slow = this.slowAt ? Math.min(1, (performance.now() - this.slowAt) / 900) : 1;
     if (slow >= 1) this.slowAt = 0;
-    S.pulling = !!this.pullAt;   // pulling the plunger is not sitting idle
+    S.pulling = !!this.pull;   // pulling the plunger is not sitting idle
     const events = P.tick(S, dt * SPEED * (S.gentle ? P.GENTLE.speed : 1) * (0.35 + 0.65 * slow * slow), this.keys);
     for (let i = 0; i < 3; i++) this.fx.flash[i] = Math.max(0, this.fx.flash[i] - dt * 4);
     if (events.length) this.happened(events);
@@ -882,20 +885,29 @@ export default class Pinball {
     if (this.loop.held) return;
     if (this.tally && performance.now() - this.tally.t0 > 300) this.tally = null;   // a tap skips the bonus count
     const w = this.where(e);
-    if (S.wait && w.x > P.LANE - 0.08 && w.y > 1.2) {
-      this.ptrs.set(e.pointerId, { side: 'p', y0: e.clientY, t0: performance.now() });
-      this.pullAt = performance.now();
-      return;
-    }
     // The flippers answer only in the bottom third, where thumbs rest; a touch higher up can still
     // flick a nudge but never flips by mistake.
     const box = this.canvas.getBoundingClientRect(), low = e.clientY >= box.top + box.height * FLIP_ZONE;
+    // While a ball waits, the right thumb's place (or the lane itself) is the plunger's handle.
+    if (S.wait && !this.pull && (low && (w.half === 1 || this.oneThumb) || w.x > P.LANE - 0.08 && w.y > 1.2)) {
+      // a full pull is a fifth of the screen, or whatever room is left below the thumb
+      const room = box.bottom - e.clientY - 6;
+      const dist = Math.max(box.height * PULL.least, Math.min(box.height * PULL.drag, room));
+      this.ptrs.set(e.pointerId, { side: 'p', y0: e.clientY, t0: performance.now() });
+      this.pull = { id: e.pointerId, y0: e.clientY, dist, p: 0, step: 0, inb: false };
+      this.spring = null;
+      return;
+    }
     this.ptrs.set(e.pointerId, { side: !low ? 'n' : this.oneThumb ? 0 : w.half, y0: e.clientY, t0: performance.now() });
   }
 
   // A quick flick up the screen nudges the table, once per touch.
   move(e) {
     const p = this.ptrs.get(e.pointerId);
+    if (p && p.side === 'p' && this.pull && this.pull.id === e.pointerId) {
+      this.feelPull(Math.max(0, Math.min(1, (e.clientY - this.pull.y0) / this.pull.dist)));
+      return;
+    }
     if (!p || p.side === 'p' || p.flicked || this.loop.held) return;
     if (p.y0 - e.clientY > Math.max(36, this.k * 0.12) && performance.now() - p.t0 < 220) {
       p.flicked = true;
@@ -907,15 +919,49 @@ export default class Pinball {
     const p = this.ptrs.get(e.pointerId);
     this.ptrs.delete(e.pointerId);
     if (!p || this.dead) return;
-    if (p.side === 'p' && this.pullAt) {
-      const power = Math.min(1, (performance.now() - this.pullAt) / PULL_FULL);
-      this.pullAt = 0;
-      if (cancel || this.loop.held) return;
-      const ev = P.launch(this.S, power);
-      // 'plunge' is the one sound felt on an iPhone: the launch is a finger lifting.
-      sound.play('plunge', { p: power });
-      this.happened(ev.filter(x => x.type !== 'plunge'));
+    if (p.side === 'p' && this.pull && this.pull.id === e.pointerId) {
+      const power = this.pull.p;
+      this.pull = null;
+      if (cancel || this.loop.held || power < PULL.cancel) return;   // slid back up: no launch
+      this.letGo(power);
     }
+  }
+
+  // How far the plunger is drawn back now (0 to 1); after a launch, the rod's spring back,
+  // which overshoots a little past rest (below 0).
+  pullNow(now) {
+    if (this.pull) {
+      if (this.pull.key) this.feelPull(Math.min(1, (now - this.pull.t0) / PULL_FULL));
+      return this.pull.p;
+    }
+    if (this.spring) {
+      const t = (now - this.spring.t0) / 1000;
+      if (t > 0.4 || reducedMotion()) { this.spring = null; return 0; }
+      return this.spring.p * Math.exp(-t * 11) * Math.cos(t * 42);
+    }
+    return 0;
+  }
+
+  // The plunger answers as it moves: a ratchet click for each notch drawn back, and a bright
+  // ping when it enters the skill band.
+  feelPull(p) {
+    const q = this.pull;
+    q.p = p;
+    const step = Math.floor(p * PULL.clicks + 1e-6);
+    if (step > q.step) this.punch('ratchet', 0.07, 0.02);
+    q.step = step;
+    const inb = Math.abs(p - this.S.skill) <= P.SKILL_BAND / 2;
+    if (inb && !q.inb) this.punch('band', 0.12, 0.08);
+    q.inb = inb;
+  }
+
+  letGo(power) {
+    const ev = P.launch(this.S, power);
+    // 'plunge' is the one sound felt on an iPhone: the launch is a finger lifting.
+    sound.play('plunge', { p: power });
+    this.punch('thunk', 0.22 + 0.16 * power, 0.1);
+    this.spring = { p: power, t0: performance.now() };
+    this.happened(ev.filter(x => x.type !== 'plunge'));
   }
 
   onKey(e) {
@@ -925,8 +971,8 @@ export default class Pinball {
     else if (k === ' ' || k === 'enter') {
       e.preventDefault();
       if (this.loop.held) { if (down) this.go(); return; }
-      if (down && this.S.wait && !this.pullAt) this.pullAt = performance.now();
-      if (!down && this.pullAt) { const power = Math.min(1, (performance.now() - this.pullAt) / PULL_FULL); this.pullAt = 0; sound.play('plunge', { p: power }); this.happened(P.launch(this.S, power).filter(x => x.type !== 'plunge')); }
+      if (down && this.S.wait && !this.pull) { this.pull = { key: true, t0: performance.now(), p: 0, step: 0, inb: false }; this.spring = null; }
+      if (!down && this.pull && this.pull.key) { const power = Math.max(0, this.pullNow(performance.now())); this.pull = null; this.letGo(power); }
     } else if (k === 'x' && down) this.happened(P.nudge(this.S));
   }
 

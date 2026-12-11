@@ -17,6 +17,9 @@ import { realForChart, realForNight, nightOf, realStories } from './pinballreal.
 export const W = 1, H = 2;
 export const R = 0.022;                 // the ball
 export const LANE = 0.885;              // the plunger lane runs from here to the right wall
+// The plunger's tip, where a waiting ball rests: high enough that the rod and its spring show
+// below it on the screen as they are drawn back.
+export const LANE_FLOOR = 1.87;
 export const BALLS = 3;
 // Finishing a chart earns a ball (Jack's pick, 2026-12-09), up to this many in a game.
 export const EXTRA_MAX = 2;
@@ -176,7 +179,7 @@ export const WALLS = [
   seg(OUT_L, 1.4, OUT_L, 2.1), seg(OUT_L, 1.59, 0.27, 1.7),
   seg(OUT_R, 1.4, OUT_R, 2.1), seg(OUT_R, 1.59, 0.645, 1.7),
   seg(LANE, 1.3, 0.852, 1.355),           // a lip over the right outlane, so a ball dropping down the wall is not sure to drain
-  seg(LANE, 1.965, 0.96, 1.965),
+  seg(LANE, LANE_FLOOR, 0.96, LANE_FLOOR),
   // the one-way gate at the top of the lane: a ball coming down the arch goes onto the table
   seg(0.96, 0.4, LANE, 0.5, { oneway: [-0.8, -0.6] }),
   // the left orbit lane's guide
@@ -498,7 +501,7 @@ export const windowOf = chartOf;
 
 // ---------- a game ----------
 
-const LANE_X = 0.9225, LANE_Y = 1.965 - R;
+const LANE_X = 0.9225, LANE_Y = LANE_FLOOR - R;
 
 export function newGame(seed = 1, windowN = 1) {
   const S = {
@@ -536,12 +539,15 @@ export function newBall(S) {
 }
 
 export const SKILL_BAND = 0.1;
+// Launch speed (before gravity scaling): even the softest pull clears the lane's curve onto the
+// table, and strength chooses how hard the ball comes round the top.
+export const PLUNGE = { min: 3.0, span: 0.95 };
 // Lets the plunger go with power p (0 to 1). Returns the events.
 export function launch(S, p, f = FEEL) {
   if (!S.wait || S.over) return [];
-  const b = S.balls.find(q => q.x > LANE && q.y > 1.8);
+  const b = S.balls.find(q => q.x > LANE && q.y > LANE_FLOOR - 0.16);
   if (!b) { S.wait = false; return []; }
-  const v = (2.5 + 1.5 * Math.max(0, Math.min(1, p))) * Math.sqrt(gravity(f) / 2.07);
+  const v = (PLUNGE.min + PLUNGE.span * Math.max(0, Math.min(1, p))) * Math.sqrt(gravity(f) / 2.07);
   b.vy = -v; b.vx = 0;
   S.wait = false;
   S.launchedAt = S.t;
@@ -1005,8 +1011,8 @@ function sense(S, b, out) {
     charge(b, COLORS.lane);
     out.push({ type: 'kickback' });
   }
-  if (S.wait && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.05) { b.vx = 0; b.vy = 0; }
-  if (!S.wait && S.balls.length === 1 && b.x > LANE && b.y > 1.9 && Math.abs(b.vy) < 0.03) S.wait = true;   // fell back down the lane
+  if (S.wait && b.x > LANE && b.y > LANE_FLOOR - 0.065 && Math.abs(b.vy) < 0.05) { b.vx = 0; b.vy = 0; }
+  if (!S.wait && S.balls.length === 1 && b.x > LANE && b.y > LANE_FLOOR - 0.065 && Math.abs(b.vy) < 0.03) S.wait = true;   // fell back down the lane
 }
 
 // Every star the ball passes lights. A ball that has just struck something carries that
