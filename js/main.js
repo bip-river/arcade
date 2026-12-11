@@ -7,7 +7,7 @@ import { store } from './core/store.js';
 import { haptics } from './core/haptics.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
 import { sound, LEVEL_NAMES, INSTRUMENTS, CATALOG, SCORES } from './core/sound.js';
-import { openSettings, soundSummary } from './core/settings.js';
+import { openSettings } from './core/settings.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 import { hasGuide, loadGuide, loadHowto, guideHint, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
@@ -81,38 +81,57 @@ function sheet({ title, items }) {
   return () => closeNode(s);
 }
 
-// A game's menu. The game lists its items as for sheet(); here they are sorted by what
-// they are: things to do as buttons along the top (a fresh game, Statistics, How to
-// play), then the game's own choices (ticks, switches, side-by-side choices), then
-// the rest, then the way to Settings.
+// A game's menu (Jack's picks, 2026-12-11). The game lists its items as for sheet(); here
+// they are sorted by what they are, so the same kind of thing sits in the same place in
+// every game:
+//   play   a fresh game ("New game", "New race") and the same one again ("Restart")
+//   learn  How to play and Strategy, side by side
+//   then   who you play (a "Playing" row), the game's own choices (side-by-side buttons,
+//          ticked rows under a heading, switches), the rest, Statistics
+//   sound  volume, music, and the way to all settings
+// A choice set's heading comes from `group` on its first item; `note` (text or a function)
+// is a line under side-by-side buttons. Swipe the menu down, or tap above it, to close it.
 const MENU_ART = {
   again: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v3.4h-3.4"/>',
-  go: '<path d="M5 6.5h14M5 12h14M5 17.5h14"/>',
+  restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.4h3.4"/>',
   stats: '<path d="M6 19v-6M12 19V5M18 19v-9"/>',
   how: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9M12 16.6v.2"/>',
+  guide: '<path d="M12 6.5C10 5 7.5 4.6 4.5 5v13c3-.4 5.5 0 7.5 1.5 2-1.5 4.5-1.9 7.5-1.5V5c-3-.4-5.5 0-7.5 1.5zM12 6.5v13"/>',
 };
+const isNew = it => /^New\b/.test(it.label);
+const isRestart = it => /^(Restart\b|Start (this \w+ )?again\b)/.test(it.label);
+let refreshMenu = null;     // redraws the open menu's choices, after a question it asked
+
 function menuSheet(title, items) {
   const s = scrim(false);
   const box = el('div', { class: 'sheet menu', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
-  box.append(el('h2', { class: 'sheet-title', text: title }));
+  const close = () => { refreshMenu = null; closeNode(s); };
+  box.append(el('div', { class: 'grab', 'aria-hidden': 'true' }), el('h2', { class: 'sheet-title', text: title }));
   const isOn = it => !!(typeof it.checked === 'function' ? it.checked() : it.checked);
+  const text = v => (typeof v === 'function' ? v() : v) || '';
   const marks = [];
   const redraw = () => { for (const m of marks) m(); };
-  const tap = it => () => { if (!it.stay) closeNode(s); if (it.onTap) it.onTap(); if (it.stay) redraw(); };
-  const fixed = { Statistics: 'stats', 'How to play': 'how' };
+  refreshMenu = redraw;
+  const tap = it => () => { if (!it.stay) close(); if (it.onTap) it.onTap(); if (it.stay) redraw(); };
+  const button = (it, art, label = it.label) => {
+    const b = el('button', { class: 'menu-act', type: 'button' });
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_ART[art]}</svg>`;
+    b.append(el('span', { text: label }), it.hint ? el('small', { text: it.hint }) : '');
+    b.addEventListener('click', tap(it));
+    return b;
+  };
+  const used = new Set();
+  const take = test => { const it = items.find(i => !used.has(i) && !i.seg && i.checked == null && test(i)); if (it) used.add(it); return it; };
+
+  // play, then learn
+  const fresh = take(isNew), again = take(isRestart);
+  const play = [fresh && button(fresh, 'again'), again && button(again, 'restart', /lesson/.test(again.label) ? again.label : 'Restart')].filter(Boolean);
+  if (play.length) box.append(el('div', { class: 'menu-acts' }, play));
+  const how = take(i => i.label === 'How to play'), guide = take(i => i.label === 'Strategy');
+  const learn = [how && button(how, 'how'), guide && button(guide, 'guide')].filter(Boolean);
+  if (learn.length) box.append(el('div', { class: 'menu-acts slim' }, learn));
+
   const isChoice = it => it.seg || it.checked != null || it.hint === 'On' || it.hint === 'Off';
-  const plain = items.filter(it => !isChoice(it) && !fixed[it.label] && it.label !== 'Strategy');
-  const first = plain.find(it => /\b(new|again|restart|start)\b/i.test(it.label)) || plain[0];
-  const acts = [first, ...items.filter(it => fixed[it.label])].filter(Boolean);
-  if (acts.length) {
-    box.append(el('div', { class: 'menu-acts' }, acts.map(it => {
-      const b = el('button', { class: 'menu-act', type: 'button' });
-      b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_ART[fixed[it.label] || (/\b(new|again|restart|start)\b/i.test(it.label) ? 'again' : 'go')]}</svg>`;
-      b.append(el('span', { text: it.label }), it.hint ? el('small', { text: it.hint }) : '');
-      b.addEventListener('click', tap(it));
-      return b;
-    })));
-  }
   const rowOf = (it, i, list) => {
     if (it.seg) {
       const seg = el('div', { class: 'sheet-seg', role: 'group', 'aria-label': it.label });
@@ -122,28 +141,69 @@ function menuSheet(title, items) {
         b.addEventListener('click', () => { if (o.onTap) o.onTap(); redraw(); });
         seg.append(b);
       }
-      return el('div', { class: 'menu-choice' }, el('p', { text: it.label }), seg);
+      const note = el('small', { class: 'menu-note' });
+      marks.push(() => { note.textContent = text(it.note); note.hidden = !note.textContent; });
+      return el('div', { class: 'menu-choice' }, el('p', { text: it.label }), seg, note);
     }
-    // One thing that is on or off is a switch; one of several is a tick.
+    // One thing that is on or off is a switch; one of several is a tick, its words under it.
     const lone = it.checked != null && !(list[i - 1] && list[i - 1].checked != null) && !(list[i + 1] && list[i + 1].checked != null);
     const onOff = it.hint === 'On' || it.hint === 'Off';
     const sw = onOff || lone, radio = it.checked != null && !sw;
     const on = () => (it.checked != null ? isOn(it) : it.hint === 'On');
+    const small = (sw || radio) && it.hint && !onOff ? el('small', { text: it.hint }) : null;
     const b = el('button', { class: 'sheet-item' + (it.stay ? ' own-sound' : ''), type: 'button', role: sw ? 'switch' : radio ? 'menuitemradio' : 'menuitem' },
-      el('span', {}, it.label, sw && it.hint && !onOff ? el('small', { text: it.hint }) : null),
-      sw ? el('span', { class: 'set-switch' }) : el('span', { class: 'hint' + (radio || !it.hint ? '' : ' chev'), text: it.hint || '' }));
+      el('span', {}, it.label, small),
+      sw ? el('span', { class: 'set-switch' }) : el('span', { class: 'hint' + (radio ? '' : ' chev'), text: radio ? '' : it.hint || '' }));
     if (sw || radio) marks.push(() => b.setAttribute('aria-checked', String(on())));
     b.addEventListener('click', tap(it));
-    return b;
+    const head = radio && it.group && !(list[i - 1] && list[i - 1].checked != null) ? el('p', { class: 'menu-head', text: it.group }) : null;
+    return head ? [head, b] : [b];
   };
-  const choices = items.filter(isChoice), rest = items.filter(it => !isChoice(it) && !acts.includes(it));
-  if (choices.length) box.append(el('div', { class: 'set-group' }, choices.map(rowOf)));
-  if (rest.length) box.append(el('div', { class: 'set-group' }, rest.map(rowOf)));
-  const more = { label: 'Sound and settings', hint: soundSummary(), onTap: () => settings() };
-  box.append(el('div', { class: 'set-group' }, rowOf(more, 0, [more])));
+  const rows = list => list.flatMap((it, i) => rowOf(it, i, list));
+  const playing = take(i => i.label === 'Playing');
+  const stats = take(i => i.label === 'Statistics');
+  const choices = items.filter(it => !used.has(it) && isChoice(it));
+  const rest = items.filter(it => !used.has(it) && !isChoice(it));
+  if (playing || choices.length) box.append(el('div', { class: 'set-group' }, playing ? rows([playing]) : [], rows(choices)));
+  if (rest.length || stats) box.append(el('div', { class: 'set-group' }, rows(rest), stats ? rows([stats]) : []));
+
+  // Sound: turn it down here; the music and everything else one tap away.
+  const vol = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Volume' });
+  const volSays = el('small');
+  marks.push(() => { vol.value = String(sound.volume); volSays.textContent = sound.volume ? '' : 'Off'; vol.setAttribute('aria-valuetext', sound.volume ? `${sound.volume} percent` : 'Off'); });
+  vol.addEventListener('input', () => { sound.setVolume(vol.value); sound.unlock(); redraw(); });
+  vol.addEventListener('change', () => { sound.unlock(); if (sound.volume) sound.play('deal'); });
+  const music = { label: 'Music', hint: sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name, onTap: () => settings('music') };
+  const all = { label: 'All settings', onTap: () => settings() };
+  box.append(el('div', { class: 'set-group' }, el('label', { class: 'set-row menu-vol' }, el('span', {}, 'Volume', volSays), vol), rows([music]), rows([all])));
   redraw();
   s.append(box);
-  return () => closeNode(s);
+  swipeToClose(box, close);
+  return close;
+}
+
+// Pull a sheet down from its top to close it, as on iPhone. Only while it is scrolled to
+// the top, so a long menu still scrolls; sliders and side-by-side buttons keep their touches.
+function swipeToClose(box, close) {
+  let y0 = null, dy = 0;
+  box.addEventListener('touchstart', e => {
+    y0 = box.scrollTop <= 0 && e.touches.length === 1 && !e.target.closest('input') ? e.touches[0].clientY : null;
+    dy = 0;
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy < 0) { y0 = null; dy = 0; box.style.transform = ''; return; }      // scrolling up: leave it be
+    if (dy > 6) { e.preventDefault(); box.style.transition = 'none'; box.style.transform = `translateY(${dy}px)`; }
+  }, { passive: false });
+  box.addEventListener('touchend', () => {
+    if (y0 == null) return;
+    y0 = null;
+    box.style.transition = 'transform .18s ease-out';
+    if (dy > 90) { box.style.transform = 'translateY(100%)'; setTimeout(close, 160); }
+    else box.style.transform = '';
+    if (dy > 6) { const stop = e => { e.stopPropagation(); e.preventDefault(); }; box.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => box.removeEventListener('click', stop, true), 400); }
+  });
 }
 
 // Numbered advice: a bold lead-in, its picture if it has one, then the rest of the sentence.
@@ -279,7 +339,11 @@ function change({ title, noun = 'game', underway, now, later }) {
     title,
     text: `Start a new ${noun} now, or from your next ${noun}? Starting now counts this one as a loss.`,
     center: true,
-    actions: [{ label: 'Cancel' }, { label: 'Start now', onTap: now }, { label: `Next ${noun}`, primary: true, onTap: later }],
+    actions: [
+      { label: 'Cancel' },
+      { label: 'Start now', onTap: () => { if (refreshMenu) closeOverlays(); now(); } },
+      { label: `Next ${noun}`, primary: true, onTap: () => { later(); if (refreshMenu) refreshMenu(); } },
+    ],
   });
 }
 

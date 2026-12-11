@@ -724,7 +724,7 @@ export default class Bubbles {
 
   menu() {
     return [
-      ...Object.keys(AIMS).map(id => ({ label: AIMS[id], hint: id === 'short' ? 'You judge the rest' : 'Shows the bounce and where it lands', checked: id === this.aimMode, onTap: () => this.setAimMode(id) })),
+      ...Object.keys(AIMS).map(id => ({ label: id === 'short' ? 'Short' : 'Whole', group: 'Aim line', hint: id === 'short' ? 'You judge the rest' : 'Shows the bounce and where it lands', checked: id === this.aimMode, onTap: () => this.setAimMode(id) })),
       { label: 'New game', onTap: () => this.askNew() },
       { label: 'Statistics', onTap: () => this.shell.dialog({ title: 'Statistics', rows: statRows(), actions: [{ label: 'Close', primary: true }] }) },
       { label: 'How to play', onTap: () => this.shell.howto('bubbles', 'Bubbles', this.rules) },

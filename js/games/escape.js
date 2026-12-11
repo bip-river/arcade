@@ -375,7 +375,7 @@ export default class Escape {
 
   menu() {
     return [
-      { label: 'Steer by', seg: [
+      { label: 'Steer', seg: [
         { label: 'Tilt', checked: () => this.want === 'tilt', onTap: () => this.setSteer('tilt') },
         { label: 'Touch', checked: () => this.want === 'touch', onTap: () => this.setSteer('touch') },
       ] },

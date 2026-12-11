@@ -227,7 +227,7 @@ export default class Golf extends CardGame {
 
   extraMenu() {
     return [
-      { label: 'Classic rules', hint: this.nextOnly(false) ? 'Next deal' : 'Kings stop a run', checked: !this.wrap, onTap: () => this.setWrap(false) },
+      { label: 'Classic', group: 'Rules', hint: this.nextOnly(false) ? 'Next deal' : 'Kings stop a run', checked: !this.wrap, onTap: () => this.setWrap(false) },
       { label: 'Kings and aces connect', hint: this.nextOnly(true) ? 'Next deal' : 'Easier', checked: this.wrap, onTap: () => this.setWrap(true) },
     ];
   }

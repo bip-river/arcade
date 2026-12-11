@@ -14,7 +14,7 @@ import { guideHint } from '../guides/index.js';
 import { el, fmtNum, randomSeed, reducedMotion } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
-import { loadSetup, askSetup, isNew, makeSeats, turnText, handOff, record, statsGroups, LEVEL_NAMES } from '../core/opponents.js';
+import { setupLabel, loadSetup, askSetup, isNew, makeSeats, turnText, handOff, record, statsGroups, LEVEL_NAMES } from '../core/opponents.js';
 import { deal, onMap, ask, solve, nextTurn, answerers, Sheet, chooseAsk, chooseShow, chooseWalk, placeCard, reach, neighbors, DIST, MAP, MAP_SIZES, STEPS, WHERE, YES, NO, FACTS } from '../solve/mystery.js';
 import { KINDS, cardName, the, cardSvg, seatSvg, rawArt, RIVALS, CARDS } from './blueribbonart.js';
 
@@ -741,6 +741,7 @@ export default class BlueRibbon {
   menu() {
     return [
       { label: 'New game', onTap: () => this.askNew() },
+      ...(this.setup && this.setup.mode ? [{ label: 'Playing', hint: setupLabel(this.setup), onTap: () => this.askNew() }] : []),
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('blueribbon', 'Blue Ribbon', this.rules) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },

@@ -507,8 +507,11 @@ export default class Labyrinth {
   menu() {
     this.loop.hold('menu');
     return [
-      { label: 'Tilt the phone', checked: !this.touch, onTap: () => this.setTouch(false) },
-      { label: 'Drag on the board', hint: 'No tilting', checked: this.touch, onTap: () => this.setTouch(true) },
+      { label: 'Restart this board', onTap: () => this.open(this.R.n) },
+      { label: 'Steer', seg: [
+        { label: 'Tilt', checked: () => !this.touch, onTap: () => this.setTouch(false) },
+        { label: 'Touch', checked: () => this.touch, onTap: () => this.setTouch(true) },
+      ], note: () => (this.touch ? 'Drag on the board. No tilting.' : '') },
       { label: 'Boards', hint: `Reached ${this.farthest()}`, onTap: () => this.pickBoard() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('labyrinth', NAME, this.rules) },

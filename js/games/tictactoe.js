@@ -375,7 +375,7 @@ export default class TicTacToe {
   menu() {
     return [
       { label: 'New game', onTap: () => this.newGame() },
-      { label: 'Players', hint: setupLabel(this.setup), onTap: () => this.pickPlayers() },
+      { label: 'Playing', hint: setupLabel(this.setup), onTap: () => this.pickPlayers() },
       { label: 'Statistics', onTap: () => showStats(this.shell, ID, { names: MARKS }) },
       { label: 'How to play', onTap: () => this.shell.howto('tictactoe', 'Tic-tac-toe', this.rules) },
       { label: 'Strategy', hint: guideHint(ID), onTap: () => this.shell.guide(ID) },

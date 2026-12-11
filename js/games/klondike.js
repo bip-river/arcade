@@ -497,8 +497,10 @@ export default class Klondike extends CardGame {
 
   extraMenu() {
     return [
-      { label: 'Draw one', hint: this.nextOnly(1) ? 'Next deal' : 'Easier', checked: this.draw === 1, onTap: () => this.setDraw(1) },
-      { label: 'Draw three', hint: this.nextOnly(3) ? 'Next deal' : 'Classic', checked: this.draw === 3, onTap: () => this.setDraw(3) },
+      { label: 'Draw', seg: [
+        { label: 'One', checked: () => this.draw === 1, onTap: () => this.setDraw(1) },
+        { label: 'Three', checked: () => this.draw === 3, onTap: () => this.setDraw(3) },
+      ], note: () => (this.nextOnly(this.draw) ? `${this.draw === 3 ? 'Three' : 'One'} starts with your next deal.` : 'One is easier. Three is classic.') },
       { label: 'Deals', seg: [
         { label: 'Any deal', checked: () => !this.winnable, onTap: () => this.setWinnable(false) },
         { label: 'Winnable', checked: () => this.winnable, onTap: () => this.setWinnable(true) },

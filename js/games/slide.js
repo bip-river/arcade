@@ -414,7 +414,8 @@ export default class Slide {
 
   menu() {
     return [
-      { label: 'Choose a level', onTap: () => this.chooseLevel() },
+      { label: 'Restart', onTap: () => this.reset() },
+      { label: 'Levels', onTap: () => this.chooseLevel() },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('slide', 'Sliding blocks', this.rules) },
       { label: 'Strategy', hint: guideHint('slide'), onTap: () => this.shell.guide('slide') },

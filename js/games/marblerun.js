@@ -473,7 +473,7 @@ export default class MarbleRun {
     return [
       { label: 'Steer', seg: [
         { label: 'Tilt', checked: () => this.want === 'tilt', onTap: () => this.setSteer('tilt') },
-        { label: 'Drag', checked: () => this.want === 'touch', onTap: () => this.setSteer('touch') },
+        { label: 'Touch', checked: () => this.want === 'touch', onTap: () => this.setSteer('touch') },
       ] },
       { label: 'How far to tilt', seg: [
         { label: 'A little', checked: () => this.sense === 'less', onTap: () => this.setSense('less') },
