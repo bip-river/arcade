@@ -106,6 +106,10 @@ export const FITS = {
     keep: ['stillwater', 'invention', 'workshop', 'frontporch', 'pastorale', 'gardenatdusk'],
     hidden: ['starfield', 'barndance', 'rainyday', 'alpine', 'cabinet', 'stack', 'island', 'ballroom', 'cafe', 'pizzicato', 'fizz'],
   },
+  reversi: {
+    keep: ['stillwater', 'starfield', 'invention', 'workshop', 'pastorale', 'gardenatdusk'],
+    hidden: ['barndance', 'rainyday', 'alpine', 'cabinet', 'stack', 'island', 'ballroom', 'cafe', 'pizzicato', 'fizz'],
+  },
   backgammon: {
     keep: ['courtyard', 'frontporch', 'workshop', 'invention', 'parlour', 'tavern'],
     hidden: ['veranda', 'stillwater', 'cathedral', 'barndance', 'alpine', 'cabinet', 'stack', 'pizzicato', 'ballroom', 'fizz'],

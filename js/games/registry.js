@@ -7,6 +7,7 @@ import { winsVsComputer } from '../core/opponents.js';
 import { EMBLEM as DICE } from './liarsdiceart.js';
 import { EMBLEM as RIBBON } from './blueribbonart.js';
 import { EMBLEM as ORRERY } from './pinballart.js';
+import { EMBLEM as REVERSI } from './reversiart.js';
 
 const INK = '#1c1917', RED = '#a52a21', PAPER = '#f8f3e4';
 const svg = body => `<svg viewBox="0 0 60 60" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
@@ -27,7 +28,7 @@ export const vsNote = id => won(winsVsComputer(id));
 export const SECTIONS = [
   { id: 'solitaire', name: 'Solitaire', sub: 'Clear the table', games: ['klondike', 'freecell', 'pyramid', 'golf', 'mahjong'] },
   { id: 'board', name: 'Board and table', sub: 'Computer or a friend',
-    games: ['tictactoe', 'checkers', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
+    games: ['tictactoe', 'checkers', 'reversi', 'dominoes', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
   { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'pipes', 'slide', 'catmouse'] },
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
@@ -279,6 +280,12 @@ export const GAMES = [
       `<path d="M30 8h22v22H30zM8 30h22v22H8z" fill="#5a3a1e" stroke="none"/><rect x="8" y="8" width="44" height="44" rx="3"/>` +
       `<circle cx="41" cy="20.500" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="7.500" fill="${PAPER}"/><circle cx="41" cy="19" r="4.200" stroke-width="1"/>` +
       `<circle cx="19" cy="42.500" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="7.500" fill="${RED}"/><circle cx="19" cy="41" r="4.200" stroke-width="1"/>`),
+  },
+  {
+    id: 'reversi', name: 'Reversi', blurb: 'Trap and turn',
+    load: () => import('./reversi.js'),
+    note: () => vsNote('reversi'),
+    emblem: REVERSI,
   },
   {
     id: 'liarsdice', name: 'Liar’s Dice', blurb: 'Bid, bluff, call',
