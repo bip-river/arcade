@@ -319,3 +319,44 @@ test('a hit pole swings the way the skier went, springs back past upright, and s
   assert.ok(at(0.35).ay < 0, 'springs back past upright');
   assert.ok(!at(1.2) || Math.abs(at(1.2).ay) < 0.03, 'settles within about a second');
 });
+
+test('after a fall the skier gets up on the clear line and does not fall again in the same spot', async () => {
+  const M = await import('../js/games/slalom.js');
+  let checked = 0;
+  for (const n of [19, 2, 12, 24]) {
+    const S = M.newCourse(n);
+    // ski the hint line, then swerve into the first tree beside it
+    while (!S.ended && S.time < 200 && !S.falls) {
+      const near = S.obs.find(o => o.kind !== 'log' && o.y > S.y + 4 && o.y < S.y + 14);
+      M.steer(S, near ? near.x : M.follow(S)); M.step(S, 1 / 60);
+    }
+    if (!S.falls) continue;
+    while (S.down > 0) M.step(S, 1 / 60);
+    assert.ok(Math.abs(S.x - M.clearX(S)) < 1.5, `course ${n}: up on the clear line`);
+    const falls = S.falls, y0 = S.y;
+    while (!S.ended && S.y < y0 + 12) M.step(S, 1 / 60);       // no steering: straight on
+    assert.equal(S.falls, falls, `course ${n}: no second fall`);
+    checked++;
+  }
+  assert.ok(checked >= 2);
+});
+
+test('after falling off a ridge the skier gets up on its lane, held there only for a moment', async () => {
+  const M = await import('../js/games/slalom.js');
+  const S = M.newCourse(22);
+  // ski the hint line to the first ridge, then steer off its side
+  while (!S.ended && S.time < 200 && !S.falls) {
+    const r = S.ridges.find(r => S.y > r.y0 + 4 && S.y < r.y1 - 10);
+    M.steer(S, r ? M.laneX(S, S.y) + 12 : M.follow(S)); M.step(S, 1 / 60);
+  }
+  assert.equal(S.falls, 1);
+  const r = S.ridges.find(r => S.y >= r.y0 && S.y <= r.y1);
+  while (S.down > 0) M.step(S, 1 / 60);
+  assert.ok(Math.abs(S.x - M.laneX(S, S.y)) < 0.5, 'up in the middle of the lane');
+  const t0 = S.time;
+  while (S.time < t0 + M.GRACE - 0.05) M.step(S, 1 / 60);    // a moment unsteered: still on the lane
+  assert.equal(S.falls, 1, 'no second fall while getting going');
+  assert.ok(S.hold, 'held for a moment');
+  while (S.time < t0 + M.GRACE + 0.1) M.step(S, 1 / 60);
+  assert.equal(S.hold, false, 'then the steering is the player\'s again');
+});

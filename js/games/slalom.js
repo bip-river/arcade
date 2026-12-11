@@ -29,6 +29,7 @@ export const COURSES = 24;
 export const PENALTY = 3;          // seconds a missed gate adds to a course time
 export const CHANCES = 3;          // misses and falls an open hill run allows
 export const SKIER = 1.6;          // the skier's radius
+export const GRACE = 0.6;          // seconds a skier just up keeps to the clear way unsteered
 // Touching a flag's pole. Jack's pick (2026-12-11): 'flex', it bends back like a real hinged
 // gate and costs up to 4% of your speed (a square hit; a glancing one less); the gate still counts, and touching counts for nothing
 // else. The rules also know 'none' (pass through, as before 0.48), 'down' (knocked flat for
@@ -422,7 +423,23 @@ export const chancesLeft = S => Math.max(0, CHANCES - S.missed - S.falls);
 export const total = S => Math.round((S.time + S.missed * PENALTY - (S.bonus || 0)) * 100) / 100;
 
 // Where the skier is heading: the thumb's place across the slope.
-export function steer(S, tx) { S.tx = clamp(tx, EDGE, WIDE - EDGE); }
+// Where across the slope, at the skier's distance down, the straight way from the last gate
+// to the next one runs. Nothing is ever put on it, so it's where a fallen skier gets up.
+export function clearX(S, y = S.y) {
+  const b = S.gates[S.next];
+  if (!b) return S.x;
+  const a = S.next > 0 ? S.gates[S.next - 1] : { x: WIDE / 2, y: 0 };
+  const u = clamp((y - a.y) / ((b.y - a.y) || 1), 0, 1);
+  return clamp(a.x + (b.x - a.x) * u, EDGE, WIDE - EDGE);
+}
+// The safe way at distance y down: the middle of a ridge's lane if there is one there,
+// otherwise the clear line between the gates.
+export function laneX(S, y) {
+  for (const r of S.ridges || []) if (y >= r.y0 && y <= r.y1) return r.x0 + (r.x1 - r.x0) * (y - r.y0) / ((r.y1 - r.y0) || 1);
+  return clearX(S, y);
+}
+// The player steering (thumb, keys or Hint's autopilot) ends the moment's hold after getting up.
+export function steer(S, tx) { S.hold = false; S.tx = clamp(tx, EDGE, WIDE - EDGE); }
 
 // What the skier is on: 'deep', 'ice', 'moguls', 'berm' or null. A berm is only its outer half.
 export function under(S) {
@@ -444,7 +461,17 @@ export function step(S, dt) {
   if (S.ended) return ev;
   S.started = true;
   S.time += dt;
-  if (S.down > 0) { S.down = Math.max(0, S.down - dt); return ev; }
+  if (S.down > 0) {
+    // Getting up after a fall: the skier picks themselves up and steps back onto the clear
+    // line between the gates, then sets off straight down it (Jack, 2026-12-11: in the
+    // narrows a skier got up among the trees and fell again in the same spot).
+    S.down = Math.max(0, S.down - dt);
+    if (S.rise != null) {
+      S.x += (S.rise - S.x) * Math.min(1, dt * 6);
+      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; ev.push({ up: true }); }
+    }
+    return ev;
+  }
   const g = grade(S, passed(S));
   const flying = S.air > 0;
   const y0 = S.y;
@@ -459,6 +486,11 @@ export function step(S, dt) {
       ev.push({ land: true, zone: inZone });
     }
   } else {
+    // Just up after a fall: for a moment (GRACE), unless the player steers first, keep to the
+    // clear way (along a ridge's lane, or toward the next gate). Only a moment, so not
+    // steering never skis a course for you (Jack, 2026-12-11).
+    if (S.hold && S.time < S.hold) S.tx = clamp(laneX(S, S.y + 3), EDGE, WIDE - EDGE);
+    else S.hold = false;
     const on = under(S);
     const want = clamp((S.tx - S.x) * TUNE.follow, -TUNE.maxv, TUNE.maxv);
     const d = on === 'moguls' ? dip(S) : 1;
@@ -528,7 +560,8 @@ export function step(S, dt) {
       const u = (S.y - r.y0) / (r.y1 - r.y0), cx = r.x0 + (r.x1 - r.x0) * u;
       if (Math.abs(S.x - cx) > r.half) {
         S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0;
-        S.x = cx;
+        S.x = clamp(S.x, cx - r.half - 1.5, cx + r.half + 1.5);
+        S.rise = cx;                    // climbs back up onto the middle of the lane
         ev.push({ fall: r, ridge: true });
       }
       break;
@@ -543,6 +576,7 @@ export function step(S, dt) {
       if (struck) {
         o.hit = true;
         S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0;
+        S.rise = clearX(S);
         ev.push({ fall: o });
         break;
       }
@@ -853,12 +887,13 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     if (this.loop.held) { this.go(); return; }
-    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x };
+    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX };
     if (this.wrap.setPointerCapture) try { this.wrap.setPointerCapture(e.pointerId); } catch { /* not held */ }
   }
   move(e) {
     const d = this.drag;
     if (!d || d.id !== e.pointerId || this.loop.held) return;
+    d.at = e.clientX;
     steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * 1.15);
   }
 
@@ -878,6 +913,8 @@ export default class Slalom {
     while (this.trail.length && this.trail[0].y < S.y - 60) this.trail.shift();
     if (this.tape) while (this.tape.x.length * GHOST_STEP <= S.time) { this.tape.x.push(Math.round(S.x * 10) / 10); this.tape.y.push(Math.round(S.y * 10) / 10); }
     for (const e of events) {
+      // back on their feet somewhere new: a thumb still down steers from here, not from before
+      if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; }
       if (e.gate) {
         // In a Score: a gate made is the tune, every fifth in a row adds a bell, and a
         // course's last gate is a landmark. A miss is the soft "not that".
