@@ -13,8 +13,8 @@
 //   - no voices while playing. A real choir (VocalSet) sings only under the two endings.
 //   - a won game ends on the chord a fourth up, its minor (the ache inside the joy), then home.
 //     A lost game ends tenderly and unresolved: a finished piece, not a failure.
-import { roll, still, THIRDS, hz } from '../core/score.js';
-import { rec, hit, SECTION, HARP, HORN } from './shared.js';
+import { roll, still, THIRDS, hz } from '../../../js/core/score.js';
+import { rec, hit, SECTION, HARP, HORN } from '../../../js/scores/shared.js';
 
 const H = (root, bed, high, sing, a, b) => ({ root, bed, high, sing, phrases: [a, b] });
 const CHOIR = { choir: { ...rec('choir', { attack: 0.9, release: 1.6, level: 1.8, soften: 3600 }), vel: 0.5, len: 7, pan: -0.05, most: 8 },
