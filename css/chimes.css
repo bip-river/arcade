@@ -1,0 +1,12 @@
+/* Chimes: glass bars at night. The field is drawn on a canvas. */
+
+.ch-wrap {
+  position: absolute; inset: 0; overflow: hidden; padding: 4px;
+  display: flex; align-items: center; justify-content: center;
+  touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 90% at 50% 0%, #1c1946 0%, #0f1030 60%, #08081c 100%);
+}
+.ch-field {
+  display: block; flex: none; border-radius: 6px; background: #0b0d26;
+  box-shadow: 0 0 0 1px #ffffff14, 0 8px 28px #0009;
+}
