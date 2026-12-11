@@ -29,11 +29,12 @@ export const COURSES = 24;
 export const PENALTY = 3;          // seconds a missed gate adds to a course time
 export const CHANCES = 3;          // misses and falls an open hill run allows
 export const SKIER = 1.6;          // the skier's radius
-// Touching a flag's pole. Which way it goes is still Jack's pick (options, 2026-12-11):
-// 'none' passes through it (as before), 'flex' bends it back like a real hinged gate at a
-// small cost in speed, 'down' knocks it flat for the run at a bigger cost, 'fall' spills you.
+// Touching a flag's pole. Jack's pick (2026-12-11): 'flex', it bends back like a real hinged
+// gate and costs 4% of your speed; the gate still counts, and touching counts for nothing
+// else. The rules also know 'none' (pass through, as before 0.48), 'down' (knocked flat for
+// the run) and 'fall' (a spill), which he tried and didn't pick.
 export const POLE = 0.9;           // how near the skier's middle a pole must be to touch it
-export const FLAG_HIT = { mode: 'none', cost: { flex: 0.04, down: 0.12 } };
+export const FLAG_HIT = { mode: 'flex', cost: { flex: 0.04, down: 0.12 } };
 // The poles a skier crossing gate's line at x would touch: [{ x, i }], i 0 the first pole.
 export function polesAt(gate, x, near = POLE) {
   const xs = gate.kind === 'single' ? [gate.pole] : [gate, gate.alt, gate.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
@@ -699,7 +700,7 @@ export default class Slalom {
   }
 
   get rules() {
-    return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
+    return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal.\n` +
       'Goals: Each course has three: make every gate, don’t fall, and win gold.\n' +
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
@@ -861,6 +862,7 @@ export default class Slalom {
       }
       if (e.jump) { sound.play('ramp'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.land && e.zone) sound.play('milepost');
+      if (e.pole) sound.play('brush', { side: e.pole.hit.x < WIDE / 2 ? -1 : 1 });
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.finish || e.out) this.end();
     }

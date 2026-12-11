@@ -299,3 +299,14 @@ test('the ghost is found along its run, shows only when near, and knows when it 
   assert.ok(Math.abs(ghostTimeAt(G, 125) - 12.5 * GHOST_STEP) < 1e-9);
   assert.equal(ghostTimeAt(G, 500), null);
 });
+
+test('a flag brushed bends back, costs 4% of speed, and the gate still counts', async () => {
+  const M = await import('../js/games/slalom.js');
+  assert.equal(M.FLAG_HIT.mode, 'flex');
+  const S = M.newCourse(1), g = S.gates[0], pole = g.x - g.w / 2 + 0.3;
+  while (!S.ended && S.next === 0) { M.steer(S, pole); S.x = pole; S.vx = 0; const v = S.speed; const ev = M.step(S, 1 / 60); const e = ev.find(e => e.pole);
+    if (e) { assert.ok(Math.abs(S.speed - v * 0.96) < 0.5, 'speed'); assert.ok(ev.find(e => e.gate).made, 'gate counts'); assert.equal(S.touched, 1); assert.equal(S.falls, 0); assert.equal(g.hit.mode, 'flex'); } }
+  assert.equal(S.touched, 1);
+  // the hint line never brushes a flag on any course
+  for (let n = 1; n <= 24; n++) { const T = M.newCourse(n); while (!T.ended && T.time < 300) { M.steer(T, M.follow(T)); M.step(T, 1 / 60); } assert.ok(!T.touched, `course ${n}`); }
+});

@@ -32,7 +32,7 @@ export { SCORES };
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
-  stick: 'flip', gate: 'place', spill: 'invalid', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
+  stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', move: 'place', bear: 'home', dice: 'flip',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid' };
@@ -237,6 +237,8 @@ export const SOUNDS = {
   // course's last gate, reach higher. A fall: two low notes, close together.
   gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
   spill: () => [[0, 2, 0.3, 1.4, 0], [0.11, 0, 0.3, 1.8, 0]],
+  // A flag's pole brushed aside: one soft, high note in key, from its side of the slope.
+  brush: o => [[0, 9, 0.16, 1.1, (o.side || 0) * 0.3]],
   // Off a ramp: two quick notes going up. (Was named 'jump' through 0.44.1, which Checkers'
   // jump below overwrote, so a ramp played a Checkers capture.)
   ramp: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
@@ -342,6 +344,7 @@ export const CATALOG = [
   ['Bubbles: ceiling comes down', 'lower'],
   ['Slalom: gate made', 'gate'],
   ['Slalom: a fall', 'spill'],
+  ['Slalom: a flag brushed', 'brush'],
   ['Slalom: off a ramp', 'ramp'],
   ['Powder: a new turn', 'carve'],
   ['Powder: close pass', 'close'],

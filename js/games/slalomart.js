@@ -1,8 +1,8 @@
 // Slalom's drawing: the slope, seen from above, on a canvas. The skier stays a quarter of
 // the way down the screen and the hill slides up past it. Nothing here knows the rules.
 
-import * as L from './slalomlooks.js';
-export { setLook, setLife, LOOKS, LIFE } from './slalomlooks.js';
+import * as P from './slalompaper.js';
+export { LIFE, setLife } from './slalompaper.js';
 
 const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it
 const INK = '#1c1917', RED = '#a52a21', NAVY = '#213a5c', BRASS = '#c9a55b', SHADE = 'rgba(126,150,172,.42)';
@@ -11,42 +11,6 @@ export const SKIER_AT = 0.25;      // how far down the screen the skier is drawn
 
 // A number from 0 to 1 that is always the same for the same n: for the marks in the snow.
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-
-function tree(g, u) {
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse(1.4 * u, 1.6 * u, 3.6 * u, 1.3 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#5c3d1c';
-  g.fillRect(-0.5 * u, 0.2 * u, u, 1.5 * u);
-  const tier = (top, half, base, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(0, top * u); g.lineTo(half * u, base * u); g.lineTo(-half * u, base * u); g.closePath(); g.fill(); };
-  tier(-4.4, 3.4, 0.8, '#17493a');
-  tier(-6.4, 2.7, -1.6, '#1e5a43');
-  tier(-8.0, 1.9, -3.9, '#27705a');
-  // snow on the boughs
-  g.strokeStyle = '#fbfaf5'; g.lineWidth = 0.55 * u; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(-0.9 * u, -5.9 * u); g.lineTo(0, -7.7 * u); g.lineTo(0.5 * u, -6.7 * u); g.stroke();
-  g.beginPath(); g.moveTo(-1.7 * u, -3.0 * u); g.lineTo(-0.7 * u, -4.9 * u); g.stroke();
-}
-
-function rock(g, u) {
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse(0.9 * u, 0.9 * u, 3.0 * u, 1.5 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#6f6a62'; g.strokeStyle = INK; g.lineWidth = 0.3 * u; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(-2.5 * u, 0.9 * u); g.lineTo(-1.9 * u, -1.3 * u); g.lineTo(-0.2 * u, -2.3 * u); g.lineTo(1.8 * u, -1.5 * u); g.lineTo(2.6 * u, 0.8 * u); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#fbfaf5';
-  g.beginPath(); g.moveTo(-1.8 * u, -1.2 * u); g.lineTo(-0.2 * u, -2.2 * u); g.lineTo(1.7 * u, -1.4 * u); g.lineTo(0.6 * u, -0.9 * u); g.lineTo(-0.5 * u, -1.4 * u); g.closePath(); g.fill();
-}
-
-// One flag of a gate: a pole standing up the screen from where it is planted.
-function flag(g, u, color, dir, fade) {
-  g.globalAlpha = fade;
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse(0.9 * u, 0.4 * u, 1.5 * u, 0.5 * u, 0, 0, 7); g.fill();
-  g.strokeStyle = INK; g.lineWidth = 0.45 * u; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -5.6 * u); g.stroke();
-  g.fillStyle = color;
-  g.beginPath(); g.moveTo(0, -5.6 * u); g.lineTo(dir * 3.3 * u, -4.5 * u); g.lineTo(0, -3.3 * u); g.closePath(); g.fill();
-  g.globalAlpha = 1;
-}
 
 // The ghost of the best run: no skier, so it can't be taken for yours. A soft ice-blue
 // light with a short fading tail of where it just was, as strong as p.show (0 to 1).
@@ -69,49 +33,30 @@ function skier(g, u, turn, down, lift = 0) {
   g.beginPath(); g.ellipse((1.1 + lift * 2.4) * u, (1.0 + lift * 4.2) * u, 2.6 * u, 1.5 * u, 0, 0, 7); g.fill();
   if (lift) { g.translate(0, -lift * 1.6 * u); g.scale(1 + lift * 0.28, 1 + lift * 0.28); }
   g.save();
-  g.lineCap = 'round';
+  const strip = (x0, y0, x1, y1, w, color) => P.layer(g, u, () => {
+    const a = Math.atan2(y1 - y0, x1 - x0), dx = Math.sin(a) * w / 2, dy = -Math.cos(a) * w / 2;
+    g.moveTo((x0 + dx) * u, (y0 + dy) * u); g.lineTo((x1 + dx) * u, (y1 + dy) * u); g.lineTo((x1 - dx) * u, (y1 - dy) * u); g.lineTo((x0 - dx) * u, (y0 - dy) * u); g.closePath();
+  }, 'base', color, 0.5);
   if (down) {
     // on the snow: skis crossed, poles flung
-    g.strokeStyle = INK; g.lineWidth = 0.6 * u;
-    g.beginPath(); g.moveTo(-3.2 * u, -2.2 * u); g.lineTo(2.6 * u, 2.6 * u); g.moveTo(3.0 * u, -2.4 * u); g.lineTo(-1.6 * u, 3.0 * u); g.stroke();
-    g.strokeStyle = '#675d4f'; g.lineWidth = 0.3 * u;
-    g.beginPath(); g.moveTo(-4.2 * u, 1.2 * u); g.lineTo(-1.4 * u, 3.6 * u); g.moveTo(3.6 * u, 0.6 * u); g.lineTo(4.6 * u, 3.4 * u); g.stroke();
+    strip(-3.2, -2.2, 2.6, 2.6, 0.75, INK); strip(3.0, -2.4, -1.6, 3.0, 0.75, INK);
+    strip(-4.2, 1.2, -1.4, 3.6, 0.3, '#675d4f'); strip(3.6, 0.6, 4.6, 3.4, 0.3, '#675d4f');
     g.rotate(1.1);
   } else {
     g.rotate(turn);
-    g.strokeStyle = INK; g.lineWidth = 0.6 * u;
-    g.beginPath(); g.moveTo(-0.9 * u, -3.4 * u); g.lineTo(-0.9 * u, 4.0 * u); g.moveTo(0.9 * u, -3.4 * u); g.lineTo(0.9 * u, 4.0 * u); g.stroke();
-    g.strokeStyle = '#675d4f'; g.lineWidth = 0.3 * u;
-    g.beginPath(); g.moveTo(-2.3 * u, -0.4 * u); g.lineTo(-3.0 * u, -3.2 * u); g.moveTo(2.3 * u, -0.4 * u); g.lineTo(3.0 * u, -3.2 * u); g.stroke();
+    // skis with turned-up tips, poles out behind the hands
+    for (const x of [-0.9, 0.9]) { strip(x, -3.1, x, 4.0, 0.75, INK); P.layer(g, u, () => g.ellipse(x * u, -3.2 * u, 0.38 * u, 0.5 * u, 0, 0, 7), 'base', INK, 0.5); }
+    strip(-2.3, -0.4, -3.0, -3.2, 0.3, '#675d4f'); strip(2.3, -0.4, 3.0, -3.2, 0.3, '#675d4f');
   }
-  g.fillStyle = RED; g.strokeStyle = INK; g.lineWidth = 0.28 * u;
-  g.beginPath(); g.ellipse(0, 0, 1.9 * u, 1.5 * u, 0, 0, 7); g.fill(); g.stroke();
-  g.fillStyle = BRASS;
-  g.beginPath(); g.arc(0, 0.6 * u, 1.0 * u, 0, 7); g.fill(); g.stroke();
+  // a red jacket with a darker band, and a brass helmet with its goggle strap
+  P.layer(g, u, () => g.ellipse(0, 0, 1.9 * u, 1.5 * u, 0, 0, 7), 'base', RED, 0.6);
+  P.layer(g, u, () => g.ellipse(0, 1.0 * u, 1.7 * u, 0.5 * u, 0, 0, 7), 'accent', '#7e1f19', 0.2);
+  P.layer(g, u, () => g.arc(0, 0.6 * u, 1.0 * u, 0, 7), 'accent', BRASS, 0.4);
+  P.layer(g, u, () => g.rect(-1.0 * u, 0.45 * u, 2.0 * u, 0.32 * u), 'accent', NAVY, 0.15);
   g.restore();
 }
 
-// A single flag: taller than a gate's, with a long pennant pointing to the side to pass on
-// and three marks in the snow on that side.
-function single(g, u, color, dir, fade) {
-  g.globalAlpha = fade;
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse(0.9 * u, 0.4 * u, 1.7 * u, 0.55 * u, 0, 0, 7); g.fill();
-  g.strokeStyle = color; g.lineWidth = 0.5 * u; g.lineCap = 'round'; g.lineJoin = 'round';
-  for (const k of [0, 1, 2]) {
-    const x = dir * (2.6 + k * 2.1) * u;
-    g.globalAlpha = fade * (0.75 - k * 0.2);
-    g.beginPath(); g.moveTo(x, -1.1 * u); g.lineTo(x + dir * 1.0 * u, 0); g.lineTo(x, 1.1 * u); g.stroke();
-  }
-  g.globalAlpha = fade;
-  g.strokeStyle = INK; g.lineWidth = 0.5 * u;
-  g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -7.4 * u); g.stroke();
-  g.fillStyle = color;
-  g.beginPath(); g.moveTo(0, -7.4 * u); g.lineTo(dir * 5.2 * u, -6.0 * u); g.lineTo(0, -4.6 * u); g.closePath(); g.fill();
-  g.globalAlpha = 1;
-}
-
-// The three marks in the snow on the side to pass a single flag, for the finer looks.
+// The three marks in the snow on the side to pass a single flag.
 function singleMarks(g, u, color, dir, fade) {
   g.strokeStyle = color; g.lineWidth = 0.5 * u; g.lineCap = 'round'; g.lineJoin = 'round';
   for (const k of [0, 1, 2]) {
@@ -122,52 +67,30 @@ function singleMarks(g, u, color, dir, fade) {
   g.globalAlpha = 1;
 }
 
-// A log lying across the line, snow along its top. `half` is half its length in units.
-function log(g, u, half) {
-  const w = half * u, h = 1.5 * u;
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse(0.6 * u, 1.2 * u, w + 0.6 * u, 1.3 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#6b4526'; g.strokeStyle = INK; g.lineWidth = 0.3 * u;
-  g.beginPath(); g.roundRect(-w, -h, 2 * w, 2 * h, h); g.fill(); g.stroke();
-  g.fillStyle = '#c9a877';
-  g.beginPath(); g.ellipse(w - 0.9 * u, 0, 0.8 * u, 1.2 * u, 0, 0, 7); g.fill(); g.stroke();
-  g.strokeStyle = '#fbfaf5'; g.lineWidth = 0.9 * u; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(-w + 1.6 * u, -h + 0.2 * u); g.lineTo(w - 2.6 * u, -h + 0.2 * u); g.stroke();
-}
-
-// A ramp of packed snow: wide at the top, its lip (the lower edge) casting a shadow.
-function ramp(g, u, half, used) {
-  const w = half * u;
-  g.fillStyle = 'rgba(126,150,172,.5)';
-  g.beginPath(); g.moveTo(-w, 0); g.lineTo(w, 0); g.lineTo(w * 0.86, 1.6 * u); g.lineTo(-w * 0.86, 1.6 * u); g.closePath(); g.fill();
-  const face = g.createLinearGradient(0, -6.5 * u, 0, 0);
-  face.addColorStop(0, '#eef2f5'); face.addColorStop(1, '#ffffff');
-  g.fillStyle = face; g.strokeStyle = 'rgba(28,25,23,.55)'; g.lineWidth = 0.3 * u; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(-w * 0.72, -6.5 * u); g.lineTo(w * 0.72, -6.5 * u); g.lineTo(w, 0); g.lineTo(-w, 0); g.closePath(); g.fill(); g.stroke();
-  g.strokeStyle = used ? 'rgba(165,42,33,.35)' : RED; g.lineWidth = 0.55 * u; g.lineCap = 'round';
-  for (const y of [-4.6, -2.4]) { g.beginPath(); g.moveTo(-1.5 * u, y * u); g.lineTo(0, (y + 1.3) * u); g.lineTo(1.5 * u, y * u); g.stroke(); }
-}
-
-// Deep snow (soft, heaped, dotted) or ice (pale blue, glinting): an oval on the slope.
+// Deep snow (a heap of loose snow) or ice (pale blue, set a little into the slope): pieces of
+// paper with ragged edges that differ from patch to patch.
 function patch(g, u, p, n) {
   const rx = p.rx * u, ry = p.ry * u;
+  const blob = (fx, fy, k) => {
+    for (let i = 0; i <= 18; i++) { const a = (i / 18) * 6.283, r = 1 + (hash(n + (i % 18) * 1.7 + k) - 0.5) * 0.14, x = Math.cos(a) * rx * fx * r, y = Math.sin(a) * ry * fy * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.closePath();
+  };
   if (p.kind === 'ice') {
-    g.fillStyle = 'rgba(152,196,226,.62)'; g.strokeStyle = 'rgba(96,146,186,.7)'; g.lineWidth = 0.3 * u;
-    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill(); g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.4 * u; g.lineCap = 'round';
+    // the cut in the snow, then the ice laid in it, then slivers of light on the ice
+    g.fillStyle = 'rgba(86,128,166,.5)'; g.beginPath(); blob(1, 1, 0); g.fill();
+    g.save(); g.translate(0.45 * u, 0.55 * u); g.fillStyle = '#bfdbed'; g.beginPath(); blob(0.95, 0.93, 0); g.fill(); g.restore();
+    g.fillStyle = 'rgba(255,255,255,.92)';
     for (let k = 0; k < 4; k++) {
-      const x = (hash(n + k) - 0.5) * rx * 1.1, y = (hash(n + k + 0.3) - 0.5) * ry * 1.0, len = (2 + hash(n + k + 0.6) * 3) * u;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y - len * 0.55); g.stroke();
+      const x = (hash(n + k) - 0.5) * rx * 1.1, y = (hash(n + k + 0.3) - 0.5) * ry, len = (2 + hash(n + k + 0.6) * 3) * u;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y - len * 0.55); g.lineTo(x + len + 0.5 * u, y - len * 0.55 + 0.25 * u); g.lineTo(x + 0.5 * u, y + 0.3 * u); g.closePath(); g.fill();
     }
   } else {
-    g.fillStyle = 'rgba(190,205,219,.75)';
-    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
-    g.fillStyle = '#fbfaf5';
-    g.beginPath(); g.ellipse(-0.5 * u, -0.7 * u, rx * 0.9, ry * 0.86, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(126,150,172,.6)';
-    for (let k = 0; k < 14; k++) {
-      const a = hash(n + k) * 6.283, d = Math.sqrt(hash(n + k + 0.5)) * 0.78;
-      g.beginPath(); g.arc(Math.cos(a) * rx * d, Math.sin(a) * ry * d, 0.42 * u, 0, 7); g.fill();
+    // loose snow in three heaped layers, with clumps lying on top
+    P.layer(g, u, () => blob(1, 1, 0), 'snow', '#eef2f6', 0.5);
+    P.layer(g, u, () => { g.save(); g.translate(-0.4 * u, -0.5 * u); blob(0.72, 0.68, 3); g.restore(); }, 'snow', P.SNOW, 0.5);
+    for (let k = 0; k < 9; k++) {
+      const a = hash(n + k) * 6.283, d = Math.sqrt(hash(n + k + 0.5)) * 0.7;
+      P.layer(g, u, () => g.ellipse(Math.cos(a) * rx * d, Math.sin(a) * ry * d, 0.7 * u, 0.45 * u, 0, 0, 7), 'snow', P.SNOW, 0.35);
     }
   }
 }
@@ -181,7 +104,8 @@ function curve(g, p) {
   }
 }
 
-// Moguls: an oval of bumps, in rows BUMP apart where the rules put their tops.
+// Moguls: an oval of bumps, in rows BUMP apart where the rules put their tops. Each bump is
+// a piece of snow-white paper, lifted.
 function moguls(g, u, p) {
   const rx = p.rx * u, ry = p.ry * u;
   g.save();
@@ -191,93 +115,55 @@ function moguls(g, u, p) {
   for (let k = first; k <= last; k++) {
     const y = (k * 6 + 3 - p.y) * u;
     for (let i = -3; i <= 3; i++) {
-      const x = (i * 6 + (k % 2 ? 3 : 0)) * u;
-      g.fillStyle = 'rgba(126,150,172,.45)';
-      g.beginPath(); g.ellipse(x + 0.6 * u, y + 0.9 * u, 2.6 * u, 1.3 * u, 0, 0, 7); g.fill();
-      g.fillStyle = '#fbfaf5';
-      g.beginPath(); g.ellipse(x - 0.2 * u, y - 0.2 * u, 2.4 * u, 1.2 * u, 0, 0, 7); g.fill();
+      const x = (i * 6 + (k % 2 ? 3 : 0)) * u, s = 0.9 + hash(k * 7 + i) * 0.2;
+      P.layer(g, u, () => g.ellipse(x - 0.2 * u, y - 0.2 * u, 2.4 * u * s, 1.2 * u * s, 0, 0, 7), 'snow', P.SNOW, 0.7);
     }
   }
   g.restore();
 }
 
-// A banked turn: snow heaped round the outside of a gate, steepest at its outer edge.
+// A banked turn: snow heaped round the outside of a gate in three paper terraces, the
+// highest at its outer edge.
 function berm(g, u, p) {
   const rx = p.rx * u, ry = p.ry * u, side = p.side;
   g.save();
   g.beginPath(); g.rect(side > 0 ? -2 * u : -rx - u, -ry - u, rx + 3 * u, 2 * ry + 2 * u); g.clip();
-  const bank = g.createLinearGradient(-side * 2 * u, 0, side * rx, 0);
-  bank.addColorStop(0, 'rgba(230,236,241,0)'); bank.addColorStop(0.5, 'rgba(196,210,223,.85)'); bank.addColorStop(1, 'rgba(132,156,180,.95)');
-  g.fillStyle = bank;
-  g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.4 * u;
-  for (const f of [0.55, 0.75, 0.92]) { g.beginPath(); g.ellipse(0, 0, rx * f, ry * f, 0, side > 0 ? -1.2 : Math.PI - 1.2, side > 0 ? 1.2 : Math.PI + 1.2); g.stroke(); }
+  const band = (f, color) => { g.fillStyle = color; g.beginPath(); g.ellipse(side * (1 - f) * rx * 0.5, 0, rx * f, ry * f, 0, 0, 7); g.fill(); };
+  band(1, '#9fb4c8'); band(0.78, '#c3d1de'); band(0.55, '#e3eaf0');
   g.restore();
 }
 
-// A birch: a thin white trunk with dark marks and a light yellow-green crown.
-function birch(g, u, n) {
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse(1.0 * u, 1.2 * u, 2.4 * u, 0.9 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#9fb36a';
-  g.beginPath(); g.ellipse(0, -5.2 * u, 2.2 * u, 3.0 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#c3cf8a';
-  g.beginPath(); g.ellipse(-0.6 * u, -6.0 * u, 1.2 * u, 1.8 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#f4f1ea'; g.strokeStyle = INK; g.lineWidth = 0.18 * u;
-  g.beginPath(); g.rect(-0.35 * u, -4.2 * u, 0.7 * u, 5.2 * u); g.fill(); g.stroke();
-  g.fillStyle = INK;
-  for (let k = 0; k < 3; k++) g.fillRect(-0.35 * u, (-3.4 + k * 1.5 + hash(n + k) * 0.6) * u, (0.3 + hash(n + k + 0.5) * 0.3) * u, 0.22 * u);
-}
-
-// A chairlift tower: a steel post with a cross-arm, seen from above and a little behind.
-function tower(g, u) {
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse(2.4 * u, 1.0 * u, 4.6 * u, 0.9 * u, 0, 0, 7); g.fill();
-  g.strokeStyle = '#4a4f57'; g.lineWidth = 0.9 * u; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(0, 0.6 * u); g.lineTo(0, -8 * u); g.stroke();
-  g.lineWidth = 0.6 * u;
-  g.beginPath(); g.moveTo(-4.2 * u, -8 * u); g.lineTo(4.2 * u, -8 * u); g.stroke();
-  g.fillStyle = BRASS;
-  for (const x of [-3.6, 3.6]) { g.beginPath(); g.arc(x * u, -8 * u, 0.6 * u, 0, 7); g.fill(); }
-  g.strokeStyle = 'rgba(74,79,87,.5)'; g.lineWidth = 0.18 * u;
-  g.beginPath(); g.moveTo(-3.6 * u, -8 * u); g.lineTo(-3.6 * u, -40 * u); g.moveTo(3.6 * u, -8 * u); g.lineTo(3.6 * u, -40 * u); g.stroke();
-}
-
-// A cornice: an overhanging lip of snow right across the slope, and the shadow it throws.
+// A cornice: an overhanging lip of snow right across the slope, a paper strip with a
+// ragged edge, and the two-step shadow it throws on the slope below.
 function cornice(g, u, c, sx, sy, w) {
   const y = sy(c.y);
-  const drop = g.createLinearGradient(0, y, 0, y + 9 * u);
-  drop.addColorStop(0, 'rgba(110,134,158,.55)'); drop.addColorStop(1, 'rgba(110,134,158,0)');
-  g.fillStyle = drop; g.fillRect(0, y, w, 9 * u);
-  g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(28,25,23,.45)'; g.lineWidth = 0.3 * u;
-  g.beginPath(); g.moveTo(0, y - 1.2 * u);
-  for (let x = 0; x <= 100; x += 4) g.lineTo(sx(x), y + Math.sin(x * 0.37 + c.y) * 0.7 * u);
-  g.lineTo(w, y - 2.4 * u); g.lineTo(0, y - 2.4 * u); g.closePath(); g.fill();
-  g.beginPath();
-  for (let x = 0; x <= 100; x += 4) { const yy = y + Math.sin(x * 0.37 + c.y) * 0.7 * u; x ? g.lineTo(sx(x), yy) : g.moveTo(sx(x), yy); }
-  g.stroke();
+  g.fillStyle = 'rgba(110,134,158,.42)'; g.fillRect(0, y, w, 3.2 * u);
+  g.fillStyle = 'rgba(110,134,158,.2)'; g.fillRect(0, y + 3.2 * u, w, 4.2 * u);
+  P.layer(g, u, () => {
+    g.moveTo(0, y - 2.4 * u);
+    for (let x = 0; x <= 100; x += 4) g.lineTo(sx(x), y + Math.sin(x * 0.37 + c.y) * 0.7 * u);
+    g.lineTo(w, y - 2.4 * u); g.closePath();
+  }, 'snow', '#ffffff', 1.2);
 }
 
-// A ridge: a raised lane, bright on top, with the slope falling away on both sides.
+// A ridge: a raised lane, a strip of white paper lifted high, with the slope falling away
+// on both sides in flat blue-grey.
 function ridge(g, u, r, sx, sy, w) {
   const a = { x: sx(r.x0), y: sy(r.y0) }, b = { x: sx(r.x1), y: sy(r.y1) }, h = r.half * u;
-  g.save();
-  g.fillStyle = 'rgba(96,122,148,.42)';
+  g.fillStyle = 'rgba(96,122,148,.4)';
   g.beginPath(); g.moveTo(0, a.y); g.lineTo(a.x - h, a.y); g.lineTo(b.x - h, b.y); g.lineTo(0, b.y); g.closePath(); g.fill();
   g.beginPath(); g.moveTo(w, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(w, b.y); g.closePath(); g.fill();
-  g.fillStyle = '#fdfcf8';
-  g.beginPath(); g.moveTo(a.x - h, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(b.x - h, b.y); g.closePath(); g.fill();
-  g.strokeStyle = 'rgba(28,25,23,.5)'; g.lineWidth = 0.3 * u;
-  g.beginPath(); g.moveTo(a.x - h, a.y); g.lineTo(b.x - h, b.y); g.moveTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.stroke();
-  g.restore();
+  P.layer(g, u, () => { g.moveTo(a.x - h, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(b.x - h, b.y); g.closePath(); }, 'snow', '#fdfcf8', 1.3);
 }
 
-// Where a long jump should land: a marked oval with a dashed edge.
+// Where a long jump should land: a pale brass oval with red paper marks round its edge.
 function zone(g, u, z) {
-  g.save();
-  g.fillStyle = 'rgba(201,165,91,.16)'; g.strokeStyle = 'rgba(165,42,33,.6)'; g.lineWidth = 0.35 * u; g.setLineDash([1.2 * u, 1 * u]);
-  g.beginPath(); g.ellipse(0, 0, z.rx * u, z.ry * u, 0, 0, 7); g.fill(); g.stroke();
-  g.restore();
+  g.fillStyle = 'rgba(201,165,91,.2)';
+  g.beginPath(); g.ellipse(0, 0, z.rx * u, z.ry * u, 0, 0, 7); g.fill();
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * 6.283, x = Math.cos(a) * z.rx * u, y = Math.sin(a) * z.ry * u;
+    P.layer(g, u, () => g.ellipse(x, y, 0.75 * u, 0.4 * u, a + Math.PI / 2, 0, 7), 'accent', RED, 0.3);
+  }
 }
 
 // A crest: until the skier is nearly on it, the hill beyond it can't be seen. A post on top
@@ -294,19 +180,22 @@ function crest(g, u, c, sx, sy, w, hide) {
   }
   // the lip of the crest: a soft shadow under a bright edge
   const lip = x => y + Math.sin(x * 0.21 + c.y) * 0.8 * u;
-  g.fillStyle = 'rgba(126,150,172,.45)';
+  // the lip: a strip of white paper over a flat band of shadow
+  g.fillStyle = 'rgba(126,150,172,.42)';
   g.beginPath(); g.moveTo(0, lip(0));
   for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x));
   g.lineTo(w, y + 2.4 * u); g.lineTo(0, y + 2.4 * u); g.fill();
-  g.strokeStyle = '#ffffff'; g.lineWidth = 0.5 * u;
-  g.beginPath(); g.moveTo(0, lip(0) - 0.3 * u);
-  for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x) - 0.3 * u);
-  g.stroke();
+  P.layer(g, u, () => {
+    g.moveTo(0, lip(0) - 1.4 * u);
+    for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x) - 1.4 * u);
+    for (let x = 100; x >= 0; x -= 5) g.lineTo(sx(x), lip(x) + 0.2 * u);
+    g.closePath();
+  }, 'snow', '#ffffff', 0.6);
+  // the post: a wooden stake with a brass arrow board pointing to the next gate
   g.save(); g.translate(sx(c.x), y);
-  g.strokeStyle = INK; g.lineWidth = 0.45 * u; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -6 * u); g.stroke();
-  g.fillStyle = BRASS; g.strokeStyle = INK; g.lineWidth = 0.25 * u;
-  g.beginPath(); g.moveTo(-c.side * 1.2 * u, -7.4 * u); g.lineTo(c.side * 2.4 * u, -5.6 * u); g.lineTo(-c.side * 1.2 * u, -3.8 * u); g.closePath(); g.fill(); g.stroke();
+  P.layer(g, u, () => g.rect(-0.3 * u, -6 * u, 0.6 * u, 6.2 * u), 'base', '#6b4526', 0.6);
+  P.layer(g, u, () => { const d = c.side; g.moveTo(-d * 1.6 * u, -7.6 * u); g.lineTo(d * 1.4 * u, -7.6 * u); g.lineTo(d * 2.8 * u, -5.7 * u); g.lineTo(d * 1.4 * u, -3.8 * u); g.lineTo(-d * 1.6 * u, -3.8 * u); g.closePath(); }, 'accent', BRASS, 0.8);
+  P.layer(g, u, () => { const d = c.side; g.moveTo(-d * 0.8 * u, -6.0 * u); g.lineTo(d * 1.0 * u, -6.0 * u); g.lineTo(d * 1.0 * u, -6.8 * u); g.lineTo(d * 2.0 * u, -5.7 * u); g.lineTo(d * 1.0 * u, -4.6 * u); g.lineTo(d * 1.0 * u, -5.4 * u); g.lineTo(-d * 0.8 * u, -5.4 * u); g.closePath(); }, 'accent', INK, 0.15);
   g.restore();
 }
 
@@ -357,6 +246,11 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, 3 * u, 0, 7); g.fill();
   }
   g.restore();
+  // the lanterns themselves: small paper lanterns hung at the top of each pole
+  for (const [x, y] of lamps) {
+    P.layer(g, u, () => g.roundRect(x - 0.7 * u, y - 0.3 * u, 1.4 * u, 1.8 * u, 0.5 * u), 'accent', '#ffd98a', 0.4);
+    P.layer(g, u, () => g.rect(x - 0.8 * u, y - 0.55 * u, 1.6 * u, 0.4 * u), 'accent', INK, 0.2);
+  }
 }
 
 // view: { w, h, dpr, unit }. S: the run. o: { x, y } where to draw the skier (between two
@@ -369,9 +263,8 @@ export function drawScene(g, view, S, o) {
   const sy = y => (y - top) * u, sx = x => x * u;
   const bottom = top + h / u;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  L.setDpr(dpr);
-  const look = L.getLook(), fine = look !== 'today';
-  L.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4));
+  P.setDpr(dpr);
+  P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4));
 
   const snow = g.createLinearGradient(0, 0, w, h);
   snow.addColorStop(0, '#fbfaf5'); snow.addColorStop(1, '#e6ecf1');
@@ -399,7 +292,7 @@ export function drawScene(g, view, S, o) {
   for (const r of S.ramps || []) {
     if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); zone(g, u, r.zone); g.restore(); }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
-    g.save(); g.translate(sx(r.x), sy(r.y)); (fine ? L.ramp : ramp)(g, u, r.half, r.used); g.restore();
+    g.save(); g.translate(sx(r.x), sy(r.y)); P.ramp(g, u, r.half, r.used); g.restore();
   }
 
   // the tracks of the skis
@@ -429,12 +322,17 @@ export function drawScene(g, view, S, o) {
   // the finish
   if (S.finish != null && S.finish < bottom + 10) {
     const y = sy(S.finish);
-    g.fillStyle = SHADE; g.fillRect(sx(8), y + 0.3 * u, sx(84), 1.1 * u);
-    g.fillStyle = RED; g.fillRect(sx(8), y - 5.2 * u, sx(84), 3.6 * u);
+    // a red paper banner with a scalloped edge between two posts, and a line across the snow
+    g.fillStyle = 'rgba(126,150,172,.42)'; g.fillRect(sx(8), y + 0.3 * u, sx(84), 1.1 * u);
+    for (const x of [8, 92]) P.layer(g, u, () => g.rect(sx(x) - 0.4 * u, y - 6.6 * u, 0.8 * u, 6.8 * u), 'base', INK, 0.7);
+    P.layer(g, u, () => {
+      g.moveTo(sx(8), y - 5.6 * u); g.lineTo(sx(92), y - 5.6 * u); g.lineTo(sx(92), y - 2.0 * u);
+      for (let x = 92; x > 8; x -= 4) g.quadraticCurveTo(sx(x - 2), y - 0.9 * u, sx(x - 4), y - 2.0 * u);
+      g.closePath();
+    }, 'accent', RED, 1);
+    P.layer(g, u, () => g.rect(sx(8), y - 5.6 * u, sx(84), 0.5 * u), 'accent', BRASS, 0.2);
     g.fillStyle = '#f8f3e4'; g.font = `700 ${2.6 * u}px "Libre Caslon Text", Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('FINISH', sx(50), y - 3.3 * u);
-    g.strokeStyle = INK; g.lineWidth = 0.6 * u;
-    for (const x of [8, 92]) { g.beginPath(); g.moveTo(sx(x), y); g.lineTo(sx(x), y - 5.6 * u); g.stroke(); }
+    g.fillText('FINISH', sx(50), y - 3.4 * u);
   }
 
   // everything standing on the snow, far to near
@@ -451,12 +349,9 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(it.t.x), sy(it.t.y));
       const k = it.t.kind;
       const n = it.t.x * 3 + it.t.y;
-      if (fine) {
-        if (k === 'log') L.log(g, u, it.t.half, n); else if (k === 'rock') L.rock(g, u * 1.25, n); else if (k === 'birch') L.birch(g, u * 1.3, n);
-        else if (k === 'tower') L.tower(g, u * 1.3, S.time);
-        else L.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && L.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
-      } else if (k === 'log') log(g, u, it.t.half); else if (k === 'rock') rock(g, u * 1.25); else if (k === 'birch') birch(g, u * 1.3, n);
-      else if (k === 'tower') tower(g, u * 1.3); else tree(g, u * (it.t.big ? 1.75 : 1.3));
+      if (k === 'log') P.log(g, u, it.t.half, n); else if (k === 'rock') P.rock(g, u * 1.25, n); else if (k === 'birch') P.birch(g, u * 1.3, n);
+      else if (k === 'tower') P.tower(g, u * 1.3, S.time);
+      else P.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
     } else if (it.gate) {
       const q = it.gate, y = sy(q.y), color = q.n % 2 ? RED : NAVY, fade = q.state === 1 ? 0.45 : 1;
       if (q === nextGate && q.kind !== 'single') {
@@ -464,17 +359,16 @@ export function drawScene(g, view, S, o) {
         g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
         g.setLineDash([]);
       }
-      const lean = i => q.hit && q.hit.i === i ? L.poleLean(q.hit, S.time) : 0;
+      const lean = i => q.hit && q.hit.i === i ? P.poleLean(q.hit, S.time) : 0;
       if (q.kind === 'single') {
         g.save(); g.translate(sx(q.pole), y);
-        if (fine) { singleMarks(g, u * 1.35, color, q.pass, fade); L.pole(g, u * 1.35, color, q.pass, fade, S.time, q.n, lean(0), true); }
-        else { g.rotate(lean(0)); single(g, u * 1.35, color, q.pass, fade); }
+        singleMarks(g, u * 1.35, color, q.pass, fade); P.pole(g, u * 1.35, color, q.pass, fade, S.time, q.n, lean(0), true);
         g.restore();
       } else {
         let i = 0;
         for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {
           g.save(); g.translate(sx(o.x + side * o.w / 2), y);
-          if (fine) L.pole(g, u * 1.35, color, -side, fade, S.time, q.n * 2 + i, lean(i)); else { g.rotate(lean(i)); flag(g, u * 1.35, color, -side, fade); }
+          P.pole(g, u * 1.35, color, -side, fade, S.time, q.n * 2 + i, lean(i));
           g.restore(); i++;
         }
       }
@@ -494,8 +388,8 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 
-  L.lifeDraw(g, u, sx, sy);
-  if (fine && S.sig === 'lift') L.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3, 50 + 3.6 * 1.3]);
+  P.lifeDraw(g, u, sx, sy);
+  if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3, 50 + 3.6 * 1.3]);
   for (const c of S.cornices || []) {
     if (c.y < top - 4 || c.y > bottom + 6) continue;
     cornice(g, u, c, sx, sy, w);
@@ -521,7 +415,3 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 }
-
-// Today's drawings, for setting them beside the finer looks (the options page).
-export const TODAY = { tree, rock, birch, log, flag, single, ramp, tower };
-export * as FINE from './slalomlooks.js';
