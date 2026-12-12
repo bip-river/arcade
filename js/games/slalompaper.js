@@ -248,7 +248,7 @@ export function ramp(g, u, half, used) {
 // A chairlift tower: a lattice post, a cross-arm with its wheels, the cables up the hill,
 // and with chairs on, chairs going up them.
 export function tower(g, u, t = 0, r = 2 / 1.3) {
-  const steel = '#4a4f57';
+  const steel = '#4a4f57', k = LIFT.scale, uk = u * k;   // the cross-arm and cables scale with the chairs; the post doesn't
   // base 'pad': the padded wrap real towers on a run wear, as wide as what you'd hit (r)
   const pad = () => {
     const h = 2.6, c = LIFT.pad;
@@ -264,11 +264,11 @@ export function tower(g, u, t = 0, r = 2 / 1.3) {
   for (let k = 0; k < 7; k++) { const y0 = 0.6 - k * 1.2, y1 = y0 - 1.2, x0 = 0.7 - (k * 1.2) / 8.6 * 0.35, x1 = 0.7 - ((k + 1) * 1.2) / 8.6 * 0.35; g.moveTo(-x0 * u, y0 * u); g.lineTo(x1 * u, y1 * u); }
   g.stroke();
   if (LIFT.base === 'pad') pad();
-  layer(g, u, () => g.roundRect(-4.4 * u, -8.4 * u, 8.8 * u, 0.7 * u, 0.2 * u), 'base', '#5a6069');
-  for (const x of [-3.6, 3.6]) layer(g, u, () => g.arc(x * u, -8 * u, 0.6 * u, 0, 7), 'accent', '#c9a55b');
-  layer(g, u, () => g.ellipse(0, -8.6 * u, 3.6 * u, 0.3 * u, 0, 0, 7), 'snow', SNOW);
+  layer(g, u, () => g.roundRect(-4.4 * uk, -8.4 * u, 8.8 * uk, 0.7 * u, 0.2 * u), 'base', '#5a6069');
+  for (const x of [-3.6, 3.6]) layer(g, u, () => g.arc(x * uk, -8 * u, 0.6 * u * Math.sqrt(k), 0, 7), 'accent', '#c9a55b');
+  layer(g, u, () => g.ellipse(0, -8.6 * u, 3.6 * uk, 0.3 * u, 0, 0, 7), 'snow', SNOW);
   g.strokeStyle = 'rgba(74,79,87,.55)'; g.lineWidth = 0.18 * u;
-  if (LIFT.cable === 'tower') { g.beginPath(); g.moveTo(-3.6 * u, -8 * u); g.lineTo(-3.6 * u, -60 * u); g.moveTo(3.6 * u, -8 * u); g.lineTo(3.6 * u, -60 * u); g.stroke(); }
+  if (LIFT.cable === 'tower') { g.beginPath(); g.moveTo(-3.6 * uk, -8 * u); g.lineTo(-3.6 * uk, -60 * u); g.moveTo(3.6 * uk, -8 * u); g.lineTo(3.6 * uk, -60 * u); g.stroke(); }
 }
 
 // The lift. cable: 'tower' (a length of cable drawn up from each tower, as through 0.50.0,
@@ -277,13 +277,17 @@ export function tower(g, u, t = 0, r = 2 / 1.3) {
 // seats with a safety bar), 'gondola' (closed cabins). riders: share of chairs with someone
 // on. gap: units between chairs (22). speed: units a second (4). shadows: the cables' shadows
 // on the snow too.
-export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false, base: 'today', pad: '#d9822b', foot: false };
+export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false, base: 'today', pad: '#d9822b', foot: false, scale: 1 };
 export const LIFT = { ...LIFT_V1, cable: 'through', riders: 0.65, shadows: true };   // Jack's picks, 2026-12-12
+const shade = (hex, k) => {
+  const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k)));
+  return '#' + ((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0');
+};
 const RIDERS = [['#a52a21', '#c9a55b'], ['#2f5d46', '#f3f1ea'], ['#c98a1b', '#1c1917'], ['#213a5c', '#f3f1ea'], ['#5e3557', '#c9a55b']];
 // Chairs going up the lift line (up on the left cable, down on the right), drawn over the
 // whole screen where towers stand: xs are the two cables, in hill units.
 export function chairs(g, u, sx, sy, top, bottom, t, xs) {
-  const L = LIFT;
+  const L = LIFT, u0 = u;
   if (L.cable === 'through') {
     // the cables, and their shadows on the snow below and to the right
     const y0 = sy(top - 10), y1 = sy(bottom + 10);
@@ -301,6 +305,7 @@ export function chairs(g, u, sx, sy, top, bottom, t, xs) {
       const cy = y + ((d * t * L.speed) % gap + gap) % gap, id = Math.round(y / gap) * 2 + (d > 0 ? 1 : 0);
       const who = hash(id * 1.7) < L.riders ? [RIDERS[Math.floor(hash(id + 3) * 5)], hash(id + 5) < 0.5 ? RIDERS[Math.floor(hash(id + 7) * 5)] : null] : [];
       const X = sx(x), Y = sy(cy);
+      u = u0 * L.scale;   // the chair, its riders and its shadow at the lift's own scale
       g.strokeStyle = '#4a4f57'; g.lineWidth = 0.25 * u;
       g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y + 2.2 * u); g.stroke();
       if (L.seats === 'gondola') {
@@ -317,11 +322,13 @@ export function chairs(g, u, sx, sy, top, bottom, t, xs) {
       who.forEach((c, i) => {
         if (!c) return;
         const px = X + (i ? 1 : -1) * w * 0.24 * u, py = Y + 2.9 * u;
-        layer(g, u, () => g.ellipse(px, py, 0.9 * u, 0.75 * u, 0, 0, 7), 'accent', c[0], 0.3);
-        layer(g, u, () => g.arc(px, py - d * 0.3 * u, 0.5 * u, 0, 7), 'accent', c[1], 0.2);
         // skis hanging below the chair, tips forward (down the hill on the way down, up on the way up)
-        g.strokeStyle = '#1c1917'; g.lineWidth = 0.28 * u;
-        g.beginPath(); for (const o of [-0.3, 0.3]) { g.moveTo(px + o * u, py + d * 0.7 * u); g.lineTo(px + o * u, py + d * 3.1 * u); } g.stroke();
+        g.strokeStyle = '#1c1917'; g.lineWidth = 0.2 * u; g.lineCap = 'round';
+        g.beginPath(); for (const o of [-0.32, 0.32]) { g.moveTo(px + o * u, py + d * 0.6 * u); g.lineTo(px + o * u * 1.15, py + d * 3.2 * u); } g.stroke();
+        // shoulders and arms in the jacket, then the helmet with its goggle band, as the skier is drawn
+        layer(g, u, () => g.ellipse(px, py, 0.85 * u, 0.62 * u, 0, 0, 7), 'base', c[0], 0.3);
+        for (const o of [-0.78, 0.78]) layer(g, u, () => g.arc(px + o * u, py + 0.15 * u, 0.22 * u, 0, 7), 'accent', shade(c[0], 0.6), 0.1);
+        layer(g, u, () => g.arc(px, py - d * 0.12 * u, 0.42 * u, 0, 7), 'accent', c[1], 0.2);
       });
       if (L.seats === 'quad') { g.strokeStyle = '#4a4f57'; g.lineWidth = 0.2 * u; g.beginPath(); g.moveTo(X - w / 2 * u, Y + 4.1 * u); g.lineTo(X + w / 2 * u, Y + 4.1 * u); g.stroke(); }
     }

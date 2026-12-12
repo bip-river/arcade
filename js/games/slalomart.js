@@ -408,7 +408,7 @@ export function drawScene(g, view, S, o) {
   }
 
   P.lifeDraw(g, u, sx, sy);
-  if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3, 50 + 3.6 * 1.3]);
+  if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3 * P.LIFT.scale, 50 + 3.6 * 1.3 * P.LIFT.scale]);
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
     C.veil(g, u, c, sx, sy, w, C.hideOf(c, o.y));
