@@ -33,7 +33,7 @@ export const SECTIONS = [
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'chimes', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
-  { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops'] },
+  { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops', 'marblewheel'] },
 ];
 
 // The family a game belongs to.
@@ -394,6 +394,21 @@ export const GAMES = [
       `<g stroke-width="3.6" stroke-linecap="round"><path d="M22 24L38 28.500" stroke="#e0b867"/><path d="M44 35L24 40" stroke="#c99a4c"/><path d="M14 46L32 49.500" stroke="#b9873e"/></g>` +
       `<circle cx="30" cy="20" r="2.600" fill="#eef4f5" stroke="none"/><circle cx="41" cy="31" r="2.600" fill="#eef4f5" stroke="none"/>` +
       `<path d="M39.500 24.500q2 -1.500 3 -4" stroke="#f3d68d" stroke-width="1.2" fill="none"/>`),
+  },
+  {
+    // A music toy: a wheel of marbles plays a tune on the bells below (Jack's pick, 2026-12-12).
+    id: 'marblewheel', name: 'Marble wheel', blurb: 'Marbles play the tune', toy: true,
+    load: () => import('./marblewheel/index.js'),
+    note: () => {
+      const k = store.get('marblewheel:kept', []);
+      return Array.isArray(k) && k.length ? `${fmtNum(k.length)} kept` : null;
+    },
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="5" fill="#0f1f27" stroke="none"/>` +
+      `<rect x="14" y="11" width="32" height="22" rx="2" fill="#d9b36a" stroke="none"/>` +
+      `<g stroke="none" fill="#1b1208"><circle cx="20" cy="17" r="2"/><circle cx="30" cy="17" r="2"/><circle cx="40" cy="17" r="2"/><circle cx="20" cy="26" r="2"/><circle cx="30" cy="26" r="2"/><circle cx="40" cy="26" r="2"/></g>` +
+      `<circle cx="30" cy="17" r="2.300" fill="#d6744a" stroke="none"/><circle cx="40" cy="26" r="2.300" fill="#5aa3c9" stroke="none"/><circle cx="20" cy="39" r="2.300" fill="#c9b04a" stroke="none"/>` +
+      `<g stroke="none" fill="#b58a3c"><path d="M18.500 44q-.5 3-2.500 5h8q-2-2-2.500-5z"/><path d="M28.500 44q-.5 3-2.500 5h8q-2-2-2.500-5z"/><path d="M38.500 44q-.5 3-2.500 5h8q-2-2-2.500-5z"/></g>`),
   },
 
 ];
