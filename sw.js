@@ -184,6 +184,7 @@ const FILES = [
   'js/games/catmouse.js',
   'js/games/slide.js',
   'js/games/belldrops.js',
+  'js/games/belltunes.js',
   'js/games/sudoku.js',
   'js/games/sudokubank.js',
   'js/games/slidelevels.js',
