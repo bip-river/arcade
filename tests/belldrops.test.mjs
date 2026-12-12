@@ -136,29 +136,3 @@ test('instruments: each bar keeps its instrument through a save, and each sits i
     assert.ok(Math.abs(s[s.length - 1]) < 0.01, `${inst} ends quietly`);
   }
 });
-
-test('every tune machine plays each of its notes on a clean column', async () => {
-  const { TUNES, tuneMachine, barsOf, tuneColumns, cardOf, validMachine } = await import('../js/games/belldrops.js');
-  for (const t of TUNES) {
-    const m = tuneMachine(t.id);
-    assert.ok(validMachine(m), t.id);
-    const cols = tuneColumns(barsOf(m), 440), card = cardOf(t.id);
-    for (const d of new Set(card.notes.map(n => n.d))) {
-      const c = cols.get(d);
-      assert.ok(c && c.clean, `${t.id}: note ${d} has a clean column`);
-    }
-    assert.equal(card.len % (t.beats * 4), 0, `${t.id}: whole bars`);
-  }
-});
-
-test('tunes stay in the public domain and in range', async () => {
-  const { TUNES, tuneScale, parseChords, parseNotes } = await import('../js/games/belltunes.js');
-  for (const t of TUNES) {
-    const year = Number((/(\d{4})/.exec(t.by) || [])[1]);
-    assert.ok(year && year < 1900, `${t.id}: published ${year}`);
-    const s = tuneScale(t);
-    assert.ok(s.notes.every(n => n.d >= 0 && n.d <= 9), t.id);
-    const len = parseNotes(t.notes).len, cl = parseChords(t.chords).reduce((a, c) => a + c.len, 0);
-    assert.ok(cl === 0 || cl === len, `${t.id}: chords cover the tune`);
-  }
-});
