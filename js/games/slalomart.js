@@ -4,12 +4,28 @@
 import * as P from './slalompaper.js';
 import * as E from './slalomedges.js';
 import * as C from './slalomcrest.js';
+import { drawSkier, skierStep } from './slalomskier.js';
+export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
+import { SKIER, FALLEN } from './slalomskier.js';
+import { FALL, TUNE, hitRadius } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
-export { LIFE, setLife } from './slalompaper.js';
+export { LIFE, setLife, FLAG, FLAG_V1, WOODS, WOODS_V1, LIFT, LIFT_V1 } from './slalompaper.js';
+// How gates show. next: which gate is next ('dots', a faint dotted line across it, as through
+// 0.50.0; 'bold', a solid brass line; 'depth', the dotted line and later gates a little paler;
+// 'none'). made: a gate made ('fade', as before; 'ring', a brass ring spreads from it; 'flash',
+// its line flashes green). missed: 'x' (a red cross, as before), 'limp' (its flags go slack and
+// grey), 'both'. marks: the side to pass a single flag ('chevrons', as before; 'arc', a dotted
+// sweep round the pole; 'none'). size: how big poles are drawn; after: how strong a gate stays
+// once passed.
+export const GATES_V1 = { next: 'dots', made: 'fade', missed: 'x', marks: 'chevrons', size: 1.35, after: 0.45 };
+// Jack's picks (2026-12-12): a brass line on the next gate, a brass ring for a gate made, slack
+// grey flags (no cross) for a gate missed; pennants, sizes and wind as before.
+export const GATES = { ...GATES_V1, next: 'bold', made: 'ring', missed: 'limp' };
+export const setGates = o => Object.assign(GATES, o);
 
 const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it
-const INK = '#1c1917', RED = '#a52a21', NAVY = '#213a5c', BRASS = '#c9a55b', SHADE = 'rgba(126,150,172,.42)';
+const INK = '#1c1917', RED = '#a52a21', NAVY = '#213a5c', BRASS = '#c9a55b';
 export const SKIER_AT = 0.25;      // how far down the screen the skier is drawn
 // Things are drawn a little larger than the rules count them, so a near miss is a miss.
 
@@ -31,34 +47,6 @@ function wisp(g, u, p, sx, sy) {
   g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
 }
 
-// lift: 0 on the snow, up to 1 at the top of a jump (the shadow falls away and the skier looms).
-function skier(g, u, turn, down, lift = 0) {
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse((1.1 + lift * 2.4) * u, (1.0 + lift * 4.2) * u, 2.6 * u, 1.5 * u, 0, 0, 7); g.fill();
-  if (lift) { g.translate(0, -lift * 1.6 * u); g.scale(1 + lift * 0.28, 1 + lift * 0.28); }
-  g.save();
-  const strip = (x0, y0, x1, y1, w, color) => P.layer(g, u, () => {
-    const a = Math.atan2(y1 - y0, x1 - x0), dx = Math.sin(a) * w / 2, dy = -Math.cos(a) * w / 2;
-    g.moveTo((x0 + dx) * u, (y0 + dy) * u); g.lineTo((x1 + dx) * u, (y1 + dy) * u); g.lineTo((x1 - dx) * u, (y1 - dy) * u); g.lineTo((x0 - dx) * u, (y0 - dy) * u); g.closePath();
-  }, 'base', color, 0.5);
-  if (down) {
-    // on the snow: skis crossed, poles flung
-    strip(-3.2, -2.2, 2.6, 2.6, 0.75, INK); strip(3.0, -2.4, -1.6, 3.0, 0.75, INK);
-    strip(-4.2, 1.2, -1.4, 3.6, 0.3, '#675d4f'); strip(3.6, 0.6, 4.6, 3.4, 0.3, '#675d4f');
-    g.rotate(1.1);
-  } else {
-    g.rotate(turn);
-    // skis with turned-up tips, poles out behind the hands
-    for (const x of [-0.9, 0.9]) { strip(x, -3.1, x, 4.0, 0.75, INK); P.layer(g, u, () => g.ellipse(x * u, -3.2 * u, 0.38 * u, 0.5 * u, 0, 0, 7), 'base', INK, 0.5); }
-    strip(-2.3, -0.4, -3.0, -3.2, 0.3, '#675d4f'); strip(2.3, -0.4, 3.0, -3.2, 0.3, '#675d4f');
-  }
-  // a red jacket with a darker band, and a brass helmet with its goggle strap
-  P.layer(g, u, () => g.ellipse(0, 0, 1.9 * u, 1.5 * u, 0, 0, 7), 'base', RED, 0.6);
-  P.layer(g, u, () => g.ellipse(0, 1.0 * u, 1.7 * u, 0.5 * u, 0, 0, 7), 'accent', '#7e1f19', 0.2);
-  P.layer(g, u, () => g.arc(0, 0.6 * u, 1.0 * u, 0, 7), 'accent', BRASS, 0.4);
-  P.layer(g, u, () => g.rect(-1.0 * u, 0.45 * u, 2.0 * u, 0.32 * u), 'accent', NAVY, 0.15);
-  g.restore();
-}
 
 // The three marks in the snow on the side to pass a single flag.
 function singleMarks(g, u, color, dir, fade) {
@@ -70,6 +58,20 @@ function singleMarks(g, u, color, dir, fade) {
   }
   g.globalAlpha = 1;
 }
+
+// A dotted sweep round the pole on the side to pass it, ending in an arrowhead.
+function arcMarks(g, u, color, dir, fade) {
+  g.strokeStyle = color; g.lineWidth = 0.42 * u; g.lineCap = 'round'; g.globalAlpha = fade * 0.7;
+  g.setLineDash([0.7 * u, 0.9 * u]);
+  g.beginPath(); g.ellipse(0, 0, 4.2 * u, 2.6 * u, 0, dir > 0 ? -Math.PI / 2 : Math.PI / 2, dir > 0 ? Math.PI / 2 : Math.PI * 1.5, dir < 0); g.stroke();
+  g.setLineDash([]);
+  g.beginPath(); g.moveTo(dir * 0.9 * u, 1.8 * u); g.lineTo(0, 2.6 * u); g.lineTo(dir * 0.9 * u, 3.4 * u); g.stroke();
+  g.globalAlpha = 1;
+}
+const mixHex = (a, b, k) => {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
+};
 
 // Deep snow (a heap of loose snow) or ice (pale blue, set a little into the slope): pieces of
 // paper with ragged edges that differ from patch to patch.
@@ -243,6 +245,15 @@ export function drawScene(g, view, S, o) {
     g.save(); g.translate(sx(r.x), sy(r.y)); P.ramp(g, u, r.half, r.used); g.restore();
   }
 
+  // the shadows of trees and rocks, and the hollow round each one's foot
+  if (P.WOODS.well || P.WOODS.shadow) for (const t of S.obs) {
+    if (t.kind === 'log' || t.kind === 'tower' || t.y < top - 6 || t.y > bottom + 12) continue;
+    g.save(); g.translate(sx(t.x), sy(t.y));
+    const n = t.x * 3 + t.y, tall = t.kind === 'rock' ? 1.5 : t.kind === 'birch' ? 7 : 8 * P.drawnSize('tree', n) * (t.big ? 1.35 : 1);
+    P.foot(g, u, hitRadius(t), tall);
+    g.restore();
+  }
+
   // the tracks of the skis
   if (o.trail && o.trail.length) {
     g.strokeStyle = 'rgba(150,172,193,.8)'; g.lineWidth = 0.42 * u; g.lineJoin = 'round';
@@ -256,6 +267,20 @@ export function drawScene(g, view, S, o) {
       }
       if (pen && !S.down) g.lineTo(sx(o.x + off), sy(o.y));
       g.stroke();
+    }
+  }
+
+  // where a fallen skier slid: a broad, shallow groove in the snow, drawn as far as they've got
+  if (S.grooves && FALLEN.look !== 'today') {
+    g.lineCap = 'round';
+    for (const q of S.grooves) {
+      const end = Math.min(q.y1, o.y), k = q.y1 > q.y0 ? (end - q.y0) / (q.y1 - q.y0) : 0;
+      if (k <= 0) continue;
+      const x1 = q.x0 + (q.x1 - q.x0) * k;
+      g.strokeStyle = 'rgba(150,172,193,.28)'; g.lineWidth = 3.6 * u;
+      g.beginPath(); g.moveTo(sx(q.x0), sy(q.y0)); g.lineTo(sx(x1), sy(end)); g.stroke();
+      g.strokeStyle = 'rgba(150,172,193,.35)'; g.lineWidth = 0.35 * u;
+      for (const off of [-1.4, 1.4]) { g.beginPath(); g.moveTo(sx(q.x0 + off), sy(q.y0)); g.lineTo(sx(x1 + off), sy(end)); g.stroke(); }
     }
   }
 
@@ -311,27 +336,51 @@ export function drawScene(g, view, S, o) {
       else if (k === 'tower') P.tower(g, u * 1.3, S.time);
       else P.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
     } else if (it.gate) {
-      const q = it.gate, y = sy(q.y), color = q.n % 2 ? RED : NAVY, fade = q.state !== 1 ? 1 : Math.max(0.45, 1 - Math.max(0, S.time - Math.max(q.hit ? q.hit.at : -9, q.flap ? q.flap.at : -9) - 0.5));
-      if (q === nextGate && q.kind !== 'single') {
-        g.strokeStyle = 'rgba(28,25,23,.28)'; g.lineWidth = 0.3 * u; g.setLineDash([0.9 * u, 1.3 * u]);
-        g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
-        g.setLineDash([]);
+      const q = it.gate, y = sy(q.y), G = GATES, missed = q.state === 2, limp = missed && G.missed !== 'x' ? Math.min(1, (S.time - (q.at || 0)) / 0.5) : 0;
+      const color = limp ? mixHex(q.n % 2 ? RED : NAVY, '#9aa3ad', limp * 0.75) : q.n % 2 ? RED : NAVY;
+      const later = G.next === 'depth' && nextGate && q.n > nextGate.n ? 0.62 : 1;
+      const fade = (q.state !== 1 ? 1 : Math.max(G.after, 1 - Math.max(0, S.time - Math.max(q.hit ? q.hit.at : -9, q.flap ? q.flap.at : -9) - 0.5))) * later;
+      const pu = u * G.size;
+      if (q === nextGate && q.kind !== 'single' && G.next !== 'none') {
+        if (G.next === 'bold') {
+          g.strokeStyle = 'rgba(201,165,91,.22)'; g.lineWidth = 1.6 * u; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(sx(q.x - q.w / 2 + 0.6), y); g.lineTo(sx(q.x + q.w / 2 - 0.6), y); g.stroke();
+          g.strokeStyle = 'rgba(201,165,91,.85)'; g.lineWidth = 0.35 * u;
+          g.beginPath(); g.moveTo(sx(q.x - q.w / 2 + 0.6), y); g.lineTo(sx(q.x + q.w / 2 - 0.6), y); g.stroke();
+        } else {
+          g.strokeStyle = 'rgba(28,25,23,.28)'; g.lineWidth = 0.3 * u; g.setLineDash([0.9 * u, 1.3 * u]);
+          g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
+          g.setLineDash([]);
+        }
+      }
+      if (q.state === 1 && q.at != null && G.made !== 'fade') {
+        const a = S.time - q.at, cx = sx(q.kind === 'single' ? q.pole + q.pass * 3 : q.x), half = q.kind === 'single' ? 3 : q.w / 2;
+        if (G.made === 'ring' && a < 0.7) {
+          const k = a / 0.7;
+          g.strokeStyle = `rgba(201,165,91,${0.9 * (1 - k)})`; g.lineWidth = 0.5 * u * (1 - k * 0.6);
+          g.beginPath(); g.ellipse(cx, y, (half * 0.5 + half * 0.7 * k) * u, (1.2 + 3 * k) * u, 0, 0, 7); g.stroke();
+        } else if (G.made === 'flash' && a < 0.6) {
+          g.strokeStyle = `rgba(29,107,70,${0.85 * (1 - a / 0.6)})`; g.lineWidth = 0.55 * u; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(cx - (half - 0.6) * u, y); g.lineTo(cx + (half - 0.6) * u, y); g.stroke();
+        }
       }
       const lean = i => q.hit && q.hit.i === i ? P.poleTilt(q.hit, S.time) : null;
       const flap = i => q.flap && q.flap.i === i ? P.flapOf(q.flap, S.time) : 0;
       if (q.kind === 'single') {
         g.save(); g.translate(sx(q.pole), y);
-        singleMarks(g, u * 1.35, color, q.pass, fade); P.pole(g, u * 1.35, color, q.pass, fade, S.time, q.n, lean(0), true, flap(0));
+        if (G.marks === 'chevrons') singleMarks(g, pu, color, q.pass, fade);
+        else if (G.marks === 'arc') arcMarks(g, pu, color, q.pass, fade);
+        P.pole(g, pu, color, q.pass, fade, S.time, q.n, lean(0), true, flap(0), limp);
         g.restore();
       } else {
         let i = 0;
         for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {
           g.save(); g.translate(sx(o.x + side * o.w / 2), y);
-          P.pole(g, u * 1.35, color, -side, fade, S.time, q.n * 2 + i, lean(i), false, flap(i));
+          P.pole(g, pu, color, -side, fade, S.time, q.n * 2 + i, lean(i), false, flap(i), limp);
           g.restore(); i++;
         }
       }
-      if (q.state === 2) {
+      if (missed && G.missed !== 'limp') {
         if (q.kind === 'single') g.translate(sx(q.pole + q.pass * 4) - sx(q.x), 0);
         g.strokeStyle = RED; g.lineWidth = 0.6 * u; g.lineCap = 'round';
         const c = sx(q.x), r = 1.5 * u;
@@ -340,7 +389,13 @@ export function drawScene(g, view, S, o) {
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
-      skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0, air);
+      skierStep(S);
+      const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
+      drawSkier(g, u * 1.4, {
+        vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble,
+        fall: S.down > 0 ? f : null, getup: FALL.getup, p: f ? Math.max(0, Math.min(1, (e - f.t) / TUNE.down)) : 0,
+        back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
+      });
     } else if (it.post) {
       if (S.firstCrest == null) S.firstCrest = it.post.y;
       C.post(g, u, it.post, sx, sy, it.post.y === S.firstCrest);

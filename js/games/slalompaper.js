@@ -13,7 +13,8 @@ let dpr = 1;
 export const setDpr = d => { dpr = d || 1; };
 // Small signs of life (Jack wanted all four): flags in the wind, snow shaken off trees you
 // pass close to, spray off the skis in a hard turn, chairs going up the lift.
-export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true };
+export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0.7 };
+// puff (0 to 1, 0 through 0.50.0; Jack's pick 0.7): a burst of snow where a skier falls, bigger the faster.
 // spill (Jack, 2026-12-11: "try it"): ski close to a ridge's edge and crumbs of snow break
 // off and tumble down its side; fly off a cornice and a piece of its lip goes with you.
 export const setLife = o => Object.assign(LIFE, o);
@@ -30,16 +31,45 @@ export function layer(g, u, make, kind, color, lift = 1) {
   g.fillStyle = color; g.fill(); g.restore();
 }
 
+// How trees and rocks look. pine: 'today' (as through 0.50.0), 'snowy' (heavy snow on every
+// tier and a drift at the foot), 'spruce' (taller and narrower, five tiers, blue-green).
+// spread: how much sizes differ (1 as before). well: a soft hollow in the snow round each
+// trunk and rock, as big as what you'd hit. shadow: a soft shadow cast down-right.
+export const WOODS_V1 = { pine: 'today', spread: 1, well: false, shadow: false };
+// Jack's picks (2026-12-12): today's pines, sizes differing half again as much, tree wells and
+// shadows on.
+export const WOODS = { ...WOODS_V1, spread: 1.5, well: true, shadow: true };
+// How big a tree or rock is drawn, around 1 (n: its number, from where it stands).
+export const sizeOf = (kind, n) => (kind === 'rock' ? 1.075 + (hash(n) - 0.5) * 0.45 : kind === 'birch' ? 1.05 + (hash(n) - 0.5) * 0.3 : 1.05 + (hash(n) - 0.5) * 0.4) * 1;
+export const drawnSize = (kind, n) => { const s = sizeOf(kind, n), mid = kind === 'rock' ? 1.075 : 1.05; return mid + (s - mid) * WOODS.spread; };
+// A tree's shadow and the hollow round its foot, drawn flat on the snow before anything stands.
+export function foot(g, u, r, tall) {
+  if (WOODS.shadow) {
+    // light from the upper left: a long soft shadow down and to the right
+    g.save(); g.rotate(-0.55);
+    g.fillStyle = 'rgba(110,135,165,.24)';
+    g.beginPath(); g.ellipse(0, (tall * 0.42) * u, r * 0.75 * u, tall * 0.5 * u, 0, 0, 7); g.fill();
+    g.restore();
+  }
+  if (WOODS.well) {
+    // the hollow is a true circle on the slope, exactly what the rules count as the trunk or rock
+    const gr = g.createRadialGradient(0, 0, r * 0.3 * u, 0, 0, r * u);
+    gr.addColorStop(0, 'rgba(120,145,172,.40)'); gr.addColorStop(0.85, 'rgba(120,145,172,.24)'); gr.addColorStop(1, 'rgba(120,145,172,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r * u, 0, 7); g.fill();
+  }
+}
 // A pine: three or four tiers of boughs with ragged edges, lit from the upper left, snow
 // along the boughs. Size, lean and how much snow differ from tree to tree.
 export function pine(g, u, n = 0, shake = 0) {
-  const s = 0.85 + hash(n) * 0.4, tiers = hash(n + 1) < 0.45 ? 4 : 3, lean = (hash(n + 2) - 0.5) * 0.08, snowy = 0.5 + hash(n + 3) * 0.5;
+  const look = WOODS.pine, spruce = look === 'spruce';
+  const s = 1.05 + (hash(n) * 0.4 - 0.2) * WOODS.spread, tiers = spruce ? 5 : hash(n + 1) < 0.45 ? 4 : 3, lean = (hash(n + 2) - 0.5) * 0.08, snowy = look === 'snowy' ? 1 : 0.5 + hash(n + 3) * 0.5;
   u *= s;
+  if (look === 'snowy') layer(g, u, () => g.ellipse(0, 0.6 * u, 2.6 * u, 0.9 * u, 0, 0, 7), 'snow', SNOW);
   layer(g, u, () => g.rect(-0.45 * u, -0.6 * u, 0.9 * u, 1.6 * u), 'base', '#5c3d1c');
   g.save(); g.rotate(lean + shake * Math.sin(shake * 40) * 0.06);
-  const step = tiers === 4 ? 1.85 : 2.3;
+  const step = spruce ? 1.75 : tiers === 4 ? 1.85 : 2.3;
   for (let i = 0; i < tiers; i++) {
-    const base = 0.7 - i * step, top = base - (tiers === 4 ? 3.4 : 3.9) - (i === tiers - 1 ? 0.7 : 0), half = 3.6 - i * (tiers === 4 ? 0.62 : 0.8);
+    const base = 0.7 - i * step, top = base - (spruce ? 3.1 : tiers === 4 ? 3.4 : 3.9) - (i === tiers - 1 ? 0.7 : 0), half = spruce ? 2.7 - i * 0.42 : 3.6 - i * (tiers === 4 ? 0.62 : 0.8);
     const jag = k => (hash(n * 3 + i * 7 + k) - 0.5) * 0.5;
     const edge = () => {
       g.moveTo(0, top * u);
@@ -48,7 +78,7 @@ export function pine(g, u, n = 0, shake = 0) {
       for (let k = 2; k >= 0; k--) { const f = k / 3; g.lineTo((-half * f - 0.35 + jag(k + 9)) * u, (top + (base - top) * f - 0.45) * u); g.lineTo((-half * f) * u, (top + (base - top) * f) * u); }
       g.closePath();
     };
-    const tone = ['#1b5240', '#215c48', '#286a53', '#2f775e'][i];
+    const tone = spruce ? ['#1c4648', '#214f52', '#27595b', '#2d6364', '#336c6c'][i] : ['#1b5240', '#215c48', '#286a53', '#2f775e'][i];
     layer(g, u, edge, 'base', tone);
     // the dark side, right of a line from the top to just right of the middle
     g.save(); g.beginPath(); edge(); g.clip();
@@ -56,6 +86,7 @@ export function pine(g, u, n = 0, shake = 0) {
     g.restore();
     // snow lying along the upper left of the boughs and on their tips
     if (snowy > 0.55 || i === tiers - 1) {
+      const heavy = look === 'snowy';
       layer(g, u, () => {
         const a = { x: -0.15, y: top + 0.35 }, b = { x: -half * 0.7, y: top + (base - top) * 0.72 };
         g.moveTo(a.x * u, a.y * u);
@@ -63,6 +94,11 @@ export function pine(g, u, n = 0, shake = 0) {
         g.quadraticCurveTo((b.x + 0.5) * u, (b.y + 0.2) * u, (a.x + b.x) / 2 * u + 0.4 * u, (a.y + b.y) / 2 * u + 0.5 * u);
         g.quadraticCurveTo(0.35 * u, (a.y + 1.1) * u, a.x * u, a.y * u);
       }, 'snow', SNOW);
+      // heavy snow: a second band along the lower right of the bough, and a cap on the top
+      if (heavy) {
+        layer(g, u, () => g.ellipse(half * 0.35 * u, (base - 0.25) * u, half * 0.55 * u, 0.42 * u, -0.08, 0, 7), 'snow', SNOW);
+        if (i === tiers - 1) layer(g, u, () => g.ellipse(0, (top + 0.5) * u, 0.75 * u, 0.6 * u, 0, 0, 7), 'snow', SNOW);
+      }
     }
     layer(g, u, () => g.ellipse((-half + 0.4) * u, (base + 0.05) * u, 0.75 * u * snowy, 0.32 * u, 0, 0, 7), 'snow', SNOW);
   }
@@ -72,7 +108,7 @@ export function pine(g, u, n = 0, shake = 0) {
 // A birch in winter: bare, a white trunk with dark marks that forks into thin purple-brown
 // twigs, a little snow in the forks.
 export function birch(g, u, n = 0) {
-  const s = 0.9 + hash(n) * 0.3, lean = (hash(n + 1) - 0.5) * 0.12;
+  const s = 1.05 + (hash(n) * 0.3 - 0.15) * WOODS.spread, lean = (hash(n + 1) - 0.5) * 0.12;
   u *= s;
   g.save(); g.rotate(lean);
   // twigs: a fan of fine lines from three limbs
@@ -99,7 +135,7 @@ export function birch(g, u, n = 0) {
 // A rock: an outline that differs from rock to rock, a lit face and a dark face, and a cap
 // of snow that follows its top.
 export function rock(g, u, n = 0) {
-  const s = 0.85 + hash(n) * 0.45, k = 5 + Math.floor(hash(n + 1) * 3);
+  const s = 1.075 + (hash(n) * 0.45 - 0.225) * WOODS.spread, k = 5 + Math.floor(hash(n + 1) * 3);
   u *= s;
   const pts = [];
   for (let i = 0; i < k; i++) {
@@ -139,7 +175,12 @@ export function log(g, u, half, n = 0) {
 // One pole of a gate, standing from where it is planted, with its flag. tilt: how a hit has
 // tipped it (poleTilt), or null. t: time, for the wind. tall: a single flag. flap: how hard
 // its cloth is flapping after a skier went under it.
-export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = false, flap = 0) {
+// The flags' cloth. shape: 'pennant' (a tapering pennant, as through 0.50.0), 'panel' (a
+// race panel: a rectangle of cloth with a white band, as on giant slalom gates), 'square' (a
+// short square flag). wind: how much it ripples (1 as before).
+export const FLAG_V1 = { shape: 'pennant', wind: 1 };
+export const FLAG = { ...FLAG_V1 };
+export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = false, flap = 0, limp = 0) {
   g.globalAlpha = fade;
   const H = tall ? 7.4 : 5.6, F = tall ? 5.2 : 3.4;
   layer(g, u, () => g.ellipse(0, 0.15 * u, 0.9 * u, 0.4 * u, 0, 0, 7), 'snow', SNOW);   // packed snow at its foot
@@ -156,14 +197,37 @@ export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = f
   layer(g, u, () => g.roundRect(-0.38 * u, -1.0 * u, 0.76 * u, 0.5 * u, 0.15 * u), 'accent', '#c9a55b');
   // the flag: a panel of cloth, rippling when there's wind
   // flap: 1 just after a skier went under the cloth, falling to 0
-  const wind = LIFE.wind ? 1 : 0, wave = wind * Math.sin(t * 7 + n) * 0.45 + flap * Math.sin(t * 24) * 1.3, wave2 = wind * Math.sin(t * 7 + n + 1.7) * 0.35 + flap * Math.sin(t * 24 + 1.4) * 1.1;
-  layer(g, u, () => {
-    g.moveTo(0, -H * u);
-    g.quadraticCurveTo(dir * F * 0.5 * u, (-H - 0.3 + wave) * u, dir * F * u, (-H + 0.9 + wave2) * u);
-    g.lineTo(dir * F * 0.95 * u, (-H + 1.9 + wave2 * 0.8) * u);
-    g.quadraticCurveTo(dir * F * 0.5 * u, (-H + 2.2 + wave) * u, 0, (-H + 2.3) * u);
-    g.closePath();
-  }, 'accent', color);
+  // limp: 0 to 1, the cloth hanging slack down the pole (a missed gate)
+  const wind = (LIFE.wind ? FLAG.wind : 0) * (1 - limp), wave = wind * Math.sin(t * 7 + n) * 0.45 + flap * Math.sin(t * 24) * 1.3, wave2 = wind * Math.sin(t * 7 + n + 1.7) * 0.35 + flap * Math.sin(t * 24 + 1.4) * 1.1;
+  const reach = 1 - limp * 0.8, sag = limp * 3.2;
+  if (FLAG.shape === 'panel' && !tall) {
+    const Fp = F * 1.05 * reach, top = -H, bot = -H + 2.9 + sag;
+    layer(g, u, () => {
+      g.moveTo(0, top * u);
+      g.quadraticCurveTo(dir * Fp * 0.5 * u, (top + wave * 0.6) * u, dir * Fp * u, (top + 0.2 + wave2 * 0.6 + sag) * u);
+      g.lineTo(dir * Fp * u, (bot + wave2 * 0.5) * u);
+      g.quadraticCurveTo(dir * Fp * 0.5 * u, (bot + 0.2 + wave * 0.5) * u, 0, (bot - sag * 0.5) * u);
+      g.closePath();
+    }, 'accent', color);
+    layer(g, u, () => g.rect(dir > 0 ? 0.35 * u : -(Fp - 0.35) * u, (top + 1.0 + sag * 0.5 + wave * 0.3) * u, (Fp - 0.7) * u, 0.75 * u), 'accent', 'rgba(255,255,255,.88)', 0);
+  } else if (FLAG.shape === 'square' && !tall) {
+    const Fs = F * 0.62 * reach;
+    layer(g, u, () => {
+      g.moveTo(0, -H * u);
+      g.quadraticCurveTo(dir * Fs * 0.5 * u, (-H + wave * 0.5) * u, dir * Fs * u, (-H + 0.2 + wave2 * 0.5 + sag) * u);
+      g.lineTo(dir * Fs * u, (-H + 2.1 + wave2 * 0.4 + sag) * u);
+      g.quadraticCurveTo(dir * Fs * 0.5 * u, (-H + 2.2 + wave * 0.4) * u, 0, (-H + 2.1) * u);
+      g.closePath();
+    }, 'accent', color);
+  } else {
+    layer(g, u, () => {
+      g.moveTo(0, -H * u);
+      g.quadraticCurveTo(dir * F * 0.5 * reach * u, (-H - 0.3 + wave + sag * 0.5) * u, dir * F * reach * u, (-H + 0.9 + wave2 + sag) * u);
+      g.lineTo(dir * F * 0.95 * reach * u, (-H + 1.9 + wave2 * 0.8 + sag) * u);
+      g.quadraticCurveTo(dir * F * 0.5 * reach * u, (-H + 2.2 + wave + sag * 0.5) * u, 0, (-H + 2.3) * u);
+      g.closePath();
+    }, 'accent', color);
+  }
   g.restore();
   g.globalAlpha = 1;
 }
@@ -195,22 +259,62 @@ export function tower(g, u, t = 0) {
   for (const x of [-3.6, 3.6]) layer(g, u, () => g.arc(x * u, -8 * u, 0.6 * u, 0, 7), 'accent', '#c9a55b');
   layer(g, u, () => g.ellipse(0, -8.6 * u, 3.6 * u, 0.3 * u, 0, 0, 7), 'snow', SNOW);
   g.strokeStyle = 'rgba(74,79,87,.55)'; g.lineWidth = 0.18 * u;
-  g.beginPath(); g.moveTo(-3.6 * u, -8 * u); g.lineTo(-3.6 * u, -60 * u); g.moveTo(3.6 * u, -8 * u); g.lineTo(3.6 * u, -60 * u); g.stroke();
+  if (LIFT.cable === 'tower') { g.beginPath(); g.moveTo(-3.6 * u, -8 * u); g.lineTo(-3.6 * u, -60 * u); g.moveTo(3.6 * u, -8 * u); g.lineTo(3.6 * u, -60 * u); g.stroke(); }
 }
 
+// The lift. cable: 'tower' (a length of cable drawn up from each tower, as through 0.50.0,
+// so between far-apart towers the chairs hang from nothing) or 'through' (both cables run the
+// whole way, as on a real lift). seats: 'bench' (a two-seat chair, as before), 'quad' (four
+// seats with a safety bar), 'gondola' (closed cabins). riders: share of chairs with someone
+// on. gap: units between chairs (22). speed: units a second (4). shadows: the cables' shadows
+// on the snow too.
+export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false };
+export const LIFT = { ...LIFT_V1, cable: 'through', riders: 0.65, shadows: true };   // Jack's picks, 2026-12-12
+const RIDERS = [['#a52a21', '#c9a55b'], ['#2f5d46', '#f3f1ea'], ['#c98a1b', '#1c1917'], ['#213a5c', '#f3f1ea'], ['#5e3557', '#c9a55b']];
 // Chairs going up the lift line (up on the left cable, down on the right), drawn over the
 // whole screen where towers stand: xs are the two cables, in hill units.
 export function chairs(g, u, sx, sy, top, bottom, t, xs) {
+  const L = LIFT;
+  if (L.cable === 'through') {
+    // the cables, and their shadows on the snow below and to the right
+    const y0 = sy(top - 10), y1 = sy(bottom + 10);
+    if (L.shadows) {
+      g.strokeStyle = 'rgba(110,135,165,.22)'; g.lineWidth = 0.16 * u;
+      g.beginPath(); for (const x of xs) { g.moveTo(sx(x) + 3 * u, y0); g.lineTo(sx(x) + 3 * u, y1); } g.stroke();
+    }
+    g.strokeStyle = 'rgba(74,79,87,.55)'; g.lineWidth = 0.18 * u;
+    g.beginPath(); for (const x of xs) { g.moveTo(sx(x), y0); g.lineTo(sx(x), y1); } g.stroke();
+  }
   if (!LIFE.chairs) return;
+  const gap = L.gap;
   for (const [x, d] of [[xs[0], -1], [xs[1], 1]]) {
-    for (let y = Math.floor(top / 22) * 22 - 22; y < bottom + 22; y += 22) {
-      const cy = y + ((d * t * 4) % 22 + 22) % 22;
-      g.strokeStyle = '#4a4f57'; g.lineWidth = 0.15 * u;
-      g.lineWidth = 0.25 * u;
-      g.beginPath(); g.moveTo(sx(x), sy(cy)); g.lineTo(sx(x), sy(cy) + 2.2 * u); g.stroke();
-      g.fillStyle = 'rgba(126,150,172,.3)'; g.beginPath(); g.ellipse(sx(x) + 3 * u, sy(cy) + 6 * u, 1.9 * u, 0.7 * u, 0, 0, 7); g.fill();   // its shadow on the snow
-      layer(g, u, () => g.roundRect(sx(x) - 1.9 * u, sy(cy) + 2.1 * u, 3.8 * u, 1.7 * u, 0.45 * u), 'accent', '#2c4a6e');
-      layer(g, u, () => g.roundRect(sx(x) - 1.9 * u, sy(cy) + 2.1 * u, 3.8 * u, 0.5 * u, 0.2 * u), 'snow', SNOW);
+    for (let y = Math.floor(top / gap) * gap - gap; y < bottom + gap; y += gap) {
+      const cy = y + ((d * t * L.speed) % gap + gap) % gap, id = Math.round(y / gap) * 2 + (d > 0 ? 1 : 0);
+      const who = hash(id * 1.7) < L.riders ? [RIDERS[Math.floor(hash(id + 3) * 5)], hash(id + 5) < 0.5 ? RIDERS[Math.floor(hash(id + 7) * 5)] : null] : [];
+      const X = sx(x), Y = sy(cy);
+      g.strokeStyle = '#4a4f57'; g.lineWidth = 0.25 * u;
+      g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y + 2.2 * u); g.stroke();
+      if (L.seats === 'gondola') {
+        g.fillStyle = 'rgba(126,150,172,.3)'; g.beginPath(); g.ellipse(X + 3 * u, Y + 7 * u, 2 * u, 1.3 * u, 0, 0, 7); g.fill();
+        layer(g, u, () => g.roundRect(X - 1.9 * u, Y + 2.0 * u, 3.8 * u, 3.0 * u, 0.9 * u), 'accent', '#a52a21');
+        layer(g, u, () => g.roundRect(X - 1.4 * u, Y + 2.6 * u, 2.8 * u, 1.0 * u, 0.3 * u), 'accent', 'rgba(220,235,245,.85)', 0.1);
+        layer(g, u, () => g.roundRect(X - 1.9 * u, Y + 2.0 * u, 3.8 * u, 0.5 * u, 0.25 * u), 'snow', SNOW);
+        continue;
+      }
+      const w = L.seats === 'quad' ? 5.4 : 3.8;
+      g.fillStyle = 'rgba(126,150,172,.3)'; g.beginPath(); g.ellipse(X + 3 * u, Y + 6 * u, w / 2 * u, 0.7 * u, 0, 0, 7); g.fill();   // its shadow on the snow
+      layer(g, u, () => g.roundRect(X - w / 2 * u, Y + 2.1 * u, w * u, 1.7 * u, 0.45 * u), 'accent', '#2c4a6e');
+      if (!who.length) layer(g, u, () => g.roundRect(X - w / 2 * u, Y + 2.1 * u, w * u, 0.5 * u, 0.2 * u), 'snow', SNOW);
+      who.forEach((c, i) => {
+        if (!c) return;
+        const px = X + (i ? 1 : -1) * w * 0.24 * u, py = Y + 2.9 * u;
+        layer(g, u, () => g.ellipse(px, py, 0.9 * u, 0.75 * u, 0, 0, 7), 'accent', c[0], 0.3);
+        layer(g, u, () => g.arc(px, py - d * 0.3 * u, 0.5 * u, 0, 7), 'accent', c[1], 0.2);
+        // skis hanging below the chair, tips forward (down the hill on the way down, up on the way up)
+        g.strokeStyle = '#1c1917'; g.lineWidth = 0.28 * u;
+        g.beginPath(); for (const o of [-0.3, 0.3]) { g.moveTo(px + o * u, py + d * 0.7 * u); g.lineTo(px + o * u, py + d * 3.1 * u); } g.stroke();
+      });
+      if (L.seats === 'quad') { g.strokeStyle = '#4a4f57'; g.lineWidth = 0.2 * u; g.beginPath(); g.moveTo(X - w / 2 * u, Y + 4.1 * u); g.lineTo(X + w / 2 * u, Y + 4.1 * u); g.stroke(); }
     }
   }
 }
@@ -225,6 +329,14 @@ export function lifeStep(S, near) {
   lastRun = S; lastT = S.time;
   for (const b of bits) { if (b.vd != null) { b.drop += b.vd * dt; b.vd += 22 * dt; } b.x += b.vx * dt; b.y += b.vy * dt; b.z = Math.max(0, b.z + b.vz * dt); b.vz -= 30 * dt; b.life -= dt; }
   for (let i = bits.length - 1; i >= 0; i--) if (bits[i].life <= 0) bits.splice(i, 1);
+  if (LIFE.puff && S.fall && !S.fall.puffed && S.time - S.fall.at < 0.2) {
+    const f = S.fall, n = Math.round((10 + 22 * Math.min(1, f.v / 30)) * LIFE.puff);
+    f.puffed = true;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 7 * Math.min(1, f.v / 25);
+      bits.push({ x: f.x + Math.cos(a) * 0.8, y: f.y + Math.sin(a) * 0.8, vx: Math.cos(a) * sp + f.dx * f.v * 0.25, vy: Math.sin(a) * sp * 0.6 + f.v * 0.3, z: 0.5 + Math.random(), vz: 5 + Math.random() * 7, life: 0.6 + Math.random() * 0.5, r: 0.3 + Math.random() * 0.45 });
+    }
+  }
   if (!dt || S.down > 0 || S.air > 0 || S.ended) return;
   if (LIFE.spray && Math.abs(S.vx) > 14 && S.speed > 12) {
     const k = Math.min(3, Math.floor(Math.abs(S.vx) / 12));

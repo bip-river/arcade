@@ -71,7 +71,7 @@ test('a gate is made between its flags and missed outside them', () => {
   assert.equal(at(-w / 2 - 2).made, false);
 });
 
-test('hitting a tree is a fall: the skier stops, gets up, and the tree is not hit twice', () => {
+test('hitting a tree is a fall: the skier slides to a stop, gets up, and the tree is not hit twice', () => {
   const S = newCourse(1);
   S.obs = [{ x: 50, y: 30, r: 3.2, kind: 'tree' }];
   let fell = null;
@@ -80,9 +80,12 @@ test('hitting a tree is a fall: the skier stops, gets up, and the tree is not hi
   assert.equal(S.falls, 1);
   assert.equal(S.speed, 0);
   assert.ok(S.down > 0);
+  // slides on (Jack's pick, 2026-12-12), then lies still until up
+  for (let i = 0; i < 60 * S.fall.t + 2; i++) step(S, DT);
   const y = S.y;
+  assert.ok(S.down > 0);
   step(S, DT);
-  assert.equal(S.y, y, 'still while down');
+  assert.equal(S.y, y, 'still once the slide stops');
   for (let i = 0; i < 240; i++) step(S, DT);
   assert.equal(S.falls, 1);
   assert.ok(S.y > y + 20, 'skiing again');

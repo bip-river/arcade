@@ -22,6 +22,7 @@ import { sound } from '../core/sound.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
+import { drawnSize } from './slalompaper.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
 export const WIDE = 100;
@@ -65,6 +66,35 @@ export const TUNE = {
   iceCarve: 0.2, iceFast: 1.08, deep: 0.55, bermFast: 1.06,
 };
 export const TUNED = { ...TUNE };   // as the game has it
+// How the thumb steers. 'move' (as through 0.50.0, at ratio 1.15): the skier moves across the slope as far
+// as the thumb moves, times `ratio`, wherever the thumb starts. 'point': the skier heads for
+// the spot across the slope under the thumb. 'hold': the thumb's distance from where it went
+// down sets how far to the side the skier heads, so holding to one side keeps them going that
+// way (`gain`). The screen reads it; the rules don't.
+// Jack's pick (2026-12-12): 'move', with 1.4 travel (was 1.15), so crossing the slope takes
+// about two thirds of the screen's width rather than 82%.
+export const STEER = { mode: 'move', ratio: 1.4, gain: 1.6 };
+export const STEERED = { ...STEER };
+// What a fall does. Through 0.50.0 (FALL_V1): the skier stops dead where they hit, then
+// glides sideways onto the clear line while getting up.
+//   slide    0 to 1: how much of the skier's speed carries on as a slide after the hit (1 is
+//            what the snow would really allow); a slide always stops short of the next gate
+//   stumble  how deep into a tree or rock a skier can graze it and stay up, losing some speed
+//            (0: any touch is a fall)
+//   getup    'glide' (as before) or 'steps': stays down, then gets up and side-steps over
+export const FALL_V1 = { slide: 0, stumble: 0, getup: 'glide' };
+// Jack's picks (2026-12-12): slide as on real snow, a graze up to 0.8 deep is a stumble, and
+// getting up by steps. A fall still costs only the time it takes.
+export const FALL = { slide: 1, stumble: 0.8, getup: 'steps' };
+// How big a tree or rock is to hit. 'same' (as through 0.50.0): every tree the same, whatever
+// its drawn size; 'drawn': as big as it is drawn, so a big pine is bigger to hit than a small
+// one (on average the same as before). The hint line keeps its distance either way.
+export const WOODS_HIT_V1 = 'same';
+export const HIT = { woods: 'drawn' };    // Jack's pick, 2026-12-12
+const rOf = o => (HIT.woods === 'drawn' && (o.kind === 'tree' || o.kind === 'rock' || o.kind === 'birch') && !o.big ? o.r * drawnSize(o.kind, o.x * 3 + o.y) / (o.kind === 'rock' ? 1.075 : 1.05) : o.r);
+export { rOf as hitRadius };
+const SLIDE_DECEL = 60;            // how hard sliding on snow slows a fallen skier
+const STUMBLE_COST = 0.3;          // share of speed a stumble costs
 const START = 70;                  // distance to the first gate
 const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
@@ -119,7 +149,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 9: 2 };
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2 };
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -225,6 +255,12 @@ function addGate(S) {
     // every gate the same: the same gap, the same swing about the middle
     x = WIDE / 2 + G.side * g.swing * 0.9;
     y = G.y + (G.n ? g.dy : START);
+  } else if (S.sig === 'lift') {
+    // Lift towers stand evenly, as on a real lift: one level with every other gate, which
+    // swings out wide round it. The gate between falls anywhere in the middle of the span.
+    const span = 2 * g.dy;
+    if (G.n % 2 === 0) { x = WIDE / 2 + G.side * g.swing * (0.8 + 0.2 * rnd(S)); y = START + (G.n / 2) * span; }
+    else { x = WIDE / 2 + G.side * g.swing * (0.6 + 0.4 * rnd(S)); y = G.y + span * (0.4 + 0.2 * rnd(S)); }
   } else {
     const swing = g.swing * (S.sig === 'lake' && G.n >= 4 && G.n <= 9 ? 0.55 : 1);
     const reach = swing + g.width / 2 + 6;
@@ -340,7 +376,7 @@ function addGate(S) {
     // one long frozen lake under gates 5 to 9
     S.patches.push({ kind: 'ice', x: r1(G.c), y: r1(G.y + g.dy * 3), rx: 34, ry: r1(g.dy * 2.7) });
   }
-  if (S.sig === 'lift' && Math.abs(gate.x - WIDE / 2) - gate.w / 2 > 7) {
+  if (S.sig === 'lift' && G.n % 2 === 0) {
     // a chairlift tower in the middle, level with the gate the line swings out to
     S.obs.push({ kind: 'tower', x: WIDE / 2, y: r1(gate.y), r: 2 });
   }
@@ -454,6 +490,27 @@ export function under(S) {
 // On moguls, how much of the way into a dip the skier is: 1 in a dip, 0 on top of a bump.
 export const dip = S => 0.5 + 0.5 * Math.cos((2 * Math.PI * S.y) / BUMP);
 
+// A fall: the skier goes down, sliding on as far as FALL.slide lets them, away from what they
+// hit, but never as far as the next gate. S.fall keeps how, for the drawing.
+function goDown(S, what, from, rise) {
+  S.falls++; S.streak = 0;
+  const v = S.speed;
+  let dist = 0, dx = 0;
+  if (FALL.slide > 0 && what !== 'ridge') {
+    dist = (v * v) / (2 * SLIDE_DECEL) * FALL.slide;
+    const g = S.gates[S.next];
+    if (g) dist = Math.min(dist, g.y - 2.5 - S.y);
+    if (S.finish != null) dist = Math.min(dist, S.finish - 1 - S.y);
+    dist = Math.max(0, dist);
+    dx = clamp(S.vx / (v || 1) * 0.6 + (from && from.x != null && what !== 'log' ? Math.sign(S.x - from.x) * 0.35 : 0), -0.8, 0.8);
+  }
+  const t = dist > 0 && v > 0 ? (2 * dist) / v : 0;
+  S.fall = { at: S.time, x: S.x, y: S.y, v, vx: S.vx, what, dist, dx, t, hard: v > 26 };
+  if (dist > 0) (S.grooves = S.grooves || []).push({ x0: S.x, y0: S.y, x1: clamp(S.x + dx * dist, EDGE, WIDE - EDGE), y1: S.y + dist });
+  S.down = TUNE.down + t; S.vx = 0; S.speed = 0;
+  S.rise = rise;                     // null: worked out once the slide stops
+}
+
 // Moves the run on by dt seconds. Returns what happened:
 // { gate, made }, { fall }, { jump }, { land }, { finish }, { out }.
 export function step(S, dt) {
@@ -466,8 +523,22 @@ export function step(S, dt) {
     // line between the gates, then sets off straight down it (Jack, 2026-12-11: in the
     // narrows a skier got up among the trees and fell again in the same spot).
     S.down = Math.max(0, S.down - dt);
+    const f = S.fall, e = f ? S.time - f.at : Infinity;
+    if (f && e < f.t) {
+      // still sliding, slowing evenly to a stop
+      const k = e / f.t, p = k * (2 - k);
+      S.y = f.y + f.dist * p;
+      S.x = clamp(f.x + f.dx * f.dist * p, EDGE, WIDE - EDGE);
+      return ev;
+    }
+    if (S.rise == null && f) S.rise = clearX(S);
     if (S.rise != null) {
-      S.x += (S.rise - S.x) * Math.min(1, dt * 6);
+      if (FALL.getup === 'steps' && f) {
+        // stays down a moment, then up, then steps across to the line
+        const p = clamp((e - f.t) / TUNE.down, 0, 1), q = clamp((p - 0.55) / 0.45, 0, 1);
+        if (f.from == null) f.from = S.x;
+        S.x = f.from + (S.rise - f.from) * q * q * (3 - 2 * q);
+      } else S.x += (S.rise - S.x) * Math.min(1, dt * 6);
       if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; ev.push({ up: true }); }
     }
     return ev;
@@ -509,6 +580,7 @@ export function step(S, dt) {
     const made = gate.kind === 'single' ? (S.x - gate.pole) * gate.pass >= 1
       : Math.abs(S.x - gate.x) <= gate.w / 2 || (!!gate.alt && Math.abs(S.x - gate.alt.x) <= gate.alt.w / 2) || (!!gate.alt2 && Math.abs(S.x - gate.alt2.x) <= gate.alt2.w / 2);
     gate.state = made ? 1 : 2;
+    gate.at = S.time;
     if (made) { S.made++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak); } else { S.missed++; S.streak = 0; }
     ev.push({ gate, made, streak: S.streak, last: timed(S) && gate.n === S.gates.length });
     const mode = S.flagHit || FLAG_HIT.mode, hit = mode === 'none' || flying ? null : polesAt(gate, S.x)[0];
@@ -520,7 +592,7 @@ export function step(S, dt) {
       // takes less and nudges the skier away from the pole.
       const v = Math.hypot(S.vx, S.speed) || 1, k = clamp(1 - Math.abs(S.x - hit.x) / TUNE.pole, 0, 1);
       gate.hit = { i: hit.i, x: hit.x, at: S.time, ux: S.vx / v, uy: S.speed / v, a: clamp((0.45 + 0.9 * k) * Math.min(1, v / 24), 0.3, 1.35), dir: Math.sign(S.vx) || 1, mode };
-      if (mode === 'fall') { S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0; ev.push({ fall: gate, pole: true }); }
+      if (mode === 'fall') { goDown(S, 'pole', hit, S.x); ev.push({ fall: gate, pole: true }); }
       else {
         const most = S.hitCost != null ? S.hitCost : mode === 'flex' ? TUNE.hitCost : FLAG_HIT.cost[mode];
         S.speed *= 1 - most * (0.3 + 0.7 * k);
@@ -559,9 +631,8 @@ export function step(S, dt) {
       if (S.y < r.y0 + 2 || S.y > r.y1 - 2) continue;
       const u = (S.y - r.y0) / (r.y1 - r.y0), cx = r.x0 + (r.x1 - r.x0) * u;
       if (Math.abs(S.x - cx) > r.half) {
-        S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0;
         S.x = clamp(S.x, cx - r.half - 1.5, cx + r.half + 1.5);
-        S.rise = cx;                    // climbs back up onto the middle of the lane
+        goDown(S, 'ridge', null, cx);   // climbs back up onto the middle of the lane
         ev.push({ fall: r, ridge: true });
       }
       break;
@@ -572,11 +643,20 @@ export function step(S, dt) {
       if (o.hit || Math.abs(o.y - S.y) > 6) continue;
       const struck = o.kind === 'log'
         ? Math.abs(o.y - S.y) < 1 + SKIER && Math.abs(o.x - S.x) < o.half + SKIER / 2
-        : Math.hypot(o.x - S.x, o.y - S.y) < o.r + SKIER;
+        : Math.hypot(o.x - S.x, o.y - S.y) < rOf(o) + SKIER;
       if (struck) {
         o.hit = true;
-        S.falls++; S.streak = 0; S.down = TUNE.down; S.vx = 0; S.speed = 0;
-        S.rise = clearX(S);
+        // only grazed a tree or rock: a stumble that costs speed and pushes the skier off it.
+        // How deep is how far inside the edge the skier's line runs, across the hill.
+        const depth = o.kind === 'log' ? Infinity : rOf(o) + SKIER - Math.abs(o.x - S.x);
+        if (depth < FALL.stumble) {
+          S.speed *= 1 - STUMBLE_COST;
+          S.vx += (Math.sign(S.x - o.x) || 1) * 14;
+          S.stumble = { at: S.time, side: Math.sign(S.x - o.x) || 1 };
+          ev.push({ stumble: o });
+          break;
+        }
+        goDown(S, o.kind || 'tree', o, FALL.slide > 0 ? null : clearX(S));
         ev.push({ fall: o });
         break;
       }
@@ -887,14 +967,17 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     if (this.loop.held) { this.go(); return; }
-    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX };
+    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX, off: 0 };
+    if (STEER.mode === 'point') this.move(e);
     if (this.wrap.setPointerCapture) try { this.wrap.setPointerCapture(e.pointerId); } catch { /* not held */ }
   }
   move(e) {
     const d = this.drag;
     if (!d || d.id !== e.pointerId || this.loop.held) return;
     d.at = e.clientX;
-    steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * 1.15);
+    if (STEER.mode === 'point') steer(this.S, (e.clientX - this.canvas.getBoundingClientRect().left) / this.unit);
+    else if (STEER.mode === 'hold') d.off = (e.clientX - d.x0) / this.unit;
+    else steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * STEER.ratio);
   }
 
   // ----- the run -----
@@ -902,6 +985,7 @@ export default class Slalom {
   tick(dt) {
     const S = this.S;
     if (this.keys) steer(S, S.tx + this.keys * 95 * dt);
+    else if (this.drag && STEER.mode === 'hold' && !S.hold) steer(S, S.x + this.drag.off * STEER.gain);
     this.prev = { x: S.x, y: S.y };
     const was = S.down > 0;
     const events = step(S, dt);
@@ -914,7 +998,7 @@ export default class Slalom {
     if (this.tape) while (this.tape.x.length * GHOST_STEP <= S.time) { this.tape.x.push(Math.round(S.x * 10) / 10); this.tape.y.push(Math.round(S.y * 10) / 10); }
     for (const e of events) {
       // back on their feet somewhere new: a thumb still down steers from here, not from before
-      if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; }
+      if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; this.drag.off = 0; }
       if (e.gate) {
         // In a Score: a gate made is the tune, every fifth in a row adds a bell, and a
         // course's last gate is a landmark. A miss is the soft "not that".
@@ -930,6 +1014,7 @@ export default class Slalom {
       if (e.land && e.zone) sound.play('milepost');
       if (e.pole) sound.play('brush', { side: e.pole.hit.x < WIDE / 2 ? -1 : 1 });
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
+      if (e.stumble) sound.play('brush', { side: e.stumble.x < WIDE / 2 ? -1 : 1 });
       if (e.finish || e.out) this.end();
     }
     if (events.length || Math.round(S.time * 10) !== this.shownTenth) this.refresh();

@@ -1,0 +1,89 @@
+// Slalom's skier (Jack's picks, 2026-12-12) and how the thumb steers.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SKIER, SKIER_PICK, SKIER_V1, setSkier, skierStep, skierState, drawSkier } from '../js/games/slalomskier.js';
+import { STEER, STEERED, TUNE, TUNED } from '../js/games/slalom.js';
+
+test('the skier and steering are as Jack picked', () => {
+  assert.deepEqual(SKIER, SKIER_PICK);
+  assert.equal(SKIER.style, 'auto');
+  assert.equal(SKIER.jacket, '#5e3557');
+  assert.notEqual(SKIER.jacket, SKIER_V1.jacket, 'not the red of the red gates');
+  assert.equal(SKIER.heading, 1);
+  assert.equal(SKIER.plant, true);
+  assert.equal(STEER.mode, 'move');
+  assert.equal(STEER.ratio, 1.4);
+  assert.deepEqual(STEERED, STEER);
+  // the feel is unchanged, so medal times are too
+  assert.deepEqual({ follow: TUNE.follow, carve: TUNE.carve, maxv: TUNE.maxv, scrub: TUNE.scrub }, { follow: 7, carve: 300, maxv: 70, scrub: 0.22 });
+  assert.deepEqual(TUNE, TUNED);
+});
+
+// a run along a path given as vx(t)
+function ride(vxAt, secs, speed = 30) {
+  const st = skierState(), S = { time: 0, vx: 0, speed, down: 0, air: 0 }, log = [];
+  for (let t = 0; t <= secs; t += 1 / 60) { S.time = t; S.vx = vxAt(t); skierStep(S, st); log.push({ t, tuck: st.tuck, mix: st.mix, plant: st.plant && st.plant.at === t ? st.plant.side : 0 }); }
+  return { st, log };
+}
+
+test('running straight and fast blends into the tuck; turning comes back up', () => {
+  const { log } = ride(t => (t < 1.5 ? 0 : 30 * Math.sin((t - 1.5) * 3)), 3);
+  const at = t => log.find(l => l.t >= t);
+  assert.equal(at(0.2).tuck, false, 'not at once');
+  assert.equal(at(1.2).tuck, true);
+  assert.equal(at(1.2).mix, 1);
+  assert.ok(log.some(l => l.mix > 0 && l.mix < 1), 'blends, not a jump');
+  assert.equal(at(2.6).tuck, false, 'up again in the turns');
+  const slow = ride(() => 0, 2, 12).log;
+  assert.ok(slow.every(l => !l.tuck), 'no tuck when slow');
+});
+
+test('a pole is planted as each turn begins, on the new inside', () => {
+  const { log } = ride(t => 30 * Math.sin(t * 2.6), 5);
+  const plants = log.filter(l => l.plant);
+  assert.ok(plants.length >= 3, 'one at each turn');
+  for (let i = 1; i < plants.length; i++) assert.notEqual(plants[i].plant, plants[i - 1].plant, 'alternating sides');
+});
+
+test('every way of drawing the skier draws without error', () => {
+  const calls = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const st = skierState();
+  for (const style of ['today', 'racer', 'carver', 'auto']) for (const down of [false, true]) for (const mix of [0, 0.5, 1]) {
+    setSkier({ ...SKIER_PICK, style });
+    st.mix = mix; st.side = 1; st.plant = { side: 1, at: 0 };
+    drawSkier(calls, 5, { vx: 12, speed: 30, down, lift: 0.3, time: 0.1, st });
+  }
+  setSkier(SKIER_PICK);
+});
+
+test('gates and flags are as Jack picked', async () => {
+  const { GATES, GATES_V1, FLAG, FLAG_V1 } = await import('../js/games/slalomart.js');
+  assert.deepEqual(GATES, { ...GATES_V1, next: 'bold', made: 'ring', missed: 'limp' });
+  assert.deepEqual(FLAG, FLAG_V1);
+});
+
+test('the woods are as Jack picked, and every course is still clean on the hint line', async () => {
+  const { WOODS, WOODS_V1 } = await import('../js/games/slalompaper.js');
+  const { HIT, hitRadius } = await import('../js/games/slalom.js');
+  assert.deepEqual(WOODS, { ...WOODS_V1, spread: 1.5, well: true, shadow: true });
+  assert.equal(HIT.woods, 'drawn');
+  // a bigger drawn pine is bigger to hit
+  const rs = [0, 7, 13, 21, 33, 48].map(x => hitRadius({ kind: 'tree', x, y: 100, r: 3.2 }));
+  assert.ok(Math.max(...rs) > 3.4 && Math.min(...rs) < 3.0, rs.join(' '));
+});
+
+test('lift line: Jack\'s picks, towers evenly spaced and each passed out wide', async () => {
+  const { LIFT, LIFT_V1 } = await import('../js/games/slalompaper.js');
+  const { newCourse, GHOST_V } = await import('../js/games/slalom.js');
+  assert.equal(LIFT_V1.cable, 'tower');
+  assert.deepEqual({ cable: LIFT.cable, riders: LIFT.riders, shadows: LIFT.shadows, seats: LIFT.seats }, { cable: 'through', riders: 0.65, shadows: true, seats: 'bench' });
+  const S = newCourse(4), ys = S.obs.filter(o => o.kind === 'tower').map(o => o.y);
+  assert.ok(ys.length >= 8);
+  const gaps = ys.slice(1).map((y, i) => y - ys[i]);
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.3, 'even spacing');
+  for (const y of ys) {
+    const g = S.gates.find(g => Math.abs(g.y - y) < 0.2);
+    assert.ok(g && Math.abs(g.x - 50) - g.w / 2 > 7, 'the gate level with each tower swings out wide');
+  }
+  assert.equal(GHOST_V[4], 3, 'course 4 relaid, so its ghost starts over');
+});
