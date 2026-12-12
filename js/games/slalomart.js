@@ -219,7 +219,14 @@ export function drawScene(g, view, S, o) {
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4));
 
   // the snow itself: its surface, the light on it, and the marks on it
-  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0);
+  // by dusk and night, glints show only where the lamp or a lantern lights the snow
+  const dark = S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : S.light === 'dusk' ? 0.5 : 0;
+  const lit = !dark ? null : (x, y) => {
+    let best = Math.max(0, 1 - Math.hypot(x - o.x, y - o.y - 10) / (S.sig === 'lamp' ? 38 : 32));
+    if (S.sig !== 'lamp') for (const q of S.gates) if (Math.abs(q.y - y) < 12) best = Math.max(best, 1 - Math.min(Math.hypot(q.x - q.w / 2 - x, q.y - 3 - y), Math.hypot(q.x + q.w / 2 - x, q.y - 3 - y)) / 11);
+    return 1 - dark + dark * best;
+  };
+  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit);
 
   // what lies flat on the slope: deep snow, ice, ramps
   for (const p of S.patches || []) {

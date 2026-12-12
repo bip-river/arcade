@@ -10,7 +10,7 @@
 // carve, a broad brushed band when you skid, kept apart across the way you're going).
 // depth: 0 to 1, how much a track reads as cut into the snow. fade: older track is fainter.
 export const GROUND_V1 = { surface: 'today', light: 0, sparkle: 0, marks: 'today', tracks: 'today', depth: 0, fade: false };
-export const GROUND = { ...GROUND_V1 };
+export const GROUND = { ...GROUND_V1, surface: 'groomed', light: 0.5, sparkle: 0.3, marks: 'tracks', tracks: 'real', depth: 0.6, fade: true };   // Jack's picks, 2026-12-12
 export const setGround = o => Object.assign(GROUND, o);
 
 // A number from 0 to 1 that is always the same for the same n.
@@ -19,7 +19,8 @@ const lerp = (a, b, k) => a + (b - a) * k;
 
 // Everything flat on the snow under the things that stand on it. top and bottom: the hill
 // distances at the top and bottom of the screen; t: the run's clock.
-export function ground(g, view, top, bottom, sx, sy, u, t) {
+// lit: by dark, how lit a spot of the hill is (0 to 1), so glints show only where light falls.
+export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
   const { w, h } = view, G = GROUND;
   const snow = g.createLinearGradient(0, 0, w, h);
   snow.addColorStop(0, '#fbfaf5'); snow.addColorStop(1, '#e6ecf1');
@@ -100,7 +101,9 @@ export function ground(g, view, top, bottom, sx, sy, u, t) {
         const x = (c + hash(n + 0.3)) * cell, y = (k + hash(n + 0.5)) * cell;
         const on = Math.max(0, Math.sin(t * (1.2 + hash(n + 0.7) * 1.6) + hash(n + 0.9) * 40));
         if (on < 0.6) continue;
-        const a = (on - 0.6) / 0.4, r = (0.35 + hash(n + 0.1) * 0.35) * a * u, X = sx(x), Y = sy(y);
+        const seen = lit ? lit(x, y) : 1;
+        if (seen < 0.05) continue;
+        const a = (on - 0.6) / 0.4 * seen, r = (0.35 + hash(n + 0.1) * 0.35) * a * u, X = sx(x), Y = sy(y);
         g.strokeStyle = `rgba(255,255,255,${0.95 * a})`; g.lineWidth = 0.12 * u;
         g.beginPath(); g.moveTo(X - r * 2, Y); g.lineTo(X + r * 2, Y); g.moveTo(X, Y - r * 2); g.lineTo(X, Y + r * 2); g.stroke();
         g.fillStyle = `rgba(255,252,240,${a})`; g.beginPath(); g.arc(X, Y, r * 0.5, 0, 7); g.fill();

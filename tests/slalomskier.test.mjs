@@ -88,9 +88,12 @@ test('lift line: Jack\'s picks, towers evenly spaced and each passed out wide', 
   assert.equal(GHOST_V[4], 3, 'course 4 relaid, so its ghost starts over');
 });
 
-test('snow: defaults as today; real tracks smear only where the turn is sharp', async () => {
+test('snow: Jack\'s picks; real tracks smear only where the turn is sharp', async () => {
   const { GROUND, GROUND_V1, tracks, ground } = await import('../js/games/slalomsnow.js');
-  assert.deepEqual(GROUND, GROUND_V1);
+  const { LIFE } = await import('../js/games/slalompaper.js');
+  assert.deepEqual(GROUND, { ...GROUND_V1, surface: 'groomed', light: 0.5, sparkle: 0.3, marks: 'tracks', tracks: 'real', depth: 0.6, fade: true }, "Jack's picks");
+  assert.equal(LIFE.sprayLook, 'shaded');
+  const mine = { ...GROUND };
   const widths = [];
   const g = new Proxy({}, { get: (t, k) => k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : t[k] || (() => {}), set: (t, k, v) => { if (k === 'lineWidth') widths.push(v); t[k] = v; return true; } });
   const id = v => v;
@@ -103,7 +106,7 @@ test('snow: defaults as today; real tracks smear only where the turn is sharp', 
   assert.ok(widths.some(w => w > 2), 'skidding: a broad band');
   for (const surface of ['today', 'groomed', 'powder']) for (const marks of ['today', 'tracks', 'none']) {
     Object.assign(GROUND, { surface, marks, light: 0.5, sparkle: 0.5 });
-    ground(g, { w: 390, h: 700 }, 100, 280, x => x * 3.9, y => (y - 100) * 3.9, 3.9, 2);
+    ground(g, { w: 390, h: 700 }, 100, 280, x => x * 3.9, y => (y - 100) * 3.9, 3.9, 2, () => 0.5);
   }
-  Object.assign(GROUND, GROUND_V1);
+  Object.assign(GROUND, mine);
 });
