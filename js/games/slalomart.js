@@ -5,7 +5,9 @@ import * as P from './slalompaper.js';
 import * as E from './slalomedges.js';
 import * as C from './slalomcrest.js';
 import { drawSkier, skierStep } from './slalomskier.js';
-export { SKIER, SKIER_V1, setSkier } from './slalomskier.js';
+export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
+import { SKIER, FALLEN } from './slalomskier.js';
+import { FALL, TUNE } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
 export { LIFE, setLife } from './slalompaper.js';
@@ -233,6 +235,20 @@ export function drawScene(g, view, S, o) {
     }
   }
 
+  // where a fallen skier slid: a broad, shallow groove in the snow, drawn as far as they've got
+  if (S.grooves && FALLEN.look !== 'today') {
+    g.lineCap = 'round';
+    for (const q of S.grooves) {
+      const end = Math.min(q.y1, o.y), k = q.y1 > q.y0 ? (end - q.y0) / (q.y1 - q.y0) : 0;
+      if (k <= 0) continue;
+      const x1 = q.x0 + (q.x1 - q.x0) * k;
+      g.strokeStyle = 'rgba(150,172,193,.28)'; g.lineWidth = 3.6 * u;
+      g.beginPath(); g.moveTo(sx(q.x0), sy(q.y0)); g.lineTo(sx(x1), sy(end)); g.stroke();
+      g.strokeStyle = 'rgba(150,172,193,.35)'; g.lineWidth = 0.35 * u;
+      for (const off of [-1.4, 1.4]) { g.beginPath(); g.moveTo(sx(q.x0 + off), sy(q.y0)); g.lineTo(sx(x1 + off), sy(end)); g.stroke(); }
+    }
+  }
+
   // the hint line
   if (o.line && o.line.length > 1) {
     g.save();
@@ -315,7 +331,12 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(o.x), sy(o.y));
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skierStep(S);
-      drawSkier(g, u * 1.4, { vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time });
+      const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
+      drawSkier(g, u * 1.4, {
+        vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble,
+        fall: S.down > 0 ? f : null, getup: FALL.getup, p: f ? Math.max(0, Math.min(1, (e - f.t) / TUNE.down)) : 0,
+        back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
+      });
     } else if (it.post) {
       if (S.firstCrest == null) S.firstCrest = it.post.y;
       C.post(g, u, it.post, sx, sy, it.post.y === S.firstCrest);

@@ -13,7 +13,8 @@ let dpr = 1;
 export const setDpr = d => { dpr = d || 1; };
 // Small signs of life (Jack wanted all four): flags in the wind, snow shaken off trees you
 // pass close to, spray off the skis in a hard turn, chairs going up the lift.
-export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true };
+export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0 };
+// puff (0 to 1, 0 through 0.50.0): a burst of snow where a skier falls, bigger the faster.
 // spill (Jack, 2026-12-11: "try it"): ski close to a ridge's edge and crumbs of snow break
 // off and tumble down its side; fly off a cornice and a piece of its lip goes with you.
 export const setLife = o => Object.assign(LIFE, o);
@@ -225,6 +226,14 @@ export function lifeStep(S, near) {
   lastRun = S; lastT = S.time;
   for (const b of bits) { if (b.vd != null) { b.drop += b.vd * dt; b.vd += 22 * dt; } b.x += b.vx * dt; b.y += b.vy * dt; b.z = Math.max(0, b.z + b.vz * dt); b.vz -= 30 * dt; b.life -= dt; }
   for (let i = bits.length - 1; i >= 0; i--) if (bits[i].life <= 0) bits.splice(i, 1);
+  if (LIFE.puff && S.fall && !S.fall.puffed && S.time - S.fall.at < 0.2) {
+    const f = S.fall, n = Math.round((10 + 22 * Math.min(1, f.v / 30)) * LIFE.puff);
+    f.puffed = true;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 7 * Math.min(1, f.v / 25);
+      bits.push({ x: f.x + Math.cos(a) * 0.8, y: f.y + Math.sin(a) * 0.8, vx: Math.cos(a) * sp + f.dx * f.v * 0.25, vy: Math.sin(a) * sp * 0.6 + f.v * 0.3, z: 0.5 + Math.random(), vz: 5 + Math.random() * 7, life: 0.6 + Math.random() * 0.5, r: 0.3 + Math.random() * 0.45 });
+    }
+  }
   if (!dt || S.down > 0 || S.air > 0 || S.ended) return;
   if (LIFE.spray && Math.abs(S.vx) > 14 && S.speed > 12) {
     const k = Math.min(3, Math.floor(Math.abs(S.vx) / 12));
