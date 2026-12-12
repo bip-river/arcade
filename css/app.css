@@ -462,3 +462,6 @@ button.set-row:active { background: #1c191710; }
 .hx-root { display: contents; }
 .hx-switch { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .hx-cover { position: absolute; inset: 0; display: block; background: none; cursor: inherit; z-index: 1; }
+.bd-lay button.shut { opacity: .45; }
+.bd-lay button.new { box-shadow: 0 0 0 2px #f0c85a, 0 0 14px rgba(240, 200, 90, .8); animation: bd-new 1.2s ease-in-out 3; }
+@keyframes bd-new { 50% { box-shadow: 0 0 0 3px #f0c85a, 0 0 22px rgba(240, 200, 90, 1); } }

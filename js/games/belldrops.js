@@ -47,9 +47,21 @@ export const ROOM = { w: W, h: 760 };
 //   hit               'glow', 'wobble' (the bar shivers), 'ripple' (a ring spreads where it was struck)
 //   ring, bright, room, band, dyn   bell ring length and brightness (x today), room echo, band level, soft-hit range
 //   stop              'finish': marbles in the air finish when stopped; 'clear': they vanish
+// Trials for a novice (options page, 2026-12-11; Jack: the novice is an adult who isn't a
+// musician, and what's missing is something to do once it plays, and variety):
+//   tapDrop           'off'; 'tap': a tap on the open room drops a marble from there; 'pour': and a
+//                     finger held still pours one every half beat (follow it to pour along a line)
+//   song              0 off; else the music moves through four chords, this many bars (of four beats) to each
+//   tint              with song: the room's color follows the chord
+//   build             the band builds: bass, then chords, then a soft beat, a short rest, and round again
+//   path              new players start with Bell alone; steps unlock the other pieces
+//   locked            with path: pieces not yet unlocked 'hide' from the row, or show 'dim' with a lock
+//   puzzles           Machines and the menu offer the puzzles
+//   pathStart         a new player starts in an 'empty' room or on the first 'machine'
 export const TUNE = {
   g: 550, bounce: 0.55, r: 5.5, jitter: 0, every: 1, lay: 'end', angle: 'flat', edit: 'move', remove: 'trash',
   thick: 8, contact: 'surface', hit: 'wobble', instBy: 'bar', spread: true, ring: 1, bright: 1, room: 0.26, band: 1, dyn: 1, stop: 'finish',
+  tapDrop: 'off', song: 0, tint: true, build: false, path: false, locked: 'hide', puzzles: false, pathStart: 'empty',
 };
 export const TODAY = { ...TUNE };
 const contact = () => TUNE.r + (TUNE.contact === 'surface' ? TUNE.thick / 2 - 0.5 : 0);
@@ -72,6 +84,22 @@ export const SPEED_IDS = Object.keys(SPEEDS);
 export function pitchOf(i, mood, base = 62) {
   const s = MOODS[mood].scale, n = s.length, o = Math.floor(i / n);
   return base + 12 * o + s[((i % n) + n) % n];
+}
+// A song for each mood (TUNE.song): four chords, each a shift from D and the five-note scale
+// on it, so every bell still fits and the band moves with it. Bright: I IV vi V; Wistful:
+// i VI iv VII; Celtic: I VII IV V.
+export const SONGS = {
+  bright: [[0, 'bright'], [5, 'bright'], [-3, 'wistful'], [-5, 'bright']],
+  wistful: [[0, 'wistful'], [-4, 'bright'], [5, 'wistful'], [-2, 'bright']],
+  celtic: [[0, 'celtic'], [-2, 'celtic'], [5, 'celtic'], [-5, 'celtic']],
+};
+// Which of the four chords is sounding `beats` after Play, with `bars` bars to each.
+export const chordAt = (beats, bars) => (bars > 0 ? ((Math.floor(beats / (4 * bars)) % 4) + 4) % 4 : 0);
+// The band's shape over time (TUNE.build), by the beat since Play: bass alone, then chords,
+// then a soft beat, then a short rest on chords alone, and round again.
+export function buildAt(beat) {
+  const p = ((beat % 72) + 72) % 72;
+  return { bass: p < 64, pad: p >= 16, beat: p >= 32 && p < 64 };
 }
 // What can be laid: bell bars ring; a spring throws a marble back up without a note; a
 // funnel (laid by a tap) gathers marbles and lets them out straight down, without a note.
@@ -187,6 +215,7 @@ export function step(world, dt, H, hit, clock = 0) {
       if (bar.kind === 'funnel' && Math.abs(b.x - bar.x1) < 12 && b.y > bar.y1 - 14 && b.y < bar.y1 + 6) {
         b.vx *= 0.7; b.x += (bar.x1 - b.x) * 0.25; b.funneled = true;
       }
+      if (bar.kind === 'cup' && Math.abs(b.x - bar.x1) < CUP_W / 2 && b.y > bar.y1 - CUP_H && b.y < bar.y1 + 2) b.cupped = true;
       if (bar.kind === 'round') {             // a round bell: rings, and throws the marble off
         const rr = Math.hypot(bar.x2 - bar.x1, bar.y2 - bar.y1) + TUNE.r, dx = b.x - bar.x1, dy = b.y - bar.y1, d = Math.hypot(dx, dy);
         if (d < rr && d > 0) {
@@ -210,7 +239,7 @@ export function step(world, dt, H, hit, clock = 0) {
           const kind = bar.kind || 'bell', e = kind === 'spring' ? SPRING : kind === 'funnel' || kind === 'cup' ? WALL : kind === 'seesaw' ? 0.25 : TUNE.bounce;
           b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
           const last = b.hit[i] ?? -1;
-          if (kind === 'seesaw' && last < 0) bar.d = bar.d ? 0 : 1;   // each new marble tips it the other way: left, right, left
+          if (kind === 'seesaw' && last < 0) { bar.d = bar.d ? 0 : 1; b.tipped = true; }   // each new marble tips it the other way: left, right, left
           if (-vn > 45 && clock - last > 0.12) {
             b.hit[i] = clock;
             if (kind === 'bell') b.seq.push(i);
@@ -232,11 +261,12 @@ export const drop = (x, rnd = Math.random) => ({ x: x + (rnd() - 0.5) * 2 * TUNE
 // The band (Jack's conductor rule): it follows the bells. On each beat, if bells rang in the
 // last two beats, a soft bass on the lowest of them; every other beat a soft chord on it.
 // Silence when nothing rings: there is nothing to follow.
-export function bandAt(recent, beat, mood) {
+// With a song (shift given), the band plays the chord's own root instead.
+export function bandAt(recent, beat, mood, shift = null) {
   if (!recent.length) return [];
-  const root = Math.min(...recent) % 5;
-  const out = [{ part: 'bass', midi: pitchOf(root, mood, 38), vel: beat % 2 ? 0.28 : 0.4 }];
-  if (beat % 2 === 0) out.push({ part: 'pad', midi: pitchOf(root, mood, 50), vel: 0.2 }, { part: 'pad', midi: pitchOf(root + 2, mood, 50), vel: 0.15 });
+  const root = shift == null ? Math.min(...recent) % 5 : 0, sh = shift || 0;
+  const out = [{ part: 'bass', midi: pitchOf(root, mood, 38 + sh), vel: beat % 2 ? 0.28 : 0.4 }];
+  if (beat % 2 === 0) out.push({ part: 'pad', midi: pitchOf(root, mood, 50 + sh), vel: 0.2 }, { part: 'pad', midi: pitchOf(root + 2, mood, 50 + sh), vel: 0.15 });
   return out;
 }
 
@@ -263,6 +293,55 @@ export const IDEAS = [
 export function falling(ds) {
   let run = 1;
   for (let i = 1; i < ds.length; i++) { if (ds[i] != null && ds[i - 1] != null && ds[i] < ds[i - 1]) { if (++run >= 3) return true; } else run = 1; }
+  return false;
+}
+
+// The path for a new player (TUNE.path): each step, once met, unlocks pieces. Bell is
+// there from the start. Unlock keys: piece kinds, 'inst' (Marimba, Harp, Glass), 'spout2', 'spout3'.
+const insts2 = ({ ball, bars }) => !!ball && new Set(ball.seq.map(i => bars[i] && (bars[i].inst || 'bell'))).size >= 2;
+export const PATH = [
+  { id: 'lay', text: 'Drag under the spout to lay a bell. Then tap Play.', met: ({ log }) => log.length > 0, unlock: [], say: '' },
+  { id: 'three', text: 'Make one marble ring three different bells.', met: ({ ball }) => !!ball && new Set(ball.seq).size >= 3, unlock: ['inst'], say: 'New: Marimba, Harp and Glass. Pick one before you lay a bar.' },
+  { id: 'mix', text: 'Make one marble ring two different instruments.', met: insts2, unlock: ['spring'], say: 'New piece: Spring. It throws marbles back up.' },
+  { id: 'spring', text: 'Lay a spring, and bounce a marble up into a bell.', met: ({ ball }) => !!ball && !!ball.sprung, unlock: ['spout2'], say: 'New: a second spout. It’s the dim one on the rail.' },
+  { id: 'spout2', text: 'Tap the dim spout on the rail to turn it on.', met: ({ spouts, log }) => spouts.filter(s => s[1]).length >= 2 && log.length > 0, unlock: ['funnel'], say: 'New piece: Funnel. It gathers marbles and drops them straight.' },
+  { id: 'funnel', text: 'Tap to set a funnel, and drop its marbles onto a bell.', met: ({ ball }) => !!ball && !!ball.funneled && ball.seq.length > 0, unlock: ['seesaw'], say: 'New piece: Seesaw. It sends marbles left, then right.' },
+  { id: 'seesaw', text: 'Set a seesaw under a spout, with a bell on each side.', met: ({ ball }) => !!ball && !!ball.tipped && ball.seq.length > 0, unlock: ['cup'], say: 'New piece: Cup. It holds marbles and lets them go together.' },
+  { id: 'cup', text: 'Set a cup under a spout, and let it pour onto a bell.', met: ({ ball }) => !!ball && !!ball.cupped && ball.seq.length > 0, unlock: ['block', 'spout3'], say: 'New: Wood block and a third spout. Every piece is yours now.' },
+];
+export const unlockedBy = n => new Set(PATH.slice(0, n).flatMap(p => p.unlock));
+
+// Puzzles (TUNE.puzzles): a room of pieces that stay put, a piece or two to lay, and a goal.
+// Gold bells are the goal's. Each was checked in Node: unsolved as set, solved by the
+// piece given (tests/belldrops.test.mjs). Goals: 'ring' a gold bell; 'both' gold bells by one
+// marble, in order; 'cup' a marble into the cup; 'fall' one marble rings four bells, each lower.
+export const PUZZLES = [
+  { id: 'reach', name: 'Reach the gold bell', text: 'Lay one bell so the marbles reach the gold bell.', spout: 110, give: { bell: 1 }, goal: 'ring',
+    bars: [[300, 320, -0.2, 4]], gold: [0], solution: [[140, 160, 0.3, 3]] },
+  { id: 'both', name: 'Both gold bells', text: 'Lay one bell so one marble rings both gold bells.', spout: 170, give: { bell: 1 }, goal: 'both',
+    bars: [[170, 110, 0.3, 6], [85, 340, 0.2, 2]], gold: [0, 1], solution: [[260, 220, -0.3, 5]] },
+  { id: 'cup', name: 'Into the cup', text: 'Lay bells to land a marble in the cup.', spout: 120, give: { bell: 2 }, goal: 'cup',
+    bars: [{ kind: 'cup', x: 300, y: 390 }], gold: [], solution: [[120, 140, 0.3, 3]] },
+  { id: 'fall', name: 'A falling tune', text: 'Lay one bell so one marble rings four bells, each lower than the last.', spout: 150, give: { bell: 1 }, goal: 'fall',
+    bars: [[150, 90, 0.3, 8], [100, 290, 0.25, 3], [200, 390, 0.2, 0]], gold: [], solution: [[180, 140, -0.3, 7]] },
+  { id: 'bounce', name: 'Bounce up', text: 'Lay a spring so the marbles bounce up to the gold bell.', spout: 300, give: { spring: 1 }, goal: 'ring',
+    bars: [[90, 120, 0.15, 6]], gold: [0], solution: [{ kind: 'spring', x1: 250, y1: 155, x2: 310, y2: 125 }] },
+];
+// A puzzle's pieces, as bars (its own, then any extra given, such as a solution).
+export const puzzleBars = (P, extra = []) => [...P.bars, ...extra].map(a => (Array.isArray(a) ? mkBar(...a)
+  : a.kind === 'cup' ? cupAt(a.x, a.y) : a.kind === 'spring' ? sprung(a.x1, a.y1, a.x2, a.y2) : a));
+// Is the puzzle's goal met? `ball` just rang bar `i` (or, for 'cup', just landed in the cup).
+export function puzzleMet(P, bars, ball) {
+  if (!ball) return false;
+  if (P.goal === 'ring') return P.gold.some(g => ball.seq.includes(g));
+  if (P.goal === 'both') { const a = ball.seq.indexOf(P.gold[0]); return a >= 0 && ball.seq.indexOf(P.gold[1], a + 1) > a; }
+  if (P.goal === 'cup') return !!ball.cupped;
+  if (P.goal === 'fall') {
+    const ds = ball.seq.map(i => bars[i] && bars[i].d).filter((d, k, a) => d != null && (k === 0 || d !== a[k - 1]));
+    let run = 1;
+    for (let k = 1; k < ds.length; k++) { if (ds[k] < ds[k - 1]) { if (++run >= 4) return true; } else run = 1; }
+    return false;
+  }
   return false;
 }
 
@@ -396,7 +475,7 @@ export default class BellDrops {
     this.wrap = el('div', { class: 'bd' });
     this.cv = el('canvas', { class: 'bd-cv', 'aria-label': 'The bell room. Drag to lay a bell bar; marbles fall from the spout and ring the bars they hit.' });
     this.idea = el('button', { class: 'bd-idea', type: 'button', hidden: true });
-    this.idea.addEventListener('click', () => this.nextIdea(true));
+    this.idea.addEventListener('click', () => { if (!this.puz && !this.onPath() && !this.met) this.nextIdea(true); });
     // what a drag lays: a bell, a spring, or (by a tap) a funnel
     this.layKind = 'bell'; this.layInst = 'bell';
     this.spoutInst = ['bell', 'marimba', 'glass'];     // TUNE.instBy 'spout': each spout's instrument
@@ -426,7 +505,12 @@ export default class BellDrops {
   }
 
   get rules() {
-    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. To take a piece away, drag it onto the trash can that shows at the foot of the room while you carry it.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like under a name you give it, and Machines opens it again, or one to start from.';
+    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. To take a piece away, drag it onto the trash can that shows at the foot of the room while you carry it.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nBand: A quiet band follows the bells you ring. Turn it off in the menu.'
+      + (TUNE.tapDrop === 'off' ? '' : `\nPlay along: While it plays, tap the open room to drop a marble right there${TUNE.tapDrop === 'pour' ? '. Hold a finger still to pour them, and move it to pour along a line' : ''}.`)
+      + (TUNE.song > 0 ? '\nSong: The music moves through four chords as it plays, and every bell moves with it.' : '')
+      + (TUNE.path ? '\nNew pieces: Bell comes first. Follow the card at the foot of the room, and each step brings a new piece.' : '')
+      + (TUNE.puzzles ? '\nPuzzles: Machines and the menu have puzzles: lay a piece or two to reach a goal. The puzzle’s own pieces stay put.' : '')
+      + '\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like under a name you give it, and Machines opens it again, or one to start from.';
   }
 
   start() {
@@ -439,8 +523,9 @@ export default class BellDrops {
     this.band = store.get('belldrops:band', true) !== false;
     this.ideasOn = store.get('belldrops:ideas', true) !== false;
     this.ideaAt = clamp(store.get('belldrops:idea', 0) | 0, 0, IDEAS.length);
+    this.pathAt = clamp(store.get('belldrops:path', 0) | 0, 0, PATH.length);
     const saved = store.get('save:belldrops');
-    this.open(validMachine(saved) ? saved : this.starter(MACHINES[0]));
+    this.open(validMachine(saved) ? saved : TUNE.path && TUNE.pathStart === 'empty' ? machine([], 200, 'wistful', 'walk') : this.starter(MACHINES[0]));
     this.showIdea();
     this.loop();
   }
@@ -456,12 +541,75 @@ export default class BellDrops {
   }
 
   starter(m) { return machine(machineBars(m), m.spout, m.mood, m.speed, m.name); }
-  open(m) {
-    this.sel = null;
+  open(m, puz = null) {
+    this.sel = null; this.puz = puz;
+    clearTimeout(this.ideaTimer); this.met = false; this.newKeys = null;
     this.bars = barsOf(m); this.spouts = spoutsOf(m); this.mood = m.mood; this.speed = m.speed; this.name = m.name || '';
     this.fit();
     this.balls = []; this.hist = []; this.glow.clear(); this.wipe();
+    this.makeLay(); this.showIdea();
     this.refresh(); this.draw(); this.save();
+  }
+  // A new player (the options page's "Start as a new player"): the path from its first step.
+  newPlayer() {
+    this.pathAt = 0; store.set('belldrops:path', 0);
+    this.ideaAt = 0; store.set('belldrops:idea', 0);
+    this.stop();
+    this.open(TUNE.path && TUNE.pathStart === 'empty' ? machine([], 200, 'wistful', 'walk') : this.starter(MACHINES[0]));
+  }
+
+  // ---- puzzles ----
+  solved() { const s = store.get('belldrops:solved', []); return new Set(Array.isArray(s) ? s : []); }
+  openPuzzle(i) {
+    const P = PUZZLES[i];
+    if (!P) return;
+    if (!this.puz) this.save();                        // the player's own machine waits in its save
+    this.stop();
+    const bars = puzzleBars(P);
+    this.open(machine(bars, P.spout, 'bright', 'walk', P.name), { i, locked: bars.length, done: false });
+    this.layKind = Object.keys(P.give)[0]; this.layInst = 'bell'; this.makeLay();
+    this.play();
+  }
+  // How many of each piece the player still has to lay in the puzzle.
+  puzLeft() {
+    const P = PUZZLES[this.puz.i], left = { ...P.give };
+    for (const b of this.bars.slice(this.puz.locked)) if (left[b.kind] != null) left[b.kind]--;
+    return left;
+  }
+  puzzleCheck(ball) {
+    const p = this.puz;
+    if (!p || p.done || !puzzleMet(PUZZLES[p.i], this.bars, ball)) return;
+    p.done = true;
+    const s = this.solved(); s.add(PUZZLES[p.i].id); store.set('belldrops:solved', [...s]);
+    this.idea.hidden = false; this.idea.textContent = 'Solved!'; this.idea.classList.add('met');
+    haptics.tick();
+    this.ideaTimer = setTimeout(() => {
+      if (this.dead || this.puz !== p) return;
+      const next = p.i + 1 < PUZZLES.length ? p.i + 1 : -1;
+      this.shell.dialog({
+        title: 'Solved!', text: next >= 0 ? `Next: ${PUZZLES[next].name}.` : 'That’s every puzzle.',
+        actions: [{ label: 'My machine', onTap: () => this.leavePuzzle() }, ...(next >= 0 ? [{ label: 'Next puzzle', primary: true, onTap: () => this.openPuzzle(next) }] : [{ label: 'Stay here', primary: true }])],
+      });
+    }, 1800);
+  }
+  leavePuzzle() {
+    if (!this.puz) return;
+    this.stop();                                       // while still in the puzzle, so its pieces aren't saved as the player's
+    this.puz = null;
+    const saved = store.get('save:belldrops');
+    this.open(validMachine(saved) ? saved : this.starter(MACHINES[0]));
+  }
+  puzzles() {
+    const done = this.solved();
+    let close = null;
+    close = this.shell.dialog({
+      title: 'Puzzles', text: 'Lay a piece or two to reach the goal. The other pieces stay put.', center: true,
+      buttons: [
+        ...PUZZLES.map((P, i) => ({ label: `${done.has(P.id) ? '✓ ' : ''}${i + 1}. ${P.name}`, onTap: () => { close(); this.openPuzzle(i); } })),
+        ...(this.puz ? [{ label: 'Back to my machine', onTap: () => { close(); this.leavePuzzle(); } }] : []),
+      ],
+      actions: [{ label: 'Close', primary: true }],
+    });
   }
   // A machine laid out in a bigger room (0.50.0 had pan and zoom) or on a taller screen is
   // brought into the room: first slid up as a whole (its shape, and so its sound, unchanged),
@@ -483,17 +631,28 @@ export default class BellDrops {
   }
   current() { return machine(this.bars, this.spouts, this.mood, this.speed, this.name); }
   showLay() { for (const b of this.lay.children) b.setAttribute('aria-pressed', String(b.dataset.k === this.layKind && (!b.dataset.i || b.dataset.i === this.layInst))); }
+  // Pieces the player has: every one, or (TUNE.path) those the path has unlocked so far.
+  has(key) { return !TUNE.path || key === 'bell' || unlockedBy(this.pathAt || 0).has(key); }
+  spoutShown(i) { return i === 0 || (!this.puz && this.has('spout' + (i + 1))); }
   makeLay() {
+    if (!this.lay) return;
     this.lay.textContent = '';
-    const kinds = KINDS.filter(k => BASE_KINDS.includes(k) || EXTRA.has(k));
-    if (!kinds.includes(this.layKind)) this.layKind = 'bell';
-    const insts = TUNE.instBy === 'bar' ? INST_IDS.filter(i => i === 'bell' || EXTRA_INST.has(i)) : ['bell'];
-    if (!insts.includes(this.layInst)) this.layInst = 'bell';
+    const P = this.puz && PUZZLES[this.puz.i], left = P ? this.puzLeft() : null;
+    let kinds = KINDS.filter(k => BASE_KINDS.includes(k) || EXTRA.has(k));
+    let insts = TUNE.instBy === 'bar' ? INST_IDS.filter(i => i === 'bell' || EXTRA_INST.has(i)) : ['bell'];
+    if (P) { kinds = kinds.filter(k => P.give[k] != null); insts = ['bell']; }
+    const lockedK = new Set(P ? [] : kinds.filter(k => !this.has(k))), lockedI = !P && !this.has('inst');
+    if (TUNE.locked === 'hide') { kinds = kinds.filter(k => !lockedK.has(k)); if (lockedI) insts = ['bell']; }
+    if (!kinds.includes(this.layKind) || lockedK.has(this.layKind)) this.layKind = kinds[0] || 'bell';
+    if (!insts.includes(this.layInst) || (lockedI && this.layInst !== 'bell')) this.layInst = 'bell';
     for (const k of kinds) {
       for (const inst of k === 'bell' ? insts : [null]) {
-        const label = inst ? (insts.length > 1 ? INSTS[inst].name : 'Bell') : KIND_NAMES[k];
-        const b = el('button', { type: 'button', 'data-k': k, 'data-i': inst || '' }, label);
+        const shut = inst ? inst !== 'bell' && lockedI : lockedK.has(k);
+        let label = inst ? (insts.length > 1 ? INSTS[inst].name : 'Bell') : KIND_NAMES[k];
+        if (left) label += ` ×${Math.max(0, left[k])}`;
+        const b = el('button', { type: 'button', 'data-k': k, 'data-i': inst || '', class: shut ? 'shut' : this.newKeys && this.newKeys.includes(inst ? 'inst' : k) ? 'new' : null }, shut ? `🔒 ${label}` : label);
         b.addEventListener('click', () => {
+          if (shut) { this.shell.toast('Unlocks as you go: follow the card at the foot of the room.'); return; }
           this.layKind = k; if (inst) { this.layInst = inst; this.ring(5, clock(), 0.5, W / 2, inst); }
           this.showLay(); if (TAP_KINDS.has(k)) this.shell.toast(`Tap where the ${KIND_NAMES[k].toLowerCase()} goes.`);
         });
@@ -501,17 +660,20 @@ export default class BellDrops {
       }
     }
     this.showLay();
+    const nb = this.lay.querySelector('.new');
+    if (nb) nb.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
   wipe() { this.pc.clearRect(0, 0, W, PAINT_H); }
-  save() { store.set('save:belldrops', this.current()); }
+  save() { if (!this.puz) store.set('save:belldrops', this.current()); }
   pause() { this.save(); }
 
   refresh() {
-    this.shell.status([['Mood', MOODS[this.mood].name], ['Speed', SPEEDS[this.speed].name], ['Bells', String(this.bars.filter(b => b.kind === 'bell').length)]]);
+    if (this.puz) this.shell.status([['Puzzle', `${this.puz.i + 1} of ${PUZZLES.length}`], ['Speed', SPEEDS[this.speed].name], ['Bells', String(this.bars.filter(b => b.kind === 'bell').length)]]);
+    else this.shell.status([['Mood', MOODS[this.mood].name], ['Speed', SPEEDS[this.speed].name], ['Bells', String(this.bars.filter(b => b.kind === 'bell').length)]]);
     this.shell.tool('play', { label: this.playing ? 'Stop' : 'Play' });
     this.shell.tool('undo', { disabled: !this.hist.length });
-    const k = this.keptIndex() >= 0;
-    this.shell.tool('keep', { label: k ? 'Unkeep' : 'Keep', disabled: !this.bars.length && !k });
+    const k = !this.puz && this.keptIndex() >= 0;
+    this.shell.tool('keep', { label: k ? 'Unkeep' : 'Keep', disabled: !!this.puz || (!this.bars.length && !k) });
   }
 
   // ---- sound and time ----
@@ -526,8 +688,11 @@ export default class BellDrops {
   ring(d, t, vel, x, inst = 'bell') {
     const o = this.out();
     if (!o) return;
-    this.v.ring(pitchOf(d, this.mood) + regOf(inst), o.ac.currentTime + Math.max(0, t - clock()) + 0.005, vel, (x / W - 0.5) * 0.8, inst);
+    this.v.ring(this.pitchAt(d, t) + regOf(inst), o.ac.currentTime + Math.max(0, t - clock()) + 0.005, vel, (x / W - 0.5) * 0.8, inst);
   }
+  // The song's chord at clock time t (TUNE.song): 0, the mood's own, when off or stopped.
+  chordNow(t) { return this.playing && TUNE.song > 0 && !this.puz ? chordAt((t - this.t0) / this.beat(), TUNE.song) : 0; }
+  pitchAt(d, t) { const [sh, m] = SONGS[this.mood][this.chordNow(t)]; return pitchOf(d, m, 62 + sh); }
   // The instrument a strike plays: the bar's own, or (TUNE.instBy 'spout') the marble's spout's.
   instFor(bar, ball) { return TUNE.instBy === 'spout' ? (ball && ball.inst) || 'bell' : bar.kind === 'round' ? 'bell' : bar.inst || 'bell'; }
   knockAt(t, vel, x, pitch = 1) {
@@ -541,7 +706,7 @@ export default class BellDrops {
     if (!this.out() && !sound.volume) this.shell.toast('The volume is off. Turn it up in the menu.');
     this.playing = true; this.t0 = clock() + 0.1; this.nextBeat = this.t0; this.beatN = 0; this.timeDrops();
     this.slots.clear();     // the sixteenths count from the new start
-    if (this.v) for (let d = 0; d < DEGREES; d++) this.v.buffer(pitchOf(d, this.mood));
+    if (this.v) for (const [sh, m] of TUNE.song ? SONGS[this.mood] : [[0, this.mood]]) for (let d = 0; d < DEGREES; d++) this.v.buffer(pitchOf(d, m, 62 + sh));
     this.refresh();
   }
   stop() {
@@ -577,12 +742,26 @@ export default class BellDrops {
       // the band, a little ahead of each beat
       if (now >= this.nextBeat - 0.1) {
         const t = this.nextBeat, recent = this.log.filter(e => t - e.t < this.beat() * 2).map(e => e.d), o = this.band ? this.out() : null;
-        if (o) for (const b of bandAt(recent, this.beatN, this.mood)) this.v.tone(b.part, b.midi, o.ac.currentTime + Math.max(0, t - now), b.vel, b.part === 'pad' ? this.beat() * 1.6 : 0.1);
+        const ci = this.chordNow(t + 0.01), [sh, cm] = SONGS[this.mood][ci], song = TUNE.song > 0 && !this.puz;
+        const shape = TUNE.build ? buildAt(this.beatN) : { bass: true, pad: true, beat: false };
+        if (o) for (const b of bandAt(recent, this.beatN, song ? cm : this.mood, song ? sh : null)) {
+          if (!shape[b.part]) continue;
+          this.v.tone(b.part, b.midi, o.ac.currentTime + Math.max(0, t - now), b.vel, b.part === 'pad' ? this.beat() * 1.6 : 0.1);
+        }
+        // the soft beat (TUNE.build): a light tick on every beat, firmer on the second and fourth
+        if (o && shape.beat && recent.length) this.knockAt(t, this.beatN % 2 ? 0.2 : 0.11, W / 2, 1.7);
         this.beatN++; this.nextBeat += this.beat(); if (this.nextBeat < now) this.nextBeat = now + this.beat();
       }
       if (this.balls.length) sound.toyOut();         // keeps the audio awake while marbles fall
     }
+    // a finger held still pours marbles (TUNE.tapDrop 'pour'), one every half beat
+    const D = this.drag;
+    if (D && D.pour && !D.bar && now >= D.pour) { D.pouring = true; this.dropAt(D.x, D.y); D.pour = now + this.beat() / 2; }
     this.cupOpen = this.playing && ((now - this.t0) / this.beat() % 4 + 4) % 4 < 0.35;
+    if (this.puz && PUZZLES[this.puz.i].goal === 'cup') for (const b of this.balls) if (b.cupped) this.puzzleCheck(b);
+    // the room's color eases toward the chord's (TUNE.tint)
+    const ci = TUNE.song && TUNE.tint ? this.chordNow(now) : 0;
+    this.tints = (this.tints || [1, 0, 0, 0]).map((a, j) => clamp(a + (j === ci ? 1 : -1) * dt * 1.2, 0, 1));
     if (this.balls.length) { step(this, dt, ROOM.h, (i, ball, v) => this.struck(i, ball, v, now), now); this.daub(); }
     if (now - this.fadeAt > FADE_EVERY) { this.fadeAt = now; this.fadePaint(); }
     for (const [i, g] of this.glow) { const left = g - dt * 2.2; if (left <= 0) this.glow.delete(i); else this.glow.set(i, left); }
@@ -609,7 +788,7 @@ export default class BellDrops {
     setTimeout(() => { if (this.dead) return; this.glow.set(i, 1); if (TUNE.hit === 'ripple') { this.ripples.push({ x: hx, y: hy, hue, t: clock() }); if (this.ripples.length > 30) this.ripples.shift(); } }, Math.max(0, (t - now) * 1000));
     this.log.push({ bar: i, d: bar.d, t });
     this.log = this.log.filter(e => now - e.t < 10);
-    this.checkIdea(ball, now);
+    if (this.puz) this.puzzleCheck(ball); else this.checkIdea(ball, now);
   }
 
   // ---- paint: each marble leaves a soft line, the color of the last bell it rang ----
@@ -632,15 +811,34 @@ export default class BellDrops {
   }
 
   // ---- ideas ----
+  // The card at the foot of the room: a puzzle's goal, the path's next step (TUNE.path), or an idea.
+  onPath() { return TUNE.path && !this.puz && (this.pathAt || 0) < PATH.length; }
   showIdea() {
+    if (!this.idea || this.met) return;
+    this.idea.classList.remove('met');
+    if (this.puz) { const P = PUZZLES[this.puz.i]; this.idea.hidden = false; this.idea.textContent = P.text; this.idea.setAttribute('aria-label', `Puzzle: ${P.text}`); return; }
+    if (this.onPath()) { const S = PATH[this.pathAt]; this.idea.hidden = false; this.idea.textContent = S.text; this.idea.setAttribute('aria-label', `Step ${this.pathAt + 1} of ${PATH.length}: ${S.text}`); return; }
     const on = this.ideasOn && this.ideaAt < IDEAS.length;
     this.idea.hidden = !on;
-    if (on) { this.idea.textContent = IDEAS[this.ideaAt].text; this.idea.classList.remove('met'); this.idea.setAttribute('aria-label', `Idea: ${IDEAS[this.ideaAt].text} Tap for another.`); }
+    if (on) { this.idea.textContent = IDEAS[this.ideaAt].text; this.idea.setAttribute('aria-label', `Idea: ${IDEAS[this.ideaAt].text} Tap for another.`); }
   }
   checkIdea(ball, now) {
-    if (!this.ideasOn || this.ideaAt >= IDEAS.length || this.met) return;
+    if (this.met) return;
+    const ctx = { log: this.log, now, ball, bars: this.bars, moved: this.moved, mood: this.mood, speed: this.speed, spouts: this.spouts };
+    if (this.onPath()) {
+      const S = PATH[this.pathAt];
+      if (!S.met(ctx)) return;
+      this.met = true;
+      this.pathAt++; store.set('belldrops:path', this.pathAt);
+      this.newKeys = S.unlock; this.makeLay();
+      this.idea.textContent = S.say ? `Lovely! ${S.say}` : 'Lovely!';
+      this.idea.classList.add('met'); haptics.tick();
+      this.ideaTimer = setTimeout(() => { this.met = false; this.newKeys = null; this.makeLay(); this.showIdea(); }, S.say ? 4200 : 2600);
+      return;
+    }
+    if (!this.ideasOn || this.ideaAt >= IDEAS.length) return;
     const I = IDEAS[this.ideaAt];
-    if (!I.met({ log: this.log, now, ball, bars: this.bars, moved: this.moved, mood: this.mood, speed: this.speed, spouts: this.spouts })) return;
+    if (!I.met(ctx)) return;
     this.met = true;
     this.idea.textContent = 'Lovely!';
     this.idea.classList.add('met');
@@ -691,7 +889,7 @@ export default class BellDrops {
     if (p.y < TOP) {
       // the nearest spout: a tap on it turns it on or off, a drag moves it
       let i = 0;
-      this.spouts.forEach((s, j) => { if (Math.abs(s[0] - p.x) < Math.abs(this.spouts[i][0] - p.x)) i = j; });
+      this.spouts.forEach((s, j) => { if (this.spoutShown(j) && Math.abs(s[0] - p.x) < Math.abs(this.spouts[i][0] - p.x)) i = j; });
       const far = Math.abs(this.spouts[i][0] - p.x) > 22;
       this.drag = { spout: i, x0: p.x, moved: far };
       if (far) this.moveSpout(i, p.x);
@@ -708,11 +906,13 @@ export default class BellDrops {
       if (i >= 0) {
         const b = this.bars[i], ends = !(b.kind === 'bell' || b.kind === 'spring') || TUNE.edit !== 'move' ? [] : [[b.x1, b.y1, b.x2, b.y2], [b.x2, b.y2, b.x1, b.y1]];
         const end = ends.find(([ex, ey]) => Math.hypot(p.x - ex, p.y - ey) < 16);
-        this.drag = { grab: i, x: p.x, y: p.y, orig: { ...b }, end: end ? [end[2], end[3]] : null, moved: false, d: b.d };
+        this.drag = { grab: i, x: p.x, y: p.y, orig: { ...b }, end: end ? [end[2], end[3]] : null, moved: false, d: b.d, locked: !!this.puz && i < this.puz.locked };
         return;
       }
     }
-    this.drag = { x: p.x, y: p.y, bar: null, d: -1 };
+    // open room: a drag lays a piece; with TUNE.tapDrop 'pour', a finger held still pours marbles
+    const pours = TUNE.tapDrop === 'pour' && this.dropsHere();
+    this.drag = { x: p.x, y: p.y, bar: null, d: -1, pour: pours ? clock() + 0.3 : null };
   }
   pieceAt(p) {
     return this.bars.findIndex(b => b.kind === 'funnel' || b.kind === 'cup' ? Math.hypot(p.x - b.x1, p.y - b.y1 + 12) < 24
@@ -753,6 +953,7 @@ export default class BellDrops {
     if (D.spout != null) { if (D.moved || Math.abs(p.x - D.x0) > 6) { D.moved = true; this.moveSpout(D.spout, p.x); } return; }
     if (D.grab != null) {
       if (!D.moved && Math.hypot(p.x - D.x, p.y - D.y) < 8) return;
+      if (D.locked) { if (!D.told) { D.told = true; this.shell.toast('The puzzle’s own pieces stay put.'); } return; }
       if (!D.moved) { D.moved = true; this.remember(); }
       D.px = p.x; D.py = p.y;
       const o = D.orig, i = D.grab;
@@ -768,8 +969,10 @@ export default class BellDrops {
       for (const b of this.balls) delete b.hit[i];
       return;
     }
+    if (D.pouring) { D.x = p.x; D.y = Math.max(TOP, p.y); return; }        // pouring: the stream follows the finger
     if (TAP_KINDS.has(this.layKind)) return;
     if (!D.bar && Math.hypot(p.x - D.x, p.y - D.y) < 10) return;
+    D.pour = null;
     if (this.layKind === 'spring') { D.bar = sprung(D.x, D.y, p.x, p.y); return; }
     if (this.layKind === 'block') { D.bar = blockLaid(D.x, D.y, p.x, p.y); return; }
     if (this.layKind === 'round') {
@@ -796,15 +999,17 @@ export default class BellDrops {
       this.changed(); return;
     }
     const p = this.at(e);
+    if (D.pouring) return;
     if (D.grab != null) {
       const i = D.grab, b = this.bars[i];
+      if (D.moved && D.locked) return;
       if (D.moved) {
         if (this.binned(D)) { this.bars.splice(i, 1); this.forget(i); this.sel = null; haptics.tick(); }
         else { haptics.tick(); this.glow.set(i, 1); }
         this.changed(); return;
       }
       // a tap on a piece: take it away, or hear it (and, with TUNE.remove 'select', pick it)
-      if (TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
+      if (TUNE.remove === 'tap' && !D.locked) { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
       if (TUNE.remove === 'select') this.sel = this.sel === i ? null : i;
       else if (b.kind === 'bell' || b.kind === 'round') { this.ring(b.d, clock(), 0.6, (b.x1 + b.x2) / 2, this.instFor(b, { inst: this.spoutInst[0] })); this.glow.set(i, 1); }
       else if (b.kind === 'block') { this.knockAt(clock(), 0.6, b.x1); this.glow.set(i, 1); }
@@ -813,7 +1018,9 @@ export default class BellDrops {
     if (!D.bar && this.sel != null) { this.sel = null; return; }    // a tap away from a picked piece lets it go
     if (!D.bar) {                            // a tap: take away the piece under it, or set a funnel
       const i = this.pieceAt(p);
-      if (i >= 0 && TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
+      if (i >= 0 && TUNE.remove === 'tap' && !(this.puz && i < this.puz.locked)) { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
+      // a tap drops a marble right there (TUNE.tapDrop), when what's picked is laid by a drag
+      if (TUNE.tapDrop !== 'off' && this.dropsHere()) { this.dropAt(p.x, p.y); return; }
       const y = clamp(p.y, TOP + 30, ROOM.h - 10), k = this.layKind;
       if (k === 'funnel') D.bar = funnelAt(p.x, y);
       else if (k === 'seesaw') D.bar = seesawAt(p.x, y);
@@ -823,6 +1030,10 @@ export default class BellDrops {
       else return;
     }
     if (this.bars.length >= BARS_MAX) { this.shell.toast(`That’s ${BARS_MAX} pieces, the most the room holds.`); return; }
+    if (this.puz) {
+      const left = this.puzLeft()[D.bar.kind];
+      if (!(left > 0)) { this.shell.toast(left == null ? 'This puzzle doesn’t use that piece.' : 'That’s every piece this puzzle gives. Move one, or take one away.'); return; }
+    }
     this.remember();
     this.bars.push(D.bar);
     haptics.tick();
@@ -830,6 +1041,16 @@ export default class BellDrops {
     else if (D.bar.kind === 'block') this.knockAt(clock(), 0.6, D.x);
     this.glow.set(this.bars.length - 1, 1);
     this.changed();
+  }
+  // Does a tap on the open room drop a marble (rather than set the picked piece)?
+  dropsHere() { return TUNE.tapDrop !== 'off' && (this.layKind === 'bell' || this.layKind === 'spring'); }
+  dropAt(x, y) {
+    if (this.balls.length >= BALLS_MAX) return;
+    const b = drop(clamp(x, 6, ROOM.w - 6));
+    b.y = clamp(y, TOP - 8, ROOM.h - 20); b.inst = this.spoutInst[0]; b.tapped = true;
+    this.balls.push(b);
+    this.ripples.push({ x: b.x, y: b.y, hue: 45, t: clock() }); if (this.ripples.length > 30) this.ripples.shift();
+    sound.unlock(); haptics.tick();
   }
   moveSpout(i, x) {
     const s = this.spouts[i], nx = clamp(x, 14, ROOM.w - 14);
@@ -841,7 +1062,7 @@ export default class BellDrops {
     this.glow.clear(); this.sel = null;
   }
   remember() { this.hist.push(JSON.stringify(this.current().bars)); if (this.hist.length > 100) this.hist.shift(); }
-  changed() { this.name = this.keptIndex() >= 0 ? this.name : ''; this.refresh(); this.save(); }
+  changed() { this.name = this.puz ? this.name : this.keptIndex() >= 0 ? this.name : ''; if (this.puz) this.makeLay(); this.refresh(); this.save(); }
   undo() {
     this.sel = null;
     const last = this.hist.pop();
@@ -849,6 +1070,7 @@ export default class BellDrops {
     this.bars = barsOf({ bars: JSON.parse(last) });
     this.balls.forEach(b => { b.hit = {}; b.seq = []; });
     this.glow.clear();
+    if (this.puz) this.makeLay();
     this.refresh(); this.save();
   }
   fresh() {
@@ -905,15 +1127,24 @@ export default class BellDrops {
       buttons: [
         ...list.slice().reverse().map(m => ({ label: `${m.name} · ${MOODS[m.mood].name}`, onTap: () => go(m) })),
         ...MACHINES.map(m => ({ label: `Start from: ${m.name}`, onTap: () => go(this.starter(m)) })),
+        ...(TUNE.puzzles ? [{ label: 'Puzzles', onTap: () => { close(); this.puzzles(); } }] : []),
       ],
       actions: [{ label: 'Close', primary: true }],
     });
   }
 
   menu() {
+    if (this.puz) return [
+      { label: 'Start the puzzle over', onTap: () => this.openPuzzle(this.puz.i) },
+      { label: 'Puzzles', onTap: () => this.puzzles() },
+      { label: 'Back to my machine', onTap: () => this.leavePuzzle() },
+      { label: 'Band follows', checked: () => this.band, hint: 'On', stay: true, onTap: () => this.setBand(!this.band) },
+      { label: 'How to play', onTap: () => this.shell.howto('belldrops', 'Bell drops', this.rules) },
+    ];
     return [
       { label: 'New machine', onTap: () => this.fresh() },
       { label: 'Wipe the paint', onTap: () => this.wipe() },
+      ...(TUNE.puzzles ? [{ label: 'Puzzles', onTap: () => this.puzzles() }] : []),
       { label: 'Mood', seg: MOOD_IDS.map(m => ({ label: MOODS[m].name, checked: () => this.mood === m, onTap: () => this.setMood(m) })) },
       { label: 'Speed', seg: SPEED_IDS.map(s => ({ label: SPEEDS[s].name, checked: () => this.speed === s, onTap: () => this.setSpeed(s) })) },
       // two switches (an On/Off hint keeps the menu from reading them as one choice)
@@ -941,6 +1172,8 @@ export default class BellDrops {
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     const bg = x.createLinearGradient(0, 0, 0, Hp); bg.addColorStop(0, '#0f2a33'); bg.addColorStop(1, '#183f3c');
     x.fillStyle = bg; x.fillRect(0, 0, Wp, Hp);
+    // the song's chord tints the room (TUNE.tint): plum, sky, amber over the night's own teal
+    if (this.tints) ['', '285,45%,42%', '205,60%,48%', '32,75%,48%'].forEach((c, j) => { if (j && this.tints[j] > 0.01) { x.fillStyle = `hsla(${c},${0.2 * this.tints[j]})`; x.fillRect(0, 0, Wp, Hp); } });
     const v = this.view;
     x.save(); x.scale(k, k); x.translate(-v.ox, -v.oy);
     // beyond the room's walls, a little darker
@@ -953,6 +1186,7 @@ export default class BellDrops {
     x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, ROOM.w, TOP - 6);
     x.strokeStyle = 'rgba(201,165,91,.5)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, TOP - 6); x.lineTo(ROOM.w - 8, TOP - 6); x.stroke();
     this.spouts.forEach(([s, on], i) => {
+      if (!this.spoutShown(i)) return;
       x.globalAlpha = on ? 1 : 0.32;
       x.fillStyle = '#c9a55b'; x.beginPath(); x.moveTo(s - 14, 6); x.lineTo(s + 14, 6); x.lineTo(s + 5, TOP - 10); x.lineTo(s - 5, TOP - 10); x.closePath(); x.fill();
       x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(s - 12, 7, 24, 2.5);
@@ -964,6 +1198,11 @@ export default class BellDrops {
     const all = this.drag && this.drag.bar ? [...this.bars, this.drag.bar] : this.bars;
     all.forEach((b, i) => {
       const g = this.glow.get(i) || 0, ghost = this.drag && b === this.drag.bar;
+      if (this.puz && PUZZLES[this.puz.i].gold.includes(i)) {      // a puzzle's gold bell: a slow golden halo
+        const a = 0.35 + 0.2 * Math.sin(clock() * 3);
+        x.lineCap = 'round'; x.strokeStyle = `rgba(240,200,90,${a})`; x.lineWidth = TUNE.thick + 12;
+        x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke();
+      }
       x.lineCap = 'round'; x.lineJoin = 'round';
       x.globalAlpha = (this.drag && this.drag.grab === i && this.binned(this.drag)) ? 0.35 : ghost ? 0.6 : 1;
       if (b.kind === 'funnel') {

@@ -136,3 +136,47 @@ test('instruments: each bar keeps its instrument through a save, and each sits i
     assert.ok(Math.abs(s[s.length - 1]) < 0.01, `${inst} ends quietly`);
   }
 });
+
+test('each puzzle is unsolved as set, and its own solution solves it', () => {
+  B.ROOM.h = 430;
+  const solves = (P, extra) => {
+    const world = { bars: B.puzzleBars(P, extra), balls: [], cupOpen: false };
+    let t = 0, next = 0.1, ok = false;
+    const beat = 60 / 72;
+    for (let f = 0; f < 9 * 120; f++) {
+      if (t >= next) { world.balls.push(B.drop(P.spout)); next += beat; }
+      world.cupOpen = ((t - 0.1) / beat % 4 + 4) % 4 < 0.35;
+      B.step(world, 1 / 120, B.ROOM.h, (i, ball) => { if (B.puzzleMet(P, world.bars, ball)) ok = true; }, t);
+      for (const b of world.balls) if (b.cupped && B.puzzleMet(P, world.bars, b)) ok = true;
+      t += 1 / 120;
+    }
+    return ok;
+  };
+  for (const P of B.PUZZLES) {
+    assert.equal(solves(P, []), false, `${P.id} solved with nothing laid`);
+    assert.equal(solves(P, P.solution), true, `${P.id} not solved by its solution`);
+    const given = Object.values(P.give).reduce((a, n) => a + n, 0);
+    assert.ok(P.solution.length <= given, `${P.id} needs more pieces than it gives`);
+  }
+});
+
+test('a song moves through four chords, every bell in the chord’s scale', () => {
+  assert.equal(B.chordAt(0, 0), 0);
+  assert.deepEqual([0, 7.9, 8, 16, 24, 32].map(b => B.chordAt(b, 2)), [0, 0, 1, 2, 3, 0]);
+  for (const m of B.MOOD_IDS) {
+    assert.deepEqual(B.SONGS[m][0], [0, m]);          // the first chord is the mood itself
+    for (const [sh, cm] of B.SONGS[m]) {
+      const out = B.bandAt([4, 6], 0, cm, sh);
+      assert.equal(out[0].midi, B.pitchOf(0, cm, 38 + sh));
+    }
+  }
+  const shapes = [0, 16, 32, 64].map(B.buildAt);
+  assert.deepEqual(shapes.map(s => [s.bass, s.pad, s.beat]), [[true, false, false], [true, true, false], [true, true, true], [false, true, false]]);
+});
+
+test('the path unlocks every piece, one step at a time', () => {
+  const all = B.unlockedBy(B.PATH.length);
+  for (const k of ['spring', 'funnel', 'seesaw', 'cup', 'block', 'inst', 'spout2', 'spout3']) assert.ok(all.has(k), k);
+  assert.equal(B.unlockedBy(0).size, 0);
+  assert.equal(new Set(B.PATH.map(p => p.id)).size, B.PATH.length);
+});
