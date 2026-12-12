@@ -128,7 +128,9 @@ export const MOGULS_V1 = { layout: 'rows', size: BUMP, turn: 0.15, look: 'paper'
 // Jack's picks (2026-12-12): a field of mounds, the hint through the gaps, and harder ("seems too
 // easy"): riding up a face costs speed, a side pushes you off. Then "too difficult" with a line
 // that weaved every row: now it turns only at the gates, and faces cost less (jolt 25 to 18).
-export const MOGULS = { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 18, hint: 'gaps' };
+// Round 4 (Jack, 2026-12-12): flow, gates on a mound, wobble and fields that build, and turning
+// on top of a bump eased from 15% to 35%. "Challenging but doable", more fun than round 3.
+export const MOGULS = { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 18, hint: 'gaps', turn: 0.35, flow: 0.12, offline: 3, wobble: 0.12, build: 0.5 };
 export const setMoguls = o => Object.assign(MOGULS, o);
 // How high the snow is at (x, y) inside a mogul patch: 0 in a trough, 1 on top of a bump.
 export function bumpAt(x, y) {
@@ -202,7 +204,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2 };
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 13: 2 };
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];

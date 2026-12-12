@@ -145,7 +145,7 @@ test('deep snow and ice: Jack\'s picks; the hint line stays clean', async () => 
 test('moguls: Jack\'s picks; a field has gaps to turn in, the hint goes through them, and going straight costs', async () => {
   const { MOGULS, MOGULS_V1, bumpAt, newCourse, step, steer, follow, line } = await import('../js/games/slalom.js');
   const mine = { ...MOGULS };
-  assert.deepEqual(MOGULS, { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 18, hint: 'gaps' });
+  assert.deepEqual(MOGULS, { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 18, hint: 'gaps', turn: 0.35, flow: 0.12, offline: 3, wobble: 0.12, build: 0.5 });
   Object.assign(MOGULS, MOGULS_V1);
   assert.ok(Math.abs(bumpAt(10, 3) - bumpAt(60, 3)) < 1e-9, 'rows: across the hill makes no difference');
   Object.assign(MOGULS, mine);
@@ -168,12 +168,13 @@ test('moguls: Jack\'s picks; a field has gaps to turn in, the hint goes through 
   Object.assign(MOGULS, mine);
 });
 
-test('moguls round 4: flow, gates on a mound, wobble and fields that build (off as today)', async () => {
-  const { MOGULS, heightAt, newCourse, step, steer, follow, COURSES } = await import('../js/games/slalom.js');
+test('moguls round 4: flow, gates on a mound, wobble and fields that build (Jack\'s picks)', async () => {
+  const { MOGULS, MOGULS_V1, heightAt, newCourse, step, steer, follow, COURSES } = await import('../js/games/slalom.js');
   const mine = { ...MOGULS };
-  for (const k of ['flow', 'offline', 'wobble', 'build']) assert.equal(MOGULS[k], 0, k + ' off until picked');
+  for (const k of ['flow', 'offline', 'wobble', 'build']) assert.equal(MOGULS_V1[k], 0, k + ' off before');
+  MOGULS.offline = 0;
   assert.equal(newCourse(13).gates.filter(g => g.mound).length, 0, 'no gate on a mound when off');
-  Object.assign(MOGULS, { flow: 0.12, offline: 3, wobble: 0.12, build: 0.5 });
+  Object.assign(MOGULS, mine);
   const S13 = newCourse(13);
   assert.ok(S13.gates.filter(g => g.mound).length >= 3, 'every third gate in the field sits on a mound');
   const f = S13.patches.find(p => p.kind === 'moguls'), even = y => 28 * Math.round((y - 7) / 28) + 7;   // a row with a mound top at x 50
