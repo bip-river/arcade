@@ -11,6 +11,7 @@
 // Nothing here knows the rules.
 
 import * as P from './slalompaper.js';
+import * as F from './slalomfun.js';
 
 const INK = '#1c1917', NAVY = '#213a5c', POLE = '#675d4f', SHADE = 'rgba(126,150,172,.42)';
 export const SKIER_V1 = { style: 'today', jacket: '#a52a21', helmet: '#c9a55b', size: 1, heading: 0.9, counter: 0, plant: false, lean: 0 };
@@ -58,8 +59,9 @@ export function skierStep(S, st = mine) {
 const PLANT = 0.32;               // seconds a pole stays in the snow
 
 // The skier at (0, 0), u a unit; info: { vx, speed, down, lift, time, st, fall, p, back,
-// getup, stumble, shade }: st from skierStep; fall the rules' S.fall; p how far through getting up
-// (0 to 1); back the way to where they fell, in the skier's own units.
+// getup, stumble, shade, act }: st from skierStep; fall the rules' S.fall; p how far through getting up
+// (0 to 1); back the way to where they fell, in the skier's own units; act the comedy's
+// acting (slalomfun.js acting(), none = as before).
 export function drawSkier(g, u, info) {
   const k = SKIER, lift = info.lift || 0;
   u *= k.size;
@@ -81,6 +83,8 @@ export function drawSkier(g, u, info) {
     g.moveTo((x0 + dx) * u, (y0 + dy) * u); g.lineTo((x1 + dx) * u, (y1 + dy) * u); g.lineTo((x1 - dx) * u, (y1 - dy) * u); g.lineTo((x0 - dx) * u, (y0 - dy) * u); g.closePath();
   }, 'base', color, 0.5);
   const blob = (x, y, rx, ry, color, kind = 'accent', lf = 0.3) => P.layer(g, u, () => g.ellipse(x * u, y * u, rx * u, ry * u, 0, 0, 7), kind, color, lf);
+  const kit = { strip, blob, shade, k, INK, POLE, NAVY };
+  if (info.down && info.act && F.fallen(g, u, info, kit)) { g.restore(); return; }
   const f = info.fall, look = !f ? 'today' : FALLEN.look === 'speed' ? (f.hard ? 'yard' : 'sit') : FALLEN.look;
   const standing = info.down && look !== 'today' && info.getup === 'steps' && info.p > 0.55;
   if (info.down && look !== 'today' && !standing) { fallen(look); g.restore(); return; }
@@ -129,7 +133,14 @@ export function drawSkier(g, u, info) {
   const shift = -inside * k.lean;            // and moved to the inside of the turn
   // 'auto' carves, and blends into the tuck running straight and fast (s.mix 0 to 1)
   const poses = k.style !== 'auto' ? [[k.style, 1]] : s.mix <= 0 ? [['carver', 1]] : s.mix >= 1 ? [['racer', 1]] : [['carver', 1 - s.mix], ['racer', s.mix]];
+  F.pre(g, info.act);
   for (const [style, alpha] of poses) pose(style, alpha);
+  if (info.act) {
+    // the comedy's arms, hats and snow, over the pose (turned with the skis and body)
+    g.save(); g.rotate(head); g.rotate(body); g.translate(shift * u, 0);
+    F.over(g, u, info.act, kit, 0.7 + 1.5 * (k.style === 'racer' ? 1 : k.style === 'auto' ? s.mix : 0));
+    g.restore();
+  }
   g.restore();
   function fallen(look) {
     const side = Math.sign(f.dx || f.vx) || 1, p = info.p || 0, back = info.back || { x: 0, y: 0 };

@@ -7,6 +7,8 @@ import * as C from './slalomcrest.js';
 import * as N from './slalomsnow.js';
 export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
+import * as F from './slalomfun.js';
+export { FUN, FUN_V1, FUN_PICK, FUN_IDS, setFun, funReset } from './slalomfun.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
 import { FALL, TUNE, hitRadius, under, MOGULS } from './slalom.js';
@@ -529,6 +531,7 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(o.x), sy(o.y));
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skierStep(S);
+      if (F.FUN.on) F.funStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 5 && t.kind !== 'tower').map(t => [t, t.kind === 'log' ? Math.abs(t.y - S.y) - 1 - 1.6 : Math.hypot(t.x - S.x, t.y - S.y) - hitRadius(t) - 1.6]));
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
       g.save();
       drawSkier(g, u * 1.4, {
@@ -536,6 +539,7 @@ export function drawScene(g, view, S, o) {
         fall: S.down > 0 ? f : null, getup: FALL.getup, p: f ? Math.max(0, Math.min(1, (e - f.t) / TUNE.down)) : 0,
         back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
         shade: LIGHT.shadows === 'true' && S.light ? skierShade(S, o) : undefined,
+        act: F.FUN.on ? F.acting(S) : undefined,
       });
       g.restore();
       if (SURF.sink && S.down === 0 && under(S) === 'deep') {
@@ -562,6 +566,7 @@ export function drawScene(g, view, S, o) {
   }
 
   P.lifeDraw(g, u, sx, sy, S);
+  if (F.FUN.on) F.funDraw(g, u, sx, sy, S, o, w);
   if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3 * P.LIFT.scale, 50 + 3.6 * 1.3 * P.LIFT.scale]);
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
