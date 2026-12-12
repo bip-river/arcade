@@ -103,6 +103,8 @@ const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
 const LONG_AIR = 0.85;             // and off a long jump's ramp
 export const BONUS = 0.3;          // seconds off for landing a long jump in its zone
+export const BANK = { ride: 3.5 };               // how far wide of its line the hint rides a bank
+const BERM_CARRY = 0.9;              // seconds a bank's extra speed takes to fade (to about a third)
 const BUMP = 6;                    // distance between moguls (rows, as through 0.50.0)
 // Moguls. layout: 'rows' (ridges straight across the hill, BUMP apart, as through 0.50.0: where
 // you are across the hill makes no difference) or 'field' (single mounds, staggered like real
@@ -132,6 +134,22 @@ export const MOGULS_V1 = { layout: 'rows', size: BUMP, turn: 0.15, look: 'paper'
 // on top of a bump eased from 15% to 35%. "Challenging but doable", more fun than round 3.
 export const MOGULS = { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 18, hint: 'gaps', turn: 0.35, flow: 0.12, offline: 3, wobble: 0.12, build: 0.5 };
 export const setMoguls = o => Object.assign(MOGULS, o);
+// Banked turns. place: 'pole' (heaped round the gate's outer pole, as through 0.50.0: the line
+// through the gate never reaches it) or 'line' (its low edge where the line through the gate
+// turns, so riding a little wide puts you on it). bank: how hard the wall turns you back toward
+// the inside, the higher up it you are (0 as before). sling: speed gained riding high, as the
+// wall turns your speed instead of scrubbing it (0 as before; the top speed was already 6% up
+// on it). hint: 'straight' (as before) or 'bank' (the hint line rides the bank's low side).
+// look: 'terraces' (three flat bands, as before) or 'wall' (a curved wall of snow shaded as the
+// rules shape it); marks: grooming round the curve and old ride lines on it. Both in slalomart.js.
+export const BERM_V1 = { place: 'pole', bank: 0, sling: 0, hint: 'straight', look: 'terraces', marks: false };
+export const BERM = { ...BERM_V1 };
+export const setBerm = o => Object.assign(BERM, o);
+// How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
+export function bankAt(p, x, y) {
+  const across = clamp(((x - p.x) * p.side + 2) / (p.rx + 2), 0, 1), along = 1 - ((y - p.y) / p.ry) ** 2;
+  return across * Math.max(0, along);
+}
 // How high the snow is at (x, y) inside a mogul patch: 0 in a trough, 1 on top of a bump.
 export function bumpAt(x, y) {
   const M = MOGULS, B = M.size;
@@ -403,7 +421,7 @@ function addGate(S) {
     G.flush = S.sig === 'alley' ? 3 : 1 + Math.floor(rnd(S) * 3);   // a hairpin is two gates, a flush three or four
   } else if (what === 'berm') {
     // banked snow round the outside of the turn this gate is on
-    const p = { x: gate.x + G.side * (gate.w / 2 - 1), y: gate.y + 3 };
+    const p = BERM.place === 'line' ? { x: gate.x, y: gate.y + 5 } : { x: gate.x + G.side * (gate.w / 2 - 1), y: gate.y + 3 };
     S.patches.push({ kind: 'berm', x: r1(p.x), y: r1(p.y), rx: 12, ry: 17, side: G.side });
     keep.push([p.x + G.side * 6, p.y, 15]);
   } else if (what === 'crest') {
@@ -648,6 +666,14 @@ export function step(S, dt) {
         ev.push({ wobble: true });
       }
     }
+    let banked = 0;
+    if (on === 'berm' && (BERM.bank || BERM.sling)) {
+      // up the wall: it turns you back toward the inside, and keeps (or adds) your speed
+      const p = S.patches.find(q => q.kind === 'berm' && inPatch(q, S.x, S.y));
+      if (p) { banked = bankAt(p, S.x, S.y); S.vx -= p.side * BERM.bank * banked * dt; }
+    }
+    // the speed a bank's wall gave you carries on out of the turn, fading over about a second
+    if (BERM.sling) S.sling = Math.max(banked * BERM.sling, (S.sling || 0) * Math.exp(-dt / BERM_CARRY));
     if (on === 'moguls' && MOGULS.layout === 'field' && MOGULS.flow) {
       // a row passed: clean if the skier stayed off the mounds' tops (lower 60%) all through it
       const B = MOGULS.size, row = Math.floor((S.y - B / 2) / B);
@@ -660,7 +686,7 @@ export function step(S, dt) {
       S.mrow = row;
     } else if (S.mrow != null) { S.mrow = null; S.flow = 0; }
     const flow = on === 'moguls' && MOGULS.flow ? 1 + MOGULS.flow * Math.min(1, (S.flow || 0) / 5) : 1;
-    const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1);
+    const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1) * (1 + (S.sling || 0));
     S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * dt);
   }
   S.x += S.vx * dt;
@@ -849,7 +875,12 @@ export function follow(S) {
   const to = { x: g.x + clamp((prev.x + after.x) / 2 - g.x, -room, room) * 0.6, y: g.y };
   const ahead = S.y + S.speed * 0.16;
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
-  const on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
+  let on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
+  if (BERM.hint === 'bank') {
+    // round a banked gate, swing a little wide, onto the low side of the bank
+    const b = (S.patches || []).find(p => p.kind === 'berm' && Math.abs(ahead - p.y) < p.ry * 0.8 && inPatch({ ...p, rx: p.rx + 6 }, on, ahead));
+    if (b) { const k = 1 - Math.abs(ahead - b.y) / (b.ry * 0.8); on += b.side * BANK.ride * k * k * (3 - 2 * k); }
+  }
   return on + (on - S.x) * 0.6;            // lean past it a little, to make up for the skier's lag
 }
 

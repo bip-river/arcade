@@ -189,3 +189,17 @@ test('moguls round 4: flow, gates on a mound, wobble and fields that build (Jack
   assert.ok(flows >= 1, 'the hint line reaches flow in the long field');
   Object.assign(MOGULS, mine);
 });
+
+test('banked turns: as before by default; placed on the line they are ridden, faster, and every course stays clean', async () => {
+  const { BERM, BERM_V1, BANK, under, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
+  assert.deepEqual(BERM, BERM_V1);
+  const run = c => { const S = newCourse(c); let on = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); if (under(S) === 'berm') on += 1 / 60; } return { t: total(S), on, bad: S.missed + S.falls }; };
+  assert.equal(run(17).on, 0, 'today the hint line never touches a bank');
+  Object.assign(BERM, { place: 'line', bank: 60, sling: 0.3, hint: 'straight', look: 'wall', marks: true }); BANK.ride = 6;
+  const off = run(17);
+  BERM.hint = 'bank';
+  const ride = run(17);
+  assert.ok(ride.on > 3 && ride.t < off.t - 0.2, 'riding the banks is the fast way');
+  for (let c = 1; c <= COURSES; c++) assert.equal(run(c).bad, 0, 'course ' + c + ' clean');
+  Object.assign(BERM, BERM_V1); BANK.ride = 3.5;
+});
