@@ -167,3 +167,24 @@ test('moguls: Jack\'s picks; a field has gaps to turn in, the hint goes through 
   assert.ok(line(S, 2).length >= 4, 'the hint line bends through the field');
   Object.assign(MOGULS, mine);
 });
+
+test('moguls round 4: flow, gates on a mound, wobble and fields that build (off as today)', async () => {
+  const { MOGULS, heightAt, newCourse, step, steer, follow, COURSES } = await import('../js/games/slalom.js');
+  const mine = { ...MOGULS };
+  for (const k of ['flow', 'offline', 'wobble', 'build']) assert.equal(MOGULS[k], 0, k + ' off until picked');
+  assert.equal(newCourse(13).gates.filter(g => g.mound).length, 0, 'no gate on a mound when off');
+  Object.assign(MOGULS, { flow: 0.12, offline: 3, wobble: 0.12, build: 0.5 });
+  const S13 = newCourse(13);
+  assert.ok(S13.gates.filter(g => g.mound).length >= 3, 'every third gate in the field sits on a mound');
+  const f = S13.patches.find(p => p.kind === 'moguls'), even = y => 28 * Math.round((y - 7) / 28) + 7;   // a row with a mound top at x 50
+  const top = heightAt(S13, 50, even(f.y - f.ry + 20)), bottom = heightAt(S13, 50, even(f.y + f.ry - 20));
+  assert.ok(top < 0.65 && bottom > 0.9, 'mounds small at the top of a field, full size at the bottom');
+  let flows = 0;
+  for (let c = 1; c <= COURSES; c++) {
+    const S = newCourse(c);
+    for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); for (const e of step(S, 1 / 60)) if (e.flow && c === 13) flows++; }
+    assert.equal(S.falls + S.missed, 0, 'course ' + c + ' clean on the hint line with all four on');
+  }
+  assert.ok(flows >= 1, 'the hint line reaches flow in the long field');
+  Object.assign(MOGULS, mine);
+});

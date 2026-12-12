@@ -117,6 +117,21 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
 // surf: what the snow is at a spot ('deep', 'ice' or null), to change the tracks there.
 export function tracks(g, u, trail, o, down, sx, sy, surf = null) {
   if (!trail || !trail.length) return;
+  // flow through moguls (five clean rows and on): the tracks glow faintly gold underneath
+  if (trail.some(p => p.glow)) {
+    g.save(); g.lineCap = 'round';
+    for (const [wd, a] of [[3.6, 0.13], [1.8, 0.2]]) {
+      g.strokeStyle = `rgba(226,178,84,${a})`; g.lineWidth = wd * u;
+      g.beginPath();
+      for (let i = 1; i < trail.length; i++) {
+        const p = trail[i - 1], q = trail[i];
+        if (!q.glow || p.gap || q.gap) continue;
+        g.moveTo(sx(p.x), sy(p.y)); g.lineTo(sx(q.x), sy(q.y));
+      }
+      g.stroke();
+    }
+    g.restore();
+  }
   const G = GROUND;
   if (G.tracks !== 'real') {
     g.strokeStyle = 'rgba(150,172,193,.8)'; g.lineWidth = 0.42 * u; g.lineJoin = 'round';

@@ -215,14 +215,16 @@ function mogulField(g, u, p) {
   }
   for (let k = k0; k <= k1; k++) {
     const off = ((k % 2) + 2) % 2 ? B / 2 : 0, y = (k * B + B / 2 - p.y) * u;
+    // a field that builds: mounds smaller near its top (as the rules have them)
+    const big = 1 - (MOGULS.build || 0) * (1 - Math.max(0, Math.min(1, (k * B + B / 2 - (p.y - p.ry)) / (2 * p.ry))));
     const i0 = Math.floor((p.x - p.rx - WIDE_ / 2 - off) / B) - 1, i1 = Math.ceil((p.x + p.rx - WIDE_ / 2 - off) / B) + 1;
     for (let i = i0; i <= i1; i++) {
-      const x = (WIDE_ / 2 + off + i * B - p.x) * u, s = 0.9 + hash(k * 7 + i) * 0.2, r = R * 0.7 * s * u;
+      const x = (WIDE_ / 2 + off + i * B - p.x) * u, s = 0.9 + hash(k * 7 + i) * 0.2, r = R * 0.7 * s * u * (0.5 + 0.5 * big);
       // turns carve mounds into lozenges, wider across the hill and slanted, alternately each row
       const rot = (off ? 0.32 : -0.32) + (hash(k * 3 + i * 5) - 0.5) * 0.25, w = r * 1.18, hgt = r * 0.72;
       if (shaded) {
         // a crisp shade on the downhill side (the trough cut by turns), then the mound, lit softly from the upper left
-        g.fillStyle = 'rgba(120,146,178,.2)'; g.beginPath(); g.ellipse(x + r * 0.12, y + r * 0.3, w, hgt, rot, 0, 7); g.fill();
+        g.fillStyle = `rgba(120,146,178,${0.2 * big})`; g.beginPath(); g.ellipse(x + r * 0.12, y + r * 0.3, w, hgt, rot, 0, 7); g.fill();
         const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, w);
         gr.addColorStop(0, '#fdfefe'); gr.addColorStop(0.7, '#f3f6f9'); gr.addColorStop(1, '#e3eaf1');
         g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, w, hgt, rot, 0, 7); g.fill();

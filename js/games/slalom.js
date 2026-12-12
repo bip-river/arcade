@@ -113,7 +113,18 @@ const BUMP = 6;                    // distance between moguls (rows, as through 
 // much speed riding up a mound's face costs (0 as before). Both are nothing in the troughs.
 // hint: 'straight' (gate to gate, as before) or 'gaps' (the hint line and its yardstick bend
 // through the troughs).
-export const MOGULS_V1 = { layout: 'rows', size: BUMP, turn: 0.15, look: 'paper', zipper: false, push: 0, jolt: 0, hint: 'straight' };
+// Four more (Jack asked for harder but fair and fun, 2026-12-12), each 0 = off, as before:
+// flow: passing mound after mound cleanly in the troughs builds speed, as real skiers pump
+//   through bumps; this is how much faster than flat snow a full flow (5 clean rows) is.
+//   Riding up a face, a fall or a missed gate ends it. S.flow counts the clean rows.
+// offline: every so many gates inside a field sit right on a mound, not in a trough, so you
+//   either ride over it (slower) or swing to the gate's edge (longer). Only where a gate
+//   falls inside a field: the Mogul field course's long field.
+// wobble: hitting a face square on at full speed costs this share of speed in a short
+//   wobble. Never a fall; glancing hits do nothing.
+// build: a field's mounds grow down it, from this much smaller at its top to full size at
+//   its bottom, so you ease in.
+export const MOGULS_V1 = { layout: 'rows', size: BUMP, turn: 0.15, look: 'paper', zipper: false, push: 0, jolt: 0, hint: 'straight', flow: 0, offline: 0, wobble: 0, build: 0 };
 // Jack's picks (2026-12-12): a field of mounds, the hint through the gaps, and harder ("seems too
 // easy"): riding up a face costs speed, a side pushes you off. Then "too difficult" with a line
 // that weaved every row: now it turns only at the gates, and faces cost less (jolt 25 to 18).
@@ -134,6 +145,15 @@ export function bumpAt(x, y) {
   }
   return h;
 }
+// How big a field's mounds are at (x, y): 1 at full size; smaller near the top with build.
+export function buildAt(S, x, y) {
+  if (!MOGULS.build || !S.patches) return 1;
+  const p = S.patches.find(q => q.kind === 'moguls' && inPatch(q, x, y));
+  if (!p) return 1;
+  return 1 - MOGULS.build * (1 - clamp((y - (p.y - p.ry)) / (2 * p.ry), 0, 1));
+}
+// The snow's height on moguls for this run: the mound shape times how big they are there.
+export const heightAt = (S, x, y) => bumpAt(x, y) * buildAt(S, x, y);
 
 // The new things, in the order the courses teach them: what each is called and the one
 // line that says how to take it.
@@ -302,6 +322,14 @@ function addGate(S) {
     x = G.c + (straight ? 0 : G.side * swing * (0.7 + 0.3 * rnd(S)));
     y = G.y + (G.n ? g.dy * (0.9 + 0.25 * rnd(S)) : START);
   }
+  if (MOGULS.offline && MOGULS.layout === 'field' && !second && !stacked && G.n >= 2 && S.patches
+    && S.patches.some(q => q.kind === 'moguls' && inPatch({ ...q, rx: q.rx - 8, ry: q.ry - 8 }, x, y))
+    && (G.mog = (G.mog || 0) + 1) % MOGULS.offline === 0) {
+    // this gate sits right on a mound: ride over it, or swing to the gate's edge
+    const B = MOGULS.size, k = Math.round((y - B / 2) / B), off = ((k % 2) + 2) % 2 ? B / 2 : 0;
+    const cx = WIDE / 2 + off + Math.round((x - WIDE / 2 - off) / B) * B;
+    if (cx - w / 2 > 6 && cx + w / 2 < WIDE - 6 && k * B + B / 2 > G.y + 20) { x = cx; y = k * B + B / 2; G.onMound = true; }
+  }
   let what = null;
   if (feat.length && !second && !stacked && G.n >= 2 && rnd(S) < (S.p || (S.mix ? 0.6 : 0.45))) {
     // A mixed course takes its things in turn, so each one comes up; the others draw one.
@@ -334,6 +362,7 @@ function addGate(S) {
     if (alt) w = nw; else what = null;
   }
   const gate = { n: G.n + 1, x: r1(x), y: r1(y), w: r1(w), state: 0 };
+  if (G.onMound) { gate.mound = true; G.onMound = false; }
   if (alt) gate.alt = { x: alt.x, w: alt.w };
   if (alt2) gate.alt2 = { x: alt2.x, w: alt2.w };
   const at = u => ({ x: G.x + (gate.x - G.x) * u, y: G.y + (gate.y - G.y) * u });
@@ -521,12 +550,12 @@ export function under(S) {
   return null;
 }
 // On moguls, how much of the way into a dip the skier is: 1 in a dip, 0 on top of a bump.
-export const dip = S => 1 - bumpAt(S.x, S.y);
+export const dip = S => 1 - heightAt(S, S.x, S.y);
 
 // A fall: the skier goes down, sliding on as far as FALL.slide lets them, away from what they
 // hit, but never as far as the next gate. S.fall keeps how, for the drawing.
 function goDown(S, what, from, rise) {
-  S.falls++; S.streak = 0;
+  S.falls++; S.streak = 0; S.flow = 0;
   const v = S.speed;
   let dist = 0, dx = 0;
   if (FALL.slide > 0 && what !== 'ridge') {
@@ -601,13 +630,35 @@ export function step(S, dt) {
     S.bump = on === 'moguls' ? 1 - d : 0;
     const carve = TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
     S.vx += clamp(want - S.vx, -carve, carve);
-    if (on === 'moguls' && (MOGULS.push || MOGULS.jolt)) {
+    if (on === 'moguls' && (MOGULS.push || MOGULS.jolt || MOGULS.wobble)) {
       // the mound's own slope: its side pushes you off sideways, its face slows you
-      const e = 0.3, hx = (bumpAt(S.x + e, S.y) - bumpAt(S.x - e, S.y)) / (2 * e), hy = (bumpAt(S.x, S.y + e) - bumpAt(S.x, S.y - e)) / (2 * e);
+      const e = 0.3, b = buildAt(S, S.x, S.y);
+      const hx = b * (bumpAt(S.x + e, S.y) - bumpAt(S.x - e, S.y)) / (2 * e), hy = b * (bumpAt(S.x, S.y + e) - bumpAt(S.x, S.y - e)) / (2 * e);
       S.vx -= MOGULS.push * hx * Math.min(1.5, S.speed / 50) * dt;
       if (hy > 0) S.speed -= MOGULS.jolt * hy * S.speed * dt;
+      // square into a steep face at full speed: a wobble (it can't come again for a moment)
+      const steep = 0.55 * Math.PI / (2 * 0.62 * MOGULS.size);
+      if (MOGULS.wobble && hy > steep && Math.abs(hx) < 0.6 * hy && S.speed > 0.85 * g.speed && !(S.wobbleAt > S.time - 0.8)) {
+        S.wobbleAt = S.time;
+        S.speed *= 1 - MOGULS.wobble;
+        S.stumble = { at: S.time, side: Math.sign(S.vx) || 1 };
+        S.flow = 0;
+        ev.push({ wobble: true });
+      }
     }
-    const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 : 1);
+    if (on === 'moguls' && MOGULS.layout === 'field' && MOGULS.flow) {
+      // a row passed: clean if the skier stayed off the mounds' tops (lower 60%) all through it
+      const B = MOGULS.size, row = Math.floor((S.y - B / 2) / B);
+      S.mpeak = Math.max(S.mpeak || 0, 1 - d);
+      if (S.mrow != null && row !== S.mrow) {
+        if (S.mpeak < 0.6) { S.flow = (S.flow || 0) + 1; if (S.flow === 5) ev.push({ flow: true }); }
+        else S.flow = 0;
+        S.mpeak = 0;
+      }
+      S.mrow = row;
+    } else if (S.mrow != null) { S.mrow = null; S.flow = 0; }
+    const flow = on === 'moguls' && MOGULS.flow ? 1 + MOGULS.flow * Math.min(1, (S.flow || 0) / 5) : 1;
+    const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1);
     S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * dt);
   }
   S.x += S.vx * dt;
@@ -620,7 +671,7 @@ export function step(S, dt) {
       : Math.abs(S.x - gate.x) <= gate.w / 2 || (!!gate.alt && Math.abs(S.x - gate.alt.x) <= gate.alt.w / 2) || (!!gate.alt2 && Math.abs(S.x - gate.alt2.x) <= gate.alt2.w / 2);
     gate.state = made ? 1 : 2;
     gate.at = S.time;
-    if (made) { S.made++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak); } else { S.missed++; S.streak = 0; }
+    if (made) { S.made++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak); } else { S.missed++; S.streak = 0; S.flow = 0; }
     ev.push({ gate, made, streak: S.streak, last: timed(S) && gate.n === S.gates.length });
     const mode = S.flagHit || FLAG_HIT.mode, hit = mode === 'none' || flying ? null : polesAt(gate, S.x)[0];
     if (hit) {
@@ -1085,7 +1136,7 @@ export default class Slalom {
     const flying = S.air > 0;
     if (!was && S.down === 0 && S.speed > 4 && !flying) {
       const last = this.trail[this.trail.length - 1];
-      if (!last || last.gap || S.y - last.y > 1.4) this.trail.push({ x: S.x, y: S.y });
+      if (!last || last.gap || S.y - last.y > 1.4) this.trail.push(S.flow >= 5 ? { x: S.x, y: S.y, glow: 1 } : { x: S.x, y: S.y });
     }
     while (this.trail.length && this.trail[0].y < S.y - 60) this.trail.shift();
     if (this.tape) while (this.tape.x.length * GHOST_STEP <= S.time) { this.tape.x.push(Math.round(S.x * 10) / 10); this.tape.y.push(Math.round(S.y * 10) / 10); }
@@ -1108,6 +1159,8 @@ export default class Slalom {
       if (e.pole) sound.play('brush', { side: e.pole.hit.x < WIDE / 2 ? -1 : 1 });
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.stumble) sound.play('brush', { side: e.stumble.x < WIDE / 2 ? -1 : 1 });
+      if (e.wobble) sound.play('brush', { side: S.x < WIDE / 2 ? -1 : 1 });
+      if (e.flow) sound.play('milepost');
       if (e.finish || e.out) this.end();
     }
     if (events.length || Math.round(S.time * 10) !== this.shownTenth) this.refresh();
