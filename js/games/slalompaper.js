@@ -16,7 +16,7 @@ export const setDpr = d => { dpr = d || 1; };
 // plume: powder thrown up behind and to the sides when skiing through deep snow (0: none).
 // sprayLook: 'today' (white bits) or 'shaded' (each bit casts a soft shadow, so it shows on
 // white snow); sprayAmt: how much a hard turn throws (1 as before).
-export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0.7, sprayLook: 'shaded', sprayAmt: 1, plume: 0 };   // spray: Jack's pick, 2026-12-12
+export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0.7, sprayLook: 'shaded', sprayAmt: 1, plume: 0.6 };   // spray: Jack's pick, 2026-12-12
 // puff (0 to 1, 0 through 0.50.0; Jack's pick 0.7): a burst of snow where a skier falls, bigger the faster.
 // spill (Jack, 2026-12-11: "try it"): ski close to a ridge's edge and crumbs of snow break
 // off and tumble down its side; fly off a cornice and a piece of its lip goes with you.

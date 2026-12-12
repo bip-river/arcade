@@ -64,8 +64,9 @@ const EDGE = 3;                    // how near the sides the skier can go
 export const TUNE = {
   follow: 7, maxv: 70, carve: 300, scrub: 0.22, push: 34, brake: 60, down: 1.1,
   pole: 2.2, flap: 4.4, hitCost: 0.04, nudge: 0.08,
-  iceCarve: 0.2, iceFast: 1.08, deep: 0.55, bermFast: 1.06, deepCarve: 1,
+  iceCarve: 0.45, iceFast: 1.16, deep: 0.55, bermFast: 1.06, deepCarve: 0.7,
 };
+// Through 0.50.0: iceCarve 0.2, iceFast 1.08, deepCarve 1. Ice and deep-snow feel are Jack's picks (2026-12-12).
 export const TUNED = { ...TUNE };   // as the game has it
 // How the thumb steers. 'move' (as through 0.50.0, at ratio 1.15): the skier moves across the slope as far
 // as the thumb moves, times `ratio`, wherever the thumb starts. 'point': the skier heads for

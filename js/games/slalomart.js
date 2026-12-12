@@ -85,7 +85,7 @@ const mixHex = (a, b, k) => {
 // what you're on: one trench through deep snow, faint scrapes on ice. (Spray off deep snow is
 // LIFE.plume.)
 export const SURF_V1 = { deep: 'today', ice: 'today', sink: false, marks: false };
-export const SURF = { ...SURF_V1 };
+export const SURF = { ...SURF_V1, deep: 'pillow', ice: 'glazed', sink: true, marks: true };   // Jack's picks, 2026-12-12
 export const setSurf = o => Object.assign(SURF, o);
 const inP = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 <= 1;
 function patch(g, u, p, n) {

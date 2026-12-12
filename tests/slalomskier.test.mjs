@@ -125,18 +125,19 @@ test('light: Jack\'s picks; options draw on every lit course', async () => {
   Object.assign(LIGHT, mine);
 });
 
-test('deep snow and ice: defaults as today; deep turning is a dial that keeps the hint line clean', async () => {
+test('deep snow and ice: Jack\'s picks; the hint line stays clean', async () => {
   const { SURF, SURF_V1, drawScene } = await import('../js/games/slalomart.js');
   const { TUNE, TUNED, newCourse, step, steer, follow } = await import('../js/games/slalom.js');
-  assert.deepEqual(SURF, SURF_V1);
-  assert.equal(TUNE.deepCarve, 1);
+  assert.deepEqual(SURF, { ...SURF_V1, deep: 'pillow', ice: 'glazed', sink: true, marks: true });
+  assert.deepEqual([TUNE.deepCarve, TUNE.iceCarve, TUNE.iceFast, TUNE.deep], [0.7, 0.45, 1.16, 0.55]);
+  const mine = { ...SURF };
   const g = new Proxy({}, { get: (t, k) => ['createLinearGradient', 'createRadialGradient'].includes(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : t[k] || (() => {}), set: (t, k, v) => { t[k] = v; return true; } });
   Object.assign(SURF, { deep: 'pillow', ice: 'glazed', sink: true, marks: true });
   TUNE.deepCarve = 0.7;
-  for (const c of [8, 9, 12]) {
+  for (const c of [8, 9, 12, 23, 24]) {
     const S = newCourse(c);
     for (let i = 0; i < 60 * 200 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); if (i % 120 === 0) drawScene(g, { w: 390, h: 700, dpr: 1, unit: 3.9 }, S, { x: S.x, y: S.y, trail: [{ x: S.x, y: S.y - 3 }, { x: S.x + 1, y: S.y - 1.5 }] }); }
     assert.equal(S.falls + S.missed, 0, 'course ' + c + ' clean on the hint line');
   }
-  Object.assign(SURF, SURF_V1); TUNE.deepCarve = TUNED.deepCarve;
+  Object.assign(SURF, mine); TUNE.deepCarve = TUNED.deepCarve;
 });
