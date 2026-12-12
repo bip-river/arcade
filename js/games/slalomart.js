@@ -19,7 +19,9 @@ export { LIFE, setLife, FLAG, FLAG_V1 } from './slalompaper.js';
 // sweep round the pole; 'none'). size: how big poles are drawn; after: how strong a gate stays
 // once passed.
 export const GATES_V1 = { next: 'dots', made: 'fade', missed: 'x', marks: 'chevrons', size: 1.35, after: 0.45 };
-export const GATES = { ...GATES_V1 };
+// Jack's picks (2026-12-12): a brass line on the next gate, a brass ring for a gate made, slack
+// grey flags (no cross) for a gate missed; pennants, sizes and wind as before.
+export const GATES = { ...GATES_V1, next: 'bold', made: 'ring', missed: 'limp' };
 export const setGates = o => Object.assign(GATES, o);
 
 const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it

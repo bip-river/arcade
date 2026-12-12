@@ -55,3 +55,9 @@ test('every way of drawing the skier draws without error', () => {
   }
   setSkier(SKIER_PICK);
 });
+
+test('gates and flags are as Jack picked', async () => {
+  const { GATES, GATES_V1, FLAG, FLAG_V1 } = await import('../js/games/slalomart.js');
+  assert.deepEqual(GATES, { ...GATES_V1, next: 'bold', made: 'ring', missed: 'limp' });
+  assert.deepEqual(FLAG, FLAG_V1);
+});
