@@ -157,12 +157,12 @@ export function layout(H, rows) {
   const tubeTop = 14, rowH = 26, tubeH = rows * rowH;
   const minH = tubeTop + tubeH + 40 + 18 + 34 + 96 + 34 + PAL;
   const extra = Math.max(0, H - minH);
-  const gap = 40 + Math.min(120, extra * 0.4);
-  const bellK = 1 + Math.min(0.5, extra * 0.3 / 96);
+  const gap = 40 + Math.min(90, extra * 0.35);
+  const bellK = 1 + Math.min(0.7, extra * 0.4 / 96);
   const railY0 = tubeTop + tubeH + gap;
   const railY = x => railY0 + (x - CHUTE_X) / (RAIL_END - CHUTE_X) * 16;
   const gx = j => 66 + j * 43;
-  const fallH = 30 + Math.min(16, extra * 0.05);
+  const fallH = 30 + Math.min(20, extra * 0.08);
   const cupY = j => railY(gx(j)) + 18;
   const bellTop = j => cupY(j) + fallH;
   const bellLen = j => (96 - j * 6) * bellK;
