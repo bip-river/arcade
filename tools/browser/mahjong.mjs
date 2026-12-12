@@ -18,6 +18,16 @@ for (const id of ['tower', 'steps', 'gate', 'castle']) {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/mahjong-${id}.png` });
 }
+// free tiles bright, blocked ones shaded; tapping a blocked tile outlines what holds it
+const marks = await page.evaluate(() => {
+  const g = window.arcade.game;
+  const tiles = [...document.querySelectorAll('.mj-tile:not(.gone)')];
+  const blocked = tiles.filter(t => t.classList.contains('blocked'));
+  g.tap(+blocked[0].dataset.i);
+  return { mark: g.boardEl.dataset.mark, free: tiles.filter(t => t.classList.contains('free')).length, blocked: blocked.length, holds: document.querySelectorAll('.mj-tile.holds').length,
+    shade: getComputedStyle(blocked[0], '::after').opacity };
+});
+ok(marks.mark === 'dim' && marks.free > 0 && marks.blocked > 0 && marks.holds > 0 && +marks.shade > 0.3, 'marking: ' + JSON.stringify(marks));
 // tap a blocked tile, a free one, then its match
 await page.click('.tool >> text=Hint');
 await page.waitForTimeout(400);
