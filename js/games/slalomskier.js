@@ -1,9 +1,9 @@
-// Slalom's skier, seen from above in cut paper. Three ways of drawing them, picked by
-// SKIER.style; 'today' is the skier as it was through 0.50.0, kept exactly.
+// Slalom's skier, seen from above in cut paper. Ways of drawing them, picked by
+// SKIER.style; 'today' is the skier as it was through 0.50.0 (SKIER_V1), kept exactly.
 //   style     'today' | 'racer' (a low tuck) | 'carver' (upright, carving, planting poles)
 //             | 'auto' (carves in turns, drops into the tuck running straight and fast)
-//   jacket, helmet   colours
-//   size      how big the skier is drawn (the rules scale the pole touch with it)
+//   jacket, helmet   colors
+//   size      how big the skier is drawn (TUNE.pole, the pole touch, is sized for 1)
 //   heading   how far the skis turn toward where the skier is going (1 = all the way, as real skis)
 //   counter   how much the upper body keeps facing down the hill while the skis turn (0 none)
 //   plant     the inside pole touches the snow as each turn begins
@@ -14,7 +14,11 @@ import * as P from './slalompaper.js';
 
 const INK = '#1c1917', NAVY = '#213a5c', POLE = '#675d4f', SHADE = 'rgba(126,150,172,.42)';
 export const SKIER_V1 = { style: 'today', jacket: '#a52a21', helmet: '#c9a55b', size: 1, heading: 0.9, counter: 0, plant: false, lean: 0 };
-export const SKIER = { ...SKIER_V1 };
+// Jack's picks (2026-12-12): the carver that tucks, plum jacket (the red and navy are the
+// gates' own), brass helmet, skis all the way along the heading, shoulders half back toward
+// the fall line, a little lean, pole plants on, today's size.
+export const SKIER_PICK = { style: 'auto', jacket: '#5e3557', helmet: '#c9a55b', size: 1, heading: 1, counter: 0.5, plant: true, lean: 0.35 };
+export const SKIER = { ...SKIER_PICK };
 export const setSkier = o => Object.assign(SKIER, o);
 
 const shade = (hex, k) => {
@@ -22,14 +26,15 @@ const shade = (hex, k) => {
   return '#' + ((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0');
 };
 
+const BLEND = 0.22;               // seconds to go down into the tuck or come up out of it
 // What the skier is doing, kept from frame to frame: which way they are turning, and when
 // the last pole plant began. A turn begins when the pull across the hill changes side.
-const mine = { t: -1, vx: 0, pull: 0, side: 0, plant: null, calm: 0, tuck: false };
-export const skierState = () => ({ t: -1, vx: 0, pull: 0, side: 0, plant: null, calm: 0, tuck: false });
+const mine = { t: -1, vx: 0, pull: 0, side: 0, plant: null, calm: 0, tuck: false, mix: 0 };
+export const skierState = () => ({ t: -1, vx: 0, pull: 0, side: 0, plant: null, calm: 0, tuck: false, mix: 0 });
 export function skierStep(S, st = mine) {
   if (S.time === st.t) return st;
   const dt = S.time - st.t;
-  if (dt <= 0 || dt > 0.25 || S.down > 0) { Object.assign(st, { t: S.time, vx: S.vx, pull: 0, side: 0, plant: null, calm: 0, tuck: false }); return st; }
+  if (dt <= 0 || dt > 0.25 || S.down > 0) { Object.assign(st, { t: S.time, vx: S.vx, pull: 0, side: 0, plant: null, calm: 0, tuck: false, mix: 0 }); return st; }
   const a = (S.vx - st.vx) / dt;
   st.pull += (a - st.pull) * Math.min(1, dt * 10);
   const side = Math.abs(st.pull) > 25 ? Math.sign(st.pull) : st.side;
@@ -38,6 +43,7 @@ export function skierStep(S, st = mine) {
   const straight = Math.abs(S.vx) < 9 && Math.abs(st.pull) < 30 && S.speed > 24;
   st.calm = straight ? (st.calm || 0) + dt : 0;
   st.tuck = st.tuck ? st.calm > 0 || Math.abs(S.vx) < 14 : st.calm > 0.45;
+  st.mix = Math.max(0, Math.min(1, st.mix + (st.tuck ? dt : -dt) / BLEND));
   st.side = side; st.vx = S.vx; st.t = S.time;
   return st;
 }
@@ -81,44 +87,50 @@ export function drawSkier(g, u, info) {
     g.restore();
     return;
   }
-  // Skis first, turned all the way with the heading, tips (turned up) down the hill.
   const body = -head * k.counter;            // the upper body turned back toward the fall line
   const shift = -inside * k.lean;            // and moved to the inside of the turn
-  g.rotate(head);
-  const style = k.style === 'auto' ? (s.tuck ? 'racer' : 'carver') : k.style;
-  if (style === 'racer') {
-    // A low tuck: long skis close together, poles tucked back under the arms, the body a
-    // compact oval with the helmet out in front, two white race-suit stripes down the back.
-    for (const x of [-0.7, 0.7]) { strip(x, -3.8, x, 4.4, 0.7, INK); blob(x, 4.6, 0.36, 0.42, INK, 'base', 0.5); }
-    g.rotate(body);
-    if (plant) strip(plant.side * 1.2, 1.6, plant.side * 2.4, 4.0, 0.28, POLE);
-    strip(-1.0, 1.9, -1.7, -3.6, 0.28, POLE); strip(1.0, 1.9, 1.7, -3.6, 0.28, POLE);
-    g.translate(shift * u, 0);
-    blob(0, 0.1, 1.5, 2.1, k.jacket, 'base', 0.6);
-    for (const x of [-0.75, 0.55]) P.layer(g, u, () => g.rect(x * u, -1.5 * u, 0.2 * u, 2.9 * u), 'accent', '#f3f1ea', 0.1);
-    blob(-1.0, 2.0, 0.42, 0.42, shade(k.jacket, 0.6)); blob(1.0, 2.0, 0.42, 0.42, shade(k.jacket, 0.6));
-    blob(0, 2.2, 0.95, 0.95, k.helmet, 'accent', 0.4);
-    P.layer(g, u, () => g.rect(-0.95 * u, 2.45 * u, 1.9 * u, 0.3 * u), 'accent', NAVY, 0.12);
-  } else {
-    // Upright and carving: skis a little apart, the inside one a little ahead; shoulders
-    // square to the hill, hands forward, poles trailing until one plants at a turn.
-    const lead = inside * 0.5;
-    strip(-1.1, -3.3 + (inside < 0 ? lead * -1 : 0), -1.1, 3.9 + (inside < 0 ? -lead : 0), 0.7, INK);
-    strip(1.1, -3.3 + (inside > 0 ? lead : 0), 1.1, 3.9 + (inside > 0 ? lead : 0), 0.7, INK);
-    blob(-1.1, 4.1 + (inside < 0 ? -lead : 0), 0.36, 0.42, INK, 'base', 0.5); blob(1.1, 4.1 + (inside > 0 ? lead : 0), 0.36, 0.42, INK, 'base', 0.5);
-    g.rotate(body);
-    g.translate(shift * u, 0);
-    for (const sd of [-1, 1]) {
-      if (plant && plant.side === sd) {
-        strip(sd * 1.9, 1.3, sd * 2.5, 3.9, 0.28, POLE);
-        blob(sd * 2.5, 4.0, 0.45, 0.3, '#ffffff', 'accent', 0);
-      } else strip(sd * 1.9, 1.3, sd * 3.1, -2.6, 0.28, POLE);
-    }
-    blob(0, -0.2, 1.4, 1.1, shade(k.jacket, 0.7), 'base', 0.4);        // hips, a shade darker
-    blob(0, 0.4, 2.15, 1.25, k.jacket, 'base', 0.6);                      // shoulders
-    blob(-1.9, 1.3, 0.45, 0.45, shade(k.jacket, 0.55)); blob(1.9, 1.3, 0.45, 0.45, shade(k.jacket, 0.55));
-    blob(0, 0.7, 0.95, 0.95, k.helmet, 'accent', 0.4);
-    P.layer(g, u, () => g.rect(-0.95 * u, 1.0 * u, 1.9 * u, 0.3 * u), 'accent', NAVY, 0.12);
-  }
+  // 'auto' carves, and blends into the tuck running straight and fast (s.mix 0 to 1)
+  const poses = k.style !== 'auto' ? [[k.style, 1]] : s.mix <= 0 ? [['carver', 1]] : s.mix >= 1 ? [['racer', 1]] : [['carver', 1 - s.mix], ['racer', s.mix]];
+  for (const [style, alpha] of poses) pose(style, alpha);
   g.restore();
+  function pose(style, alpha) {
+    // Skis first, turned all the way with the heading, tips (turned up) down the hill.
+    g.save(); g.globalAlpha *= alpha;
+    g.rotate(head);
+    if (style === 'racer') {
+      // A low tuck: long skis close together, poles tucked back under the arms, the body a
+      // compact oval with the helmet out in front, two white race-suit stripes down the back.
+      for (const x of [-0.7, 0.7]) { strip(x, -3.8, x, 4.4, 0.7, INK); blob(x, 4.6, 0.36, 0.42, INK, 'base', 0.5); }
+      g.rotate(body);
+      if (plant) strip(plant.side * 1.2, 1.6, plant.side * 2.4, 4.0, 0.28, POLE);
+      strip(-1.0, 1.9, -1.7, -3.6, 0.28, POLE); strip(1.0, 1.9, 1.7, -3.6, 0.28, POLE);
+      g.translate(shift * u, 0);
+      blob(0, 0.1, 1.5, 2.1, k.jacket, 'base', 0.6);
+      for (const x of [-0.75, 0.55]) P.layer(g, u, () => g.rect(x * u, -1.5 * u, 0.2 * u, 2.9 * u), 'accent', '#f3f1ea', 0.1);
+      blob(-1.0, 2.0, 0.42, 0.42, shade(k.jacket, 0.6)); blob(1.0, 2.0, 0.42, 0.42, shade(k.jacket, 0.6));
+      blob(0, 2.2, 0.95, 0.95, k.helmet, 'accent', 0.4);
+      P.layer(g, u, () => g.rect(-0.95 * u, 2.45 * u, 1.9 * u, 0.3 * u), 'accent', NAVY, 0.12);
+    } else {
+      // Upright and carving: skis a little apart, the inside one a little ahead; shoulders
+      // square to the hill, hands forward, poles trailing until one plants at a turn.
+      const lead = inside * 0.5;
+      strip(-1.1, -3.3 + (inside < 0 ? lead * -1 : 0), -1.1, 3.9 + (inside < 0 ? -lead : 0), 0.7, INK);
+      strip(1.1, -3.3 + (inside > 0 ? lead : 0), 1.1, 3.9 + (inside > 0 ? lead : 0), 0.7, INK);
+      blob(-1.1, 4.1 + (inside < 0 ? -lead : 0), 0.36, 0.42, INK, 'base', 0.5); blob(1.1, 4.1 + (inside > 0 ? lead : 0), 0.36, 0.42, INK, 'base', 0.5);
+      g.rotate(body);
+      g.translate(shift * u, 0);
+      for (const sd of [-1, 1]) {
+        if (plant && plant.side === sd) {
+          strip(sd * 1.9, 1.3, sd * 2.5, 3.9, 0.28, POLE);
+          blob(sd * 2.5, 4.0, 0.45, 0.3, '#ffffff', 'accent', 0);
+        } else strip(sd * 1.9, 1.3, sd * 3.1, -2.6, 0.28, POLE);
+      }
+      blob(0, -0.2, 1.4, 1.1, shade(k.jacket, 0.7), 'base', 0.4);        // hips, a shade darker
+      blob(0, 0.4, 2.15, 1.25, k.jacket, 'base', 0.6);                      // shoulders
+      blob(-1.9, 1.3, 0.45, 0.45, shade(k.jacket, 0.55)); blob(1.9, 1.3, 0.45, 0.45, shade(k.jacket, 0.55));
+      blob(0, 0.7, 0.95, 0.95, k.helmet, 'accent', 0.4);
+      P.layer(g, u, () => g.rect(-0.95 * u, 1.0 * u, 1.9 * u, 0.3 * u), 'accent', NAVY, 0.12);
+    }
+    g.restore();
+  }
 }

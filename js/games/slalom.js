@@ -65,12 +65,14 @@ export const TUNE = {
   iceCarve: 0.2, iceFast: 1.08, deep: 0.55, bermFast: 1.06,
 };
 export const TUNED = { ...TUNE };   // as the game has it
-// How the thumb steers. 'move' (as through 0.50.0): the skier moves across the slope as far
+// How the thumb steers. 'move' (as through 0.50.0, at ratio 1.15): the skier moves across the slope as far
 // as the thumb moves, times `ratio`, wherever the thumb starts. 'point': the skier heads for
 // the spot across the slope under the thumb. 'hold': the thumb's distance from where it went
 // down sets how far to the side the skier heads, so holding to one side keeps them going that
 // way (`gain`). The screen reads it; the rules don't.
-export const STEER = { mode: 'move', ratio: 1.15, gain: 1.6 };
+// Jack's pick (2026-12-12): 'move', with 1.4 travel (was 1.15), so crossing the slope takes
+// about two thirds of the screen's width rather than 82%.
+export const STEER = { mode: 'move', ratio: 1.4, gain: 1.6 };
 export const STEERED = { ...STEER };
 const START = 70;                  // distance to the first gate
 const RUNOUT = 45;                 // from the last gate to the finish

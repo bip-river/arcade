@@ -1,0 +1,57 @@
+// Slalom's skier (Jack's picks, 2026-12-12) and how the thumb steers.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SKIER, SKIER_PICK, SKIER_V1, setSkier, skierStep, skierState, drawSkier } from '../js/games/slalomskier.js';
+import { STEER, STEERED, TUNE, TUNED } from '../js/games/slalom.js';
+
+test('the skier and steering are as Jack picked', () => {
+  assert.deepEqual(SKIER, SKIER_PICK);
+  assert.equal(SKIER.style, 'auto');
+  assert.equal(SKIER.jacket, '#5e3557');
+  assert.notEqual(SKIER.jacket, SKIER_V1.jacket, 'not the red of the red gates');
+  assert.equal(SKIER.heading, 1);
+  assert.equal(SKIER.plant, true);
+  assert.equal(STEER.mode, 'move');
+  assert.equal(STEER.ratio, 1.4);
+  assert.deepEqual(STEERED, STEER);
+  // the feel is unchanged, so medal times are too
+  assert.deepEqual({ follow: TUNE.follow, carve: TUNE.carve, maxv: TUNE.maxv, scrub: TUNE.scrub }, { follow: 7, carve: 300, maxv: 70, scrub: 0.22 });
+  assert.deepEqual(TUNE, TUNED);
+});
+
+// a run along a path given as vx(t)
+function ride(vxAt, secs, speed = 30) {
+  const st = skierState(), S = { time: 0, vx: 0, speed, down: 0, air: 0 }, log = [];
+  for (let t = 0; t <= secs; t += 1 / 60) { S.time = t; S.vx = vxAt(t); skierStep(S, st); log.push({ t, tuck: st.tuck, mix: st.mix, plant: st.plant && st.plant.at === t ? st.plant.side : 0 }); }
+  return { st, log };
+}
+
+test('running straight and fast blends into the tuck; turning comes back up', () => {
+  const { log } = ride(t => (t < 1.5 ? 0 : 30 * Math.sin((t - 1.5) * 3)), 3);
+  const at = t => log.find(l => l.t >= t);
+  assert.equal(at(0.2).tuck, false, 'not at once');
+  assert.equal(at(1.2).tuck, true);
+  assert.equal(at(1.2).mix, 1);
+  assert.ok(log.some(l => l.mix > 0 && l.mix < 1), 'blends, not a jump');
+  assert.equal(at(2.6).tuck, false, 'up again in the turns');
+  const slow = ride(() => 0, 2, 12).log;
+  assert.ok(slow.every(l => !l.tuck), 'no tuck when slow');
+});
+
+test('a pole is planted as each turn begins, on the new inside', () => {
+  const { log } = ride(t => 30 * Math.sin(t * 2.6), 5);
+  const plants = log.filter(l => l.plant);
+  assert.ok(plants.length >= 3, 'one at each turn');
+  for (let i = 1; i < plants.length; i++) assert.notEqual(plants[i].plant, plants[i - 1].plant, 'alternating sides');
+});
+
+test('every way of drawing the skier draws without error', () => {
+  const calls = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const st = skierState();
+  for (const style of ['today', 'racer', 'carver', 'auto']) for (const down of [false, true]) for (const mix of [0, 0.5, 1]) {
+    setSkier({ ...SKIER_PICK, style });
+    st.mix = mix; st.side = 1; st.plant = { side: 1, at: 0 };
+    drawSkier(calls, 5, { vx: 12, speed: 30, down, lift: 0.3, time: 0.1, st });
+  }
+  setSkier(SKIER_PICK);
+});
