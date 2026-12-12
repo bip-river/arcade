@@ -12,8 +12,9 @@ function atTree(course = 1, dx = 0, speed = 34) {
 function run(S, secs, f) { const ev = []; for (let i = 0; i < secs * 60 && !S.ended; i++) { steer(S, S.tx); for (const e of step(S, 1 / 60)) { ev.push(e); f && f(e, S); } } return ev; }
 const withFall = (o, fn) => { const keep = { ...FALL }; Object.assign(FALL, o); try { fn(); } finally { Object.assign(FALL, keep); } };
 
-test('falls are as before unless set', () => {
-  assert.deepEqual(FALL, FALL_V1);
+test('falls are as Jack picked; as before when set back', () => {
+  assert.deepEqual(FALL, { slide: 1, stumble: 0.8, getup: 'steps' });
+  const keep = { ...FALL }; Object.assign(FALL, FALL_V1);
   const { S, t } = atTree();
   let at = null;
   run(S, 0.5, e => { if (e.fall) at = S.y; });
@@ -21,6 +22,7 @@ test('falls are as before unless set', () => {
   assert.equal(S.fall.dist, 0, 'stopped dead');
   assert.ok(S.y - at < 0.01);
   assert.ok(t);
+  Object.assign(FALL, keep);
 });
 
 test('a slide carries the skier on, slowing, and stops short of the next gate', () => {
@@ -39,7 +41,7 @@ test('a slide carries the skier on, slowing, and stops short of the next gate', 
 });
 
 test('a graze is a stumble: slower, still up; a square hit is still a fall', () => {
-  withFall({ stumble: 0.8 }, () => {
+  withFall({ stumble: 0.8, slide: 0 }, () => {
     const { S, t } = atTree(1, 0);
     const edge = t.r + 1.6 - 0.4;
     S.x = t.x + edge; S.tx = S.x;

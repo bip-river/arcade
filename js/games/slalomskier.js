@@ -25,7 +25,7 @@ export const setSkier = o => Object.assign(SKIER, o);
 // the slide, gathered up again while getting up), 'speed' (yard when the fall was fast, else
 // sit). The rules say when they are down and where (FALL in slalom.js).
 export const FALLEN_V1 = { look: 'today' };
-export const FALLEN = { ...FALLEN_V1 };
+export const FALLEN = { look: 'speed' };   // Jack's pick, 2026-12-12
 export const setFallen = o => Object.assign(FALLEN, o);
 const ease = q => q * q * (3 - 2 * q);
 

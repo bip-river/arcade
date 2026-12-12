@@ -82,7 +82,9 @@ export const STEERED = { ...STEER };
 //            (0: any touch is a fall)
 //   getup    'glide' (as before) or 'steps': stays down, then gets up and side-steps over
 export const FALL_V1 = { slide: 0, stumble: 0, getup: 'glide' };
-export const FALL = { ...FALL_V1 };
+// Jack's picks (2026-12-12): slide as on real snow, a graze up to 0.8 deep is a stumble, and
+// getting up by steps. A fall still costs only the time it takes.
+export const FALL = { slide: 1, stumble: 0.8, getup: 'steps' };
 const SLIDE_DECEL = 60;            // how hard sliding on snow slows a fallen skier
 const STUMBLE_COST = 0.3;          // share of speed a stumble costs
 const START = 70;                  // distance to the first gate

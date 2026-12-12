@@ -13,8 +13,8 @@ let dpr = 1;
 export const setDpr = d => { dpr = d || 1; };
 // Small signs of life (Jack wanted all four): flags in the wind, snow shaken off trees you
 // pass close to, spray off the skis in a hard turn, chairs going up the lift.
-export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0 };
-// puff (0 to 1, 0 through 0.50.0): a burst of snow where a skier falls, bigger the faster.
+export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0.7 };
+// puff (0 to 1, 0 through 0.50.0; Jack's pick 0.7): a burst of snow where a skier falls, bigger the faster.
 // spill (Jack, 2026-12-11: "try it"): ski close to a ridge's edge and crumbs of snow break
 // off and tumble down its side; fly off a cornice and a piece of its lip goes with you.
 export const setLife = o => Object.assign(LIFE, o);
