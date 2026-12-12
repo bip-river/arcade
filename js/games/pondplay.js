@@ -255,9 +255,12 @@ export function extend(Pond, Koi, H) {
       S.lastA = a;
       while (S.turns.length && t - S.turns[0].t > 1500) S.turns.shift();
       if (S.pad || S.hold || S.frog) return;
-      // heard: a swish and a run of notes that follow the finger (sound.water)
+      // heard: a run of notes that follow the finger (sound.water), and they keep going
+      // once the circling becomes a whirlpool (Jack, 2026-12-12: "when user makes
+      // whirlpool, the notes stop sounding"; his "silent" whirlpool meant no water noise,
+      // not no notes)
       const [PW, PH] = this.size();
-      if (!S.whirled) sound.water.swipe(x / PW, y / PH, v);
+      sound.water.swipe(x / PW, y / PH, v);
       let sweep = 0, sp = 0, cx = 0, cy = 0;
       for (const u of S.turns) { sweep += u.da; sp += u.v; cx += u.x; cy += u.y; }
       const n = S.turns.length;
@@ -271,7 +274,6 @@ export function extend(Pond, Koi, H) {
         const q = Math.max(2, Math.floor(n / 4)), avg = a => a.reduce((x, y) => x + y, 0) / a.length;
         if (cv > 0.3 || Math.abs(avg(rs.slice(-q)) - avg(rs.slice(0, q))) / (rm || 1) > 0.35) return;
         const r = Math.max(28, Math.min(110, rm * 1.25));
-        if (!S.whirled) sound.water.swipeEnd();
         S.whirled = true; S.whirlX = cx / PW;
         this.whirlUp(cx, cy, r, Math.sign(sweep), loops, sp);
         sound.water.whirl(loops);

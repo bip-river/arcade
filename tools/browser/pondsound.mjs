@@ -2,8 +2,8 @@
 // note of the music's chord on its next eighth note (at once with a single instrument),
 // a soft bell on the left of the pond and the music's own instrument on the right, three
 // octaves top to bottom, a quick tap louder than a slow one; a swipe plays a run; the
-// whirlpool is silent; with the sound Off, or Water at 0, nothing; a glint runs over the
-// ring as the note sounds; Settings shows a Water slider in Klondike.
+// whirlpool adds no sound but the notes go on through it; with the sound Off, or Water at 0, nothing; a glint runs over the
+// ring as the note sounds.
 //   node tools/browser/pondsound.mjs
 import { launch, devices, BASE } from './lib.mjs';
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ await ctx.addInitScript(() => {
 });
 const page = await ctx.newPage(); const errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(BASE); await page.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:pond:season', JSON.stringify('summer')); });
+await page.goto(BASE); await page.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:pond:season', JSON.stringify('summer')); localStorage.setItem('arcade:pond:flat', 'true'); });   // (drawn rings: real water's software WebGL in the test browser is too slow for a fast circle)
 await page.goto(BASE + '#/klondike'); await page.waitForFunction(() => window.arcade && window.arcade.game && window.arcade.game.pond);
 const ok = (c, m) => { assert.ok(c, m); console.log('ok', m); };
 const P = (fn, a) => page.evaluate(fn, a);
@@ -74,11 +74,18 @@ const sw = (await P(() => window.__calls)).filter(c => c[0] === 'swipe').length;
 ok(sw > 3, 'a swipe is heard as it goes (' + sw + ' calls)');
 await P(() => { window.__calls = []; });
 const [cx, cy] = [geo.W / 2, (geo.open + geo.H) / 2];
-await page.mouse.move(geo.left + cx + 50, geo.top + cy); await page.mouse.down();
-for (let i = 1; i <= 24 * 3; i++) { const a = i / 24 * Math.PI * 2; await page.mouse.move(geo.left + cx + Math.cos(a) * 50, geo.top + cy + Math.sin(a) * 40); await page.waitForTimeout(6); }
+await P(() => { const p = window.arcade.game.pond, [W, H] = p.size(); p.lilies.forEach((q, i) => { q.ax = q.x = i % 2 ? W - 12 : 12; q.ay = q.y = H - 40 - i * 30; q.vx = q.vy = 0; }); });
+await peaks();
+await page.mouse.move(geo.left + cx + 55, geo.top + cy); await page.mouse.down();
+for (let i = 1; i <= 16 * 4; i++) { const a = i / 16 * Math.PI * 2; await page.mouse.move(geo.left + cx + Math.cos(a) * 55, geo.top + cy + Math.sin(a) * 55); await page.waitForTimeout(9); }
 await page.mouse.up();
-const wc = await P(() => window.__calls);
-ok(wc.some(c => c[0] === 'whirl') && wc.filter(c => c[0] === 'whirl' || c[0] === 'whirlEnd').every(c => c[1] === undefined), 'a whirlpool is silent');
+const wc = await P(() => window.__calls), first = wc.findIndex(c => c[0] === 'whirl');
+ok(first >= 0 && wc.filter(c => c[0] === 'whirl' || c[0] === 'whirlEnd').every(c => c[1] === undefined), 'a whirlpool adds no sound of its own');
+// (Jack, 2026-12-12: the notes stopped once the circling became a whirlpool)
+const on = wc.slice(first).filter(c => c[0] === 'swipe').length;
+ok(on >= 10, 'the run of notes goes on while the whirlpool is stirred (' + on + ' calls after it formed)');
+const pk = await peaks(), late = pk.slice(-Math.round(pk.length / 3));
+ok(Math.max(0, ...late) > 0.02, 'and is heard to the end of the circling (peak ' + Math.max(0, ...late).toFixed(3) + ')');
 await page.waitForTimeout(2500);
 
 // 2b. left is the bell, right is the music's own instrument; top is high, bottom low;
@@ -118,11 +125,7 @@ await tapAt(await spot());
 ok((await P(() => window.__calls)).find(c => c[0] === 'tap')[1] === null, 'sound Off: the pond is silent');
 await P(() => window.__sound.setLevel('on'));
 
-// 5. Settings in Klondike shows the Water slider
-await P(() => window.arcade.settings());
-await page.waitForTimeout(400);
-ok(await P(() => document.querySelectorAll('input[aria-label="Pond"]').length === 1), 'Settings in Klondike has a Pond slider');
-await page.screenshot({ path: '/tmp/pondsound-settings.png' });
+// (the Pond slider left Settings in the 2026-12-10 sorting; sound.setWater stays)
 
 ok(!errors.length, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();

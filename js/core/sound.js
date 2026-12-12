@@ -936,7 +936,8 @@ function build() {
 // ---- the pond (Klondike): notes for touching the water (Jack's picks, 2026-12-09) ----
 // After the first version sounded "way too gamey and aggressive", Jack chose by ear on the
 // "Gentler pond sounds" page: no water noises at all; a note on every tap and a run of
-// notes along a swipe; the whirlpool silent; a real frog; the music never steps back.
+// notes along a swipe, and on through a whirlpool (which adds no water sound of its own);
+// a real frog; the music never steps back.
 //   - The notes come from whatever is playing. With a Score: its chord now, landing on its
 //     next eighth note, at most two to an eighth. With a single instrument (no chords, no
 //     beat): the five-note scale, at once. With the sound Off: nothing.
@@ -1064,7 +1065,8 @@ const pondWater = {
     if (speed > 120 && (i !== wSwipe.i || now - wSwipe.at > 0.25)) { wSwipe = { i, at: now }; wNote(1 - y, Math.min(0.9, 0.2 + speed / 1600), x); }
   },
   swipeEnd() { wSwipe = { i: -1, at: 0 }; },
-  // The whirlpool is silent (Jack's pick): the music carries it.
+  // The whirlpool adds no sound of its own (Jack's pick); the finger's run of notes goes on
+  // through it (swipe), as the circling goes on.
   whirl() { if (wet()) wTouch(); },
   whirlEnd() {},
   // A koi touched: a note an octave down, by its nature. Bold: the lowest; curious: a
