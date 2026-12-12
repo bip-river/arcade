@@ -57,6 +57,8 @@ export const FEEL = {
   reversi: { ...ENDS, reversi: tap('medium') },
   go: { ...ENDS, stone: tap('medium') },
   backgammon: { ...ENDS, move: tap('light'), bear: tap('medium'), dice: app('rigid') },
+  // A music toy plays no game sounds; laying a bell bar ticks by itself (haptics.tick()).
+  belldrops: {},
   blueribbon: { ...ENDS, card: app('light'), home: app('medium') },
 };
 

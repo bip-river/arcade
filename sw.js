@@ -10,7 +10,7 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.49.0';
+const VERSION = '0.50.0';
 const CACHE = 'arcade-' + VERSION;
 const AUDIO = 'arcade.audio.5';
 const WAIT_MS = 2500;
@@ -125,6 +125,7 @@ const FILES = [
   'js/games/tictactoeart.js',
   'js/guides/catmouse.js',
   'js/guides/slide.js',
+  'js/guides/belldrops.js',
   'js/guides/sudoku.js',
   'js/guides/sudokufig.js',
   'js/guides/nonogram.js',
@@ -182,6 +183,7 @@ const FILES = [
   'js/games/labyrinth.js',
   'js/games/catmouse.js',
   'js/games/slide.js',
+  'js/games/belldrops.js',
   'js/games/sudoku.js',
   'js/games/sudokubank.js',
   'js/games/slidelevels.js',

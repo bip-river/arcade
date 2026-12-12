@@ -748,10 +748,14 @@ function fetchFor(id) {
   tell();
 }
 
+// A music toy is open (the Music toys family, 2026-12-11): the toy makes all of the music
+// itself, so no Score plays, nor its ambience, and the game sounds of sound.play() stay
+// quiet. The toy plays through the same mixer, fader and Volume as everything else (toyOut).
+let toy = false;
 function strike_up() {
   if (band) band.hush();              // whatever was playing lets go, so nothing piles up
   band = null;
-  const id = readScore();
+  const id = toy ? '' : readScore();
   if (!id) { waiting = null; return; }
   const need = banksOf(SCORES[id]);
   if (need.length && !ready(need)) { fetchFor(id); return; }      // until they arrive, the single instrument plays
@@ -1235,6 +1239,19 @@ export const sound = {
     haptics.setGame(game);
     if (readScore() !== was) { failed = ''; strike_up(); tell(); }
   },
+  // A music toy is open, or not (see `toy` above). Only the launcher sets this, as a toy opens.
+  get toy() { return toy; },
+  setToy(on) { if (toy === !!on) return; toy = !!on; strike_up(); tell(); },
+  // Where a music toy plays its notes: { ac, out }, the live AudioContext and the mixer's
+  // input, or null while there is no sound (before the first touch, with the volume at
+  // nothing, or with the app in the background). Asking counts as playing, so the audio
+  // doesn't rest while the toy is making music; a toy asks each time it plays.
+  toyOut() {
+    if (!ctx || readLevel() === 'off' || gone()) return null;
+    played = nowS();
+    if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
+    return { ac: ctx, out: ctx.master || ctx.fader || ctx.destination };
+  },
   // The open game's suggested Score, or ''.
   get suggested() { const id = SUGGESTED[game]; return id && SCORES[id] ? id : ''; },
   // The chosen Score's lead: '' is its own, or one of LEADS.
@@ -1304,7 +1321,7 @@ export const sound = {
 
   play(name, opts) {
     haptics.heard(name);
-    if (!ctx || readLevel() === 'off' || gone()) return;
+    if (!ctx || readLevel() === 'off' || gone() || toy) return;
     if (name !== 'tap' && (ROLE[name] || SOUNDS[name])) {
       played = nowS();
       // Rested after a long quiet spell, and play has started again without a touch.

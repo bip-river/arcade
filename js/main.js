@@ -14,7 +14,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { loadGuide, loadHowto, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.49.0';
+export const VERSION = '0.50.0';
 
 const $ = id => document.getElementById(id);
 const home = $('home'), play = $('play'), hand = $('hand'), overlay = $('overlay');
@@ -139,7 +139,7 @@ function menuSheet(title, items) {
     how && card(how, 'how'),
     guide && card({ ...guide, hint: '' }, 'guide'),
     stats && card(stats, 'stats'),
-    card(music, 'music'),
+    !sound.toy && card(music, 'music'),
   ].filter(Boolean);
   box.append(el('div', { class: 'menu-hand n' + hand.length }, hand));
 
@@ -366,6 +366,17 @@ function dialog(opts) {
     }
     box.append(shown, pad);
   }
+  // A short line of words, such as a name: { placeholder, max, check(text) } where check returns
+  // why the words won't do ('' when they will). The main button waits until they will. This uses
+  // the phone's keyboard (a name needs letters), so the page is put back in place when it closes.
+  let field = null, why = null, words = () => (field ? field.value.trim() : '');
+  if (opts.input) {
+    field = el('input', { type: 'text', maxlength: String(opts.input.max || 30), placeholder: opts.input.placeholder || '',
+      autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', 'aria-label': opts.input.label || opts.title });
+    if (opts.input.value) field.value = opts.input.value;
+    why = el('p', { class: 'c field-why', 'aria-live': 'polite' });
+    box.append(field, why);
+  }
   const actions = opts.actions || [{ label: 'Close', primary: true }];
   // Three or more buttons are stacked, the main one on top, so none of them wraps.
   const row = el('div', { class: 'dialog-actions' + (actions.length > 2 ? ' stack' : '') });
@@ -373,17 +384,29 @@ function dialog(opts) {
   for (const a of actions) {
     const b = el('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });
     b.addEventListener('click', () => {
-      const keep = a.onTap ? a.onTap(opts.keypad ? typed : undefined) : undefined;
-      if (keep !== false) closeNode(s);
+      if (a.primary && field && b.disabled) return;
+      const keep = a.onTap ? a.onTap(opts.keypad ? typed : field ? words() : undefined) : undefined;
+      if (keep !== false) { if (field) { field.blur(); window.scrollTo(0, 0); } closeNode(s); }
     });
     if (a.primary) primary = b;
     row.append(b);
   }
   box.append(row);
   s.append(box);
+  if (field) {
+    const judge = () => {
+      const w = words(), no = w ? (opts.input.check ? opts.input.check(w) : '') : '';
+      why.textContent = no;
+      if (primary) primary.disabled = !w || !!no;
+    };
+    field.addEventListener('input', judge);
+    field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (primary) primary.click(); } });
+    judge();
+    setTimeout(() => field.focus(), 0);
+  }
   // Keys for a desktop keyboard while this dialog is on top.
   s.onKey = e => {
-    if (e.key === 'Enter' && primary) { e.preventDefault(); primary.click(); }
+    if (e.key === 'Enter' && primary && e.target !== field) { e.preventDefault(); primary.click(); }
     else if (press && /^[0-9]$/.test(e.key)) press(e.key);
     else if (press && e.key === 'Backspace') press('del');
   };
@@ -746,6 +769,7 @@ function showHome() {
   pendingLesson = null;
   closeCurrent();
   store.del('open');
+  sound.setToy(false);
   sound.setGame('');
   play.hidden = true;
   home.hidden = false;
@@ -759,6 +783,7 @@ async function openGame(def) {
   home.hidden = true;
   play.hidden = false;
   $('play-title').textContent = def.name;
+  sound.setToy(!!def.toy);         // a music toy makes its own music: no Score under it
   sound.setGame(def.id);
   document.title = `${def.name} – Arcade`;
   statusEl.replaceChildren();

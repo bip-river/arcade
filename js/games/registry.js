@@ -33,6 +33,7 @@ export const SECTIONS = [
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'chimes', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
+  { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops'] },
 ];
 
 // The family a game belongs to.
@@ -379,6 +380,22 @@ export const GAMES = [
     note: () => vsNote('blueribbon'),
     emblem: svg(RIBBON),
   },
+  {
+    // A music toy (toy: true): no Score plays under it, and its menu has no Music.
+    id: 'belldrops', name: 'Bell drops', blurb: 'Marbles ring the bells', toy: true,
+    load: () => import('./belldrops.js'),
+    note: () => {
+      const k = store.get('belldrops:kept', []);
+      return Array.isArray(k) && k.length ? `${fmtNum(k.length)} kept` : null;
+    },
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="5" fill="#0f2a33" stroke="none"/>` +
+      `<path d="M24 11h12l-3.500 5h-5z" fill="#c9a55b" stroke="none"/>` +
+      `<g stroke-width="3.6" stroke-linecap="round"><path d="M22 24L38 28.500" stroke="#e0b867"/><path d="M44 35L24 40" stroke="#c99a4c"/><path d="M14 46L32 49.500" stroke="#b9873e"/></g>` +
+      `<circle cx="30" cy="20" r="2.600" fill="#eef4f5" stroke="none"/><circle cx="41" cy="31" r="2.600" fill="#eef4f5" stroke="none"/>` +
+      `<path d="M39.500 24.500q2 -1.500 3 -4" stroke="#f3d68d" stroke-width="1.2" fill="none"/>`),
+  },
+
 ];
 
 // Every game still to come, named here so the launcher can say so. In the order planned;
