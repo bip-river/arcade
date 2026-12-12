@@ -11,7 +11,7 @@ import * as F from './slalomfun.js';
 export { FUN, FUN_V1, FUN_PICK, FUN_IDS, setFun, funReset } from './slalomfun.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -249,6 +249,48 @@ function berm(g, u, p) {
   g.restore();
 }
 
+// A banked turn as a curved wall of snow, shaped as the rules have it (bankAt): it rises from
+// nothing on the inside of the turn to a bright lip round the outside, lit from the upper left
+// (the face toward the light bright, the other in blue shade), with the back of the lip falling
+// away in shadow. marks: the grooming running round the curve, and two old ride lines high up.
+// Worked out pixel by pixel once per size, then kept.
+const walls = new WeakMap();
+function bermWall(g, u, p) {
+  if (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return;
+  const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
+  const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
+  let c = walls.get(p);
+  if (!c || c.W !== W || c.H !== H || c.marks !== BERM.marks) {
+    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
+    const Lx = -0.55, Ly = -0.83;                        // the light, from the upper left
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i * s - p.rx - pad, y = j * s - p.ry - pad, e = (x / p.rx) ** 2 + (y / p.ry) ** 2, out = x * side;
+      let r = 0, gg = 0, b = 0, a = 0;
+      if (e <= 1 && out >= -2) {
+        const h = bankAt({ x: 0, y: 0, rx: p.rx, ry: p.ry, side }, x, y);
+        const dx = side / (p.rx + 2) * (1 - (y / p.ry) ** 2), dy = Math.max(0, Math.min(1, (out + 2) / (p.rx + 2))) * (-2 * y / p.ry ** 2);
+        const lit = Math.max(-1, Math.min(1, (dx * Lx + dy * Ly) * -16));   // + facing the light
+        const sh = lit < 0 ? -lit : 0, br = lit > 0 ? lit : 0;
+        r = 240 - 110 * sh + 15 * br; gg = 244 - 84 * sh + 11 * br; b = 249 - 52 * sh + 6 * br;
+        const crease = Math.max(0, 1 - Math.abs(h - 0.07) / 0.06);                                   // the fold where the wall leaves the slope
+        r -= 34 * crease; gg -= 24 * crease; b -= 12 * crease;
+        a = Math.min(1, h * 9) * (0.55 + 0.45 * Math.min(1, h * 2.2));
+        if (BERM.marks && h > 0.12 && (h * 6) % 1 < 0.07) { r -= 14; gg -= 10; b -= 6; }              // grooming round the curve
+        if (BERM.marks && (Math.abs(h - 0.5) < 0.012 || Math.abs(h - 0.58) < 0.012)) { r -= 40; gg -= 30; b -= 18; a = Math.max(a, 0.8); }   // old ride lines
+        if (e > 0.86 && out > p.rx * 0.45) { const q = (e - 0.86) / 0.14; r = r + (255 - r) * q; gg = gg + (255 - gg) * q; b = b + (255 - b) * q; a = Math.max(a, 0.95); }   // the lip
+      } else if (out > 0 && e > 1 && e < 1.3) {
+        // the back of the lip falls away: shade fading out
+        const q = 1 - (e - 1) / 0.3; r = 112; gg = 138; b = 172; a = 0.55 * q * q * Math.min(1, out / (p.rx * 0.4));
+      }
+      const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(a * 255);
+    }
+    cg.putImageData(img, 0, 0);
+    walls.set(p, c = { W, H, cv, marks: BERM.marks });
+  }
+  g.drawImage(c.cv, -(p.rx + pad) * u, -(p.ry + pad) * u, (p.rx + pad) * 2 * u, (p.ry + pad) * 2 * u);
+}
+
 // Where a long jump should land: a pale brass oval with red paper marks round its edge.
 function zone(g, u, z) {
   g.fillStyle = 'rgba(201,165,91,.2)';
@@ -385,7 +427,7 @@ export function drawScene(g, view, S, o) {
   for (const p of S.patches || []) {
     if (p.y + p.ry < top || p.y - p.ry > bottom) continue;
     g.save(); g.translate(sx(p.x), sy(p.y));
-    if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'berm') berm(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
+    if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'berm') (BERM.look === 'wall' ? bermWall : berm)(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
     g.restore();
   }
   for (const r of S.ridges || []) {
