@@ -84,12 +84,22 @@ ok(first >= 0, 'a fast circle stirs a whirlpool');
 // it swells with every loop added (Jack, 2026-12-12)
 const sw2 = wc.filter(c => c[0] === 'whirl').map(c => c[1]);
 ok(sw2[0] < 1.1 && sw2[sw2.length - 1] > sw2[0] + 0.3 && sw2.every((v, i) => !i || v >= sw2[i - 1]), 'its notes swell as loops are added (' + sw2[0].toFixed(2) + ' to ' + sw2[sw2.length - 1].toFixed(2) + ')');
+// a fast circle's notes stay under the six-a-second cap, so none turn to the faint shimmer,
+// and the swell reaches the notes themselves
+ok(await P(async () => {
+  const s = window.__sound, out = [];
+  s.water.whirlEnd(); s.water.swipeEnd();
+  for (let i = 0; i < 40; i++) { s.water.whirl(1.5 + i / 8); s.water.swipe(0.5, i % 2 ? 0.3 : 0.7, 900); const L = s.water.last; out.push(L.bell + L.music); await new Promise(r => setTimeout(r, 60)); }
+  s.water.whirlEnd(); s.water.swipeEnd();
+  const a = out.slice(4, 12), b = out.slice(-8), mean = x => x.reduce((p, q) => p + q, 0) / x.length;
+  return Math.min(...out.slice(4)) > 0.3 && mean(b) > mean(a) * 1.4;
+}), 'a fast circle: every note full (none turned to shimmer), louder with the loops');
 ok(await P(() => { const s = window.__sound; s.water.whirlEnd(); return s.water.whirl(1.5) === 1 && s.water.whirl(5.5) > 1.7 && (s.water.whirlEnd(), true); }), 'from a swipe\'s loudness to about 1.8 times after four more loops, and back when the finger lifts');
 // (Jack, 2026-12-12: the notes stopped once the circling became a whirlpool)
 const on = wc.slice(first).filter(c => c[0] === 'swipe').length;
 ok(on >= 10, 'the run of notes goes on while the whirlpool is stirred (' + on + ' calls after it formed)');
 const pk = await peaks(), late = pk.slice(-Math.round(pk.length / 3)), early = pk.slice(Math.round(pk.length / 6), Math.round(pk.length / 3));
-ok(Math.max(0, ...late) > Math.max(0, ...early) * 1.2, 'heard louder late in the circling than early (' + Math.max(0, ...early).toFixed(3) + ' to ' + Math.max(0, ...late).toFixed(3) + '; notes kept under the six-a-second cap, so none turn to shimmer)');
+// (the meter hears the Score too, so the swell itself is checked on the notes, below)
 ok(Math.max(0, ...late) > 0.02, 'and is heard to the end of the circling (peak ' + Math.max(0, ...late).toFixed(3) + ')');
 await page.waitForTimeout(2500);
 
