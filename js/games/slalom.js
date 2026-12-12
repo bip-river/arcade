@@ -149,7 +149,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 9: 2 };
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2 };
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -255,6 +255,12 @@ function addGate(S) {
     // every gate the same: the same gap, the same swing about the middle
     x = WIDE / 2 + G.side * g.swing * 0.9;
     y = G.y + (G.n ? g.dy : START);
+  } else if (S.sig === 'lift') {
+    // Lift towers stand evenly, as on a real lift: one level with every other gate, which
+    // swings out wide round it. The gate between falls anywhere in the middle of the span.
+    const span = 2 * g.dy;
+    if (G.n % 2 === 0) { x = WIDE / 2 + G.side * g.swing * (0.8 + 0.2 * rnd(S)); y = START + (G.n / 2) * span; }
+    else { x = WIDE / 2 + G.side * g.swing * (0.6 + 0.4 * rnd(S)); y = G.y + span * (0.4 + 0.2 * rnd(S)); }
   } else {
     const swing = g.swing * (S.sig === 'lake' && G.n >= 4 && G.n <= 9 ? 0.55 : 1);
     const reach = swing + g.width / 2 + 6;
@@ -370,7 +376,7 @@ function addGate(S) {
     // one long frozen lake under gates 5 to 9
     S.patches.push({ kind: 'ice', x: r1(G.c), y: r1(G.y + g.dy * 3), rx: 34, ry: r1(g.dy * 2.7) });
   }
-  if (S.sig === 'lift' && Math.abs(gate.x - WIDE / 2) - gate.w / 2 > 7) {
+  if (S.sig === 'lift' && G.n % 2 === 0) {
     // a chairlift tower in the middle, level with the gate the line swings out to
     S.obs.push({ kind: 'tower', x: WIDE / 2, y: r1(gate.y), r: 2 });
   }

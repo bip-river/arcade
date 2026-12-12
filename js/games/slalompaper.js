@@ -269,7 +269,7 @@ export function tower(g, u, t = 0) {
 // on. gap: units between chairs (22). speed: units a second (4). shadows: the cables' shadows
 // on the snow too.
 export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false };
-export const LIFT = { ...LIFT_V1 };
+export const LIFT = { ...LIFT_V1, cable: 'through', riders: 0.65, shadows: true };   // Jack's picks, 2026-12-12
 const RIDERS = [['#a52a21', '#c9a55b'], ['#2f5d46', '#f3f1ea'], ['#c98a1b', '#1c1917'], ['#213a5c', '#f3f1ea'], ['#5e3557', '#c9a55b']];
 // Chairs going up the lift line (up on the left cable, down on the right), drawn over the
 // whole screen where towers stand: xs are the two cables, in hill units.

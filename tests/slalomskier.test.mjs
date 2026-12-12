@@ -71,3 +71,19 @@ test('the woods are as Jack picked, and every course is still clean on the hint 
   const rs = [0, 7, 13, 21, 33, 48].map(x => hitRadius({ kind: 'tree', x, y: 100, r: 3.2 }));
   assert.ok(Math.max(...rs) > 3.4 && Math.min(...rs) < 3.0, rs.join(' '));
 });
+
+test('lift line: Jack\'s picks, towers evenly spaced and each passed out wide', async () => {
+  const { LIFT, LIFT_V1 } = await import('../js/games/slalompaper.js');
+  const { newCourse, GHOST_V } = await import('../js/games/slalom.js');
+  assert.equal(LIFT_V1.cable, 'tower');
+  assert.deepEqual({ cable: LIFT.cable, riders: LIFT.riders, shadows: LIFT.shadows, seats: LIFT.seats }, { cable: 'through', riders: 0.65, shadows: true, seats: 'bench' });
+  const S = newCourse(4), ys = S.obs.filter(o => o.kind === 'tower').map(o => o.y);
+  assert.ok(ys.length >= 8);
+  const gaps = ys.slice(1).map((y, i) => y - ys[i]);
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.3, 'even spacing');
+  for (const y of ys) {
+    const g = S.gates.find(g => Math.abs(g.y - y) < 0.2);
+    assert.ok(g && Math.abs(g.x - 50) - g.w / 2 > 7, 'the gate level with each tower swings out wide');
+  }
+  assert.equal(GHOST_V[4], 3, 'course 4 relaid, so its ghost starts over');
+});
