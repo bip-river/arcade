@@ -109,8 +109,15 @@ const BUMP = 6;                    // distance between moguls (rows, as through 
 // moguls, with troughs between them both ways: the gaps are where you turn). size: how far
 // apart mounds are, in hill units (the skier's skis are about 10 long). turn: how well you can
 // turn on top of a bump (0.15 as before; in a trough, fully).
-export const MOGULS_V1 = { layout: 'rows', size: BUMP, turn: 0.15, look: 'paper', zipper: false };
-export const MOGULS = { ...MOGULS_V1 };
+// push: how hard a mound's side shoves you sideways, down its slope (0 as before). jolt: how
+// much speed riding up a mound's face costs (0 as before). Both are nothing in the troughs.
+// hint: 'straight' (gate to gate, as before) or 'gaps' (the hint line and its yardstick bend
+// through the troughs).
+export const MOGULS_V1 = { layout: 'rows', size: BUMP, turn: 0.15, look: 'paper', zipper: false, push: 0, jolt: 0, hint: 'straight' };
+// Jack's picks (2026-12-12): a field of mounds, the hint through the gaps, and harder ("seems too
+// easy"): riding up a face costs speed, a side pushes you off. On course 13 the hint line takes
+// about 30 s, straight down the fall line about 37 s.
+export const MOGULS = { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 25, hint: 'gaps' };
 export const setMoguls = o => Object.assign(MOGULS, o);
 // How high the snow is at (x, y) inside a mogul patch: 0 in a trough, 1 on top of a bump.
 export function bumpAt(x, y) {
@@ -594,6 +601,12 @@ export function step(S, dt) {
     S.bump = on === 'moguls' ? 1 - d : 0;
     const carve = TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
     S.vx += clamp(want - S.vx, -carve, carve);
+    if (on === 'moguls' && (MOGULS.push || MOGULS.jolt)) {
+      // the mound's own slope: its side pushes you off sideways, its face slows you
+      const e = 0.3, hx = (bumpAt(S.x + e, S.y) - bumpAt(S.x - e, S.y)) / (2 * e), hy = (bumpAt(S.x, S.y + e) - bumpAt(S.x, S.y - e)) / (2 * e);
+      S.vx -= MOGULS.push * hx * Math.min(1.5, S.speed / 50) * dt;
+      if (hy > 0) S.speed -= MOGULS.jolt * hy * S.speed * dt;
+    }
     const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 : 1);
     S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * dt);
   }
@@ -705,6 +718,19 @@ export function step(S, dt) {
 // The line a good skier takes: through each gate a little to the side the next turn is
 // on, so that turn can start sooner. Returns points from the skier through the next
 // `count` gates.
+// In a field of moguls, the trough nearest x at y: the gaps of each row, joined by straight
+// runs between rows (a zig-zag, as skiers wear it). Only inside a mogul patch, and not right
+// at a gate, where the line must go through the gate.
+function troughX(S, x, y) {
+  if (MOGULS.layout !== 'field' || MOGULS.hint !== 'gaps' || !S.patches) return x;
+  const p = S.patches.find(q => q.kind === 'moguls' && inPatch({ ...q, rx: q.rx - 2, ry: q.ry - 2 }, x, y));
+  if (!p) return x;
+  const g = S.gates[S.next], B = MOGULS.size;
+  if (g && Math.abs(g.y - y) < B * 0.75) return x;
+  const gapAt = k => { const off = ((k % 2) + 2) % 2 ? B / 2 : 0, o = WIDE / 2 + off + B / 2; return o + Math.round((x - o) / B) * B; };
+  const f = (y - B / 2) / B, k = Math.floor(f), t = f - k;
+  return gapAt(k) + (gapAt(k + 1) - gapAt(k)) * t;
+}
 export function line(S, count = 4) {
   const pts = [{ x: S.x, y: S.y }];
   for (let i = S.next; i < Math.min(S.gates.length, S.next + count); i++) {
@@ -713,7 +739,19 @@ export function line(S, count = 4) {
     pts.push({ x: g.x + clamp((before.x + after.x) / 2 - g.x, -room, room), y: g.y });
   }
   if (S.finish != null && S.next + count >= S.gates.length) pts.push({ x: pts[pts.length - 1].x, y: S.finish });
-  return pts;
+  if (MOGULS.layout !== 'field' || MOGULS.hint !== 'gaps') return pts;
+  // through a mogul field, bend it through the troughs: a point at every row and between
+  const out = [pts[0]], B = MOGULS.size;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    for (let y = Math.ceil(a.y / (B / 2)) * (B / 2); y < b.y - B * 0.75; y += B / 2) {
+      if (y - a.y < B * 0.75) continue;
+      const x = a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y), tx = troughX({ ...S, next: S.next + i - 1 }, x, y);
+      if (tx !== x) out.push({ x: tx, y });
+    }
+    out.push(b);
+  }
+  return out;
 }
 
 // Where a skier following that line would point the thumb now: along the straight way
@@ -729,7 +767,7 @@ export function follow(S) {
   const to = { x: g.x + clamp((prev.x + after.x) / 2 - g.x, -room, room) * 0.6, y: g.y };
   const ahead = S.y + S.speed * 0.16;
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
-  const on = prev.x + (to.x - prev.x) * u;
+  const on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
   return on + (on - S.x) * 0.6;            // lean past it a little, to make up for the skier's lag
 }
 
