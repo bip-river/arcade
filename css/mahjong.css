@@ -30,11 +30,15 @@
   opacity: calc(var(--zs, 0) * var(--shade, 0));
   transition: opacity .28s ease-out;
 }
+/* Shade that waits for a pause fades in slowly. */
+.mj-board[data-when=idle] .mj-tile::after { transition-duration: 1.2s; }
 .mj-board:is([data-mark=dim], [data-mark=both]) .mj-tile.blocked::after {
   opacity: calc(var(--zs, 0) * var(--shade, 0) + var(--dim, 0));
 }
 /* When blocked tiles are shaded, every free tile is full bright, whatever its layer. */
 .mj-board[data-mark=dim] .mj-tile.free::after { opacity: 0; }
+/* Covered only: a tile held in at both sides looks just like a free one. */
+.mj-board[data-which=covered]:is([data-mark=dim], [data-mark=both]) .mj-tile.blocked:not(.covered)::after { opacity: 0; }
 /* Lit: a free tile is brighter, with a fine light rim, and stands a hair higher. */
 .mj-board:is([data-mark=lift], [data-mark=both]) .mj-tile.free {
   background: linear-gradient(to bottom, #fffdf6, #fbf5e3 60%);

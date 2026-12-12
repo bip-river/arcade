@@ -270,6 +270,11 @@ const valid = S => S && LAYOUTS[S.layout] && Array.isArray(S.face) && Array.isAr
 //           'lift'  free tiles are lit and raised, blocked tiles stay as they are
 //           'both'  both of those
 //           'none'  no marking: only the stacking tells
+//   which   'all'      every blocked tile is shaded
+//           'covered'  only tiles with a tile on top; a tile held in at both sides looks
+//                      free, so the side rule is still the player's to read
+//   when    'always', or 'idle' (shade fades in after `idle` seconds without a move,
+//           and lifts at the next touch)
 //   dim     how deep the shade on a blocked tile is, 0 to 1
 //   side    how thick each tile's side is, as a share of its width
 //   shade   how much darker each layer is than the one above it, 0 to 1
@@ -279,8 +284,10 @@ const valid = S => S && LAYOUTS[S.layout] && Array.isArray(S.face) && Array.isAr
 //           (every free tile that has a free match glints)
 //   switch  the menu's "Shade blocked tiles" switch: 'on' (shown, on to start), 'off'
 //           (shown, off to start) or 'fixed' (not shown, marking always on)
-export const LOOK_V1 = { mark: 'none', dim: 0, side: 0.11, shade: 0, blocked: 'shake', mates: 'none', switch: 'fixed' };
-export const LOOK = { mark: 'dim', dim: 0.4, side: 0.16, shade: 0.3, blocked: 'show', mates: 'none', switch: 'on' };
+export const LOOK_V1 = { mark: 'none', which: 'all', when: 'always', idle: 15, dim: 0, side: 0.11, shade: 0, blocked: 'shake', mates: 'none', switch: 'fixed' };
+// 0.51 (PR 135): every blocked tile shaded, always, at 0.4.
+export const LOOK_135 = { mark: 'dim', which: 'all', when: 'always', idle: 15, dim: 0.4, side: 0.16, shade: 0.3, blocked: 'show', mates: 'none', switch: 'on' };
+export const LOOK = { ...LOOK_135, which: 'covered' };
 
 // The tiles that keep tile i from being taken: those lying on it, or else the nearest
 // tile on each side.
@@ -346,6 +353,7 @@ export default class Mahjong {
     this.dead = true;
     clearInterval(this.ticker);
     clearTimeout(this.hintTimer);
+    clearTimeout(this.idleTimer);
     this.ro.disconnect();
     this.pause();
     this.wrap.remove();
@@ -392,6 +400,7 @@ export default class Mahjong {
     this.boardEl.replaceChildren(frag);
     this.applyLook();
     this.refresh();
+    this.poke();
     sound.progress(1 - left(S) / S.face.length);
   }
 
@@ -424,6 +433,7 @@ export default class Mahjong {
     if (this.hinted && this.hinted.includes(i)) cls += ' hint';
     if (!S.gone[i]) {
       cls += free(S, i) ? ' free' : ' blocked';
+      if (geoOf(S).above[i].some(j => !S.gone[j])) cls += ' covered';
       if (this.mates && this.mates.has(i)) cls += ' mate';
       if (this.holding && this.holding.includes(i)) cls += ' holds';
     }
@@ -451,15 +461,32 @@ export default class Mahjong {
   // Puts LOOK on the board: marking, shade, the thickness of the sides.
   applyLook() {
     const b = this.boardEl;
-    b.dataset.mark = this.marking ? LOOK.mark : 'none';
-    b.style.setProperty('--dim', this.marking ? LOOK.dim : 0);
+    const on = this.marking && (LOOK.when !== 'idle' || this.idle);
+    b.dataset.mark = on ? LOOK.mark : 'none';
+    b.dataset.which = LOOK.which;
+    b.dataset.when = LOOK.when;
+    b.style.setProperty('--dim', on ? LOOK.dim : 0);
     b.style.setProperty('--shade', LOOK.shade * 0.32);
     this.fit();
     this.paintAll();
   }
 
+  // With LOOK.when 'idle', the shade waits until the player has made no move for a while.
+  poke() {
+    clearTimeout(this.idleTimer);
+    const was = this.idle;
+    this.idle = false;
+    if (was) this.applyLook();
+    if (LOOK.when === 'idle' && !this.dead) this.idleTimer = setTimeout(() => {
+      if (this.dead || !this.S || this.S.won) return;
+      this.idle = true;
+      this.applyLook();
+    }, LOOK.idle * 1000);
+  }
+
   setLook(o) {
     Object.assign(LOOK, o);
+    if (o && ('when' in o || 'idle' in o)) this.poke();
     if (o && 'switch' in o) this.shaded = LOOK.switch !== 'off';
     if (this.S) this.applyLook();
   }
@@ -517,6 +544,7 @@ export default class Mahjong {
   tap(i) {
     const S = this.S;
     if (this.dead || S.won || S.gone[i]) return;
+    this.poke();
     if (!free(S, i)) { this.shake(i); if (LOOK.blocked === 'show') this.showHolding(i); return; }
     if (i === this.sel) { this.select(-1); return; }
     if (this.sel >= 0 && matches(S, this.sel, i)) { this.takePair(this.sel, i); return; }
@@ -588,6 +616,7 @@ export default class Mahjong {
   undo() {
     const S = this.S;
     if (this.dead || S.won || !S.hist.length) return;
+    this.poke();
     const m = undo(S);
     this.plan = this.plans.length ? this.plans.pop() : null;
     this.sel = -1;
@@ -602,6 +631,7 @@ export default class Mahjong {
   shuffle() {
     const S = this.S;
     if (this.dead || S.won || left(S) < 4) return;
+    this.poke();
     if (!reshuffle(S)) { this.shell.toast('No shuffle of these tiles can clear the board. Undo to try another way.'); return; }
     if (!S.counted) { S.counted = true; stats.played(this.key()); }
     this.plans.push(this.plan);
@@ -653,7 +683,7 @@ export default class Mahjong {
     return [
       ...LAYOUT_IDS.map(id => ({ label: LAYOUTS[id].name, group: 'Shape', hint: id === this.layout && this.S && this.S.layout !== id ? 'Next game' : '', checked: id === this.layout, onTap: () => this.setLayout(id) })),
       { label: 'New game', onTap: () => this.askNew() },
-      ...(LOOK.switch === 'fixed' ? [] : [{ label: 'Shade blocked tiles', checked: () => this.shaded, onTap: () => this.setShaded(!this.shaded) }]),
+      ...(LOOK.switch === 'fixed' ? [] : [{ label: LOOK.which === 'covered' ? 'Shade covered tiles' : 'Shade blocked tiles', checked: () => this.shaded, onTap: () => this.setShaded(!this.shaded) }]),
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('mahjong', 'Mahjong', this.rules) },
       { label: 'Strategy', hint: guideHint('mahjong'), onTap: () => this.shell.guide('mahjong') },
