@@ -25,13 +25,14 @@ import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
 import { modes, knock, harp } from '../core/instruments.js';
 import { guideHint } from '../guides/index.js';
+import { TUNES, TUNE_BY, TUNE_LAYOUTS, tuneScale, parseNotes, parseChords, MAJOR } from './belltunes.js';
+export { TUNES };
 
 // ---- the room: 400 wide, as tall as the screen allows; y counts down from the top ----
 export const W = 400, TOP = 34, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
-// The room is bigger than the screen (Jack, 2026-12-11: pan and zoom, for large courses).
-// W is the width that fills the screen at the usual zoom; the room is twice as wide and about
-// three screens tall. Two fingers pan and pinch; one finger still builds.
-export const ROOM = { w: 800, h: 1400 };
+// The room fits the screen: W across, and as tall as the screen allows under the piece row
+// (Jack, 2026-12-11: no pan or zoom). ROOM.h is set each time the screen is measured.
+export const ROOM = { w: W, h: 760 };
 // The feel of the basics, in one place so they can be tuned (the options page sets them
 // live). These are Jack's picks from the basics page (2026-12-11): bars snap level when
 // close, move and retune by dragging, leave by being dragged out (a tap plays them), the
@@ -48,9 +49,12 @@ export const ROOM = { w: 800, h: 1400 };
 //   hit               'glow', 'wobble' (the bar shivers), 'ripple' (a ring spreads where it was struck)
 //   ring, bright, room, band, dyn   bell ring length and brightness (x today), room echo, band level, soft-hit range
 //   stop              'finish': marbles in the air finish when stopped; 'clear': they vanish
+//   tuneBand          under a tune: 'chords' the tune's own chords, 'follow' as with any machine, 'off'
+//   tuneInst          a tune machine's bars: 'own' the tune's instrument, 'bell' all bells
 export const TUNE = {
   g: 550, bounce: 0.55, r: 5.5, jitter: 0, every: 1, lay: 'end', angle: 'flat', edit: 'move', remove: 'trash',
   thick: 8, contact: 'surface', hit: 'wobble', instBy: 'bar', spread: true, ring: 1, bright: 1, room: 0.26, band: 1, dyn: 1, stop: 'finish',
+  tuneBand: 'chords', tuneInst: 'own',
 };
 export const TODAY = { ...TUNE };
 const contact = () => TUNE.r + (TUNE.contact === 'surface' ? TUNE.thick / 2 - 0.5 : 0);
@@ -66,14 +70,22 @@ export const MOODS = {
   celtic: { name: 'Celtic', scale: [0, 2, 5, 7, 9] },
 };
 export const MOOD_IDS = Object.keys(MOODS);
+// A tune machine's own scale (set from its tune when it opens): the steps from note 0, and how
+// far note 0 sits from D4. It isn't one of the moods to pick; it comes with the tune.
+MOODS.tune = { name: 'Tune', scale: MAJOR, shift: 0 };
+export function setTuneMood(id) {
+  const t = TUNE_BY[id]; if (!t) return;
+  const { scale, shift } = tuneScale(t);
+  MOODS.tune.scale = scale; MOODS.tune.shift = shift;
+}
 // Beats a minute; a marble falls each beat.
 export const SPEEDS = { slow: { name: 'Slow', bpm: 56 }, walk: { name: 'Walk', bpm: 72 }, lively: { name: 'Lively', bpm: 96 } };
 export const SPEED_IDS = Object.keys(SPEEDS);
 
 // Step `i` of a mood's five-note scale, carrying on into the octaves, from D4.
 export function pitchOf(i, mood, base = 62) {
-  const s = MOODS[mood].scale, n = s.length, o = Math.floor(i / n);
-  return base + 12 * o + s[((i % n) + n) % n];
+  const M = MOODS[mood], s = M.scale, n = s.length, o = Math.floor(i / n);
+  return base + (M.shift || 0) + 12 * o + s[((i % n) + n) % n];
 }
 // What can be laid: bell bars ring; a spring throws a marble back up without a note; a
 // funnel (laid by a tap) gathers marbles and lets them out straight down, without a note.
@@ -173,14 +185,15 @@ export function near(b, x, y) {
   return { d: Math.hypot(x - qx, y - qy), qx, qy };
 }
 
-// One frame of the marbles: they fall, bounce off the bars and leave the room. `hit(bar, ball,
+// One frame of the marbles, in steps of at most 1/480 s whatever the frame rate (so a marble
+// takes the same path on every phone): they fall, bounce off the bars and leave the room. `hit(bar, ball,
 // strength)` is told of each ring: strength 0 to 1, by how hard the marble struck. A marble
 // sliding along a bar doesn't ring it again, nor one that struck it a moment ago.
 // Springs and funnels are told of too (hit is called for every piece); only a bell's
 // strike goes in the marble's tune (ball.seq). A marble that has rested on a flat bar for a
 // minute is let go, so none sits there for ever.
 export function step(world, dt, H, hit, clock = 0) {
-  const n = 4, h = Math.min(dt, 0.05) / n, segs = world.bars.map(b => segsOf(b, world.cupOpen)), C0 = contact();
+  const n = Math.max(1, Math.ceil(Math.min(dt, 0.05) * 480 - 1e-6)), h = Math.min(dt, 0.05) / n, segs = world.bars.map(b => segsOf(b, world.cupOpen)), C0 = contact();
   for (let s = 0; s < n; s++) for (const b of world.balls) {
     b.vy += TUNE.g * h; b.x += b.vx * h; b.y += b.vy * h;
     world.bars.forEach((bar, i) => {
@@ -235,7 +248,7 @@ export const drop = (x, rnd = Math.random) => ({ x: x + (rnd() - 0.5) * 2 * TUNE
 // Silence when nothing rings: there is nothing to follow.
 export function bandAt(recent, beat, mood) {
   if (!recent.length) return [];
-  const root = Math.min(...recent) % 5;
+  const root = Math.min(...recent) % MOODS[mood].scale.length;
   const out = [{ part: 'bass', midi: pitchOf(root, mood, 38), vel: beat % 2 ? 0.28 : 0.4 }];
   if (beat % 2 === 0) out.push({ part: 'pad', midi: pitchOf(root, mood, 50), vel: 0.2 }, { part: 'pad', midi: pitchOf(root + 2, mood, 50), vel: 0.15 });
   return out;
@@ -278,12 +291,61 @@ export const MACHINES = [
 ];
 export const machineBars = m => m.bars.map(a => mkBar(...a));
 
+// ---- tune machines ----
+// Where a marble dropped at x goes: the pieces it strikes, in turn, with when and how hard.
+// The pieces are copied, so a seesaw it tips stays as it was.
+export function ringsOf(bars, x, H, T = 3) {
+  const world = { bars: bars.map(b => ({ ...b })), balls: [drop(x, () => 0.5)], cupOpen: false };
+  const rings = [], dt = 1 / 120; let t = 0;
+  while (t < T && world.balls.length) { step(world, dt, H, (i, b, v) => rings.push({ i, t, v }), t); t += dt; }
+  return rings;
+}
+// For each note, where to drop a marble so it rings a bell of that note and nothing else: the
+// middle of the widest such stretch of the rail, and how long the marble takes to get there.
+// A note with no clean stretch takes the widest stretch whose first ring is that note.
+export function tuneColumns(bars, H) {
+  const runs = new Map(), firsts = new Map();
+  let run = null, frun = null;
+  const keep = (m, r) => { if (r && (!m.get(r.d) || r.x2 - r.x1 > m.get(r.d).x2 - m.get(r.d).x1)) m.set(r.d, r); };
+  for (let x = 8; x <= W - 8; x += 2) {
+    const r = ringsOf(bars, x, H), b0 = r.length && bars[r[0].i], d0 = b0 && b0.kind === 'bell' ? b0.d : -1;
+    const clean = r.length === 1 && d0 >= 0 ? d0 : -1;
+    if (clean >= 0 && run && run.d === clean) run.x2 = x; else { keep(runs, run); run = clean >= 0 ? { d: clean, x1: x, x2: x } : null; }
+    if (d0 >= 0 && frun && frun.d === d0) frun.x2 = x; else { keep(firsts, frun); frun = d0 >= 0 ? { d: d0, x1: x, x2: x } : null; }
+  }
+  keep(runs, run); keep(firsts, frun);
+  const out = new Map();
+  for (let d = 0; d < DEGREES; d++) {
+    const r = runs.get(d) || firsts.get(d);
+    if (!r) continue;
+    const x = (r.x1 + r.x2) / 2, hit = ringsOf(bars, x, H)[0];
+    if (hit) out.set(d, { x, fall: hit.t, clean: runs.has(d) });
+  }
+  return out;
+}
+// A tune's machine, ready to open: its bars (laid out ahead, in TUNE_LAYOUTS), the card in the
+// first spout and the other spouts off.
+export function tuneMachine(id) {
+  const t = TUNE_BY[id], L = TUNE_LAYOUTS[id];
+  const inst = TUNE.tuneInst === 'bell' ? 'bell' : t.inst;
+  const bars = L.map(([x1, y1, x2, y2, d]) => ({ kind: 'bell', inst, x1, y1, x2, y2, d }));
+  return machine(bars, [[W / 2, true], [100, false], [300, false]], 'tune', t.speed, '', id);
+}
+// The card: every note of every voice, in sixteenths from the card's start, with the bar's note.
+export function cardOf(id) {
+  const t = TUNE_BY[id], { notes } = tuneScale(t);
+  return { len: parseNotes(t.notes).len, voices: t.voices || [0], notes: notes.map(n => ({ t: n.t, d: n.d })), chords: parseChords(t.chords), key: t.key, beats: t.beats };
+}
+// Which tunes Machines offers (the options page sets this).
+export const TUNES_ON = new Set(['ode', 'grace', 'hallelujah', 'chimes', 'twinkle', 'frere']);
+
 // A machine as saved (the one on screen, and each kept one). Version 2 adds each piece's kind
 // (0 bell, 1 spring, 2 funnel) and the three spouts, [x, on]; version 1 saves still open.
 // `spouts` may be a number: the one spout of a version 1 machine.
-export function machine(bars, spouts, mood, speed, name = '') {
+export function machine(bars, spouts, mood, speed, name = '', tune = null) {
   const sp = typeof spouts === 'number' ? spoutsFor(spouts) : spouts;
   return {
+    ...(tune ? { tune } : {}),
     v: 2,
     bars: bars.map(b => [b.x1, b.y1, b.x2, b.y2, b.d].map(n => Math.round(n * 10) / 10).concat(Math.max(0, KINDS.indexOf(b.kind || 'bell')), Math.max(0, INST_IDS.indexOf(b.inst || 'bell')))),
     spouts: sp.map(([x, on]) => [Math.round(x), !!on]), mood, speed, name,
@@ -291,7 +353,8 @@ export function machine(bars, spouts, mood, speed, name = '') {
 }
 const goodBar = b => Array.isArray(b) && b.length >= 5 && b.length <= 7 && b.every(Number.isFinite);
 export const validMachine = m => !!m && (m.v === 1 || m.v === 2) && Array.isArray(m.bars) && m.bars.every(goodBar) && !!MOODS[m.mood] && !!SPEEDS[m.speed]
-  && (m.v === 1 ? Number.isFinite(m.spout) : Array.isArray(m.spouts) && m.spouts.length === 3 && m.spouts.every(s => Array.isArray(s) && Number.isFinite(s[0])));
+  && (m.v === 1 ? Number.isFinite(m.spout) : Array.isArray(m.spouts) && m.spouts.length === 3 && m.spouts.every(s => Array.isArray(s) && Number.isFinite(s[0])))
+  && (m.tune == null ? m.mood !== 'tune' : !!TUNE_BY[m.tune]);
 export const barsOf = m => m.bars.map(([x1, y1, x2, y2, d, k = 0, n = 0]) => ({ kind: KINDS[clamp(Math.round(k), 0, KINDS.length - 1)], inst: INST_IDS[clamp(Math.round(n), 0, INST_IDS.length - 1)], x1, y1, x2, y2, d: clamp(Math.round(d), 0, DEGREES - 1) }));
 export const spoutsOf = m => (m.v === 1 ? spoutsFor(m.spout) : m.spouts.map(([x, on]) => [clamp(x, 14, ROOM.w - 14), !!on]));
 const same = (a, b) => JSON.stringify(a.bars) === JSON.stringify(b.bars) && a.mood === b.mood;
@@ -385,7 +448,7 @@ const MARBLE = { bell: '#9fbcc4', marimba: '#c98a4a', harp: '#d9b45a', glass: '#
 // ---- the screen ---------------------------------------------------------------------
 const clock = () => performance.now() / 1000;
 const SLOT_MAX = 4;          // at most this many bells to a sixteenth note; past that a ring is let go
-const PAINT_K = 1;           // the paint is kept at one pixel to a room unit (the room is big)
+const PAINT_K = 2, PAINT_H = 1100;   // the paint: two pixels to a room unit, this tall (rooms are rarely taller)
 const FADE_EVERY = 4, FADE = 0.1;   // paint loses a tenth every 4 seconds: about half gone in 26 s
 // A bell's color by its note: low notes warm, high notes cool, round the color wheel.
 const hueOf = d => 20 + d * 30;
@@ -404,7 +467,7 @@ export default class BellDrops {
     this.makeLay();
     this.wrap.append(this.cv, this.lay, this.idea);
     // the paint the marbles leave, in room units, twice over for sharpness; it fades slowly
-    this.paint = document.createElement('canvas'); this.paint.width = ROOM.w * PAINT_K; this.paint.height = ROOM.h * PAINT_K;
+    this.paint = document.createElement('canvas'); this.paint.width = W * PAINT_K; this.paint.height = PAINT_H * PAINT_K;
     this.pc = this.paint.getContext('2d'); this.pc.scale(PAINT_K, PAINT_K); this.pc.lineCap = 'butt'; this.fadeAt = 0;
     stage.append(this.wrap);
     this.balls = []; this.hist = []; this.log = []; this.glow = new Map(); this.slots = new Map(); this.ripples = [];
@@ -414,13 +477,6 @@ export default class BellDrops {
     this.cv.addEventListener('pointerup', e => this.up(e));
     this.cv.addEventListener('pointercancel', e => { this.fingers.delete(e.pointerId); this.cancelDrag(); this.draw(); });
     this.fingers = new Map();
-    // a mouse wheel or trackpad pans; with Ctrl (a trackpad pinch) it zooms
-    this.cv.addEventListener('wheel', e => {
-      e.preventDefault();
-      const b = this.cv.getBoundingClientRect();
-      if (e.ctrlKey) this.zoomPan(Math.exp(-e.deltaY * 0.01), e.clientX - b.left, e.clientY - b.top);
-      else this.zoomPan(1, 0, 0, -e.deltaX, -e.deltaY);
-    }, { passive: false });
     this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
     this.ro = new ResizeObserver(() => this.draw());
     this.ro.observe(this.stage);
@@ -429,7 +485,7 @@ export default class BellDrops {
   }
 
   get rules() {
-    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. To take a piece away, drag it onto the trash can that shows at the foot of the room while you carry it.\nThe room: It’s bigger than the screen. Two fingers slide it around and pinch to zoom; carry a piece to a side to slide the room with it. The menu can show the whole room.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like under a name you give it, and Machines opens it again, or one to start from.';
+    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. To take a piece away, drag it onto the trash can that shows at the foot of the room while you carry it.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nTunes: Machines can open a machine that plays a tune. Its first spout carries the tune card: it drops each marble over the bar for its note, just in time. Tap that spout to stop the card. Move the bars and the card finds each note again wherever it is.\nBand: A quiet band follows the bells you ring. Under a tune, it plays the tune’s own chords. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like under a name you give it, and Machines opens it again, or one to start from.';
   }
 
   start() {
@@ -462,10 +518,39 @@ export default class BellDrops {
   open(m) {
     this.sel = null;
     this.bars = barsOf(m); this.spouts = spoutsOf(m); this.mood = m.mood; this.speed = m.speed; this.name = m.name || '';
+    this.fit();
+    this.tune = m.tune && TUNE_BY[m.tune] ? m.tune : null;
+    if (this.tune) { setTuneMood(this.tune); this.card = cardOf(this.tune); } else { this.card = null; if (this.mood === 'tune') this.mood = 'bright'; }
+    this.cardT0 = null; this.pend = []; this.cols = null; this.findColumns();
+    if (this.idea) this.showIdea();
     this.balls = []; this.hist = []; this.glow.clear(); this.wipe();
     this.refresh(); this.draw(); this.save();
   }
-  current() { return machine(this.bars, this.spouts, this.mood, this.speed, this.name); }
+  // A machine laid out in a bigger room (0.50.0 had pan and zoom) or on a taller screen is
+  // brought into the room: first slid up as a whole (its shape, and so its sound, unchanged),
+  // then, if still too tall or wide, drawn in toward the top left; each piece keeps its size.
+  fit() {
+    this.geo();
+    const mid = b => [(b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2];
+    const low = Math.max(0, ...this.bars.map(b => Math.max(b.y1, b.y2))), high = Math.min(1e9, ...this.bars.map(b => Math.min(b.y1, b.y2)));
+    const up = Math.min(low - (ROOM.h - 12), high - (TOP + 24));
+    if (up > 0) for (const b of this.bars) { b.y1 -= up; b.y2 -= up; }
+    let mx = 0, my = 0;
+    for (const b of this.bars) { const [x, y] = mid(b); mx = Math.max(mx, x); my = Math.max(my, y); }
+    const sx = mx > W - 20 ? (W - 20) / mx : 1, sy = my > ROOM.h - 20 ? (ROOM.h - 20 - TOP) / (my - TOP) : 1;
+    if (sx < 1 || sy < 1) for (const b of this.bars) {
+      const [x, y] = mid(b), dx = x * sx - x, dy = (y - TOP) * sy + TOP - y;
+      b.x1 += dx; b.x2 += dx; b.y1 += dy; b.y2 += dy;
+    }
+    this.spouts = this.spouts.map(([x, on]) => [clamp(x, 14, W - 14), on]);
+  }
+  current() { return machine(this.bars, this.spouts, this.mood, this.speed, this.name, this.tune); }
+  // Where the card drops each note, worked out again whenever the bars change.
+  findColumns() {
+    clearTimeout(this.colTimer);
+    if (!this.card) { this.cols = null; return; }
+    this.cols = tuneColumns(this.bars, ROOM.h);
+  }
   showLay() { for (const b of this.lay.children) b.setAttribute('aria-pressed', String(b.dataset.k === this.layKind && (!b.dataset.i || b.dataset.i === this.layInst))); }
   makeLay() {
     this.lay.textContent = '';
@@ -486,7 +571,7 @@ export default class BellDrops {
     }
     this.showLay();
   }
-  wipe() { this.pc.clearRect(0, 0, ROOM.w, ROOM.h); }
+  wipe() { this.pc.clearRect(0, 0, W, PAINT_H); }
   save() { store.set('save:belldrops', this.current()); }
   pause() { this.save(); }
 
@@ -523,7 +608,8 @@ export default class BellDrops {
   play() {
     sound.unlock();
     if (!this.out() && !sound.volume) this.shell.toast('The volume is off. Turn it up in the menu.');
-    this.playing = true; this.t0 = clock() + 0.1; this.nextBeat = this.t0; this.beatN = 0; this.timeDrops();
+    this.playing = true; this.t0 = clock() + 0.1; this.nextBeat = this.t0; this.beatN = 0; this.timeDrops(); this.cardT0 = null; this.pend = [];
+    this.slots.clear();     // the sixteenths count from the new start
     if (this.v) for (let d = 0; d < DEGREES; d++) this.v.buffer(pitchOf(d, this.mood));
     this.refresh();
   }
@@ -550,8 +636,9 @@ export default class BellDrops {
     const now = clock(), dt = Math.min(0.05, now - (this.last || now));
     this.last = now;
     if (this.playing) {
+      if (this.card) this.playCard(now, dt);
       SPOUTS.forEach((sp, i) => {
-        if (now < this.drops[i]) return;
+        if (now < this.drops[i] || (i === 0 && this.card)) return;
         const [x, on] = this.spouts[i];
         if (on && this.balls.length < BALLS_MAX) { const b = drop(x); b.inst = this.spoutInst[i]; this.balls.push(b); }
         const every = (i === 0 ? TUNE.every : sp.every) * this.beat();
@@ -560,7 +647,8 @@ export default class BellDrops {
       // the band, a little ahead of each beat
       if (now >= this.nextBeat - 0.1) {
         const t = this.nextBeat, recent = this.log.filter(e => t - e.t < this.beat() * 2).map(e => e.d), o = this.band ? this.out() : null;
-        if (o) for (const b of bandAt(recent, this.beatN, this.mood)) this.v.tone(b.part, b.midi, o.ac.currentTime + Math.max(0, t - now), b.vel, b.part === 'pad' ? this.beat() * 1.6 : 0.1);
+        const parts = this.card && this.spouts[0][1] && TUNE.tuneBand !== 'follow' ? (TUNE.tuneBand === 'off' ? [] : this.cardBand(t)) : bandAt(recent, this.beatN, this.mood);
+        if (o) for (const b of parts) this.v.tone(b.part, b.midi, o.ac.currentTime + Math.max(0, t - now), b.vel, b.part === 'pad' ? (b.hold || this.beat() * 1.6) : 0.1);
         this.beatN++; this.nextBeat += this.beat(); if (this.nextBeat < now) this.nextBeat = now + this.beat();
       }
       if (this.balls.length) sound.toyOut();         // keeps the audio awake while marbles fall
@@ -569,9 +657,56 @@ export default class BellDrops {
     if (this.balls.length) { step(this, dt, ROOM.h, (i, ball, v) => this.struck(i, ball, v, now), now); this.daub(); }
     if (now - this.fadeAt > FADE_EVERY) { this.fadeAt = now; this.fadePaint(); }
     for (const [i, g] of this.glow) { const left = g - dt * 2.2; if (left <= 0) this.glow.delete(i); else this.glow.set(i, left); }
-    this.edgePan(dt);
     this.draw();
     requestAnimationFrame(() => this.loop());
+  }
+  // The tune card: each note's marble is dropped over its bar early enough to strike on the
+  // note's sixteenth. The card starts on a bar line far enough ahead for the longest fall; the
+  // carriage (the first spout) glides to each drop.
+  playCard(now, dt) {
+    const C = this.card, cols = this.cols, sp = this.spouts[0];
+    if (!C || !cols || !cols.size) return;
+    const s16 = this.beat() / 4, bar = C.beats * 4;
+    if (!sp[1]) { this.cardT0 = null; this.pend = []; return; }
+    if (this.cardT0 == null) {
+      const maxFall = Math.max(...[...cols.values()].map(c => c.fall));
+      const k = Math.ceil((now - this.t0 + maxFall + 0.3) / (bar * s16));
+      this.cardT0 = this.t0 + k * bar * s16; this.cardC = 0; this.pend = [];
+    }
+    // a cycle of the card at a time, a few seconds ahead
+    while (this.cardT0 + this.cardC * C.len * s16 - 4 < now) {
+      for (const v of C.voices) for (const n of C.notes) {
+        const col = cols.get(n.d); if (!col) continue;
+        const slot = this.cardT0 + (this.cardC * C.len + v + n.t) * s16;
+        this.pend.push({ at: slot - col.fall - 0.35 * s16, x: col.x });
+      }
+      this.cardC++;
+      if (this.pend.length > 400) break;
+    }
+    this.pend.sort((a, b) => a.at - b.at);
+    while (this.pend.length && this.pend[0].at <= now) {
+      const e = this.pend.shift();
+      if (now - e.at < 0.1 && this.balls.length < BALLS_MAX) { const b = drop(e.x); b.inst = this.spoutInst[0]; this.balls.push(b); sp[0] = e.x; }
+    }
+    const next = this.pend[0];
+    if (next) sp[0] += (next.x - sp[0]) * Math.min(1, dt * 10);
+  }
+  // The band under a tune: the tune's own chords, a bass on the bar's strong beats and the
+  // chord's third and fifth when it changes.
+  cardBand(t) {
+    const C = this.card, s16 = this.beat() / 4;
+    if (this.cardT0 == null || t < this.cardT0 - 0.01 || !C.chords.length) return [];
+    const pos = Math.round((t - this.cardT0) / s16) % C.len, beatIn = Math.round(pos / 4) % C.beats;
+    const ch = C.chords.find(c => pos >= c.t && pos < c.t + c.len);
+    if (!ch) return [];
+    const pc = (C.key + ch.root) % 12, bass = 36 + pc, pad = 55 + ((pc + 5) % 12);   // pad: G3 up to F#4
+    const out = [];
+    if (beatIn === 0 || (C.beats === 4 && beatIn === 2)) out.push({ part: 'bass', midi: bass, vel: beatIn === 0 ? 0.4 : 0.28 });
+    if (pos === ch.t || beatIn === 0) {
+      const hold = Math.min(ch.len - (pos - ch.t), C.beats * 4) * s16 * 0.95;
+      out.push({ part: 'pad', midi: pad + (ch.minor ? 3 : 4), vel: 0.16, hold }, { part: 'pad', midi: pad + 7, vel: 0.14, hold });
+    }
+    return out;
   }
   struck(i, ball, vel, now) {
     const bar = this.bars[i];
@@ -617,12 +752,12 @@ export default class BellDrops {
 
   // ---- ideas ----
   showIdea() {
-    const on = this.ideasOn && this.ideaAt < IDEAS.length;
+    const on = this.ideasOn && this.ideaAt < IDEAS.length && !this.card;    // a tune plays on its own: no ideas
     this.idea.hidden = !on;
     if (on) { this.idea.textContent = IDEAS[this.ideaAt].text; this.idea.classList.remove('met'); this.idea.setAttribute('aria-label', `Idea: ${IDEAS[this.ideaAt].text} Tap for another.`); }
   }
   checkIdea(ball, now) {
-    if (!this.ideasOn || this.ideaAt >= IDEAS.length || this.met) return;
+    if (!this.ideasOn || this.ideaAt >= IDEAS.length || this.met || this.card) return;
     const I = IDEAS[this.ideaAt];
     if (!I.met({ log: this.log, now, ball, bars: this.bars, moved: this.moved, mood: this.mood, speed: this.speed, spouts: this.spouts })) return;
     this.met = true;
@@ -645,53 +780,24 @@ export default class BellDrops {
 
   // ---- laying bars ----
   // The view: z screen pixels to a room unit, and the room point at the screen's top left.
-  // The usual zoom fits W across the screen; the room's top sits just under the piece row.
+  // W fills the screen across; the room's top sits just under the piece row, and the room
+  // runs to the foot of the screen.
   geo() {
     const Wp = this.stage.clientWidth, Hp = this.stage.clientHeight, base = Wp / W;
+    if (!this.view || this.view.Wp !== Wp || this.view.Hp !== Hp) {
+      this.view = { Wp, Hp, base, z: base, ox: 0, oy: -46 / base };
+      if (Hp > 0) ROOM.h = Math.min(PAINT_H, Math.max(300, (Hp - 46) / base));
+    }
     this.H = ROOM.h;
-    if (!this.view || this.view.Wp !== Wp || this.view.Hp !== Hp) this.view = { Wp, Hp, base, z: (this.view && this.view.z / this.view.base * base) || base, ox: this.view ? this.view.ox : 0, oy: this.view ? this.view.oy : -46 / base };
-    this.clampView();
     if (this.lay.style.top !== '6px') this.lay.style.top = '6px';
     return { Wp, Hp, k: this.view.z, H: ROOM.h };
   }
-  // Keep the room in view: at most a little margin past its edges.
-  clampView() {
-    const v = this.view, vw = v.Wp / v.z, vh = v.Hp / v.z, m = 46 / v.z;
-    v.z = clamp(v.z, Math.min(v.Wp / ROOM.w, v.Hp / (ROOM.h + 60)), v.base * 2.5);
-    v.ox = vw >= ROOM.w ? (ROOM.w - vw) / 2 : clamp(v.ox, -m * 0.3, ROOM.w - vw + m * 0.3);
-    v.oy = vh >= ROOM.h + m ? (ROOM.h - vh) / 2 : clamp(v.oy, -m, ROOM.h - vh + m * 0.3);
-  }
   at(e) { const b = this.cv.getBoundingClientRect(), v = this.view || { z: b.width / W, ox: 0, oy: 0 }; return { x: (e.clientX - b.left) / v.z + v.ox, y: (e.clientY - b.top) / v.z + v.oy }; }
-  // Zoom by `f` around the screen point (sx, sy), then pan by (dx, dy) screen pixels.
-  zoomPan(f, sx, sy, dx = 0, dy = 0) {
-    const v = this.view; if (!v) return;
-    const wx = sx / v.z + v.ox, wy = sy / v.z + v.oy;
-    v.z *= f; v.ox = wx - sx / v.z - dx / v.z; v.oy = wy - sy / v.z - dy / v.z;
-    this.clampView();
-  }
-  wholeRoom() { const v = this.view; if (!v) return; v.z = 0; this.clampView(); v.ox = 0; v.oy = -46 / v.z; this.clampView(); }
-  homeView() { const v = this.view; if (!v) return; v.z = v.base; v.ox = 0; v.oy = -46 / v.z; this.clampView(); }
-  // Carrying a piece (or laying a bar) near a side or the top of the screen slides the view that
-  // way, so a piece can be taken anywhere in the big room. (The foot of the screen holds the trash.)
-  edgePan(dt) {
-    const D = this.drag, e = this.lastMove;
-    if (!D || !e || D.spout != null || !(D.moved || D.bar) || !this.view) return;
-    const r = this.cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, m = 34, sp = 420 * dt;
-    const dx = sx < m ? sp : sx > r.width - m ? -sp : 0, dy = sy < m + 40 ? sp : 0;
-    if (!dx && !dy) return;
-    const { ox, oy } = this.view;
-    this.zoomPan(1, 0, 0, dx, dy);
-    if (this.view.ox !== ox || this.view.oy !== oy) this.move(e);
-  }
-  // A second finger turns the touch into a pan and pinch: whatever the first finger began is undone.
+  // A second finger undoes whatever the first finger began (two fingers do nothing else).
   cancelDrag() {
     const D = this.drag;
     this.drag = null;
     if (D && D.grab != null && D.moved && this.bars[D.grab]) { this.bars[D.grab] = D.orig; this.hist.pop(); this.refresh(); }
-  }
-  pinch() {
-    const [a, b] = [...this.fingers.values()];
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
   }
   down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -699,7 +805,7 @@ export default class BellDrops {
     try { this.cv.setPointerCapture(e.pointerId); } catch { /* fine without */ }
     const r = this.cv.getBoundingClientRect();
     this.fingers.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
-    if (this.fingers.size >= 2) { this.cancelDrag(); this.pinchAt = this.pinch(); return; }
+    if (this.fingers.size >= 2) { this.cancelDrag(); this.pinchAt = true; return; }
     const p = this.at(e);
     if (p.y < TOP) {
       // the nearest spout: a tap on it turns it on or off, a drag moves it
@@ -735,7 +841,7 @@ export default class BellDrops {
   }
   outside(b) { const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2; return cx < 0 || cx > ROOM.w || cy < TOP || cy > ROOM.h; }
   // The trash can (TUNE.remove 'trash'): a round can at the foot of the screen, shown while a
-  // piece is carried. It belongs to the screen, not the room, so it stays put as the room pans.
+  // piece is carried. It's drawn on the screen, over the room.
   bin() { const r = this.cv.getBoundingClientRect(); return [r.width / 2, r.height - 48, 26]; }
   overBin(D) {
     if (D.cx == null) return false;
@@ -758,14 +864,9 @@ export default class BellDrops {
   }
   move(e) {
     if (this.fingers.has(e.pointerId)) { const r = this.cv.getBoundingClientRect(); this.fingers.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top }); }
-    if (this.fingers.size >= 2 && this.pinchAt) {
-      const now = this.pinch(), was = this.pinchAt;
-      this.zoomPan(now.d / was.d, was.x, was.y, now.x - was.x, now.y - was.y);
-      this.pinchAt = now; return;
-    }
+    if (this.pinchAt) return;
     const D = this.drag;
     if (!D) return;
-    this.lastMove = e;
     D.cx = e.clientX; D.cy = e.clientY;
     const p = this.at(e);
     if (D.spout != null) { if (D.moved || Math.abs(p.x - D.x0) > 6) { D.moved = true; this.moveSpout(D.spout, p.x); } return; }
@@ -805,7 +906,7 @@ export default class BellDrops {
   }
   up(e) {
     this.fingers.delete(e.pointerId);
-    if (this.pinchAt) { if (this.fingers.size < 2) this.pinchAt = null; this.drag = null; return; }
+    if (this.pinchAt) { if (!this.fingers.size) this.pinchAt = null; this.drag = null; return; }
     const D = this.drag;
     this.drag = null;
     if (!D) return;
@@ -859,7 +960,10 @@ export default class BellDrops {
     this.glow.clear(); this.sel = null;
   }
   remember() { this.hist.push(JSON.stringify(this.current().bars)); if (this.hist.length > 100) this.hist.shift(); }
-  changed() { this.name = this.keptIndex() >= 0 ? this.name : ''; this.refresh(); this.save(); }
+  changed() {
+    this.name = this.keptIndex() >= 0 ? this.name : ''; this.refresh(); this.save();
+    if (this.card) { clearTimeout(this.colTimer); this.colTimer = setTimeout(() => { if (!this.dead) { this.findColumns(); this.pend = []; this.cardT0 = null; } }, 250); }
+  }
   undo() {
     this.sel = null;
     const last = this.hist.pop();
@@ -876,7 +980,7 @@ export default class BellDrops {
     this.refresh(); this.save();
   }
   setMood(m) { this.mood = m; this.refresh(); this.save(); }
-  setSpeed(s) { this.speed = s; if (this.playing) { this.t0 = clock() + 0.05; this.nextBeat = this.t0; this.slots.clear(); this.timeDrops(); } this.refresh(); this.save(); }
+  setSpeed(s) { this.speed = s; if (this.playing) { this.t0 = clock() + 0.05; this.nextBeat = this.t0; this.slots.clear(); this.timeDrops(); this.cardT0 = null; this.pend = []; } this.refresh(); this.save(); }
   setBand(on) { this.band = on; store.set('belldrops:band', on); }
 
   // ---- keeping ----
@@ -918,11 +1022,12 @@ export default class BellDrops {
     const go = m => { close(); this.open(m); };
     close = this.shell.dialog({
       title: 'Machines',
-      text: list.length ? 'Open a machine you kept, or start from one of these.' : 'Machines you keep show here. Start from one of these:',
+      text: list.length ? 'Open a machine you kept, start from one of these, or play a tune.' : 'Machines you keep show here. Start from one of these, or play a tune:',
       center: true,
       buttons: [
-        ...list.slice().reverse().map(m => ({ label: `${m.name} · ${MOODS[m.mood].name}`, onTap: () => go(m) })),
+        ...list.slice().reverse().map(m => ({ label: `${m.name} · ${m.tune ? TUNE_BY[m.tune].name : MOODS[m.mood].name}`, onTap: () => go(m) })),
         ...MACHINES.map(m => ({ label: `Start from: ${m.name}`, onTap: () => go(this.starter(m)) })),
+        ...TUNES.filter(t => TUNES_ON.has(t.id)).map(t => ({ label: `Play a tune: ${t.name}`, onTap: () => { go(tuneMachine(t.id)); if (!this.playing) this.play(); } })),
       ],
       actions: [{ label: 'Close', primary: true }],
     });
@@ -932,9 +1037,7 @@ export default class BellDrops {
     return [
       { label: 'New machine', onTap: () => this.fresh() },
       { label: 'Wipe the paint', onTap: () => this.wipe() },
-      { label: 'See the whole room', onTap: () => this.wholeRoom() },
-      { label: 'Back to the start of the room', onTap: () => this.homeView() },
-      { label: 'Mood', seg: MOOD_IDS.map(m => ({ label: MOODS[m].name, checked: () => this.mood === m, onTap: () => this.setMood(m) })) },
+      { label: 'Mood', seg: (this.tune ? [...MOOD_IDS, 'tune'] : MOOD_IDS).map(m => ({ label: MOODS[m].name, checked: () => this.mood === m, onTap: () => this.setMood(m) })) },
       { label: 'Speed', seg: SPEED_IDS.map(s => ({ label: SPEEDS[s].name, checked: () => this.speed === s, onTap: () => this.setSpeed(s) })) },
       // two switches (an On/Off hint keeps the menu from reading them as one choice)
       { label: 'Band follows', checked: () => this.band, hint: 'On', stay: true, onTap: () => this.setBand(!this.band) },
@@ -968,7 +1071,7 @@ export default class BellDrops {
     x.fillRect(v.ox - 50, v.oy - 50, -v.ox + 50, Hp / k + 100); x.fillRect(ROOM.w, v.oy - 50, Wp / k + 100, Hp / k + 100);
     x.fillRect(0, ROOM.h, ROOM.w, Hp / k + 100); x.fillRect(0, v.oy - 50, ROOM.w, -v.oy + 50);
     // the paint the marbles have left
-    x.drawImage(this.paint, 0, 0, ROOM.w, ROOM.h);
+    x.drawImage(this.paint, 0, 0, W, PAINT_H);
     // the rail along the top, and the spouts on it: the dim ones are off, numbered by their beat
     x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, ROOM.w, TOP - 6);
     x.strokeStyle = 'rgba(201,165,91,.5)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, TOP - 6); x.lineTo(ROOM.w - 8, TOP - 6); x.stroke();
@@ -977,7 +1080,11 @@ export default class BellDrops {
       x.fillStyle = '#c9a55b'; x.beginPath(); x.moveTo(s - 14, 6); x.lineTo(s + 14, 6); x.lineTo(s + 5, TOP - 10); x.lineTo(s - 5, TOP - 10); x.closePath(); x.fill();
       x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(s - 12, 7, 24, 2.5);
       if (TUNE.instBy === 'spout') { x.fillStyle = MARBLE[this.spoutInst[i]] || '#9fbcc4'; x.beginPath(); x.arc(s, TOP - 4, 3.5, 0, 7); x.fill(); }
-      x.fillStyle = '#1c1917'; x.font = 'bold 9px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(i + 1), s, 18);
+      if (i === 0 && this.card) {           // the tune card: a strip of paper with its holes, in the first spout
+        x.fillStyle = '#efe8da'; x.fillRect(s - 11, 0, 22, 8);
+        x.fillStyle = '#1c1917'; for (const [hx, hy] of [[-6, 2], [-1, 5], [4, 3], [8, 6]]) x.fillRect(s + hx - 1, hy - 1, 2, 2);
+        x.font = 'bold 10px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('\u266A', s, 20);
+      } else { x.fillStyle = '#1c1917'; x.font = 'bold 9px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(i + 1), s, 18); }
       x.globalAlpha = 1;
     });
     // the pieces

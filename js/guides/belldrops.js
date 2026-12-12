@@ -51,7 +51,7 @@ export const howto = {
         { say: 'The shortest rings highest.', ring: ['hi'] },
       ] }) },
   ],
-  fine: 'Every note fits the mood, so nothing sounds wrong. Drag a bar to move it, or an end to turn it or change its note. Drag a spout along the top to start a new path; tap a dim spout to turn it on. Pick Marimba, Harp or Glass above the room for a different instrument; pick Spring, Funnel, Seesaw, Cup or Wood block to lay those. Marbles paint as they fall, and the paint fades slowly. A quiet band follows the bells you ring; turn it off in the menu.\nThere is nothing to win. Ideas at the foot of the room suggest things to try. Keep saves a machine you like, and Machines opens it again.',
+  fine: 'Every note fits the mood, so nothing sounds wrong. Drag a bar to move it, or an end to turn it or change its note. Drag a spout along the top to start a new path; tap a dim spout to turn it on. Pick Marimba, Harp or Glass above the room for a different instrument; pick Spring, Funnel, Seesaw, Cup or Wood block to lay those. Marbles paint as they fall, and the paint fades slowly. A quiet band follows the bells you ring; turn it off in the menu.\nThere is nothing to win. Ideas at the foot of the room suggest things to try. Keep saves a machine you like, and Machines opens it again, or plays a tune.',
 };
 
 export const guide = {
