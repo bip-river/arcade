@@ -36,6 +36,7 @@ export const GUIDES = {
   backgammon: { load: () => import('./backgammon.js'), lessons: 0 },
   pinball: { load: () => import('./pinball.js'), lessons: 0 },
   belldrops: { load: () => import('./belldrops.js'), lessons: 0 },
+  carousel: { load: () => import('./carousel.js'), lessons: 0 },
 };
 
 export const hasGuide = id => id in GUIDES;
