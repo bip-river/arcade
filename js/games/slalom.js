@@ -103,7 +103,30 @@ const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
 const LONG_AIR = 0.85;             // and off a long jump's ramp
 export const BONUS = 0.3;          // seconds off for landing a long jump in its zone
-const BUMP = 6;                    // distance between moguls
+const BUMP = 6;                    // distance between moguls (rows, as through 0.50.0)
+// Moguls. layout: 'rows' (ridges straight across the hill, BUMP apart, as through 0.50.0: where
+// you are across the hill makes no difference) or 'field' (single mounds, staggered like real
+// moguls, with troughs between them both ways: the gaps are where you turn). size: how far
+// apart mounds are, in hill units (the skier's skis are about 10 long). turn: how well you can
+// turn on top of a bump (0.15 as before; in a trough, fully).
+export const MOGULS_V1 = { layout: 'rows', size: BUMP, turn: 0.15, look: 'paper', zipper: false };
+export const MOGULS = { ...MOGULS_V1 };
+export const setMoguls = o => Object.assign(MOGULS, o);
+// How high the snow is at (x, y) inside a mogul patch: 0 in a trough, 1 on top of a bump.
+export function bumpAt(x, y) {
+  const M = MOGULS, B = M.size;
+  if (M.layout !== 'field') return 0.5 - 0.5 * Math.cos((2 * Math.PI * y) / B);
+  const R = 0.62 * B, k0 = Math.floor(y / B);
+  let h = 0;
+  for (let k = k0 - 1; k <= k0 + 1; k++) {
+    const cy = k * B + B / 2, off = ((k % 2) + 2) % 2 ? B / 2 : 0, i = Math.round((x - WIDE / 2 - off) / B);
+    for (let j = i - 1; j <= i + 1; j++) {
+      const d = Math.hypot(x - (WIDE / 2 + off + j * B), y - cy);
+      if (d < R) h = Math.max(h, 0.5 + 0.5 * Math.cos(Math.PI * d / R));
+    }
+  }
+  return h;
+}
 
 // The new things, in the order the courses teach them: what each is called and the one
 // line that says how to take it.
@@ -491,7 +514,7 @@ export function under(S) {
   return null;
 }
 // On moguls, how much of the way into a dip the skier is: 1 in a dip, 0 on top of a bump.
-export const dip = S => 0.5 + 0.5 * Math.cos((2 * Math.PI * S.y) / BUMP);
+export const dip = S => 1 - bumpAt(S.x, S.y);
 
 // A fall: the skier goes down, sliding on as far as FALL.slide lets them, away from what they
 // hit, but never as far as the next gate. S.fall keeps how, for the drawing.
@@ -569,7 +592,7 @@ export function step(S, dt) {
     const want = clamp((S.tx - S.x) * TUNE.follow, -TUNE.maxv, TUNE.maxv);
     const d = on === 'moguls' ? dip(S) : 1;
     S.bump = on === 'moguls' ? 1 - d : 0;
-    const carve = TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? 0.15 + 0.85 * d : on === 'berm' ? 1.3 : 1) * dt;
+    const carve = TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
     S.vx += clamp(want - S.vx, -carve, carve);
     const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 : 1);
     S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * dt);

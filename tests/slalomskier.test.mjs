@@ -141,3 +141,19 @@ test('deep snow and ice: Jack\'s picks; the hint line stays clean', async () => 
   }
   Object.assign(SURF, mine); TUNE.deepCarve = TUNED.deepCarve;
 });
+
+test('moguls: defaults as today (rows); a field has gaps to turn in, drawn where the rules put the mounds', async () => {
+  const { MOGULS, MOGULS_V1, bumpAt, newCourse, step, steer, follow } = await import('../js/games/slalom.js');
+  assert.deepEqual(MOGULS, MOGULS_V1);
+  assert.ok(Math.abs(bumpAt(10, 3) - bumpAt(60, 3)) < 1e-9, 'rows: across the hill makes no difference');
+  Object.assign(MOGULS, { layout: 'field', size: 14 });
+  assert.ok(bumpAt(50, 7) > 0.99, 'a mound top at the middle of an even row');
+  assert.ok(bumpAt(57, 7) < 0.2, 'a gap beside it');
+  assert.ok(bumpAt(57, 21) > 0.99, 'the next row is staggered by half');
+  for (const c of [13, 18, 24]) {
+    const S = newCourse(c);
+    for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); }
+    assert.equal(S.falls + S.missed, 0, 'course ' + c + ' clean on the hint line');
+  }
+  Object.assign(MOGULS, MOGULS_V1);
+});

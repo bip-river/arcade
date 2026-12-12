@@ -9,7 +9,8 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS } from './slalom.js';
+export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
 export { LIFE, setLife, FLAG, FLAG_V1, WOODS, WOODS_V1, LIFT, LIFT_V1 } from './slalompaper.js';
@@ -161,6 +162,7 @@ function patch(g, u, p, n) {
   }
 }
 
+const WIDE_ = 100;   // the hill's width in hill units (WIDE in the rules)
 // A smooth line through points given in screen pixels.
 function curve(g, p) {
   g.moveTo(p[0].x, p[0].y);
@@ -173,6 +175,7 @@ function curve(g, p) {
 // Moguls: an oval of bumps, in rows BUMP apart where the rules put their tops. Each bump is
 // a piece of snow-white paper, lifted.
 function moguls(g, u, p) {
+  if (MOGULS.layout === 'field') return mogulField(g, u, p);
   const rx = p.rx * u, ry = p.ry * u;
   g.save();
   g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.clip();
@@ -183,6 +186,49 @@ function moguls(g, u, p) {
     for (let i = -3; i <= 3; i++) {
       const x = (i * 6 + (k % 2 ? 3 : 0)) * u, s = 0.9 + hash(k * 7 + i) * 0.2;
       P.layer(g, u, () => g.ellipse(x - 0.2 * u, y - 0.2 * u, 2.4 * u * s, 1.2 * u * s, 0, 0, 7), 'snow', P.SNOW, 0.7);
+    }
+  }
+  g.restore();
+}
+
+// A field of single mounds, where the rules put them (MOGULS.size apart, every other row half
+// a mound across). look: 'paper' (each mound a lifted piece of paper, as the rows were) or
+// 'shaded' (soft mounds lit from the upper left, troughs in blue shade). zipper: the trough
+// line skiers have worn through the field, zig-zagging between the mounds.
+function mogulField(g, u, p) {
+  const B = MOGULS.size, R = 0.62 * B, rx = p.rx * u, ry = p.ry * u;
+  g.save();
+  g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.clip();
+  const shaded = MOGULS.look === 'shaded';
+  g.fillStyle = shaded ? 'rgba(188,205,222,.34)' : 'rgba(206,218,229,.55)'; g.fillRect(-rx, -ry, 2 * rx, 2 * ry);
+  const k0 = Math.floor((p.y - p.ry) / B) - 1, k1 = Math.ceil((p.y + p.ry) / B) + 1;
+  if (MOGULS.zipper) {
+    // the worn line: through the gap in each row, down the middle of the patch
+    g.strokeStyle = shaded ? 'rgba(150,172,196,.5)' : 'rgba(170,190,208,.6)'; g.lineWidth = 0.32 * B * u; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath();
+    for (let k = k0; k <= k1; k++) {
+      const off = ((k % 2) + 2) % 2 ? B / 2 : 0, gx = WIDE_ / 2 + off + B / 2 + Math.round((p.x - WIDE_ / 2 - off - B / 2) / B) * B;
+      const X = (gx - p.x) * u, Y = (k * B + B / 2 - p.y) * u;
+      k === k0 ? g.moveTo(X, Y) : g.lineTo(X, Y);
+    }
+    g.stroke();
+  }
+  for (let k = k0; k <= k1; k++) {
+    const off = ((k % 2) + 2) % 2 ? B / 2 : 0, y = (k * B + B / 2 - p.y) * u;
+    const i0 = Math.floor((p.x - p.rx - WIDE_ / 2 - off) / B) - 1, i1 = Math.ceil((p.x + p.rx - WIDE_ / 2 - off) / B) + 1;
+    for (let i = i0; i <= i1; i++) {
+      const x = (WIDE_ / 2 + off + i * B - p.x) * u, s = 0.9 + hash(k * 7 + i) * 0.2, r = R * 0.7 * s * u;
+      // turns carve mounds into lozenges, wider across the hill and slanted, alternately each row
+      const rot = (off ? 0.32 : -0.32) + (hash(k * 3 + i * 5) - 0.5) * 0.25, w = r * 1.18, hgt = r * 0.72;
+      if (shaded) {
+        // a crisp shade on the downhill side (the trough cut by turns), then the mound, lit softly from the upper left
+        g.fillStyle = 'rgba(120,146,178,.2)'; g.beginPath(); g.ellipse(x + r * 0.12, y + r * 0.3, w, hgt, rot, 0, 7); g.fill();
+        const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, w);
+        gr.addColorStop(0, '#fdfefe'); gr.addColorStop(0.7, '#f3f6f9'); gr.addColorStop(1, '#e3eaf1');
+        g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, w, hgt, rot, 0, 7); g.fill();
+      } else {
+        P.layer(g, u, () => g.ellipse(x - 0.2 * u, y - 0.2 * u, r, r * 0.55, 0, 0, 7), 'snow', P.SNOW, 0.7);
+      }
     }
   }
   g.restore();
