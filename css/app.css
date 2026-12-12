@@ -206,6 +206,7 @@ input { font: inherit; }
 .bd-idea { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
   font: italic 15px/1.35 "Libre Caslon Text", Georgia, serif; color: #f3ead6; background: rgba(8, 24, 28, .72); border: 1px solid rgba(201, 165, 91, .45);
   border-radius: 18px; padding: 8px 16px; min-height: 36px; text-align: center; cursor: pointer; transition: background .4s, color .4s; }
+.bd.carry .bd-idea { visibility: hidden; }
 .bd-idea.met { background: rgba(201, 165, 91, .9); color: #1c1917; font-style: normal; }
 .bd-lay { position: absolute; left: 8px; right: 8px; display: flex; gap: 4px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; pointer-events: none; }
 .bd-lay::-webkit-scrollbar { display: none; }
@@ -291,6 +292,8 @@ input { font: inherit; }
   border: 1px solid var(--ink-soft); border-radius: 8px; background: #fff; color: var(--ink);
   -webkit-user-select: text; user-select: text;
 }
+.dialog p.field-why { min-height: 1.5em; margin-top: 6px; font-size: 13px; color: var(--ink-soft); }
+.dialog .btn:disabled { opacity: .45; }
 .pick-list { margin-top: 14px; max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid #1c191726; }
 .pick { display: block; width: 100%; min-height: 46px; padding: 9px 6px; text-align: left; font-size: 15.5px; color: var(--ink); border-bottom: 1px solid #1c191726; }
 .pick:active { background: #1c191712; }
@@ -457,9 +460,3 @@ button.set-row:active { background: #1c191710; }
 .hx-root { display: contents; }
 .hx-switch { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .hx-cover { position: absolute; inset: 0; display: block; background: none; cursor: inherit; z-index: 1; }
-/* Bell drops: while a piece is carried, the row of buttons under the room becomes the trash */
-.bd-bin { position: fixed; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: none;
-  background: rgba(120, 40, 32, .88); color: #fff3ea; font: 600 15px/1 system-ui, sans-serif; border-top: 2px dashed rgba(255, 220, 200, .6); }
-.bd-bin::before { content: "🗑"; font-size: 20px; }
-.bd-bin.over { background: rgba(200, 60, 45, .96); border-top-style: solid; }
-.bd-bin[hidden] { display: none; }

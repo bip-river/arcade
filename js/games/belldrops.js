@@ -429,7 +429,7 @@ export default class BellDrops {
   }
 
   get rules() {
-    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. To take a piece away, drag it onto the buttons under the room: they turn into a trash can while you carry it.\nThe room: It’s bigger than the screen. Two fingers slide it around and pinch to zoom; carry a piece to a side to slide the room with it. The menu can show the whole room.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
+    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. To take a piece away, drag it onto the trash can that shows at the foot of the room while you carry it.\nThe room: It’s bigger than the screen. Two fingers slide it around and pinch to zoom; carry a piece to a side to slide the room with it. The menu can show the whole room.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like under a name you give it, and Machines opens it again, or one to start from.';
   }
 
   start() {
@@ -450,7 +450,6 @@ export default class BellDrops {
 
   destroy() {
     this.dead = true;
-    if (this.binEl) this.binEl.remove();
     this.stop();
     this.save();
     this.ro.disconnect();
@@ -673,7 +672,7 @@ export default class BellDrops {
   wholeRoom() { const v = this.view; if (!v) return; v.z = 0; this.clampView(); v.ox = 0; v.oy = -46 / v.z; this.clampView(); }
   homeView() { const v = this.view; if (!v) return; v.z = v.base; v.ox = 0; v.oy = -46 / v.z; this.clampView(); }
   // Carrying a piece (or laying a bar) near a side or the top of the screen slides the view that
-  // way, so a piece can be taken anywhere in the big room. (The foot of the screen is the trash.)
+  // way, so a piece can be taken anywhere in the big room. (The foot of the screen holds the trash.)
   edgePan(dt) {
     const D = this.drag, e = this.lastMove;
     if (!D || !e || D.spout != null || !(D.moved || D.bar) || !this.view) return;
@@ -687,7 +686,7 @@ export default class BellDrops {
   // A second finger turns the touch into a pan and pinch: whatever the first finger began is undone.
   cancelDrag() {
     const D = this.drag;
-    this.drag = null; this.showBin(false);
+    this.drag = null;
     if (D && D.grab != null && D.moved && this.bars[D.grab]) { this.bars[D.grab] = D.orig; this.hist.pop(); this.refresh(); }
   }
   pinch() {
@@ -735,21 +734,13 @@ export default class BellDrops {
       : near(b, p.x, p.y).d < 14);
   }
   outside(b) { const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2; return cx < 0 || cx > ROOM.w || cy < TOP || cy > ROOM.h; }
-  // The trash target (TUNE.remove 'trash'): while a piece is carried, the row of buttons under
-  // the room becomes it (Jack's pick), so it stays put however the room is panned or zoomed.
-  toolsRect() { const t = document.querySelector('.tools'); return t ? t.getBoundingClientRect() : null; }
+  // The trash can (TUNE.remove 'trash'): a round can at the foot of the screen, shown while a
+  // piece is carried. It belongs to the screen, not the room, so it stays put as the room pans.
+  bin() { const r = this.cv.getBoundingClientRect(); return [r.width / 2, r.height - 48, 26]; }
   overBin(D) {
-    if (D.cy == null) return false;
-    const r = this.toolsRect();
-    if (r) return D.cy >= r.top - 6 && D.cx >= r.left && D.cx <= r.right;
-    const c = this.cv.getBoundingClientRect(); return D.cy > c.bottom - 50;
-  }
-  showBin(on, over) {
-    if (!on) { if (this.binEl) this.binEl.hidden = true; return; }
-    const r = this.toolsRect() || (() => { const c = this.cv.getBoundingClientRect(); return { left: c.left, top: c.bottom - 50, width: c.width, height: 50 }; })();
-    if (!this.binEl) { this.binEl = el('div', { class: 'bd-bin', 'aria-hidden': 'true' }, 'Drop here to delete'); document.body.append(this.binEl); }
-    Object.assign(this.binEl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-    this.binEl.hidden = false; this.binEl.classList.toggle('over', !!over);
+    if (D.cx == null) return false;
+    const r = this.cv.getBoundingClientRect(), [bx, by, br] = this.bin();
+    return Math.hypot(D.cx - r.left - bx, D.cy - r.top - by) < br + 14;
   }
   // Whether letting go of a carried piece now takes it away.
   binned(D) {
@@ -793,7 +784,6 @@ export default class BellDrops {
         this.bars[i] = { ...o, x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy };
       }
       for (const b of this.balls) delete b.hit[i];
-      if (TUNE.remove === 'trash') this.showBin(true, this.overBin(D));
       return;
     }
     if (TAP_KINDS.has(this.layKind)) return;
@@ -817,7 +807,7 @@ export default class BellDrops {
     this.fingers.delete(e.pointerId);
     if (this.pinchAt) { if (this.fingers.size < 2) this.pinchAt = null; this.drag = null; return; }
     const D = this.drag;
-    this.drag = null; this.showBin(false);
+    this.drag = null;
     if (!D) return;
     if (D.spout != null) {
       if (!D.moved) { const s = this.spouts[D.spout]; s[1] = !s[1]; haptics.tick(); }
@@ -898,16 +888,28 @@ export default class BellDrops {
       const gone = list.splice(i, 1)[0];
       store.set('belldrops:kept', list);
       this.shell.toast(`${gone.name} is no longer kept.`);
+      this.refresh(); this.save();
     } else {
       if (!this.bars.length) return;
-      const used = new Set(list.map(m => m.name));
-      let n = list.length + 1; while (used.has(`Machine ${n}`)) n++;
-      this.name = `Machine ${n}`;
-      list.push(this.current());
-      while (list.length > 30) list.shift();
-      store.set('belldrops:kept', list);
-      this.shell.toast(`Kept as ${this.name}.`);
+      // The player names each machine they keep.
+      const used = new Set(list.map(m => m.name.toLowerCase()));
+      this.shell.dialog({
+        title: 'Name this machine',
+        input: { placeholder: 'A name', max: 30, label: 'Machine name',
+          check: w => (used.has(w.toLowerCase()) ? 'A kept machine already has that name.' : '') },
+        actions: [{ label: 'Cancel' }, { label: 'Keep', primary: true, onTap: w => this.keepAs(w) }],
+      });
     }
+  }
+  keepAs(name) {
+    name = String(name || '').trim().slice(0, 30);
+    if (!name || !this.bars.length) return;
+    const list = this.kept();
+    this.name = name;
+    list.push(this.current());
+    while (list.length > 30) list.shift();
+    store.set('belldrops:kept', list);
+    this.shell.toast(`Kept as ${this.name}.`);
     this.refresh(); this.save();
   }
   machines() {
@@ -1080,5 +1082,16 @@ export default class BellDrops {
       x.fillText('Drag anywhere to lay a bell bar', v.ox + Wp / k / 2, v.oy + Hp / k * 0.45);
     }
     x.restore();
+    // the trash can, in screen space, while a piece is carried
+    const carrying = TUNE.remove === 'trash' && !!this.drag && this.drag.grab != null && !!this.drag.moved;
+    if (this.wrap.classList.contains('carry') !== carrying) this.wrap.classList.toggle('carry', carrying);   // the idea steps aside for the can
+    if (carrying) {
+      const [bx, by, br] = this.bin(), over = this.overBin(this.drag), R2 = br * (over ? 1.15 : 1);
+      x.fillStyle = over ? 'rgba(200,70,55,.92)' : 'rgba(8,24,28,.78)'; x.strokeStyle = 'rgba(239,232,218,.75)'; x.lineWidth = 1.5;
+      x.beginPath(); x.arc(bx, by, R2, 0, 7); x.fill(); x.stroke();
+      x.strokeStyle = '#efe8da'; x.lineWidth = 2; x.lineJoin = 'round'; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(bx - 8, by - 6); x.lineTo(bx - 6, by + 10); x.lineTo(bx + 6, by + 10); x.lineTo(bx + 8, by - 6); x.stroke();
+      x.beginPath(); x.moveTo(bx - 11, by - 9); x.lineTo(bx + 11, by - 9); x.moveTo(bx - 3, by - 12); x.lineTo(bx + 3, by - 12); x.stroke();
+    }
   }
 }
