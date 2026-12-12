@@ -247,9 +247,9 @@ export function drawScene(g, view, S, o) {
 
   // the shadows of trees and rocks, and the hollow round each one's foot
   if (P.WOODS.well || P.WOODS.shadow) for (const t of S.obs) {
-    if (t.kind === 'log' || t.kind === 'tower' || t.y < top - 6 || t.y > bottom + 12) continue;
+    if (t.kind === 'log' || (t.kind === 'tower' && !P.LIFT.foot) || t.y < top - 6 || t.y > bottom + 12) continue;
     g.save(); g.translate(sx(t.x), sy(t.y));
-    const n = t.x * 3 + t.y, tall = t.kind === 'rock' ? 1.5 : t.kind === 'birch' ? 7 : 8 * P.drawnSize('tree', n) * (t.big ? 1.35 : 1);
+    const n = t.x * 3 + t.y, tall = t.kind === 'tower' ? 11 : t.kind === 'rock' ? 1.5 : t.kind === 'birch' ? 7 : 8 * P.drawnSize('tree', n) * (t.big ? 1.35 : 1);
     P.foot(g, u, hitRadius(t), tall);
     g.restore();
   }
@@ -333,7 +333,7 @@ export function drawScene(g, view, S, o) {
       const k = it.t.kind;
       const n = it.t.x * 3 + it.t.y;
       if (k === 'log') P.log(g, u, it.t.half, n); else if (k === 'rock') P.rock(g, u * 1.25, n); else if (k === 'birch') P.birch(g, u * 1.3, n);
-      else if (k === 'tower') P.tower(g, u * 1.3, S.time);
+      else if (k === 'tower') P.tower(g, u * 1.3, S.time, hitRadius(it.t) / 1.3);
       else P.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
     } else if (it.gate) {
       const q = it.gate, y = sy(q.y), G = GATES, missed = q.state === 2, limp = missed && G.missed !== 'x' ? Math.min(1, (S.time - (q.at || 0)) / 0.5) : 0;

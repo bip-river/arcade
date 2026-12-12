@@ -247,14 +247,23 @@ export function ramp(g, u, half, used) {
 
 // A chairlift tower: a lattice post, a cross-arm with its wheels, the cables up the hill,
 // and with chairs on, chairs going up them.
-export function tower(g, u, t = 0) {
+export function tower(g, u, t = 0, r = 2 / 1.3) {
   const steel = '#4a4f57';
+  // base 'pad': the padded wrap real towers on a run wear, as wide as what you'd hit (r)
+  const pad = () => {
+    const h = 2.6, c = LIFT.pad;
+    layer(g, u, () => g.roundRect(-r * u, -h * u, 2 * r * u, (h + 0.5) * u, 0.5 * u), 'base', c);
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(-r * u, -h * 0.62 * u, 2 * r * u, 0.35 * u);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(-r * 0.62 * u, -h * u, r * 0.35 * u, (h + 0.5) * u);
+    layer(g, u, () => g.ellipse(0, -h * u, r * u, 0.38 * u, 0, 0, 7), 'snow', SNOW, 0.3);
+  };
   g.strokeStyle = steel; g.lineCap = 'round';
   g.lineWidth = 0.35 * u;
   g.beginPath(); g.moveTo(-0.7 * u, 0.6 * u); g.lineTo(-0.35 * u, -8 * u); g.moveTo(0.7 * u, 0.6 * u); g.lineTo(0.35 * u, -8 * u); g.stroke();
   g.lineWidth = 0.14 * u; g.beginPath();
   for (let k = 0; k < 7; k++) { const y0 = 0.6 - k * 1.2, y1 = y0 - 1.2, x0 = 0.7 - (k * 1.2) / 8.6 * 0.35, x1 = 0.7 - ((k + 1) * 1.2) / 8.6 * 0.35; g.moveTo(-x0 * u, y0 * u); g.lineTo(x1 * u, y1 * u); }
   g.stroke();
+  if (LIFT.base === 'pad') pad();
   layer(g, u, () => g.roundRect(-4.4 * u, -8.4 * u, 8.8 * u, 0.7 * u, 0.2 * u), 'base', '#5a6069');
   for (const x of [-3.6, 3.6]) layer(g, u, () => g.arc(x * u, -8 * u, 0.6 * u, 0, 7), 'accent', '#c9a55b');
   layer(g, u, () => g.ellipse(0, -8.6 * u, 3.6 * u, 0.3 * u, 0, 0, 7), 'snow', SNOW);
@@ -268,7 +277,7 @@ export function tower(g, u, t = 0) {
 // seats with a safety bar), 'gondola' (closed cabins). riders: share of chairs with someone
 // on. gap: units between chairs (22). speed: units a second (4). shadows: the cables' shadows
 // on the snow too.
-export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false };
+export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false, base: 'today', pad: '#d9822b', foot: false };
 export const LIFT = { ...LIFT_V1, cable: 'through', riders: 0.65, shadows: true };   // Jack's picks, 2026-12-12
 const RIDERS = [['#a52a21', '#c9a55b'], ['#2f5d46', '#f3f1ea'], ['#c98a1b', '#1c1917'], ['#213a5c', '#f3f1ea'], ['#5e3557', '#c9a55b']];
 // Chairs going up the lift line (up on the left cable, down on the right), drawn over the
