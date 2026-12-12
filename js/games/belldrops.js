@@ -23,7 +23,7 @@ import { el, clamp } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
-import { modes, knock, harp, kalimba, handpan } from '../core/instruments.js';
+import { modes, knock, harp } from '../core/instruments.js';
 import { guideHint } from '../guides/index.js';
 
 // ---- the room: 400 wide, as tall as the screen allows; y counts down from the top ----
@@ -74,15 +74,16 @@ export function pitchOf(i, mood, base = 62) {
 // funnel (laid by a tap) gathers marbles and lets them out straight down, without a note.
 export const KINDS = ['bell', 'spring', 'funnel', 'round', 'block', 'seesaw', 'cup'];
 export const KIND_NAMES = { bell: 'Bell', spring: 'Spring', funnel: 'Funnel', round: 'Round bell', block: 'Wood block', seesaw: 'Seesaw', cup: 'Cup' };
-// Pieces on trial (Jack asked what else would be a quality, fun addition, 2026-12-11): the
-// options page turns them on; none shows in the toy until he picks.
+// More pieces (Jack asked what else would be a quality, fun addition; his picks 2026-12-11:
+// seesaw, cup and wood block; the round bell "maybe later", so it's built but not offered).
 //   round   a round bell: rings, and throws the marble off; bigger is lower (laid by a drag out from its middle)
 //   block   a wood block: a dry knock, no note, for rhythm
 //   seesaw  each new marble tips it the other way, so marbles go left, then right, in turn
 //   cup     holds marbles and lets them all go on the first beat of every four
-export const EXTRA = new Set();
-// Instruments on trial (Jack, 2026-12-11: "new pieces that are different instruments ... even
-// a novice should be able to make a beautiful sounding masterpiece"). Each lives in its own
+export const EXTRA = new Set(['seesaw', 'cup', 'block']);
+// Instruments (Jack, 2026-12-11: "new pieces that are different instruments ... even a novice
+// should be able to make a beautiful sounding masterpiece"; his picks: marimba, harp and glass,
+// each bar its own instrument, each in its own range). Each lives in its own
 // range (reg, in semitones from the bells) when TUNE.spread is on, so any mix layers: low
 // wood under the bells, glass above them. Every note still comes from the mood's scale.
 export const INSTS = {
@@ -90,11 +91,9 @@ export const INSTS = {
   marimba: { name: 'Marimba', reg: -12 },
   harp: { name: 'Harp', reg: 0 },
   glass: { name: 'Glass', reg: 12 },
-  kalimba: { name: 'Kalimba', reg: 0 },
-  handpan: { name: 'Handpan', reg: -12 },
 };
 export const INST_IDS = Object.keys(INSTS);
-export const EXTRA_INST = new Set();          // the options page turns these on
+export const EXTRA_INST = new Set(['marimba', 'harp', 'glass']);
 export const regOf = inst => (TUNE.spread ? (INSTS[inst] || INSTS.bell).reg : 0);
 export function instSound(inst, f, vel, dur, rate) {
   let out;
@@ -104,8 +103,6 @@ export function instSound(inst, f, vel, dur, rate) {
     knock(out, vel * 0.06, 1400, 4, rate, Math.random);
   } else if (inst === 'harp') out = harp(f, vel, dur, rate);
   else if (inst === 'glass') out = modes(f, vel * 0.8, dur, rate, [[1, 1, 1.9, 0.1], [2.0, 0.07, 0.9], [3.0, 0.025, 0.4]], { beat: 0.6 });
-  else if (inst === 'kalimba') out = kalimba(f, vel, dur, rate);
-  else if (inst === 'handpan') out = handpan(f, vel, dur, rate);
   else return null;
   const fade = Math.min(out.length, Math.floor(0.12 * rate));
   for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
@@ -378,7 +375,7 @@ class Voices {
 // measured about a third quieter; it sits an octave up, so it's raised a little less).
 const INST_GAIN = { glass: 1.2 };
 // Marble colors when each spout plays its own instrument.
-const MARBLE = { bell: '#9fbcc4', marimba: '#c98a4a', harp: '#d9b45a', glass: '#7fd6e8', kalimba: '#b8c2c8', handpan: '#6f7f99' };
+const MARBLE = { bell: '#9fbcc4', marimba: '#c98a4a', harp: '#d9b45a', glass: '#7fd6e8' };
 
 // ---- the screen ---------------------------------------------------------------------
 const clock = () => performance.now() / 1000;
@@ -419,7 +416,7 @@ export default class BellDrops {
   }
 
   get rules() {
-    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. Drag a piece out of the room to take it away.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nSprings and funnels: Pick Spring above the room and drag to lay one; it throws marbles back up. Pick Funnel and tap; it gathers marbles and drops them straight down.\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
+    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. Drag a piece out of the room to take it away.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
   }
 
   start() {
@@ -930,12 +927,6 @@ export default class BellDrops {
         } else if (inst === 'glass') {       // a clear rod, edged in its note's color
           x.strokeStyle = `hsla(${hue},70%,75%,${0.7 + g * 0.3})`; x.lineWidth = T; path(); x.stroke();
           x.strokeStyle = `rgba(235,248,255,${0.55 + g * 0.3})`; x.lineWidth = T - 3; path(); x.stroke();
-        } else if (inst === 'kalimba') {     // a steel tine with a dot of its color
-          x.strokeStyle = `hsl(200,8%,${70 + g * 15}%)`; x.lineWidth = T - 2; path(); x.stroke();
-          x.fillStyle = note; x.beginPath(); x.arc((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2, 3, 0, 7); x.fill();
-        } else if (inst === 'handpan') {     // dark steel with two dimples in its color
-          x.strokeStyle = `hsl(210,14%,${30 + g * 14}%)`; x.lineWidth = T + 2; path(); x.stroke();
-          x.fillStyle = note; for (const f of [0.33, 0.67]) { x.beginPath(); x.arc(b.x1 + (b.x2 - b.x1) * f, b.y1 + (b.y2 - b.y1) * f, 2.6, 0, 7); x.fill(); }
         } else {
           x.strokeStyle = note.replace(`${60 + g * 14}%)`, `${56 + g * 16}%)`).replace(`${62 + g * 30}%`, `${58 + g * 30}%`); x.lineWidth = T;
           path(); x.stroke();

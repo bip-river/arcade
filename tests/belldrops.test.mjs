@@ -124,3 +124,15 @@ test('pieces on trial: a seesaw sends marbles left then right, a cup holds them,
   assert.ok(rang >= 1);
   assert.equal(r.balls.length, 0);
 });
+
+test('instruments: each bar keeps its instrument through a save, and each sits in its own range', () => {
+  const bars = [{ ...B.mkBar(200, 200, 0.2, 3), inst: 'marimba' }, { ...B.mkBar(200, 300, 0.2, 5), inst: 'glass' }, B.mkBar(100, 300, 0, 1)];
+  const back = B.barsOf(JSON.parse(JSON.stringify(B.machine(bars, 200, 'wistful', 'walk'))));
+  assert.deepEqual(back.map(b => b.inst), ['marimba', 'glass', 'bell']);
+  assert.ok(B.regOf('marimba') < B.regOf('bell') && B.regOf('bell') < B.regOf('glass'));
+  for (const inst of B.INST_IDS) {
+    if (inst === 'bell') continue;
+    const s = B.instSound(inst, 330, 0.7, 2, 8000);
+    assert.ok(Math.abs(s[s.length - 1]) < 0.01, `${inst} ends quietly`);
+  }
+});

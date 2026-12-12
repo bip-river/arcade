@@ -207,8 +207,9 @@ input { font: inherit; }
   font: italic 15px/1.35 "Libre Caslon Text", Georgia, serif; color: #f3ead6; background: rgba(8, 24, 28, .72); border: 1px solid rgba(201, 165, 91, .45);
   border-radius: 18px; padding: 8px 16px; min-height: 36px; text-align: center; cursor: pointer; transition: background .4s, color .4s; }
 .bd-idea.met { background: rgba(201, 165, 91, .9); color: #1c1917; font-style: normal; }
-.bd-lay { position: absolute; left: 8px; display: flex; gap: 4px; }
-.bd-lay button { font: inherit; font-size: 13px; color: #efe8da; background: rgba(15, 42, 51, .72); border: 1px solid rgba(201, 165, 91, .45); border-radius: 999px; padding: 4px 11px; min-height: 32px; }
+.bd-lay { position: absolute; left: 8px; right: 8px; display: flex; gap: 4px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.bd-lay::-webkit-scrollbar { display: none; }
+.bd-lay button { flex: none; font: inherit; font-size: 13px; color: #efe8da; background: rgba(15, 42, 51, .72); border: 1px solid rgba(201, 165, 91, .45); border-radius: 999px; padding: 4px 11px; min-height: 32px; }
 .bd-lay button[aria-pressed="true"] { background: rgba(201, 165, 91, .92); color: #1c1917; border-color: transparent; }
 
 .tools {
