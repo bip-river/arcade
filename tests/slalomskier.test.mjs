@@ -145,7 +145,7 @@ test('deep snow and ice: Jack\'s picks; the hint line stays clean', async () => 
 test('moguls: Jack\'s picks; a field has gaps to turn in, the hint goes through them, and going straight costs', async () => {
   const { MOGULS, MOGULS_V1, bumpAt, newCourse, step, steer, follow, line } = await import('../js/games/slalom.js');
   const mine = { ...MOGULS };
-  assert.deepEqual(MOGULS, { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 25, hint: 'gaps' });
+  assert.deepEqual(MOGULS, { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 18, hint: 'gaps' });
   Object.assign(MOGULS, MOGULS_V1);
   assert.ok(Math.abs(bumpAt(10, 3) - bumpAt(60, 3)) < 1e-9, 'rows: across the hill makes no difference');
   Object.assign(MOGULS, mine);
@@ -157,10 +157,13 @@ test('moguls: Jack\'s picks; a field has gaps to turn in, the hint goes through 
     for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); }
     assert.equal(S.falls + S.missed, 0, 'course ' + c + ' clean on the hint line');
   }
-  const run = hint => { MOGULS.hint = hint; const S = newCourse(13); for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S.time; };
-  assert.ok(run('straight') > run('gaps') + 4, 'straight down the field is several seconds slower than the troughs');
+  const run = hint => { MOGULS.hint = hint; const S = newCourse(13); let turns = 0, dir = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); const d = Math.abs(S.vx) > 8 ? Math.sign(S.vx) : 0; if (d && d !== dir) { if (dir) turns++; dir = d; } } return { t: S.time, turns, gates: S.gates.length }; };
+  const flat = (() => { const m = { ...MOGULS }; Object.assign(MOGULS, { push: 0, jolt: 0 }); const r = run('straight'); Object.assign(MOGULS, m); return r; })();
+  const g = run('gaps'), st = run('straight');
+  assert.ok(st.t > flat.t + 2 && g.t > flat.t + 1, 'moguls cost time');
+  assert.ok(g.turns <= g.gates + 4, 'the way through turns at the gates, not at every mound (a thumb can follow it)');
   MOGULS.hint = 'gaps';
   const S = newCourse(13); S.y = 400; S.next = S.gates.findIndex(g => g.y > 400); S.x = S.gates[S.next - 1].x;
-  assert.ok(line(S, 2).length > 4, 'the hint line bends through the field');
+  assert.ok(line(S, 2).length >= 4, 'the hint line bends through the field');
   Object.assign(MOGULS, mine);
 });

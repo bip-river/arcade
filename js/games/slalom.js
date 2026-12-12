@@ -115,9 +115,9 @@ const BUMP = 6;                    // distance between moguls (rows, as through 
 // through the troughs).
 export const MOGULS_V1 = { layout: 'rows', size: BUMP, turn: 0.15, look: 'paper', zipper: false, push: 0, jolt: 0, hint: 'straight' };
 // Jack's picks (2026-12-12): a field of mounds, the hint through the gaps, and harder ("seems too
-// easy"): riding up a face costs speed, a side pushes you off. On course 13 the hint line takes
-// about 30 s, straight down the fall line about 37 s.
-export const MOGULS = { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 25, hint: 'gaps' };
+// easy"): riding up a face costs speed, a side pushes you off. Then "too difficult" with a line
+// that weaved every row: now it turns only at the gates, and faces cost less (jolt 25 to 18).
+export const MOGULS = { ...MOGULS_V1, layout: 'field', size: 14, look: 'shaded', zipper: true, push: 400, jolt: 18, hint: 'gaps' };
 export const setMoguls = o => Object.assign(MOGULS, o);
 // How high the snow is at (x, y) inside a mogul patch: 0 in a trough, 1 on top of a bump.
 export function bumpAt(x, y) {
@@ -718,18 +718,47 @@ export function step(S, dt) {
 // The line a good skier takes: through each gate a little to the side the next turn is
 // on, so that turn can start sooner. Returns points from the skier through the next
 // `count` gates.
-// In a field of moguls, the trough nearest x at y: the gaps of each row, joined by straight
-// runs between rows (a zig-zag, as skiers wear it). Only inside a mogul patch, and not right
-// at a gate, where the line must go through the gate.
+// In a field of moguls, the way through the troughs. Mounds are staggered, so the troughs run
+// diagonally: from a gap in one row, the next row has a gap half a mound to either side. Gates
+// alternate sides, so the way from one gate to the next is already a diagonal: the way through
+// keeps to the trough nearest it, turning only at the gates, as a skier would. (Weaving every
+// row meant a turn about four times a second, more than a thumb can do: Jack, 2026-12-12.) Where
+// the next gate is nearly straight below, there's no trough that way, and the way stays straight.
+const TROUGHS = new WeakMap();   // each run's ways through, worked out once (kept out of saves)
+function troughWay(S, i) {
+  const B = MOGULS.size, key = B + ':' + i;
+  let memo = TROUGHS.get(S); if (!memo) TROUGHS.set(S, memo = {});
+  if (key in memo) return memo[key];
+  const g = S.gates[i], prev = S.gates[i - 1] || { x: WIDE / 2, y: 0 };
+  let way = null;
+  if (g && S.patches && Math.abs(g.x - prev.x) / ((g.y - prev.y) || 1) >= 0.3) {
+    const at = y => prev.x + (g.x - prev.x) * (y - prev.y) / ((g.y - prev.y) || 1);
+    const gapNear = (k, x) => { const o = WIDE / 2 + (((k % 2) + 2) % 2 ? B / 2 : 0) + B / 2; return o + Math.round((x - o) / B) * B; };
+    const inside = (x, y) => S.patches.some(q => q.kind === 'moguls' && inPatch({ ...q, rx: q.rx - 2, ry: q.ry - 2 }, x, y));
+    const k0 = Math.ceil((prev.y + B * 0.75 - B / 2) / B), k1 = Math.floor((g.y - B * 0.75 - B / 2) / B);
+    const rows = [], s0 = Math.sign(g.x - prev.x);
+    let x = null;
+    for (let k = k0; k <= k1; k++) {
+      const y = k * B + B / 2;
+      if (!inside(at(y), y)) { if (x != null) break; continue; }
+      if (x == null) x = gapNear(k, at(y));
+      else x += (x - at(y)) * s0 > B * 0.3 ? -s0 * B / 2 : s0 * B / 2;   // along the diagonal, unless it has run ahead
+      rows.push({ y, x });
+    }
+    if (rows.length > 1) way = rows;
+  }
+  return (memo[key] = way);
+}
 function troughX(S, x, y) {
-  if (MOGULS.layout !== 'field' || MOGULS.hint !== 'gaps' || !S.patches) return x;
-  const p = S.patches.find(q => q.kind === 'moguls' && inPatch({ ...q, rx: q.rx - 2, ry: q.ry - 2 }, x, y));
-  if (!p) return x;
-  const g = S.gates[S.next], B = MOGULS.size;
-  if (g && Math.abs(g.y - y) < B * 0.75) return x;
-  const gapAt = k => { const off = ((k % 2) + 2) % 2 ? B / 2 : 0, o = WIDE / 2 + off + B / 2; return o + Math.round((x - o) / B) * B; };
-  const f = (y - B / 2) / B, k = Math.floor(f), t = f - k;
-  return gapAt(k) + (gapAt(k + 1) - gapAt(k)) * t;
+  if (MOGULS.layout !== 'field' || MOGULS.hint !== 'gaps') return x;
+  const way = troughWay(S, S.next), B = MOGULS.size;
+  if (!way) return x;
+  const first = way[0], last = way[way.length - 1];
+  if (y <= first.y - B || y >= last.y + B) return x;
+  if (y <= first.y) return x + (first.x - x) * (y - (first.y - B)) / B;
+  if (y >= last.y) return last.x + (x - last.x) * (y - last.y) / B;
+  const j = way.findIndex(w => w.y > y), a = way[j - 1], b = way[j];
+  return a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y);
 }
 export function line(S, count = 4) {
   const pts = [{ x: S.x, y: S.y }];
