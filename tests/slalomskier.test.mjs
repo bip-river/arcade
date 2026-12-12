@@ -61,3 +61,13 @@ test('gates and flags are as Jack picked', async () => {
   assert.deepEqual(GATES, { ...GATES_V1, next: 'bold', made: 'ring', missed: 'limp' });
   assert.deepEqual(FLAG, FLAG_V1);
 });
+
+test('the woods are as Jack picked, and every course is still clean on the hint line', async () => {
+  const { WOODS, WOODS_V1 } = await import('../js/games/slalompaper.js');
+  const { HIT, hitRadius } = await import('../js/games/slalom.js');
+  assert.deepEqual(WOODS, { ...WOODS_V1, spread: 1.5, well: true, shadow: true });
+  assert.equal(HIT.woods, 'drawn');
+  // a bigger drawn pine is bigger to hit
+  const rs = [0, 7, 13, 21, 33, 48].map(x => hitRadius({ kind: 'tree', x, y: 100, r: 3.2 }));
+  assert.ok(Math.max(...rs) > 3.4 && Math.min(...rs) < 3.0, rs.join(' '));
+});

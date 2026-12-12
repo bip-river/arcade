@@ -36,7 +36,9 @@ export function layer(g, u, make, kind, color, lift = 1) {
 // spread: how much sizes differ (1 as before). well: a soft hollow in the snow round each
 // trunk and rock, as big as what you'd hit. shadow: a soft shadow cast down-right.
 export const WOODS_V1 = { pine: 'today', spread: 1, well: false, shadow: false };
-export const WOODS = { ...WOODS_V1 };
+// Jack's picks (2026-12-12): today's pines, sizes differing half again as much, tree wells and
+// shadows on.
+export const WOODS = { ...WOODS_V1, spread: 1.5, well: true, shadow: true };
 // How big a tree or rock is drawn, around 1 (n: its number, from where it stands).
 export const sizeOf = (kind, n) => (kind === 'rock' ? 1.075 + (hash(n) - 0.5) * 0.45 : kind === 'birch' ? 1.05 + (hash(n) - 0.5) * 0.3 : 1.05 + (hash(n) - 0.5) * 0.4) * 1;
 export const drawnSize = (kind, n) => { const s = sizeOf(kind, n), mid = kind === 'rock' ? 1.075 : 1.05; return mid + (s - mid) * WOODS.spread; };

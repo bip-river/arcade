@@ -90,7 +90,7 @@ export const FALL = { slide: 1, stumble: 0.8, getup: 'steps' };
 // its drawn size; 'drawn': as big as it is drawn, so a big pine is bigger to hit than a small
 // one (on average the same as before). The hint line keeps its distance either way.
 export const WOODS_HIT_V1 = 'same';
-export const HIT = { woods: WOODS_HIT_V1 };
+export const HIT = { woods: 'drawn' };    // Jack's pick, 2026-12-12
 const rOf = o => (HIT.woods === 'drawn' && (o.kind === 'tree' || o.kind === 'rock' || o.kind === 'birch') && !o.big ? o.r * drawnSize(o.kind, o.x * 3 + o.y) / (o.kind === 'rock' ? 1.075 : 1.05) : o.r);
 export { rOf as hitRadius };
 const SLIDE_DECEL = 60;            // how hard sliding on snow slows a fallen skier

@@ -1,7 +1,7 @@
 // Slalom falls: sliding on after a hit, grazing without falling, getting up by steps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newCourse, step, steer, FALL, FALL_V1, TUNE } from '../js/games/slalom.js';
+import { newCourse, step, steer, FALL, FALL_V1, TUNE, hitRadius } from '../js/games/slalom.js';
 
 function atTree(course = 1, dx = 0, speed = 34) {
   const S = newCourse(course), t = S.obs.filter(o => o.kind === 'tree' && o.y > 120).sort((a, b) => a.y - b.y)[0];
@@ -43,7 +43,7 @@ test('a slide carries the skier on, slowing, and stops short of the next gate', 
 test('a graze is a stumble: slower, still up; a square hit is still a fall', () => {
   withFall({ stumble: 0.8, slide: 0 }, () => {
     const { S, t } = atTree(1, 0);
-    const edge = t.r + 1.6 - 0.4;
+    const edge = hitRadius(t) + 1.6 - 0.4;
     S.x = t.x + edge; S.tx = S.x;
     let before = 0, after = 0;
     const ev = run(S, 0.5, (e, s) => { if (e.stumble) after = s.speed; });
