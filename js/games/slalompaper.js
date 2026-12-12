@@ -302,7 +302,9 @@ export function chairs(g, u, sx, sy, top, bottom, t, xs) {
   const gap = L.gap;
   for (const [x, d] of [[xs[0], -1], [xs[1], 1]]) {
     for (let y = Math.floor(top / gap) * gap - gap; y < bottom + gap; y += gap) {
-      const cy = y + ((d * t * L.speed) % gap + gap) % gap, id = Math.round(y / gap) * 2 + (d > 0 ? 1 : 0);
+      const shift = d * t * L.speed, cy = y + (shift % gap + gap) % gap;
+      // which chair this is follows the chair as it moves, so its riders stay on it
+      const id = (Math.round(y / gap) - Math.floor(shift / gap)) * 2 + (d > 0 ? 1 : 0);
       const who = hash(id * 1.7) < L.riders ? [RIDERS[Math.floor(hash(id + 3) * 5)], hash(id + 5) < 0.5 ? RIDERS[Math.floor(hash(id + 7) * 5)] : null] : [];
       const X = sx(x), Y = sy(cy);
       u = u0 * L.scale;   // the chair, its riders and its shadow at the lift's own scale
