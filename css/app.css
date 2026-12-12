@@ -457,3 +457,9 @@ button.set-row:active { background: #1c191710; }
 .hx-root { display: contents; }
 .hx-switch { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .hx-cover { position: absolute; inset: 0; display: block; background: none; cursor: inherit; z-index: 1; }
+/* Bell drops: while a piece is carried, the row of buttons under the room becomes the trash */
+.bd-bin { position: fixed; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: none;
+  background: rgba(120, 40, 32, .88); color: #fff3ea; font: 600 15px/1 system-ui, sans-serif; border-top: 2px dashed rgba(255, 220, 200, .6); }
+.bd-bin::before { content: "🗑"; font-size: 20px; }
+.bd-bin.over { background: rgba(200, 60, 45, .96); border-top-style: solid; }
+.bd-bin[hidden] { display: none; }

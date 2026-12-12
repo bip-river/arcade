@@ -21,7 +21,7 @@ export const howto = {
       steps: [
         { say: 'Drag to lay a bell bar.', tap: [38, 29] },
         { say: 'It rings its note as you drag.', set: { b: { hide: false } } },
-        { say: 'Drag it off to take it away.', tap: [50, 32], set: { b: { hide: true } } },
+        { say: 'Drag it down to the trash.', tap: [50, 32], set: { b: { hide: true } } },
       ] }) },
     { head: 'Marbles ring it', fig: bellScene({
       alt: 'Marbles fall from the spout on the beat, ring one bar, roll off and ring the next.',

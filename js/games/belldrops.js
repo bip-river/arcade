@@ -28,6 +28,10 @@ import { guideHint } from '../guides/index.js';
 
 // ---- the room: 400 wide, as tall as the screen allows; y counts down from the top ----
 export const W = 400, TOP = 34, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
+// The room is bigger than the screen (Jack, 2026-12-11: pan and zoom, for large courses).
+// W is the width that fills the screen at the usual zoom; the room is twice as wide and about
+// three screens tall. Two fingers pan and pinch; one finger still builds.
+export const ROOM = { w: 800, h: 1400 };
 // The feel of the basics, in one place so they can be tuned (the options page sets them
 // live). These are Jack's picks from the basics page (2026-12-11): bars snap level when
 // close, move and retune by dragging, leave by being dragged out (a tap plays them), the
@@ -45,7 +49,7 @@ export const W = 400, TOP = 34, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
 //   ring, bright, room, band, dyn   bell ring length and brightness (x today), room echo, band level, soft-hit range
 //   stop              'finish': marbles in the air finish when stopped; 'clear': they vanish
 export const TUNE = {
-  g: 550, bounce: 0.55, r: 5.5, jitter: 0, every: 1, lay: 'end', angle: 'flat', edit: 'move', remove: 'drag',
+  g: 550, bounce: 0.55, r: 5.5, jitter: 0, every: 1, lay: 'end', angle: 'flat', edit: 'move', remove: 'trash',
   thick: 8, contact: 'surface', hit: 'wobble', instBy: 'bar', spread: true, ring: 1, bright: 1, room: 0.26, band: 1, dyn: 1, stop: 'finish',
 };
 export const TODAY = { ...TUNE };
@@ -222,7 +226,7 @@ export function step(world, dt, H, hit, clock = 0) {
     });
   }
   for (const b of world.balls) b.age = (b.age || 0) + dt;
-  world.balls = world.balls.filter(b => b.y < H + 30 && b.x > -30 && b.x < W + 30 && b.age < 60);
+  world.balls = world.balls.filter(b => b.y < H + 30 && b.x > -30 && b.x < ROOM.w + 30 && b.age < 60);
 }
 export const drop = (x, rnd = Math.random) => ({ x: x + (rnd() - 0.5) * 2 * TUNE.jitter, y: TOP - 8, vx: (rnd() - 0.5) * 8 * TUNE.jitter, vy: 0, hit: {}, seq: [] });
 
@@ -289,7 +293,7 @@ const goodBar = b => Array.isArray(b) && b.length >= 5 && b.length <= 7 && b.eve
 export const validMachine = m => !!m && (m.v === 1 || m.v === 2) && Array.isArray(m.bars) && m.bars.every(goodBar) && !!MOODS[m.mood] && !!SPEEDS[m.speed]
   && (m.v === 1 ? Number.isFinite(m.spout) : Array.isArray(m.spouts) && m.spouts.length === 3 && m.spouts.every(s => Array.isArray(s) && Number.isFinite(s[0])));
 export const barsOf = m => m.bars.map(([x1, y1, x2, y2, d, k = 0, n = 0]) => ({ kind: KINDS[clamp(Math.round(k), 0, KINDS.length - 1)], inst: INST_IDS[clamp(Math.round(n), 0, INST_IDS.length - 1)], x1, y1, x2, y2, d: clamp(Math.round(d), 0, DEGREES - 1) }));
-export const spoutsOf = m => (m.v === 1 ? spoutsFor(m.spout) : m.spouts.map(([x, on]) => [clamp(x, 14, W - 14), !!on]));
+export const spoutsOf = m => (m.v === 1 ? spoutsFor(m.spout) : m.spouts.map(([x, on]) => [clamp(x, 14, ROOM.w - 14), !!on]));
 const same = (a, b) => JSON.stringify(a.bars) === JSON.stringify(b.bars) && a.mood === b.mood;
 
 // ---- the sound: the toy's own instrument ------------------------------------------
@@ -381,7 +385,7 @@ const MARBLE = { bell: '#9fbcc4', marimba: '#c98a4a', harp: '#d9b45a', glass: '#
 // ---- the screen ---------------------------------------------------------------------
 const clock = () => performance.now() / 1000;
 const SLOT_MAX = 4;          // at most this many bells to a sixteenth note; past that a ring is let go
-const PAINT_H = 1100;        // the paint covers this much of the room's height (taller rooms are rare)
+const PAINT_K = 1;           // the paint is kept at one pixel to a room unit (the room is big)
 const FADE_EVERY = 4, FADE = 0.1;   // paint loses a tenth every 4 seconds: about half gone in 26 s
 // A bell's color by its note: low notes warm, high notes cool, round the color wheel.
 const hueOf = d => 20 + d * 30;
@@ -400,15 +404,23 @@ export default class BellDrops {
     this.makeLay();
     this.wrap.append(this.cv, this.lay, this.idea);
     // the paint the marbles leave, in room units, twice over for sharpness; it fades slowly
-    this.paint = document.createElement('canvas'); this.paint.width = W * 2; this.paint.height = PAINT_H * 2;
-    this.pc = this.paint.getContext('2d'); this.pc.scale(2, 2); this.pc.lineCap = 'butt'; this.fadeAt = 0;
+    this.paint = document.createElement('canvas'); this.paint.width = ROOM.w * PAINT_K; this.paint.height = ROOM.h * PAINT_K;
+    this.pc = this.paint.getContext('2d'); this.pc.scale(PAINT_K, PAINT_K); this.pc.lineCap = 'butt'; this.fadeAt = 0;
     stage.append(this.wrap);
     this.balls = []; this.hist = []; this.log = []; this.glow = new Map(); this.slots = new Map(); this.ripples = [];
     this.playing = false; this.moved = false;
     this.cv.addEventListener('pointerdown', e => this.down(e));
     this.cv.addEventListener('pointermove', e => this.move(e));
     this.cv.addEventListener('pointerup', e => this.up(e));
-    this.cv.addEventListener('pointercancel', () => { this.drag = null; this.draw(); });
+    this.cv.addEventListener('pointercancel', e => { this.fingers.delete(e.pointerId); this.cancelDrag(); this.draw(); });
+    this.fingers = new Map();
+    // a mouse wheel or trackpad pans; with Ctrl (a trackpad pinch) it zooms
+    this.cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      const b = this.cv.getBoundingClientRect();
+      if (e.ctrlKey) this.zoomPan(Math.exp(-e.deltaY * 0.01), e.clientX - b.left, e.clientY - b.top);
+      else this.zoomPan(1, 0, 0, -e.deltaX, -e.deltaY);
+    }, { passive: false });
     this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
     this.ro = new ResizeObserver(() => this.draw());
     this.ro.observe(this.stage);
@@ -417,7 +429,7 @@ export default class BellDrops {
   }
 
   get rules() {
-    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. Drag a piece out of the room to take it away.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
+    return 'Bells: Drag anywhere to lay a bell bar. A shorter bar rings higher; you hear its note as you drag. Drag a bar to move it, or drag an end to turn it or change its note. Tap a bar to hear it. To take a piece away, drag it onto the buttons under the room: they turn into a trash can while you carry it.\nThe room: It’s bigger than the screen. Two fingers slide it around and pinch to zoom; carry a piece to a side to slide the room with it. The menu can show the whole room.\nInstruments: Pick Marimba, Harp or Glass above the room before you lay a bar. Marimba sits low, glass high, so any mix sounds good together.\nMarbles: Tap Play and marbles fall from the spout on the beat. Each bar they strike rings, on the beat, and they paint as they fall.\nSpouts: Drag a spout along the top. Tap a dim spout to turn it on: the second drops every other beat, the third every third beat.\nMore pieces: Pick one above the room. Drag to lay a spring (throws marbles back up) or a wood block (a dry knock, no note). Tap to set a funnel (gathers marbles and drops them straight), a seesaw (sends marbles left, then right) or a cup (holds marbles and lets them go on the first beat of every four).\nBand: A quiet band follows the bells you ring. Turn it off in the menu.\n\nThere is nothing to win. Ideas at the foot of the room suggest things to try; tap one to see another. Keep saves a machine you like, and Machines opens it again, or one to start from.';
   }
 
   start() {
@@ -438,6 +450,7 @@ export default class BellDrops {
 
   destroy() {
     this.dead = true;
+    if (this.binEl) this.binEl.remove();
     this.stop();
     this.save();
     this.ro.disconnect();
@@ -474,7 +487,7 @@ export default class BellDrops {
     }
     this.showLay();
   }
-  wipe() { this.pc.clearRect(0, 0, W, PAINT_H); }
+  wipe() { this.pc.clearRect(0, 0, ROOM.w, ROOM.h); }
   save() { store.set('save:belldrops', this.current()); }
   pause() { this.save(); }
 
@@ -554,9 +567,10 @@ export default class BellDrops {
       if (this.balls.length) sound.toyOut();         // keeps the audio awake while marbles fall
     }
     this.cupOpen = this.playing && ((now - this.t0) / this.beat() % 4 + 4) % 4 < 0.35;
-    if (this.balls.length) { step(this, dt, this.H || 600, (i, ball, v) => this.struck(i, ball, v, now), now); this.daub(); }
+    if (this.balls.length) { step(this, dt, ROOM.h, (i, ball, v) => this.struck(i, ball, v, now), now); this.daub(); }
     if (now - this.fadeAt > FADE_EVERY) { this.fadeAt = now; this.fadePaint(); }
     for (const [i, g] of this.glow) { const left = g - dt * 2.2; if (left <= 0) this.glow.delete(i); else this.glow.set(i, left); }
+    this.edgePan(dt);
     this.draw();
     requestAnimationFrame(() => this.loop());
   }
@@ -631,18 +645,62 @@ export default class BellDrops {
   }
 
   // ---- laying bars ----
+  // The view: z screen pixels to a room unit, and the room point at the screen's top left.
+  // The usual zoom fits W across the screen; the room's top sits just under the piece row.
   geo() {
-    const Wp = this.stage.clientWidth, Hp = this.stage.clientHeight, k = Wp / W;
-    this.H = Hp / k;
-    const top = Math.round(TOP * k + 6) + 'px';
-    if (this.lay.style.top !== top) this.lay.style.top = top;
-    return { Wp, Hp, k, H: this.H };
+    const Wp = this.stage.clientWidth, Hp = this.stage.clientHeight, base = Wp / W;
+    this.H = ROOM.h;
+    if (!this.view || this.view.Wp !== Wp || this.view.Hp !== Hp) this.view = { Wp, Hp, base, z: (this.view && this.view.z / this.view.base * base) || base, ox: this.view ? this.view.ox : 0, oy: this.view ? this.view.oy : -46 / base };
+    this.clampView();
+    if (this.lay.style.top !== '6px') this.lay.style.top = '6px';
+    return { Wp, Hp, k: this.view.z, H: ROOM.h };
   }
-  at(e) { const b = this.cv.getBoundingClientRect(), k = b.width / W; return { x: (e.clientX - b.left) / k, y: (e.clientY - b.top) / k }; }
+  // Keep the room in view: at most a little margin past its edges.
+  clampView() {
+    const v = this.view, vw = v.Wp / v.z, vh = v.Hp / v.z, m = 46 / v.z;
+    v.z = clamp(v.z, Math.min(v.Wp / ROOM.w, v.Hp / (ROOM.h + 60)), v.base * 2.5);
+    v.ox = vw >= ROOM.w ? (ROOM.w - vw) / 2 : clamp(v.ox, -m * 0.3, ROOM.w - vw + m * 0.3);
+    v.oy = vh >= ROOM.h + m ? (ROOM.h - vh) / 2 : clamp(v.oy, -m, ROOM.h - vh + m * 0.3);
+  }
+  at(e) { const b = this.cv.getBoundingClientRect(), v = this.view || { z: b.width / W, ox: 0, oy: 0 }; return { x: (e.clientX - b.left) / v.z + v.ox, y: (e.clientY - b.top) / v.z + v.oy }; }
+  // Zoom by `f` around the screen point (sx, sy), then pan by (dx, dy) screen pixels.
+  zoomPan(f, sx, sy, dx = 0, dy = 0) {
+    const v = this.view; if (!v) return;
+    const wx = sx / v.z + v.ox, wy = sy / v.z + v.oy;
+    v.z *= f; v.ox = wx - sx / v.z - dx / v.z; v.oy = wy - sy / v.z - dy / v.z;
+    this.clampView();
+  }
+  wholeRoom() { const v = this.view; if (!v) return; v.z = 0; this.clampView(); v.ox = 0; v.oy = -46 / v.z; this.clampView(); }
+  homeView() { const v = this.view; if (!v) return; v.z = v.base; v.ox = 0; v.oy = -46 / v.z; this.clampView(); }
+  // Carrying a piece (or laying a bar) near a side or the top of the screen slides the view that
+  // way, so a piece can be taken anywhere in the big room. (The foot of the screen is the trash.)
+  edgePan(dt) {
+    const D = this.drag, e = this.lastMove;
+    if (!D || !e || D.spout != null || !(D.moved || D.bar) || !this.view) return;
+    const r = this.cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, m = 34, sp = 420 * dt;
+    const dx = sx < m ? sp : sx > r.width - m ? -sp : 0, dy = sy < m + 40 ? sp : 0;
+    if (!dx && !dy) return;
+    const { ox, oy } = this.view;
+    this.zoomPan(1, 0, 0, dx, dy);
+    if (this.view.ox !== ox || this.view.oy !== oy) this.move(e);
+  }
+  // A second finger turns the touch into a pan and pinch: whatever the first finger began is undone.
+  cancelDrag() {
+    const D = this.drag;
+    this.drag = null; this.showBin(false);
+    if (D && D.grab != null && D.moved && this.bars[D.grab]) { this.bars[D.grab] = D.orig; this.hist.pop(); this.refresh(); }
+  }
+  pinch() {
+    const [a, b] = [...this.fingers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  }
   down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     sound.unlock();
     try { this.cv.setPointerCapture(e.pointerId); } catch { /* fine without */ }
+    const r = this.cv.getBoundingClientRect();
+    this.fingers.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
+    if (this.fingers.size >= 2) { this.cancelDrag(); this.pinchAt = this.pinch(); return; }
     const p = this.at(e);
     if (p.y < TOP) {
       // the nearest spout: a tap on it turns it on or off, a drag moves it
@@ -676,14 +734,28 @@ export default class BellDrops {
       : b.kind === 'seesaw' ? Math.hypot(p.x - b.x1, p.y - b.y1) < SEESAW_HALF + 4
       : near(b, p.x, p.y).d < 14);
   }
-  outside(b) { const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2; return cx < 0 || cx > W || cy < TOP || cy > (this.H || 600); }
-  // The trash can, shown at the foot of the room while a piece is carried (TUNE.remove 'trash').
-  bin() { return [W / 2, (this.H || 600) - 44, 24]; }
+  outside(b) { const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2; return cx < 0 || cx > ROOM.w || cy < TOP || cy > ROOM.h; }
+  // The trash target (TUNE.remove 'trash'): while a piece is carried, the row of buttons under
+  // the room becomes it (Jack's pick), so it stays put however the room is panned or zoomed.
+  toolsRect() { const t = document.querySelector('.tools'); return t ? t.getBoundingClientRect() : null; }
+  overBin(D) {
+    if (D.cy == null) return false;
+    const r = this.toolsRect();
+    if (r) return D.cy >= r.top - 6 && D.cx >= r.left && D.cx <= r.right;
+    const c = this.cv.getBoundingClientRect(); return D.cy > c.bottom - 50;
+  }
+  showBin(on, over) {
+    if (!on) { if (this.binEl) this.binEl.hidden = true; return; }
+    const r = this.toolsRect() || (() => { const c = this.cv.getBoundingClientRect(); return { left: c.left, top: c.bottom - 50, width: c.width, height: 50 }; })();
+    if (!this.binEl) { this.binEl = el('div', { class: 'bd-bin', 'aria-hidden': 'true' }, 'Drop here to delete'); document.body.append(this.binEl); }
+    Object.assign(this.binEl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    this.binEl.hidden = false; this.binEl.classList.toggle('over', !!over);
+  }
   // Whether letting go of a carried piece now takes it away.
   binned(D) {
     if (!D || D.grab == null || !D.moved || D.px == null) return false;
-    if (TUNE.remove === 'trash') { const [bx, by, br] = this.bin(); return Math.hypot(D.px - bx, D.py - by) < br + 12; }
-    if (TUNE.remove === 'drag') return D.px < 18 || D.px > W - 18 || D.py > (this.H || 600) - 18 || this.outside(this.bars[D.grab]);
+    if (TUNE.remove === 'trash') return this.overBin(D);
+    if (TUNE.remove === 'drag') return D.px < 18 || D.px > ROOM.w - 18 || D.py > ROOM.h - 18 || this.outside(this.bars[D.grab]);
     return false;
   }
   // Where a picked piece's ✕ sits: above its higher end, or above and right of a round piece.
@@ -691,11 +763,19 @@ export default class BellDrops {
     const b = this.bars[i];
     if (!b) return null;
     const [x, y] = CENTERED.has(b.kind) ? [b.x1 + 24, b.y1 - 30] : b.y1 < b.y2 ? [b.x1, b.y1 - 20] : [b.x2, b.y2 - 20];
-    return [clamp(x, 16, W - 16), clamp(y, TOP + 14, (this.H || 600) - 16)];
+    return [clamp(x, 16, ROOM.w - 16), clamp(y, TOP + 14, ROOM.h - 16)];
   }
   move(e) {
+    if (this.fingers.has(e.pointerId)) { const r = this.cv.getBoundingClientRect(); this.fingers.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top }); }
+    if (this.fingers.size >= 2 && this.pinchAt) {
+      const now = this.pinch(), was = this.pinchAt;
+      this.zoomPan(now.d / was.d, was.x, was.y, now.x - was.x, now.y - was.y);
+      this.pinchAt = now; return;
+    }
     const D = this.drag;
     if (!D) return;
+    this.lastMove = e;
+    D.cx = e.clientX; D.cy = e.clientY;
     const p = this.at(e);
     if (D.spout != null) { if (D.moved || Math.abs(p.x - D.x0) > 6) { D.moved = true; this.moveSpout(D.spout, p.x); } return; }
     if (D.grab != null) {
@@ -713,6 +793,7 @@ export default class BellDrops {
         this.bars[i] = { ...o, x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy };
       }
       for (const b of this.balls) delete b.hit[i];
+      if (TUNE.remove === 'trash') this.showBin(true, this.overBin(D));
       return;
     }
     if (TAP_KINDS.has(this.layKind)) return;
@@ -733,8 +814,10 @@ export default class BellDrops {
     }
   }
   up(e) {
+    this.fingers.delete(e.pointerId);
+    if (this.pinchAt) { if (this.fingers.size < 2) this.pinchAt = null; this.drag = null; return; }
     const D = this.drag;
-    this.drag = null;
+    this.drag = null; this.showBin(false);
     if (!D) return;
     if (D.spout != null) {
       if (!D.moved) { const s = this.spouts[D.spout]; s[1] = !s[1]; haptics.tick(); }
@@ -759,7 +842,7 @@ export default class BellDrops {
     if (!D.bar) {                            // a tap: take away the piece under it, or set a funnel
       const i = this.pieceAt(p);
       if (i >= 0 && TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
-      const y = clamp(p.y, TOP + 30, (this.H || 600) - 10), k = this.layKind;
+      const y = clamp(p.y, TOP + 30, ROOM.h - 10), k = this.layKind;
       if (k === 'funnel') D.bar = funnelAt(p.x, y);
       else if (k === 'seesaw') D.bar = seesawAt(p.x, y);
       else if (k === 'cup') D.bar = cupAt(p.x, y);
@@ -777,7 +860,7 @@ export default class BellDrops {
     this.changed();
   }
   moveSpout(i, x) {
-    const s = this.spouts[i], nx = clamp(x, 14, W - 14);
+    const s = this.spouts[i], nx = clamp(x, 14, ROOM.w - 14);
     if (Math.abs(nx - s[0]) > 4) this.moved = true;
     s[0] = nx;
   }
@@ -847,6 +930,8 @@ export default class BellDrops {
     return [
       { label: 'New machine', onTap: () => this.fresh() },
       { label: 'Wipe the paint', onTap: () => this.wipe() },
+      { label: 'See the whole room', onTap: () => this.wholeRoom() },
+      { label: 'Back to the start of the room', onTap: () => this.homeView() },
       { label: 'Mood', seg: MOOD_IDS.map(m => ({ label: MOODS[m].name, checked: () => this.mood === m, onTap: () => this.setMood(m) })) },
       { label: 'Speed', seg: SPEED_IDS.map(s => ({ label: SPEEDS[s].name, checked: () => this.speed === s, onTap: () => this.setSpeed(s) })) },
       // two switches (an On/Off hint keeps the menu from reading them as one choice)
@@ -874,12 +959,17 @@ export default class BellDrops {
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     const bg = x.createLinearGradient(0, 0, 0, Hp); bg.addColorStop(0, '#0f2a33'); bg.addColorStop(1, '#183f3c');
     x.fillStyle = bg; x.fillRect(0, 0, Wp, Hp);
-    x.save(); x.scale(k, k);
+    const v = this.view;
+    x.save(); x.scale(k, k); x.translate(-v.ox, -v.oy);
+    // beyond the room's walls, a little darker
+    x.fillStyle = 'rgba(0,0,0,.28)';
+    x.fillRect(v.ox - 50, v.oy - 50, -v.ox + 50, Hp / k + 100); x.fillRect(ROOM.w, v.oy - 50, Wp / k + 100, Hp / k + 100);
+    x.fillRect(0, ROOM.h, ROOM.w, Hp / k + 100); x.fillRect(0, v.oy - 50, ROOM.w, -v.oy + 50);
     // the paint the marbles have left
-    x.drawImage(this.paint, 0, 0, W, PAINT_H);
+    x.drawImage(this.paint, 0, 0, ROOM.w, ROOM.h);
     // the rail along the top, and the spouts on it: the dim ones are off, numbered by their beat
-    x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, W, TOP - 6);
-    x.strokeStyle = 'rgba(201,165,91,.5)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, TOP - 6); x.lineTo(W - 8, TOP - 6); x.stroke();
+    x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, ROOM.w, TOP - 6);
+    x.strokeStyle = 'rgba(201,165,91,.5)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, TOP - 6); x.lineTo(ROOM.w - 8, TOP - 6); x.stroke();
     this.spouts.forEach(([s, on], i) => {
       x.globalAlpha = on ? 1 : 0.32;
       x.fillStyle = '#c9a55b'; x.beginPath(); x.moveTo(s - 14, 6); x.lineTo(s + 14, 6); x.lineTo(s + 5, TOP - 10); x.lineTo(s - 5, TOP - 10); x.closePath(); x.fill();
@@ -967,14 +1057,6 @@ export default class BellDrops {
       x.globalAlpha = 1;
     });
     // the trash can while a piece is carried, and a picked piece's ✕
-    if (TUNE.remove === 'trash' && this.drag && this.drag.grab != null && this.drag.moved) {
-      const [bx, by, br] = this.bin(), over = this.binned(this.drag);
-      x.fillStyle = over ? 'rgba(200,70,55,.9)' : 'rgba(8,24,28,.75)'; x.strokeStyle = 'rgba(239,232,218,.7)'; x.lineWidth = 1.5;
-      x.beginPath(); x.arc(bx, by, br * (over ? 1.15 : 1), 0, 7); x.fill(); x.stroke();
-      x.strokeStyle = '#efe8da'; x.lineWidth = 2; x.lineJoin = 'round';
-      x.beginPath(); x.moveTo(bx - 8, by - 6); x.lineTo(bx - 6, by + 10); x.lineTo(bx + 6, by + 10); x.lineTo(bx + 8, by - 6); x.stroke();
-      x.beginPath(); x.moveTo(bx - 11, by - 9); x.lineTo(bx + 11, by - 9); x.moveTo(bx - 3, by - 12); x.lineTo(bx + 3, by - 12); x.stroke();
-    }
     if (this.sel != null && this.bars[this.sel]) {
       const [sx, sy] = this.xButton(this.sel);
       x.fillStyle = 'rgba(200,70,55,.92)'; x.beginPath(); x.arc(sx, sy, 11, 0, 7); x.fill();
@@ -995,7 +1077,7 @@ export default class BellDrops {
     }
     if (!this.bars.length && !(this.drag && this.drag.bar)) {
       x.fillStyle = 'rgba(240,232,214,.55)'; x.font = '15px "Libre Caslon Text", Georgia, serif'; x.textAlign = 'center';
-      x.fillText('Drag anywhere to lay a bell bar', W / 2, Math.min(H * 0.45, 260));
+      x.fillText('Drag anywhere to lay a bell bar', v.ox + Wp / k / 2, v.oy + Hp / k * 0.45);
     }
     x.restore();
   }
