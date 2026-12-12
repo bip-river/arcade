@@ -77,14 +77,19 @@ const [cx, cy] = [geo.W / 2, (geo.open + geo.H) / 2];
 await P(() => { const p = window.arcade.game.pond, [W, H] = p.size(); p.lilies.forEach((q, i) => { q.ax = q.x = i % 2 ? W - 12 : 12; q.ay = q.y = H - 40 - i * 30; q.vx = q.vy = 0; }); });
 await peaks();
 await page.mouse.move(geo.left + cx + 55, geo.top + cy); await page.mouse.down();
-for (let i = 1; i <= 16 * 4; i++) { const a = i / 16 * Math.PI * 2; await page.mouse.move(geo.left + cx + Math.cos(a) * 55, geo.top + cy + Math.sin(a) * 55); await page.waitForTimeout(9); }
+for (let i = 1; i <= 16 * 6; i++) { const a = i / 16 * Math.PI * 2; await page.mouse.move(geo.left + cx + Math.cos(a) * 55, geo.top + cy + Math.sin(a) * 55); await page.waitForTimeout(9); }
 await page.mouse.up();
 const wc = await P(() => window.__calls), first = wc.findIndex(c => c[0] === 'whirl');
-ok(first >= 0 && wc.filter(c => c[0] === 'whirl' || c[0] === 'whirlEnd').every(c => c[1] === undefined), 'a whirlpool adds no sound of its own');
+ok(first >= 0, 'a fast circle stirs a whirlpool');
+// it swells with every loop added (Jack, 2026-12-12)
+const sw2 = wc.filter(c => c[0] === 'whirl').map(c => c[1]);
+ok(sw2[0] < 1.1 && sw2[sw2.length - 1] > sw2[0] + 0.3 && sw2.every((v, i) => !i || v >= sw2[i - 1]), 'its notes swell as loops are added (' + sw2[0].toFixed(2) + ' to ' + sw2[sw2.length - 1].toFixed(2) + ')');
+ok(await P(() => { const s = window.__sound; s.water.whirlEnd(); return s.water.whirl(1.5) === 1 && s.water.whirl(5.5) > 1.7 && (s.water.whirlEnd(), true); }), 'from a swipe\'s loudness to about 1.8 times after four more loops, and back when the finger lifts');
 // (Jack, 2026-12-12: the notes stopped once the circling became a whirlpool)
 const on = wc.slice(first).filter(c => c[0] === 'swipe').length;
 ok(on >= 10, 'the run of notes goes on while the whirlpool is stirred (' + on + ' calls after it formed)');
-const pk = await peaks(), late = pk.slice(-Math.round(pk.length / 3));
+const pk = await peaks(), late = pk.slice(-Math.round(pk.length / 3)), early = pk.slice(Math.round(pk.length / 6), Math.round(pk.length / 3));
+ok(Math.max(0, ...late) > Math.max(0, ...early) * 1.2, 'heard louder late in the circling than early (' + Math.max(0, ...early).toFixed(3) + ' to ' + Math.max(0, ...late).toFixed(3) + '; notes kept under the six-a-second cap, so none turn to shimmer)');
 ok(Math.max(0, ...late) > 0.02, 'and is heard to the end of the circling (peak ' + Math.max(0, ...late).toFixed(3) + ')');
 await page.waitForTimeout(2500);
 

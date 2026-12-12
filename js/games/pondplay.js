@@ -251,7 +251,7 @@ export function extend(Pond, Koi, H) {
       if (this.real && !S.pad && !S.frog) this.real.stroke(q[0], q[1], x, y, S.hold ? v * 0.35 : v);
       // turning: for the whirlpool, as it is drawn
       const a = Math.atan2(dy, dx);
-      if (S.lastA != null) S.turns.push({ t, da: wrap(a - S.lastA), x, y, v });
+      if (S.lastA != null) { const da = wrap(a - S.lastA); S.turns.push({ t, da, x, y, v }); if (S.whirled) S.spun = (S.spun || 0) + Math.abs(da); }
       S.lastA = a;
       while (S.turns.length && t - S.turns[0].t > 1500) S.turns.shift();
       if (S.pad || S.hold || S.frog) return;
@@ -276,7 +276,8 @@ export function extend(Pond, Koi, H) {
         const r = Math.max(28, Math.min(110, rm * 1.25));
         S.whirled = true; S.whirlX = cx / PW;
         this.whirlUp(cx, cy, r, Math.sign(sweep), loops, sp);
-        sound.water.whirl(loops);
+        // every loop stirred since the whirlpool formed swells its notes (Jack, 2026-12-12)
+        sound.water.whirl(1.5 + (S.spun || 0) / TAU);
       }
     },
 
