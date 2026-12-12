@@ -114,7 +114,8 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
 
 // The skier's own tracks. trail: points down the hill ({ x, y } or { gap }), o: where the
 // skier is now, down: whether they're down (no line to them then).
-export function tracks(g, u, trail, o, down, sx, sy) {
+// surf: what the snow is at a spot ('deep', 'ice' or null), to change the tracks there.
+export function tracks(g, u, trail, o, down, sx, sy, surf = null) {
   if (!trail || !trail.length) return;
   const G = GROUND;
   if (G.tracks !== 'real') {
@@ -156,22 +157,31 @@ export function tracks(g, u, trail, o, down, sx, sy) {
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], da = dirs[i - 1], db = dirs[i];
       const age = G.fade ? Math.max(0.15, (seen + i) / total) : 1;
-      const k = (skid[i - 1] + skid[i]) / 2, half = 1.3;
-      if (k > 0.05) {
+      const k = (skid[i - 1] + skid[i]) / 2, half = 1.3, on = surf ? surf(b.x, b.y) : null;
+      if (on === 'deep') {
+        // one trench through deep snow: shade along its bottom, its far wall lit
+        g.strokeStyle = `rgba(150,172,196,${0.42 * age})`; g.lineWidth = 3.6 * u;
+        g.beginPath(); g.moveTo(sx(a.x), sy(a.y)); g.lineTo(sx(b.x), sy(b.y)); g.stroke();
+        g.strokeStyle = `rgba(118,142,172,${0.35 * age})`; g.lineWidth = 1.4 * u;
+        g.beginPath(); g.moveTo(sx(a.x + 0.3), sy(a.y)); g.lineTo(sx(b.x + 0.3), sy(b.y)); g.stroke();
+        continue;
+      }
+      const iceK = on === 'ice' ? 0.3 : 1;
+      if (k > 0.05 && iceK === 1) {
         // a skid: the snow between and around the skis is brushed flat
         g.strokeStyle = `rgba(168,188,208,${0.28 * k * age})`; g.lineWidth = (half * 2 + 1.2) * u;
         g.beginPath(); g.moveTo(sx(a.x), sy(a.y)); g.lineTo(sx(b.x), sy(b.y)); g.stroke();
       }
       for (const s of [-1, 1]) {
         const ax = a.x + s * da.nx * half, ay = a.y + s * da.ny * half, bx = b.x + s * db.nx * half, by = b.y + s * db.ny * half;
-        if (G.depth > 0) {
+        if (G.depth > 0 && iceK === 1) {
           // a groove: its far wall in shade, its near lip catching the light
           g.strokeStyle = `rgba(110,135,165,${0.45 * G.depth * age * (1 - k * 0.6)})`; g.lineWidth = 0.22 * u;
           g.beginPath(); g.moveTo(sx(ax + 0.2), sy(ay + 0.12)); g.lineTo(sx(bx + 0.2), sy(by + 0.12)); g.stroke();
           g.strokeStyle = `rgba(255,255,255,${0.9 * G.depth * age})`; g.lineWidth = 0.16 * u;
           g.beginPath(); g.moveTo(sx(ax - 0.22), sy(ay - 0.1)); g.lineTo(sx(bx - 0.22), sy(by - 0.1)); g.stroke();
         }
-        g.strokeStyle = `rgba(140,163,188,${(0.75 - 0.4 * k) * age})`; g.lineWidth = lerp(0.26, 0.5, k) * u;
+        g.strokeStyle = `rgba(140,163,188,${(0.75 - 0.4 * k) * age * iceK})`; g.lineWidth = lerp(0.26, 0.5, k) * u * (iceK < 1 ? 0.6 : 1);
         g.beginPath(); g.moveTo(sx(ax), sy(ay)); g.lineTo(sx(bx), sy(by)); g.stroke();
       }
     }

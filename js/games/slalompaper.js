@@ -13,9 +13,10 @@ let dpr = 1;
 export const setDpr = d => { dpr = d || 1; };
 // Small signs of life (Jack wanted all four): flags in the wind, snow shaken off trees you
 // pass close to, spray off the skis in a hard turn, chairs going up the lift.
+// plume: powder thrown up behind and to the sides when skiing through deep snow (0: none).
 // sprayLook: 'today' (white bits) or 'shaded' (each bit casts a soft shadow, so it shows on
 // white snow); sprayAmt: how much a hard turn throws (1 as before).
-export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0.7, sprayLook: 'shaded', sprayAmt: 1 };   // spray: Jack's pick, 2026-12-12
+export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0.7, sprayLook: 'shaded', sprayAmt: 1, plume: 0 };   // spray: Jack's pick, 2026-12-12
 // puff (0 to 1, 0 through 0.50.0; Jack's pick 0.7): a burst of snow where a skier falls, bigger the faster.
 // spill (Jack, 2026-12-11: "try it"): ski close to a ridge's edge and crumbs of snow break
 // off and tumble down its side; fly off a cornice and a piece of its lip goes with you.
@@ -346,12 +347,12 @@ export function chairs(g, u, sx, sy, top, bottom, t, xs) {
 
 // Bits of snow: shaken off trees you pass close to, and sprayed off the skis in a hard turn.
 // Kept here, in hill units, and moved on by the run's own clock.
-const bits = [];
-let lastT = 0, lastRun = null;
-export function lifeStep(S, near) {
-  const dt = lastRun === S ? Math.max(0, Math.min(0.1, S.time - lastT)) : 0;
-  if (lastRun !== S) bits.length = 0;
-  lastRun = S; lastT = S.time;
+// Each run keeps its own, so two runs drawn side by side don't wipe each other's.
+const runs = new WeakMap();
+const bitsOf = S => { let r = runs.get(S); if (!r) runs.set(S, r = { bits: [], t: S.time }); return r; };
+export function lifeStep(S, near, on = null) {
+  const r = bitsOf(S), bits = r.bits, dt = Math.max(0, Math.min(0.1, S.time - r.t));
+  r.t = S.time;
   for (const b of bits) { if (b.vd != null) { b.drop += b.vd * dt; b.vd += 22 * dt; } b.x += b.vx * dt; b.y += b.vy * dt; b.z = Math.max(0, b.z + b.vz * dt); b.vz -= 30 * dt; b.life -= dt; }
   for (let i = bits.length - 1; i >= 0; i--) if (bits[i].life <= 0) bits.splice(i, 1);
   if (LIFE.puff && S.fall && !S.fall.puffed && S.time - S.fall.at < 0.2) {
@@ -363,6 +364,13 @@ export function lifeStep(S, near) {
     }
   }
   if (!dt || S.down > 0 || S.air > 0 || S.ended) return;
+  if (LIFE.plume && on === 'deep' && S.speed > 6) {
+    const k = Math.random() < LIFE.plume * 3 % 1 ? Math.ceil(LIFE.plume * 3) : Math.floor(LIFE.plume * 3);
+    for (let i = 0; i < k; i++) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      bits.push({ x: S.x + side * (1 + Math.random() * 1.5), y: S.y + 1 + Math.random() * 2, vx: side * (2 + Math.random() * 5) - S.vx * 0.2, vy: S.speed * (0.35 + Math.random() * 0.3), z: 0.4, vz: 7 + Math.random() * 7, life: 0.5 + Math.random() * 0.5, r: 0.3 + Math.random() * 0.5 });
+    }
+  }
   if (LIFE.spray && Math.abs(S.vx) > 14 && S.speed > 12) {
     const k = Math.round(Math.min(3, Math.floor(Math.abs(S.vx) / 12)) * LIFE.sprayAmt);
     for (let i = 0; i < k; i++) bits.push({ x: S.x - Math.sign(S.vx) * 1.2 + (Math.random() - 0.5), y: S.y + 1.5, vx: -S.vx * (0.25 + Math.random() * 0.25), vy: S.speed * 0.55, z: 0.3, vz: 6 + Math.random() * 5, life: 0.45 + Math.random() * 0.25, r: 0.25 + Math.random() * 0.3 });
@@ -391,8 +399,8 @@ export function lifeStep(S, near) {
     }
   }
 }
-export function lifeDraw(g, u, sx, sy) {
-  for (const b of bits) {
+export function lifeDraw(g, u, sx, sy, S) {
+  for (const b of bitsOf(S).bits) {
     // a crumb falling down a drop sinks (drawn lower, smaller) as it goes further down
     const k = b.drop ? 1 / (1 + b.drop * 0.12) : 1;
     if (LIFE.sprayLook === 'shaded' && !b.drop) {

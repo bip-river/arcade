@@ -59,11 +59,12 @@ const EDGE = 3;                    // how near the sides the skier can go
 //   hitCost   share of speed a square hit on a pole costs (a glancing one, less)
 //   nudge     how hard a glancing hit pushes the skier off the pole
 //   iceCarve, iceFast, deep, bermFast   ice turns poorly and runs fast; deep snow slows;
+//   deepCarve how well skis turn in deep snow (1: as on the piste, as through 0.50.0);
 //             a banked turn keeps your speed and a little more
 export const TUNE = {
   follow: 7, maxv: 70, carve: 300, scrub: 0.22, push: 34, brake: 60, down: 1.1,
   pole: 2.2, flap: 4.4, hitCost: 0.04, nudge: 0.08,
-  iceCarve: 0.2, iceFast: 1.08, deep: 0.55, bermFast: 1.06,
+  iceCarve: 0.2, iceFast: 1.08, deep: 0.55, bermFast: 1.06, deepCarve: 1,
 };
 export const TUNED = { ...TUNE };   // as the game has it
 // How the thumb steers. 'move' (as through 0.50.0, at ratio 1.15): the skier moves across the slope as far
@@ -567,7 +568,7 @@ export function step(S, dt) {
     const want = clamp((S.tx - S.x) * TUNE.follow, -TUNE.maxv, TUNE.maxv);
     const d = on === 'moguls' ? dip(S) : 1;
     S.bump = on === 'moguls' ? 1 - d : 0;
-    const carve = TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'moguls' ? 0.15 + 0.85 * d : on === 'berm' ? 1.3 : 1) * dt;
+    const carve = TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? 0.15 + 0.85 * d : on === 'berm' ? 1.3 : 1) * dt;
     S.vx += clamp(want - S.vx, -carve, carve);
     const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 : 1);
     S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * dt);

@@ -9,10 +9,11 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius } from './slalom.js';
+import { FALL, TUNE, hitRadius, under } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
 export { LIFE, setLife, FLAG, FLAG_V1, WOODS, WOODS_V1, LIFT, LIFT_V1 } from './slalompaper.js';
+export { TUNE } from './slalom.js';
 // How gates show. next: which gate is next ('dots', a faint dotted line across it, as through
 // 0.50.0; 'bold', a solid brass line; 'depth', the dotted line and later gates a little paler;
 // 'none'). made: a gate made ('fade', as before; 'ring', a brass ring spreads from it; 'flash',
@@ -77,13 +78,49 @@ const mixHex = (a, b, k) => {
 
 // Deep snow (a heap of loose snow) or ice (pale blue, set a little into the slope): pieces of
 // paper with ragged edges that differ from patch to patch.
+// Deep snow and ice. deep: 'today' (heaped paper layers, as through 0.50.0) or 'pillow' (soft
+// unbroken powder, lit on its upper-left edge, its lee in soft shade). ice: 'today' (a sunk
+// cut with ice laid in it) or 'glazed' (flush with the snow, glossy, wind-scoured, with the
+// scrape marks of edges). sink: skis disappear into deep snow. marks: your tracks change with
+// what you're on: one trench through deep snow, faint scrapes on ice. (Spray off deep snow is
+// LIFE.plume.)
+export const SURF_V1 = { deep: 'today', ice: 'today', sink: false, marks: false };
+export const SURF = { ...SURF_V1 };
+export const setSurf = o => Object.assign(SURF, o);
+const inP = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 <= 1;
 function patch(g, u, p, n) {
   const rx = p.rx * u, ry = p.ry * u;
   const blob = (fx, fy, k) => {
     for (let i = 0; i <= 18; i++) { const a = (i / 18) * 6.283, r = 1 + (hash(n + (i % 18) * 1.7 + k) - 0.5) * 0.14, x = Math.cos(a) * rx * fx * r, y = Math.sin(a) * ry * fy * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.closePath();
   };
-  if (p.kind === 'ice') {
+  // the same outline, but drawn as one smooth curve (no corners), for powder and glare ice
+  const smooth = (fx, fy, k) => {
+    const pts = [];
+    for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283, r = 1 + (hash(n + i * 1.7 + k) - 0.5) * 0.14; pts.push({ x: Math.cos(a) * rx * fx * r, y: Math.sin(a) * ry * fy * r }); }
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    let m = mid(pts[17], pts[0]); g.moveTo(m.x, m.y);
+    for (let i = 0; i < 18; i++) { const b = pts[i], c = mid(b, pts[(i + 1) % 18]); g.quadraticCurveTo(b.x, b.y, c.x, c.y); }
+    g.closePath();
+  };
+  if (p.kind === 'ice' && SURF.ice === 'glazed') {
+    // glare ice, flush with the snow: a feathered edge, a glossy grey-blue sheet with a sheen
+    // across it, and the long scrapes of edges down the fall line
+    g.fillStyle = 'rgba(196,214,228,.55)'; g.beginPath(); g.save(); g.scale(1.07, 1.1); smooth(1, 1, 0); g.restore(); g.fill();
+    const sheet = g.createLinearGradient(-rx, -ry, rx, ry);
+    sheet.addColorStop(0, '#d6e6f0'); sheet.addColorStop(0.45, '#aac6da'); sheet.addColorStop(1, '#c6dbe8');
+    g.fillStyle = sheet; g.beginPath(); smooth(1, 1, 0); g.fill();
+    g.save(); g.beginPath(); smooth(1, 1, 0); g.clip();
+    const sheen = g.createLinearGradient(-rx * 0.6, -ry, rx * 0.2, ry * 0.4);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(255,255,255,.55)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sheen; g.fillRect(-rx, -ry, rx * 2, ry * 2);
+    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 0.14 * u; g.lineCap = 'round';
+    for (let k = 0; k < 7; k++) {
+      const x = (hash(n + k * 1.3) - 0.5) * rx * 1.6, bend = (hash(n + k + 0.4) - 0.5) * 3 * u;
+      g.beginPath(); g.moveTo(x, -ry); g.quadraticCurveTo(x + bend, 0, x - bend * 0.5, ry); g.stroke();
+    }
+    g.restore();
+  } else if (p.kind === 'ice') {
     // the cut in the snow, then the ice laid in it, then slivers of light on the ice
     g.fillStyle = 'rgba(86,128,166,.5)'; g.beginPath(); blob(1, 1, 0); g.fill();
     g.save(); g.translate(0.45 * u, 0.55 * u); g.fillStyle = '#bfdbed'; g.beginPath(); blob(0.95, 0.93, 0); g.fill(); g.restore();
@@ -92,6 +129,27 @@ function patch(g, u, p, n) {
       const x = (hash(n + k) - 0.5) * rx * 1.1, y = (hash(n + k + 0.3) - 0.5) * ry, len = (2 + hash(n + k + 0.6) * 3) * u;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y - len * 0.55); g.lineTo(x + len + 0.5 * u, y - len * 0.55 + 0.25 * u); g.lineTo(x + 0.5 * u, y + 0.3 * u); g.closePath(); g.fill();
     }
+  } else if (SURF.deep === 'pillow') {
+    // deep powder: an unbroken field of it, barely raised, white with a soft fuzzy rim, its
+    // surface dimpled by the wind, a faint shade along its lower edge
+    g.save(); g.translate(0.35 * u, 0.5 * u); g.fillStyle = 'rgba(130,155,184,.13)'; g.beginPath(); smooth(1, 1, 0); g.fill(); g.restore();
+    g.fillStyle = '#fdfdfc'; g.beginPath(); smooth(1, 1, 0); g.fill();
+    for (let i = 0; i < 26; i++) {
+      // the fuzzy rim: soft tufts along the edge
+      const a = (i / 26) * 6.283 + hash(n + i) * 0.2, r = 0.97 + (hash(n + i * 1.7) - 0.5) * 0.12;
+      g.fillStyle = 'rgba(253,253,252,.95)'; g.beginPath(); g.arc(Math.cos(a) * rx * r, Math.sin(a) * ry * r, (0.6 + hash(n + i + 0.3) * 0.6) * u, 0, 7); g.fill();
+    }
+    g.save(); g.beginPath(); smooth(1, 1, 0); g.clip();
+    g.lineCap = 'round';
+    for (let k = 0; k < 9; k++) {
+      // wind dimples: a soft shade under each, a lit lip above
+      const x = (hash(n + k * 2.3) - 0.5) * rx * 1.5, y = (hash(n + k + 0.7) - 0.5) * ry * 1.5, len = (2.5 + hash(n + k + 0.2) * 3.5) * u;
+      g.strokeStyle = 'rgba(140,165,192,.16)'; g.lineWidth = 0.45 * u;
+      g.beginPath(); g.moveTo(x - len / 2, y + 0.2 * u); g.quadraticCurveTo(x, y - 0.6 * u, x + len / 2, y + 0.2 * u); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.3 * u;
+      g.beginPath(); g.moveTo(x - len / 2, y - 0.25 * u); g.quadraticCurveTo(x, y - 1.05 * u, x + len / 2, y - 0.25 * u); g.stroke();
+    }
+    g.restore();
   } else {
     // loose snow in three heaped layers, with clumps lying on top
     P.layer(g, u, () => blob(1, 1, 0), 'snow', '#eef2f6', 0.5);
@@ -261,7 +319,7 @@ export function drawScene(g, view, S, o) {
   const bottom = top + h / u;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   P.setDpr(dpr);
-  P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4));
+  P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4), under(S));
 
   // the snow itself: its surface, the light on it, and the marks on it
   // by dusk and night, glints show only where the lamp or a lantern lights the snow
@@ -300,7 +358,8 @@ export function drawScene(g, view, S, o) {
   }
 
   // the tracks of the skis
-  N.tracks(g, u, o.trail, o, S.down, sx, sy);
+  const surfAt = !SURF.marks ? null : (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return null; };
+  N.tracks(g, u, o.trail, o, S.down, sx, sy, surfAt);
 
   // where a fallen skier slid: a broad, shallow groove in the snow, drawn as far as they've got
   if (S.grooves && FALLEN.look !== 'today') {
@@ -423,12 +482,26 @@ export function drawScene(g, view, S, o) {
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skierStep(S);
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
+      g.save();
       drawSkier(g, u * 1.4, {
         vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble,
         fall: S.down > 0 ? f : null, getup: FALL.getup, p: f ? Math.max(0, Math.min(1, (e - f.t) / TUNE.down)) : 0,
         back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
         shade: LIGHT.shadows === 'true' && S.light ? skierShade(S, o) : undefined,
       });
+      g.restore();
+      if (SURF.sink && S.down === 0 && under(S) === 'deep') {
+        // in deep snow the skis are under it: snow over the tips and tails, and a bow wave
+        const head = -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading;
+        g.save(); g.rotate(head);
+        const L = k * u;   // the skier's own units
+        for (const [y, r] of [[3.3, 1.9], [-2.9, 1.7]]) {
+          const gr = g.createRadialGradient(0, y * L, 0, 0, y * L, r * 1.3 * L);
+          gr.addColorStop(0, 'rgba(255,255,255,.97)'); gr.addColorStop(0.6, 'rgba(250,252,253,.85)'); gr.addColorStop(1, 'rgba(250,252,253,0)');
+          g.fillStyle = gr; g.beginPath(); g.ellipse(0, y * L, r * 1.3 * L, r * L, 0, 0, 7); g.fill();
+        }
+        g.restore();
+      }
     } else if (it.post) {
       if (S.firstCrest == null) S.firstCrest = it.post.y;
       C.post(g, u, it.post, sx, sy, it.post.y === S.firstCrest);
@@ -440,7 +513,7 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 
-  P.lifeDraw(g, u, sx, sy);
+  P.lifeDraw(g, u, sx, sy, S);
   if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3 * P.LIFT.scale, 50 + 3.6 * 1.3 * P.LIFT.scale]);
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
