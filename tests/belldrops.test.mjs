@@ -98,3 +98,29 @@ test('a struck bell bar starts and ends quietly (no click)', () => {
   assert.ok(Math.abs(s[s.length - 1]) < 0.01);
   assert.ok(Math.max(...s.slice(0, 4000).map(Math.abs)) > 0.1);
 });
+
+test('pieces on trial: a seesaw sends marbles left then right, a cup holds them, a round bell throws them off', () => {
+  // seesaw under the spout: marbles leave by turns on each side
+  const w = { bars: [B.seesawAt(200, 200)], balls: [] }, sides = [];
+  let t = 0;
+  for (let i = 0; i < 8 * 60; i++) {
+    if (i % 60 === 0) w.balls.push(B.drop(200, () => 0.5));
+    B.step(w, 1 / 60, 800, () => {}, t); t += 1 / 60;
+    for (const b of w.balls) if (b.y > 260 && !b.side) { b.side = b.x < 200 ? 'L' : 'R'; sides.push(b.side); }
+  }
+  assert.ok(sides.length >= 4, `sides ${sides}`);
+  for (let i = 1; i < sides.length; i++) assert.notEqual(sides[i], sides[i - 1], `sides ${sides.join('')}`);
+  // a closed cup holds its marble; open, it lets it fall
+  const c = { bars: [B.cupAt(200, 200)], balls: [B.drop(200, () => 0.5)], cupOpen: false };
+  for (let i = 0; i < 3 * 60; i++) B.step(c, 1 / 60, 800, () => {}, i / 60);
+  assert.equal(c.balls.length, 1); assert.ok(c.balls[0].y < 201);
+  c.cupOpen = true;
+  for (let i = 0; i < 2 * 60; i++) B.step(c, 1 / 60, 800, () => {}, 3 + i / 60);
+  assert.equal(c.balls.length, 0);
+  // a round bell rings and throws the marble clear
+  const r = { bars: [B.roundAt(203, 200, 4)], balls: [B.drop(200, () => 0.5)] };
+  let rang = 0;
+  for (let i = 0; i < 2 * 60; i++) B.step(r, 1 / 60, 300, () => { rang++; }, i / 60);
+  assert.ok(rang >= 1);
+  assert.equal(r.balls.length, 0);
+});

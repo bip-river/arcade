@@ -23,7 +23,7 @@ import { el, clamp } from '../core/util.js';
 import { store } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
-import { modes, knock } from '../core/instruments.js';
+import { modes, knock, harp, kalimba, handpan } from '../core/instruments.js';
 import { guideHint } from '../guides/index.js';
 
 // ---- the room: 400 wide, as tall as the screen allows; y counts down from the top ----
@@ -45,7 +45,7 @@ export const W = 400, TOP = 34, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
 //   stop              'finish': marbles in the air finish when stopped; 'clear': they vanish
 export const TUNE = {
   g: 550, bounce: 0.55, r: 5.5, jitter: 0, every: 1, lay: 'end', angle: 'flat', edit: 'move', remove: 'drag',
-  thick: 8, contact: 'surface', hit: 'wobble', ring: 1, bright: 1, room: 0.26, band: 1, dyn: 1, stop: 'finish',
+  thick: 8, contact: 'surface', hit: 'wobble', instBy: 'bar', spread: true, ring: 1, bright: 1, room: 0.26, band: 1, dyn: 1, stop: 'finish',
 };
 export const TODAY = { ...TUNE };
 const contact = () => TUNE.r + (TUNE.contact === 'surface' ? TUNE.thick / 2 - 0.5 : 0);
@@ -72,13 +72,73 @@ export function pitchOf(i, mood, base = 62) {
 }
 // What can be laid: bell bars ring; a spring throws a marble back up without a note; a
 // funnel (laid by a tap) gathers marbles and lets them out straight down, without a note.
-export const KINDS = ['bell', 'spring', 'funnel'];
-export const KIND_NAMES = { bell: 'Bell', spring: 'Spring', funnel: 'Funnel' };
+export const KINDS = ['bell', 'spring', 'funnel', 'round', 'block', 'seesaw', 'cup'];
+export const KIND_NAMES = { bell: 'Bell', spring: 'Spring', funnel: 'Funnel', round: 'Round bell', block: 'Wood block', seesaw: 'Seesaw', cup: 'Cup' };
+// Pieces on trial (Jack asked what else would be a quality, fun addition, 2026-12-11): the
+// options page turns them on; none shows in the toy until he picks.
+//   round   a round bell: rings, and throws the marble off; bigger is lower (laid by a drag out from its middle)
+//   block   a wood block: a dry knock, no note, for rhythm
+//   seesaw  each new marble tips it the other way, so marbles go left, then right, in turn
+//   cup     holds marbles and lets them all go on the first beat of every four
+export const EXTRA = new Set();
+// Instruments on trial (Jack, 2026-12-11: "new pieces that are different instruments ... even
+// a novice should be able to make a beautiful sounding masterpiece"). Each lives in its own
+// range (reg, in semitones from the bells) when TUNE.spread is on, so any mix layers: low
+// wood under the bells, glass above them. Every note still comes from the mood's scale.
+export const INSTS = {
+  bell: { name: 'Bell', reg: 0 },
+  marimba: { name: 'Marimba', reg: -12 },
+  harp: { name: 'Harp', reg: 0 },
+  glass: { name: 'Glass', reg: 12 },
+  kalimba: { name: 'Kalimba', reg: 0 },
+  handpan: { name: 'Handpan', reg: -12 },
+};
+export const INST_IDS = Object.keys(INSTS);
+export const EXTRA_INST = new Set();          // the options page turns these on
+export const regOf = inst => (TUNE.spread ? (INSTS[inst] || INSTS.bell).reg : 0);
+export function instSound(inst, f, vel, dur, rate) {
+  let out;
+  if (inst === 'marimba') {
+    const k = Math.pow(220 / f, 0.3);
+    out = modes(f, vel, dur, rate, [[1, 1, 0.55 * k], [3.93, 0.22 * Math.min(1, 700 / f), 0.11 * k], [9.2, 0.04, 0.035]]);
+    knock(out, vel * 0.06, 1400, 4, rate, Math.random);
+  } else if (inst === 'harp') out = harp(f, vel, dur, rate);
+  else if (inst === 'glass') out = modes(f, vel * 0.8, dur, rate, [[1, 1, 1.9, 0.1], [2.0, 0.07, 0.9], [3.0, 0.025, 0.4]], { beat: 0.6 });
+  else if (inst === 'kalimba') out = kalimba(f, vel, dur, rate);
+  else if (inst === 'handpan') out = handpan(f, vel, dur, rate);
+  else return null;
+  const fade = Math.min(out.length, Math.floor(0.12 * rate));
+  for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
+  return out;
+}
+export const BASE_KINDS = ['bell', 'spring', 'funnel'];
+const TAP_KINDS = new Set(['funnel', 'seesaw', 'cup']);
+const CENTERED = new Set(['funnel', 'round', 'seesaw', 'cup']);
+export const roundR = d => 26 - 2 * d;                 // note 0 the biggest
+export const roundAt = (x, y, d = 5) => ({ kind: 'round', x1: x, y1: y, x2: x + roundR(d), y2: y, d });
+export const BLOCK_LEN = 40;
+export function blockLaid(x1, y1, x2, y2) {
+  const a = snapAngle(Math.atan2(y2 - y1, x2 - x1));
+  return { kind: 'block', x1, y1, x2: x1 + Math.cos(a) * BLOCK_LEN, y2: y1 + Math.sin(a) * BLOCK_LEN, d: 0 };
+}
+export const seesawAt = (x, y) => ({ kind: 'seesaw', x1: x, y1: y, x2: x, y2: y, d: 0 });
+export const cupAt = (x, y) => ({ kind: 'cup', x1: x, y1: y, x2: x, y2: y, d: 0 });
+export const SEESAW_HALF = 36, SEESAW_TILT = 0.36, CUP_W = 32, CUP_H = 22;
+export function seesawPlank(b) {
+  const a = b.d ? SEESAW_TILT : -SEESAW_TILT, dx = Math.cos(a) * SEESAW_HALF, dy = Math.sin(a) * SEESAW_HALF;
+  return { x1: b.x1 - dx, y1: b.y1 - dy, x2: b.x1 + dx, y2: b.y1 + dy };
+}
+export function cupWalls(b, open) {
+  const x = b.x1, y = b.y1, h = CUP_W / 2;
+  const w = [{ x1: x - h, y1: y - CUP_H, x2: x - h, y2: y }, { x1: x + h, y1: y - CUP_H, x2: x + h, y2: y }];
+  if (!open) w.push({ x1: x - h, y1: y, x2: x + h, y2: y });
+  return w;
+}
 const SPRING = 0.95, WALL = 0.2;
 export const SPRING_MIN = 24, SPRING_MAX = 140;
 // The funnel's two walls, around its spout at (x, y): 16 apart at the foot, a marble is 11.
 export const funnelWalls = (x, y) => [{ x1: x - 34, y1: y - 26, x2: x - 8, y2: y }, { x1: x + 34, y1: y - 26, x2: x + 8, y2: y }];
-const segsOf = bar => (bar.kind === 'funnel' ? funnelWalls(bar.x1, bar.y1) : [bar]);
+const segsOf = (bar, open) => (bar.kind === 'funnel' ? funnelWalls(bar.x1, bar.y1) : bar.kind === 'seesaw' ? [seesawPlank(bar)] : bar.kind === 'cup' ? cupWalls(bar, open) : bar.kind === 'round' ? [] : [bar]);
 // A spring laid by a drag: any length from SPRING_MIN to SPRING_MAX.
 export function sprung(x1, y1, x2, y2) {
   const a = Math.atan2(y2 - y1, x2 - x1), L = clamp(Math.hypot(x2 - x1, y2 - y1), SPRING_MIN, SPRING_MAX);
@@ -118,7 +178,7 @@ export function near(b, x, y) {
 // strike goes in the marble's tune (ball.seq). A marble that has rested on a flat bar for a
 // minute is let go, so none sits there for ever.
 export function step(world, dt, H, hit, clock = 0) {
-  const n = 4, h = Math.min(dt, 0.05) / n, segs = world.bars.map(segsOf), C0 = contact();
+  const n = 4, h = Math.min(dt, 0.05) / n, segs = world.bars.map(b => segsOf(b, world.cupOpen)), C0 = contact();
   for (let s = 0; s < n; s++) for (const b of world.balls) {
     b.vy += TUNE.g * h; b.x += b.vx * h; b.y += b.vy * h;
     world.bars.forEach((bar, i) => {
@@ -126,20 +186,36 @@ export function step(world, dt, H, hit, clock = 0) {
       if (bar.kind === 'funnel' && Math.abs(b.x - bar.x1) < 12 && b.y > bar.y1 - 14 && b.y < bar.y1 + 6) {
         b.vx *= 0.7; b.x += (bar.x1 - b.x) * 0.25; b.funneled = true;
       }
-      const C = bar.kind === 'funnel' ? TUNE.r + 1.5 : C0;     // funnel walls are thin: the foot stays wide enough
+      if (bar.kind === 'round') {             // a round bell: rings, and throws the marble off
+        const rr = Math.hypot(bar.x2 - bar.x1, bar.y2 - bar.y1) + TUNE.r, dx = b.x - bar.x1, dy = b.y - bar.y1, d = Math.hypot(dx, dy);
+        if (d < rr && d > 0) {
+          const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
+          if (vn < 0) {
+            b.vx -= (1 + TUNE.bounce) * vn * nx; b.vy -= (1 + TUNE.bounce) * vn * ny;
+            const out = b.vx * nx + b.vy * ny; if (out < 230) { b.vx += (230 - out) * nx; b.vy += (230 - out) * ny; }
+            const last = b.hit[i] ?? -1;
+            if (-vn > 30 && clock - last > 0.12) { b.hit[i] = clock; b.seq.push(i); hit(i, b, clamp(-vn / 420, 0.25, 1)); }
+          }
+          b.x = bar.x1 + nx * rr; b.y = bar.y1 + ny * rr;
+        }
+        return;
+      }
+      const C = bar.kind === 'funnel' || bar.kind === 'cup' ? TUNE.r + 1.5 : C0;     // thin walls: the funnel's foot stays wide enough
       for (const seg of segs[i]) {
         const { d, qx, qy } = near(seg, b.x, b.y);
         if (d >= C || d === 0) continue;
         const nx = (b.x - qx) / d, ny = (b.y - qy) / d, vn = b.vx * nx + b.vy * ny;
         if (vn < 0) {
-          const kind = bar.kind || 'bell', e = kind === 'spring' ? SPRING : kind === 'funnel' ? WALL : TUNE.bounce;
+          const kind = bar.kind || 'bell', e = kind === 'spring' ? SPRING : kind === 'funnel' || kind === 'cup' ? WALL : kind === 'seesaw' ? 0.25 : TUNE.bounce;
           b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
           const last = b.hit[i] ?? -1;
+          if (kind === 'seesaw' && last < 0) bar.d = bar.d ? 0 : 1;   // each new marble tips it the other way: left, right, left
           if (-vn > 45 && clock - last > 0.12) {
             b.hit[i] = clock;
             if (kind === 'bell') b.seq.push(i);
             else if (kind === 'spring') b.sprung = true;
-            else b.funneled = true;
+            else if (kind === 'funnel') b.funneled = true;
+
             hit(i, b, clamp(-vn / 420, 0.18, 1));
           }
         }
@@ -207,14 +283,14 @@ export function machine(bars, spouts, mood, speed, name = '') {
   const sp = typeof spouts === 'number' ? spoutsFor(spouts) : spouts;
   return {
     v: 2,
-    bars: bars.map(b => [b.x1, b.y1, b.x2, b.y2, b.d].map(n => Math.round(n * 10) / 10).concat(Math.max(0, KINDS.indexOf(b.kind || 'bell')))),
+    bars: bars.map(b => [b.x1, b.y1, b.x2, b.y2, b.d].map(n => Math.round(n * 10) / 10).concat(Math.max(0, KINDS.indexOf(b.kind || 'bell')), Math.max(0, INST_IDS.indexOf(b.inst || 'bell')))),
     spouts: sp.map(([x, on]) => [Math.round(x), !!on]), mood, speed, name,
   };
 }
-const goodBar = b => Array.isArray(b) && (b.length === 5 || b.length === 6) && b.every(Number.isFinite);
+const goodBar = b => Array.isArray(b) && b.length >= 5 && b.length <= 7 && b.every(Number.isFinite);
 export const validMachine = m => !!m && (m.v === 1 || m.v === 2) && Array.isArray(m.bars) && m.bars.every(goodBar) && !!MOODS[m.mood] && !!SPEEDS[m.speed]
   && (m.v === 1 ? Number.isFinite(m.spout) : Array.isArray(m.spouts) && m.spouts.length === 3 && m.spouts.every(s => Array.isArray(s) && Number.isFinite(s[0])));
-export const barsOf = m => m.bars.map(([x1, y1, x2, y2, d, k = 0]) => ({ kind: KINDS[clamp(Math.round(k), 0, KINDS.length - 1)], x1, y1, x2, y2, d: clamp(Math.round(d), 0, DEGREES - 1) }));
+export const barsOf = m => m.bars.map(([x1, y1, x2, y2, d, k = 0, n = 0]) => ({ kind: KINDS[clamp(Math.round(k), 0, KINDS.length - 1)], inst: INST_IDS[clamp(Math.round(n), 0, INST_IDS.length - 1)], x1, y1, x2, y2, d: clamp(Math.round(d), 0, DEGREES - 1) }));
 export const spoutsOf = m => (m.v === 1 ? spoutsFor(m.spout) : m.spouts.map(([x, on]) => [clamp(x, 14, W - 14), !!on]));
 const same = (a, b) => JSON.stringify(a.bars) === JSON.stringify(b.bars) && a.mood === b.mood;
 
@@ -242,12 +318,13 @@ class Voices {
     this.wet.connect(this.room); this.room.connect(this.bus);
     this.notes = new Map();
   }
-  buffer(midi) {
-    const key = `${midi}:${TUNE.ring}:${TUNE.bright}`;
+  buffer(midi, inst = 'bell') {
+    const key = `${inst}:${midi}:${TUNE.ring}:${TUNE.bright}`;
     let b = this.notes.get(key);
     if (!b) {
-      if (this.notes.size > 60) this.notes.clear();
-      const rate = this.ac.sampleRate, data = bellBar(440 * Math.pow(2, (midi - 69) / 12), 0.7, 3.4 * Math.max(1, TUNE.ring), rate, TUNE.ring, TUNE.bright);
+      if (this.notes.size > 90) this.notes.clear();
+      const rate = this.ac.sampleRate, f = 440 * Math.pow(2, (midi - 69) / 12);
+      const data = instSound(inst, f, 0.7, 3.4 * Math.max(1, TUNE.ring), rate) || bellBar(f, 0.7, 3.4 * Math.max(1, TUNE.ring), rate, TUNE.ring, TUNE.bright);
       b = this.ac.createBuffer(1, data.length, rate); b.getChannelData(0).set(data);
       this.notes.set(key, b);
     }
@@ -261,11 +338,25 @@ class Voices {
     const s = this.ac.createGain(); s.gain.value = send; head.connect(s); s.connect(this.wet);
     return first;
   }
-  ring(midi, t, vel, pan = 0) {
+  ring(midi, t, vel, pan = 0, inst = 'bell') {
     this.wet.gain.value = TUNE.room;
     vel = Math.pow(vel, TUNE.dyn);
-    const src = this.ac.createBufferSource(); src.buffer = this.buffer(midi);
-    const g = this.out(pan, 0.75); g.gain.value = vel * 1.5;
+    const src = this.ac.createBufferSource(); src.buffer = this.buffer(midi, inst);
+    const g = this.out(pan, inst === 'marimba' ? 0.45 : 0.75); g.gain.value = vel * 1.5 * (INST_GAIN[inst] || 1);
+    src.connect(g); src.start(Math.max(t, this.ac.currentTime));
+  }
+  // A wood block: a short, dry knock with no clear note (two sizes: pitch 1 and lower).
+  knock(t, vel, pan = 0, pitch = 1) {
+    const key = 'knock' + pitch;
+    let b = this.notes.get(key);
+    if (!b) {
+      const rate = this.ac.sampleRate, data = modes(1050 * pitch, 0.8, 0.3, rate, [[1, 1, 0.045], [2.62, 0.45, 0.022], [4.4, 0.2, 0.012]]);
+      knock(data, 0.12, 3200, 2, rate, Math.random);
+      const fade = Math.floor(0.03 * rate); for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade;
+      b = this.ac.createBuffer(1, data.length, rate); b.getChannelData(0).set(data); this.notes.set(key, b);
+    }
+    const src = this.ac.createBufferSource(); src.buffer = b;
+    const g = this.out(pan, 0.35); g.gain.value = Math.pow(vel, TUNE.dyn) * 1.2;
     src.connect(g); src.start(Math.max(t, this.ac.currentTime));
   }
   tone(part, midi, t, vel, hold) {
@@ -283,6 +374,12 @@ class Voices {
   }
 }
 
+// Level against the bells: matched by loudness over the first 0.6 s of each note (glass
+// measured about a third quieter; it sits an octave up, so it's raised a little less).
+const INST_GAIN = { glass: 1.2 };
+// Marble colors when each spout plays its own instrument.
+const MARBLE = { bell: '#9fbcc4', marimba: '#c98a4a', harp: '#d9b45a', glass: '#7fd6e8', kalimba: '#b8c2c8', handpan: '#6f7f99' };
+
 // ---- the screen ---------------------------------------------------------------------
 const clock = () => performance.now() / 1000;
 const SLOT_MAX = 4;          // at most this many bells to a sixteenth note; past that a ring is let go
@@ -299,14 +396,10 @@ export default class BellDrops {
     this.idea = el('button', { class: 'bd-idea', type: 'button', hidden: true });
     this.idea.addEventListener('click', () => this.nextIdea(true));
     // what a drag lays: a bell, a spring, or (by a tap) a funnel
-    this.layKind = 'bell';
+    this.layKind = 'bell'; this.layInst = 'bell';
+    this.spoutInst = ['bell', 'marimba', 'glass'];     // TUNE.instBy 'spout': each spout's instrument
     this.lay = el('div', { class: 'bd-lay', role: 'group', 'aria-label': 'What to lay' });
-    for (const k of KINDS) {
-      const b = el('button', { type: 'button', 'data-k': k }, KIND_NAMES[k]);
-      b.addEventListener('click', () => { this.layKind = k; this.showLay(); if (k === 'funnel') this.shell.toast('Tap where the funnel goes.'); });
-      this.lay.append(b);
-    }
-    this.showLay();
+    this.makeLay();
     this.wrap.append(this.cv, this.lay, this.idea);
     // the paint the marbles leave, in room units, twice over for sharpness; it fades slowly
     this.paint = document.createElement('canvas'); this.paint.width = W * 2; this.paint.height = PAINT_H * 2;
@@ -362,7 +455,26 @@ export default class BellDrops {
     this.refresh(); this.draw(); this.save();
   }
   current() { return machine(this.bars, this.spouts, this.mood, this.speed, this.name); }
-  showLay() { for (const b of this.lay.children) b.setAttribute('aria-pressed', String(b.dataset.k === this.layKind)); }
+  showLay() { for (const b of this.lay.children) b.setAttribute('aria-pressed', String(b.dataset.k === this.layKind && (!b.dataset.i || b.dataset.i === this.layInst))); }
+  makeLay() {
+    this.lay.textContent = '';
+    const kinds = KINDS.filter(k => BASE_KINDS.includes(k) || EXTRA.has(k));
+    if (!kinds.includes(this.layKind)) this.layKind = 'bell';
+    const insts = TUNE.instBy === 'bar' ? INST_IDS.filter(i => i === 'bell' || EXTRA_INST.has(i)) : ['bell'];
+    if (!insts.includes(this.layInst)) this.layInst = 'bell';
+    for (const k of kinds) {
+      for (const inst of k === 'bell' ? insts : [null]) {
+        const label = inst ? (insts.length > 1 ? INSTS[inst].name : 'Bell') : KIND_NAMES[k];
+        const b = el('button', { type: 'button', 'data-k': k, 'data-i': inst || '' }, label);
+        b.addEventListener('click', () => {
+          this.layKind = k; if (inst) { this.layInst = inst; this.ring(5, clock(), 0.5, W / 2, inst); }
+          this.showLay(); if (TAP_KINDS.has(k)) this.shell.toast(`Tap where the ${KIND_NAMES[k].toLowerCase()} goes.`);
+        });
+        this.lay.append(b);
+      }
+    }
+    this.showLay();
+  }
   wipe() { this.pc.clearRect(0, 0, W, PAINT_H); }
   save() { store.set('save:belldrops', this.current()); }
   pause() { this.save(); }
@@ -384,10 +496,17 @@ export default class BellDrops {
   }
   beat() { return 60 / SPEEDS[this.speed].bpm; }
   // Plays bell `d` at clock time `t` (this page's clock), turned into the audio's time.
-  ring(d, t, vel, x) {
+  ring(d, t, vel, x, inst = 'bell') {
     const o = this.out();
     if (!o) return;
-    this.v.ring(pitchOf(d, this.mood), o.ac.currentTime + Math.max(0, t - clock()) + 0.005, vel, (x / W - 0.5) * 0.8);
+    this.v.ring(pitchOf(d, this.mood) + regOf(inst), o.ac.currentTime + Math.max(0, t - clock()) + 0.005, vel, (x / W - 0.5) * 0.8, inst);
+  }
+  // The instrument a strike plays: the bar's own, or (TUNE.instBy 'spout') the marble's spout's.
+  instFor(bar, ball) { return TUNE.instBy === 'spout' ? (ball && ball.inst) || 'bell' : bar.kind === 'round' ? 'bell' : bar.inst || 'bell'; }
+  knockAt(t, vel, x, pitch = 1) {
+    const o = this.out();
+    if (!o) return;
+    this.v.knock(o.ac.currentTime + Math.max(0, t - clock()) + 0.005, vel, (x / W - 0.5) * 0.8, pitch);
   }
   toggle() { if (this.playing) this.stop(); else this.play(); }
   play() {
@@ -423,7 +542,7 @@ export default class BellDrops {
       SPOUTS.forEach((sp, i) => {
         if (now < this.drops[i]) return;
         const [x, on] = this.spouts[i];
-        if (on && this.balls.length < BALLS_MAX) this.balls.push(drop(x));
+        if (on && this.balls.length < BALLS_MAX) { const b = drop(x); b.inst = this.spoutInst[i]; this.balls.push(b); }
         const every = (i === 0 ? TUNE.every : sp.every) * this.beat();
         this.drops[i] += every; if (this.drops[i] < now) this.drops[i] = now + every;
       });
@@ -435,6 +554,7 @@ export default class BellDrops {
       }
       if (this.balls.length) sound.toyOut();         // keeps the audio awake while marbles fall
     }
+    this.cupOpen = this.playing && ((now - this.t0) / this.beat() % 4 + 4) % 4 < 0.35;
     if (this.balls.length) { step(this, dt, this.H || 600, (i, ball, v) => this.struck(i, ball, v, now), now); this.daub(); }
     if (now - this.fadeAt > FADE_EVERY) { this.fadeAt = now; this.fadePaint(); }
     for (const [i, g] of this.glow) { const left = g - dt * 2.2; if (left <= 0) this.glow.delete(i); else this.glow.set(i, left); }
@@ -445,11 +565,18 @@ export default class BellDrops {
     const bar = this.bars[i];
     if (!bar) return;
     if (bar.kind === 'spring') { this.glow.set(i, 1); return; }
-    if (bar.kind === 'funnel') return;
+    if (bar.kind === 'funnel' || bar.kind === 'cup') return;
+    if (bar.kind === 'block' || bar.kind === 'seesaw') {      // a dry knock on the beat, no note
+      const t = this.playing ? this.slot(now) : now;
+      if (t == null) return;
+      this.knockAt(t, bar.kind === 'seesaw' ? vel * 0.35 : vel, bar.x1, bar.kind === 'seesaw' ? 0.55 : 1);
+      setTimeout(() => { if (!this.dead) this.glow.set(i, 1); }, Math.max(0, (t - now) * 1000));
+      return;
+    }
     ball.hue = hueOf(bar.d);
     const t = this.playing ? this.slot(now) : now;
     if (t == null) return;
-    this.ring(bar.d, t, vel, (bar.x1 + bar.x2) / 2);
+    this.ring(bar.d, t, vel, bar.kind === 'round' ? bar.x1 : (bar.x1 + bar.x2) / 2, this.instFor(bar, ball));
     const hx = ball.x, hy = ball.y, hue = hueOf(bar.d);
     setTimeout(() => { if (this.dead) return; this.glow.set(i, 1); if (TUNE.hit === 'ripple') { this.ripples.push({ x: hx, y: hy, hue, t: clock() }); if (this.ripples.length > 30) this.ripples.shift(); } }, Math.max(0, (t - now) * 1000));
     this.log.push({ bar: i, d: bar.d, t });
@@ -531,7 +658,7 @@ export default class BellDrops {
     if (TUNE.edit === 'move' || TUNE.remove === 'drag') {
       const i = this.pieceAt(p);
       if (i >= 0) {
-        const b = this.bars[i], ends = b.kind === 'funnel' || TUNE.edit !== 'move' ? [] : [[b.x1, b.y1, b.x2, b.y2], [b.x2, b.y2, b.x1, b.y1]];
+        const b = this.bars[i], ends = !(b.kind === 'bell' || b.kind === 'spring') || TUNE.edit !== 'move' ? [] : [[b.x1, b.y1, b.x2, b.y2], [b.x2, b.y2, b.x1, b.y1]];
         const end = ends.find(([ex, ey]) => Math.hypot(p.x - ex, p.y - ey) < 16);
         this.drag = { grab: i, x: p.x, y: p.y, orig: { ...b }, end: end ? [end[2], end[3]] : null, moved: false, d: b.d };
         return;
@@ -539,7 +666,12 @@ export default class BellDrops {
     }
     this.drag = { x: p.x, y: p.y, bar: null, d: -1 };
   }
-  pieceAt(p) { return this.bars.findIndex(b => b.kind === 'funnel' ? Math.hypot(p.x - b.x1, p.y - b.y1 + 13) < 24 : near(b, p.x, p.y).d < 14); }
+  pieceAt(p) {
+    return this.bars.findIndex(b => b.kind === 'funnel' || b.kind === 'cup' ? Math.hypot(p.x - b.x1, p.y - b.y1 + 12) < 24
+      : b.kind === 'round' ? Math.hypot(p.x - b.x1, p.y - b.y1) < Math.hypot(b.x2 - b.x1, b.y2 - b.y1) + 8
+      : b.kind === 'seesaw' ? Math.hypot(p.x - b.x1, p.y - b.y1) < SEESAW_HALF + 4
+      : near(b, p.x, p.y).d < 14);
+  }
   outside(b) { const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2; return cx < 0 || cx > W || cy < TOP || cy > (this.H || 600); }
   move(e) {
     const D = this.drag;
@@ -553,7 +685,8 @@ export default class BellDrops {
       if (D.end) {                            // turn or retune: the other end stays put
         const nb = o.kind === 'spring' ? sprung(D.end[0], D.end[1], p.x, p.y) : laid(D.end[0], D.end[1], p.x, p.y);
         this.bars[i] = nb;
-        if (nb.kind === 'bell' && nb.d !== D.d) { D.d = nb.d; this.ring(nb.d, clock(), 0.35, p.x); }
+        nb.inst = o.inst;
+        if (nb.kind === 'bell' && nb.d !== D.d) { D.d = nb.d; this.ring(nb.d, clock(), 0.35, p.x, this.instFor(nb)); }
       } else {
         const dx = p.x - D.x, dy = p.y - D.y;
         this.bars[i] = { ...o, x1: o.x1 + dx, y1: o.y1 + dy, x2: o.x2 + dx, y2: o.y2 + dy };
@@ -561,13 +694,21 @@ export default class BellDrops {
       for (const b of this.balls) delete b.hit[i];
       return;
     }
-    if (this.layKind === 'funnel') return;
+    if (TAP_KINDS.has(this.layKind)) return;
     if (!D.bar && Math.hypot(p.x - D.x, p.y - D.y) < 10) return;
     if (this.layKind === 'spring') { D.bar = sprung(D.x, D.y, p.x, p.y); return; }
+    if (this.layKind === 'block') { D.bar = blockLaid(D.x, D.y, p.x, p.y); return; }
+    if (this.layKind === 'round') {
+      const d = clamp(Math.round((26 - Math.hypot(p.x - D.x, p.y - D.y)) / 2), 0, DEGREES - 1);
+      D.bar = roundAt(D.x, D.y, d);
+      if (d !== D.d) { D.d = d; this.ring(d, clock(), 0.35, D.x); }
+      return;
+    }
     D.bar = laid(D.x, D.y, p.x, p.y, TUNE.lay === 'middle');
+    D.bar.inst = TUNE.instBy === 'bar' ? this.layInst || 'bell' : 'bell';
     if (D.bar.d !== D.d) {                   // hear the bar's note as it grows or shrinks
       D.d = D.bar.d;
-      this.ring(D.d, clock(), 0.35, D.x);
+      this.ring(D.d, clock(), 0.35, D.x, TUNE.instBy === 'bar' ? D.bar.inst : this.spoutInst[0]);
     }
   }
   up(e) {
@@ -588,20 +729,27 @@ export default class BellDrops {
       }
       // a tap on a piece: take it away, or (when pieces are dragged out instead) hear it
       if (TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); }
-      else if (b.kind === 'bell') { this.ring(b.d, clock(), 0.6, (b.x1 + b.x2) / 2); this.glow.set(i, 1); }
+      else if (b.kind === 'bell' || b.kind === 'round') { this.ring(b.d, clock(), 0.6, (b.x1 + b.x2) / 2, this.instFor(b, { inst: this.spoutInst[0] })); this.glow.set(i, 1); }
+      else if (b.kind === 'block') { this.knockAt(clock(), 0.6, b.x1); this.glow.set(i, 1); }
       return;
     }
     if (!D.bar) {                            // a tap: take away the piece under it, or set a funnel
       const i = this.pieceAt(p);
       if (i >= 0 && TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
-      if (this.layKind !== 'funnel') return;
-      D.bar = funnelAt(p.x, clamp(p.y, TOP + 30, (this.H || 600) - 10));
+      const y = clamp(p.y, TOP + 30, (this.H || 600) - 10), k = this.layKind;
+      if (k === 'funnel') D.bar = funnelAt(p.x, y);
+      else if (k === 'seesaw') D.bar = seesawAt(p.x, y);
+      else if (k === 'cup') D.bar = cupAt(p.x, y);
+      else if (k === 'round') D.bar = roundAt(p.x, y);
+      else if (k === 'block') D.bar = blockLaid(p.x - BLOCK_LEN / 2, y, p.x + BLOCK_LEN / 2, y);
+      else return;
     }
     if (this.bars.length >= BARS_MAX) { this.shell.toast(`That’s ${BARS_MAX} pieces, the most the room holds.`); return; }
     this.remember();
     this.bars.push(D.bar);
     haptics.tick();
-    if (D.bar.kind === 'bell') this.ring(D.bar.d, clock(), 0.6, D.x);
+    if (D.bar.kind === 'bell' || D.bar.kind === 'round') this.ring(D.bar.d, clock(), 0.6, D.x, this.instFor(D.bar, { inst: this.spoutInst[0] }));
+    else if (D.bar.kind === 'block') this.knockAt(clock(), 0.6, D.x);
     this.glow.set(this.bars.length - 1, 1);
     this.changed();
   }
@@ -711,6 +859,7 @@ export default class BellDrops {
       x.globalAlpha = on ? 1 : 0.32;
       x.fillStyle = '#c9a55b'; x.beginPath(); x.moveTo(s - 14, 6); x.lineTo(s + 14, 6); x.lineTo(s + 5, TOP - 10); x.lineTo(s - 5, TOP - 10); x.closePath(); x.fill();
       x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(s - 12, 7, 24, 2.5);
+      if (TUNE.instBy === 'spout') { x.fillStyle = MARBLE[this.spoutInst[i]] || '#9fbcc4'; x.beginPath(); x.arc(s, TOP - 4, 3.5, 0, 7); x.fill(); }
       x.fillStyle = '#1c1917'; x.font = 'bold 9px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(i + 1), s, 18);
       x.globalAlpha = 1;
     });
@@ -723,6 +872,35 @@ export default class BellDrops {
       if (b.kind === 'funnel') {
         x.strokeStyle = 'rgba(200,214,214,.75)'; x.lineWidth = 4;
         for (const w of funnelWalls(b.x1, b.y1)) { x.beginPath(); x.moveTo(w.x1, w.y1); x.lineTo(w.x2, w.y2); x.stroke(); }
+      } else if (b.kind === 'round') {
+        // a round bell, colored by its note, with a shine; it swells a little when struck
+        const rr = Math.hypot(b.x2 - b.x1, b.y2 - b.y1) * (1 + g * 0.08), hue = hueOf(b.d);
+        if (g > 0) { x.fillStyle = `hsla(${hue},90%,72%,${g * 0.35})`; x.beginPath(); x.arc(b.x1, b.y1, rr + 7, 0, 7); x.fill(); }
+        const gr = x.createRadialGradient(b.x1 - rr / 3, b.y1 - rr / 3, rr * 0.1, b.x1, b.y1, rr);
+        gr.addColorStop(0, `hsl(${hue},70%,${80 + g * 10}%)`); gr.addColorStop(1, `hsl(${hue},58%,${46 + g * 14}%)`);
+        x.fillStyle = gr; x.beginPath(); x.arc(b.x1, b.y1, rr, 0, 7); x.fill();
+        x.fillStyle = 'rgba(20,30,30,.6)'; x.beginPath(); x.arc(b.x1, b.y1, 1.8, 0, 7); x.fill();
+      } else if (b.kind === 'block') {
+        // a wood block: short, thick, warm, with a slot cut along it
+        if (g > 0) { x.strokeStyle = `rgba(255,214,150,${g * 0.45})`; x.lineWidth = 20; x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke(); }
+        x.lineCap = 'butt'; x.strokeStyle = `hsl(28,${48 + g * 20}%,${38 + g * 14}%)`; x.lineWidth = 11; x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke();
+        x.strokeStyle = 'rgba(30,16,8,.55)'; x.lineWidth = 1.5; x.beginPath();
+        x.moveTo(b.x1 + (b.x2 - b.x1) * 0.15, b.y1 + (b.y2 - b.y1) * 0.15); x.lineTo(b.x1 + (b.x2 - b.x1) * 0.85, b.y1 + (b.y2 - b.y1) * 0.85); x.stroke();
+      } else if (b.kind === 'seesaw') {
+        // a plank on a pivot, tipped toward the side the last marble landed on
+        const pl = seesawPlank(b);
+        x.fillStyle = 'rgba(201,165,91,.8)'; x.beginPath(); x.moveTo(b.x1, b.y1 + 2); x.lineTo(b.x1 - 7, b.y1 + 14); x.lineTo(b.x1 + 7, b.y1 + 14); x.closePath(); x.fill();
+        x.strokeStyle = `rgba(232,220,196,${0.85 + g * 0.15})`; x.lineWidth = 6; x.beginPath(); x.moveTo(pl.x1, pl.y1); x.lineTo(pl.x2, pl.y2); x.stroke();
+        x.fillStyle = '#c9a55b'; x.beginPath(); x.arc(b.x1, b.y1, 2.6, 0, 7); x.fill();
+      } else if (b.kind === 'cup') {
+        // a cup that opens its floor on the first beat of every four
+        const open = !!this.cupOpen, ws = cupWalls(b, false);
+        x.strokeStyle = 'rgba(200,214,214,.8)'; x.lineWidth = 3.5;
+        x.beginPath(); x.moveTo(ws[0].x1, ws[0].y1); x.lineTo(ws[0].x2, ws[0].y2); x.stroke();
+        x.beginPath(); x.moveTo(ws[1].x1, ws[1].y1); x.lineTo(ws[1].x2, ws[1].y2); x.stroke();
+        x.strokeStyle = open ? 'rgba(201,165,91,.9)' : 'rgba(200,214,214,.8)';
+        x.beginPath(); x.moveTo(ws[2].x1, ws[2].y1); x.lineTo(open ? ws[2].x1 + 4 : ws[2].x2, open ? ws[2].y1 + 10 : ws[2].y2); x.stroke();
+        if (open) { x.beginPath(); x.moveTo(ws[2].x2, ws[2].y2); x.lineTo(ws[2].x2 - 4, ws[2].y2 + 10); x.stroke(); }
       } else if (b.kind === 'spring') {
         // a coil: a zigzag that jumps when struck
         const L = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), n = Math.max(6, Math.round(L / 6)), sx = -(b.y2 - b.y1) / L, sy = (b.x2 - b.x1) / L;
@@ -742,12 +920,30 @@ export default class BellDrops {
         const mx = (b.x1 + b.x2) / 2 - (b.y2 - b.y1) / L * bow, my = (b.y1 + b.y2) / 2 + (b.x2 - b.x1) / L * bow;
         const path = (oy = 0) => { x.beginPath(); x.moveTo(b.x1, b.y1 + oy); x.quadraticCurveTo(2 * mx - (b.x1 + b.x2) / 2, 2 * my - (b.y1 + b.y2) / 2 + oy, b.x2, b.y2 + oy); };
         if (g > 0) { x.strokeStyle = `hsla(${hue},90%,72%,${g * 0.5})`; x.lineWidth = T + 10; path(); x.stroke(); }
-        x.strokeStyle = `hsl(${hue},${58 + g * 30}%,${56 + g * 16}%)`; x.lineWidth = T;
-        path(); x.stroke();
-        x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = Math.max(1, T / 5); path(-T / 4); x.stroke();
+        const inst = TUNE.instBy === 'bar' ? b.inst || 'bell' : 'bell', note = `hsl(${hue},${62 + g * 30}%,${60 + g * 14}%)`;
+        if (inst === 'marimba') {            // a wooden bar with its note's color down the middle
+          x.strokeStyle = `hsl(26,${42 + g * 15}%,${34 + g * 14}%)`; x.lineWidth = T + 3; path(); x.stroke();
+          x.strokeStyle = note; x.lineWidth = 2.4; path(); x.stroke();
+        } else if (inst === 'harp') {        // a string between two pegs
+          x.strokeStyle = note; x.lineWidth = 2.2; path(); x.stroke();
+          x.fillStyle = '#c9a55b'; for (const [px, py] of [[b.x1, b.y1], [b.x2, b.y2]]) { x.beginPath(); x.arc(px, py, 3.4, 0, 7); x.fill(); }
+        } else if (inst === 'glass') {       // a clear rod, edged in its note's color
+          x.strokeStyle = `hsla(${hue},70%,75%,${0.7 + g * 0.3})`; x.lineWidth = T; path(); x.stroke();
+          x.strokeStyle = `rgba(235,248,255,${0.55 + g * 0.3})`; x.lineWidth = T - 3; path(); x.stroke();
+        } else if (inst === 'kalimba') {     // a steel tine with a dot of its color
+          x.strokeStyle = `hsl(200,8%,${70 + g * 15}%)`; x.lineWidth = T - 2; path(); x.stroke();
+          x.fillStyle = note; x.beginPath(); x.arc((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2, 3, 0, 7); x.fill();
+        } else if (inst === 'handpan') {     // dark steel with two dimples in its color
+          x.strokeStyle = `hsl(210,14%,${30 + g * 14}%)`; x.lineWidth = T + 2; path(); x.stroke();
+          x.fillStyle = note; for (const f of [0.33, 0.67]) { x.beginPath(); x.arc(b.x1 + (b.x2 - b.x1) * f, b.y1 + (b.y2 - b.y1) * f, 2.6, 0, 7); x.fill(); }
+        } else {
+          x.strokeStyle = note.replace(`${60 + g * 14}%)`, `${56 + g * 16}%)`).replace(`${62 + g * 30}%`, `${58 + g * 30}%`); x.lineWidth = T;
+          path(); x.stroke();
+          x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = Math.max(1, T / 5); path(-T / 4); x.stroke();
+        }
         // the two pins a bell bar hangs on, a fifth of the way in from each end
         x.fillStyle = 'rgba(20,30,30,.7)';
-        for (const f of [0.22, 0.78]) { x.beginPath(); x.arc(b.x1 + (b.x2 - b.x1) * f, b.y1 + (b.y2 - b.y1) * f, 1.6, 0, 7); x.fill(); }
+        if (inst === 'bell' || inst === 'marimba') for (const f of [0.22, 0.78]) { x.beginPath(); x.arc(b.x1 + (b.x2 - b.x1) * f, b.y1 + (b.y2 - b.y1) * f, 1.6, 0, 7); x.fill(); }
       }
       x.globalAlpha = 1;
     });
@@ -761,7 +957,7 @@ export default class BellDrops {
     }
     // the marbles
     for (const b of this.balls) {
-      const gr = x.createRadialGradient(b.x - TUNE.r / 3, b.y - TUNE.r / 3, 0.6, b.x, b.y, TUNE.r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#9fbcc4');
+      const gr = x.createRadialGradient(b.x - TUNE.r / 3, b.y - TUNE.r / 3, 0.6, b.x, b.y, TUNE.r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, TUNE.instBy === 'spout' ? MARBLE[b.inst] || '#9fbcc4' : '#9fbcc4');
       x.fillStyle = gr; x.beginPath(); x.arc(b.x, b.y, TUNE.r, 0, 7); x.fill();
     }
     if (!this.bars.length && !(this.drag && this.drag.bar)) {
