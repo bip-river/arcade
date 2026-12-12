@@ -10,7 +10,7 @@ import { SKIER, FALLEN } from './slalomskier.js';
 import { FALL, TUNE, hitRadius } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
-export { LIFE, setLife, FLAG, FLAG_V1, WOODS, WOODS_V1 } from './slalompaper.js';
+export { LIFE, setLife, FLAG, FLAG_V1, WOODS, WOODS_V1, LIFT, LIFT_V1 } from './slalompaper.js';
 // How gates show. next: which gate is next ('dots', a faint dotted line across it, as through
 // 0.50.0; 'bold', a solid brass line; 'depth', the dotted line and later gates a little paler;
 // 'none'). made: a gate made ('fade', as before; 'ring', a brass ring spreads from it; 'flash',

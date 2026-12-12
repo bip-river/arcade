@@ -259,22 +259,62 @@ export function tower(g, u, t = 0) {
   for (const x of [-3.6, 3.6]) layer(g, u, () => g.arc(x * u, -8 * u, 0.6 * u, 0, 7), 'accent', '#c9a55b');
   layer(g, u, () => g.ellipse(0, -8.6 * u, 3.6 * u, 0.3 * u, 0, 0, 7), 'snow', SNOW);
   g.strokeStyle = 'rgba(74,79,87,.55)'; g.lineWidth = 0.18 * u;
-  g.beginPath(); g.moveTo(-3.6 * u, -8 * u); g.lineTo(-3.6 * u, -60 * u); g.moveTo(3.6 * u, -8 * u); g.lineTo(3.6 * u, -60 * u); g.stroke();
+  if (LIFT.cable === 'tower') { g.beginPath(); g.moveTo(-3.6 * u, -8 * u); g.lineTo(-3.6 * u, -60 * u); g.moveTo(3.6 * u, -8 * u); g.lineTo(3.6 * u, -60 * u); g.stroke(); }
 }
 
+// The lift. cable: 'tower' (a length of cable drawn up from each tower, as through 0.50.0,
+// so between far-apart towers the chairs hang from nothing) or 'through' (both cables run the
+// whole way, as on a real lift). seats: 'bench' (a two-seat chair, as before), 'quad' (four
+// seats with a safety bar), 'gondola' (closed cabins). riders: share of chairs with someone
+// on. gap: units between chairs (22). speed: units a second (4). shadows: the cables' shadows
+// on the snow too.
+export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false };
+export const LIFT = { ...LIFT_V1 };
+const RIDERS = [['#a52a21', '#c9a55b'], ['#2f5d46', '#f3f1ea'], ['#c98a1b', '#1c1917'], ['#213a5c', '#f3f1ea'], ['#5e3557', '#c9a55b']];
 // Chairs going up the lift line (up on the left cable, down on the right), drawn over the
 // whole screen where towers stand: xs are the two cables, in hill units.
 export function chairs(g, u, sx, sy, top, bottom, t, xs) {
+  const L = LIFT;
+  if (L.cable === 'through') {
+    // the cables, and their shadows on the snow below and to the right
+    const y0 = sy(top - 10), y1 = sy(bottom + 10);
+    if (L.shadows) {
+      g.strokeStyle = 'rgba(110,135,165,.22)'; g.lineWidth = 0.16 * u;
+      g.beginPath(); for (const x of xs) { g.moveTo(sx(x) + 3 * u, y0); g.lineTo(sx(x) + 3 * u, y1); } g.stroke();
+    }
+    g.strokeStyle = 'rgba(74,79,87,.55)'; g.lineWidth = 0.18 * u;
+    g.beginPath(); for (const x of xs) { g.moveTo(sx(x), y0); g.lineTo(sx(x), y1); } g.stroke();
+  }
   if (!LIFE.chairs) return;
+  const gap = L.gap;
   for (const [x, d] of [[xs[0], -1], [xs[1], 1]]) {
-    for (let y = Math.floor(top / 22) * 22 - 22; y < bottom + 22; y += 22) {
-      const cy = y + ((d * t * 4) % 22 + 22) % 22;
-      g.strokeStyle = '#4a4f57'; g.lineWidth = 0.15 * u;
-      g.lineWidth = 0.25 * u;
-      g.beginPath(); g.moveTo(sx(x), sy(cy)); g.lineTo(sx(x), sy(cy) + 2.2 * u); g.stroke();
-      g.fillStyle = 'rgba(126,150,172,.3)'; g.beginPath(); g.ellipse(sx(x) + 3 * u, sy(cy) + 6 * u, 1.9 * u, 0.7 * u, 0, 0, 7); g.fill();   // its shadow on the snow
-      layer(g, u, () => g.roundRect(sx(x) - 1.9 * u, sy(cy) + 2.1 * u, 3.8 * u, 1.7 * u, 0.45 * u), 'accent', '#2c4a6e');
-      layer(g, u, () => g.roundRect(sx(x) - 1.9 * u, sy(cy) + 2.1 * u, 3.8 * u, 0.5 * u, 0.2 * u), 'snow', SNOW);
+    for (let y = Math.floor(top / gap) * gap - gap; y < bottom + gap; y += gap) {
+      const cy = y + ((d * t * L.speed) % gap + gap) % gap, id = Math.round(y / gap) * 2 + (d > 0 ? 1 : 0);
+      const who = hash(id * 1.7) < L.riders ? [RIDERS[Math.floor(hash(id + 3) * 5)], hash(id + 5) < 0.5 ? RIDERS[Math.floor(hash(id + 7) * 5)] : null] : [];
+      const X = sx(x), Y = sy(cy);
+      g.strokeStyle = '#4a4f57'; g.lineWidth = 0.25 * u;
+      g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y + 2.2 * u); g.stroke();
+      if (L.seats === 'gondola') {
+        g.fillStyle = 'rgba(126,150,172,.3)'; g.beginPath(); g.ellipse(X + 3 * u, Y + 7 * u, 2 * u, 1.3 * u, 0, 0, 7); g.fill();
+        layer(g, u, () => g.roundRect(X - 1.9 * u, Y + 2.0 * u, 3.8 * u, 3.0 * u, 0.9 * u), 'accent', '#a52a21');
+        layer(g, u, () => g.roundRect(X - 1.4 * u, Y + 2.6 * u, 2.8 * u, 1.0 * u, 0.3 * u), 'accent', 'rgba(220,235,245,.85)', 0.1);
+        layer(g, u, () => g.roundRect(X - 1.9 * u, Y + 2.0 * u, 3.8 * u, 0.5 * u, 0.25 * u), 'snow', SNOW);
+        continue;
+      }
+      const w = L.seats === 'quad' ? 5.4 : 3.8;
+      g.fillStyle = 'rgba(126,150,172,.3)'; g.beginPath(); g.ellipse(X + 3 * u, Y + 6 * u, w / 2 * u, 0.7 * u, 0, 0, 7); g.fill();   // its shadow on the snow
+      layer(g, u, () => g.roundRect(X - w / 2 * u, Y + 2.1 * u, w * u, 1.7 * u, 0.45 * u), 'accent', '#2c4a6e');
+      if (!who.length) layer(g, u, () => g.roundRect(X - w / 2 * u, Y + 2.1 * u, w * u, 0.5 * u, 0.2 * u), 'snow', SNOW);
+      who.forEach((c, i) => {
+        if (!c) return;
+        const px = X + (i ? 1 : -1) * w * 0.24 * u, py = Y + 2.9 * u;
+        layer(g, u, () => g.ellipse(px, py, 0.9 * u, 0.75 * u, 0, 0, 7), 'accent', c[0], 0.3);
+        layer(g, u, () => g.arc(px, py - d * 0.3 * u, 0.5 * u, 0, 7), 'accent', c[1], 0.2);
+        // skis hanging below the chair, tips forward (down the hill on the way down, up on the way up)
+        g.strokeStyle = '#1c1917'; g.lineWidth = 0.28 * u;
+        g.beginPath(); for (const o of [-0.3, 0.3]) { g.moveTo(px + o * u, py + d * 0.7 * u); g.lineTo(px + o * u, py + d * 3.1 * u); } g.stroke();
+      });
+      if (L.seats === 'quad') { g.strokeStyle = '#4a4f57'; g.lineWidth = 0.2 * u; g.beginPath(); g.moveTo(X - w / 2 * u, Y + 4.1 * u); g.lineTo(X + w / 2 * u, Y + 4.1 * u); g.stroke(); }
     }
   }
 }
