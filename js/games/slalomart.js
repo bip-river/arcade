@@ -160,7 +160,7 @@ function zone(g, u, z) {
 // dawn: 'today' (pink, sun at the top right) or 'golden' (warmer, the sun where the shadows
 // say it is).
 export const LIGHT_V1 = { lamp: 'round', reach: 1, lantern: 1, dark: 1, moon: false, shadows: 'fixed', dawn: 'today' };
-export const LIGHT = { ...LIGHT_V1 };
+export const LIGHT = { ...LIGHT_V1, lamp: 'beam', lantern: 1.2, shadows: 'true', dawn: 'golden' };   // Jack's picks, 2026-12-12
 export const setLight = o => Object.assign(LIGHT, o);
 // How dark it is here, 0 (day) to 1 (night). Dusk is 0 in the shading but counts as half dark.
 const darkOf = (S, o) => S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
@@ -176,6 +176,14 @@ function shadowsAt(S, o, x, y) {
   if (dist < reach && dist > 1) out.push({ a: Math.atan2(dx, dy), k: 0.6 + dist / 14, alpha: k * 1.6 * (1 - dist / reach) });
   if (LIGHT.moon && k > 0) out.push({ a: 0.35, k: 0.7, alpha: 0.35 * k });
   return out;
+}
+
+// The skier's own shadow: the low sun's at dawn and dusk; by dark their own lamp casts none.
+function skierShade(S, o) {
+  const sh = shadowsAt(S, o, o.x, o.y);
+  if (!Array.isArray(sh)) return { ...sh, k: Math.min(1.6, sh.k * 0.7) };
+  const sun = sh.find(d => d.a === 1.05);           // the last of the low sun, as night falls
+  return sun ? { ...sun, k: Math.min(1.6, sun.k * 0.7) } : { a: 0, k: 1, alpha: 0 };
 }
 
 // Dusk and night: the slope goes dark but for lanterns at the gates and the skier's lamp.
@@ -213,11 +221,11 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   const hole = (x, y, r, a) => { const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill(); };
   if (LIGHT.lamp === 'beam') {
     // a head torch: a beam thrown ahead the way the skier is heading, and a small pool round them
-    const ang = Math.atan2(S.vx || 0, Math.max(1, S.speed || 1)), R = (lampOnly ? 44 : mix(46, 36)) * LIGHT.reach * u;
+    const ang = Math.atan2(S.vx || 0, Math.max(1, S.speed || 1)), R = (lampOnly ? 52 : mix(46, 36)) * LIGHT.reach * u;   // lamp only: a little further, so it stays about as hard as the round pool
     d.save(); d.translate(sx(o.x), sy(o.y)); d.rotate(-ang); d.scale(0.5, 1);
     hole(0, R * 0.55, R * 0.75, mix(0.85, 0.97));
     d.restore();
-    hole(sx(o.x), sy(o.y), 9 * u, mix(0.6, 0.8));
+    hole(sx(o.x), sy(o.y), (lampOnly ? 12 : 9) * u, mix(0.6, 0.8));
   } else hole(sx(o.x), sy(o.y + mix(8, 12) + (lampOnly ? 8 : 0)), (lampOnly ? 38 : mix(40, 30)) * LIGHT.reach * u, mix(0.8, 0.95));
   const lamps = [];
   for (const q of S.gates) {
@@ -419,6 +427,7 @@ export function drawScene(g, view, S, o) {
         vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble,
         fall: S.down > 0 ? f : null, getup: FALL.getup, p: f ? Math.max(0, Math.min(1, (e - f.t) / TUNE.down)) : 0,
         back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
+        shade: LIGHT.shadows === 'true' && S.light ? skierShade(S, o) : undefined,
       });
     } else if (it.post) {
       if (S.firstCrest == null) S.firstCrest = it.post.y;

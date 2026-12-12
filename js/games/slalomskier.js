@@ -58,14 +58,22 @@ export function skierStep(S, st = mine) {
 const PLANT = 0.32;               // seconds a pole stays in the snow
 
 // The skier at (0, 0), u a unit; info: { vx, speed, down, lift, time, st, fall, p, back,
-// getup, stumble }: st from skierStep; fall the rules' S.fall; p how far through getting up
+// getup, stumble, shade }: st from skierStep; fall the rules' S.fall; p how far through getting up
 // (0 to 1); back the way to where they fell, in the skier's own units.
 export function drawSkier(g, u, info) {
   const k = SKIER, lift = info.lift || 0;
   u *= k.size;
   const head = -Math.atan2(info.vx, Math.max(20, info.speed)) * k.heading;
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse((1.1 + lift * 2.4) * u, (1.0 + lift * 4.2) * u, 2.6 * u, 1.5 * u, 0, 0, 7); g.fill();
+  // its shadow: down and to the right as through 0.50.0, or (shade) cast away from the light
+  // there is ({ a, k, alpha } as for trees; none by dark, where the skier's own lamp is the light)
+  const sh = info.shade === undefined ? null : info.shade;
+  if (!sh || sh.alpha > 0.02) {
+    const ox = sh ? Math.sin(sh.a) * 1.5 * sh.k : 1.1, oy = sh ? Math.cos(sh.a) * 1.5 * sh.k : 1.0;
+    g.save(); if (sh) g.globalAlpha *= Math.min(1, sh.alpha);
+    g.fillStyle = SHADE;
+    g.beginPath(); g.ellipse((ox + lift * 2.4) * u, (oy + lift * 4.2) * u, 2.6 * u, 1.5 * u, sh ? -sh.a + 0.83 : 0, 0, 7); g.fill();
+    g.restore();
+  }
   if (lift) { g.translate(0, -lift * 1.6 * u); g.scale(1 + lift * 0.28, 1 + lift * 0.28); }
   g.save();
   const strip = (x0, y0, x1, y1, w, color) => P.layer(g, u, () => {
