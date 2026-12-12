@@ -59,6 +59,7 @@ export const FEEL = {
   backgammon: { ...ENDS, move: tap('light'), bear: tap('medium'), dice: app('rigid') },
   // A music toy plays no game sounds; laying a bell bar ticks by itself (haptics.tick()).
   belldrops: {},
+  carousel: {},
   blueribbon: { ...ENDS, card: app('light'), home: app('medium') },
 };
 
