@@ -566,6 +566,7 @@ export function step(S, dt) {
     const made = gate.kind === 'single' ? (S.x - gate.pole) * gate.pass >= 1
       : Math.abs(S.x - gate.x) <= gate.w / 2 || (!!gate.alt && Math.abs(S.x - gate.alt.x) <= gate.alt.w / 2) || (!!gate.alt2 && Math.abs(S.x - gate.alt2.x) <= gate.alt2.w / 2);
     gate.state = made ? 1 : 2;
+    gate.at = S.time;
     if (made) { S.made++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak); } else { S.missed++; S.streak = 0; }
     ev.push({ gate, made, streak: S.streak, last: timed(S) && gate.n === S.gates.length });
     const mode = S.flagHit || FLAG_HIT.mode, hit = mode === 'none' || flying ? null : polesAt(gate, S.x)[0];

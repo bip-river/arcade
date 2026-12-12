@@ -140,7 +140,12 @@ export function log(g, u, half, n = 0) {
 // One pole of a gate, standing from where it is planted, with its flag. tilt: how a hit has
 // tipped it (poleTilt), or null. t: time, for the wind. tall: a single flag. flap: how hard
 // its cloth is flapping after a skier went under it.
-export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = false, flap = 0) {
+// The flags' cloth. shape: 'pennant' (a tapering pennant, as through 0.50.0), 'panel' (a
+// race panel: a rectangle of cloth with a white band, as on giant slalom gates), 'square' (a
+// short square flag). wind: how much it ripples (1 as before).
+export const FLAG_V1 = { shape: 'pennant', wind: 1 };
+export const FLAG = { ...FLAG_V1 };
+export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = false, flap = 0, limp = 0) {
   g.globalAlpha = fade;
   const H = tall ? 7.4 : 5.6, F = tall ? 5.2 : 3.4;
   layer(g, u, () => g.ellipse(0, 0.15 * u, 0.9 * u, 0.4 * u, 0, 0, 7), 'snow', SNOW);   // packed snow at its foot
@@ -157,14 +162,37 @@ export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = f
   layer(g, u, () => g.roundRect(-0.38 * u, -1.0 * u, 0.76 * u, 0.5 * u, 0.15 * u), 'accent', '#c9a55b');
   // the flag: a panel of cloth, rippling when there's wind
   // flap: 1 just after a skier went under the cloth, falling to 0
-  const wind = LIFE.wind ? 1 : 0, wave = wind * Math.sin(t * 7 + n) * 0.45 + flap * Math.sin(t * 24) * 1.3, wave2 = wind * Math.sin(t * 7 + n + 1.7) * 0.35 + flap * Math.sin(t * 24 + 1.4) * 1.1;
-  layer(g, u, () => {
-    g.moveTo(0, -H * u);
-    g.quadraticCurveTo(dir * F * 0.5 * u, (-H - 0.3 + wave) * u, dir * F * u, (-H + 0.9 + wave2) * u);
-    g.lineTo(dir * F * 0.95 * u, (-H + 1.9 + wave2 * 0.8) * u);
-    g.quadraticCurveTo(dir * F * 0.5 * u, (-H + 2.2 + wave) * u, 0, (-H + 2.3) * u);
-    g.closePath();
-  }, 'accent', color);
+  // limp: 0 to 1, the cloth hanging slack down the pole (a missed gate)
+  const wind = (LIFE.wind ? FLAG.wind : 0) * (1 - limp), wave = wind * Math.sin(t * 7 + n) * 0.45 + flap * Math.sin(t * 24) * 1.3, wave2 = wind * Math.sin(t * 7 + n + 1.7) * 0.35 + flap * Math.sin(t * 24 + 1.4) * 1.1;
+  const reach = 1 - limp * 0.8, sag = limp * 3.2;
+  if (FLAG.shape === 'panel' && !tall) {
+    const Fp = F * 1.05 * reach, top = -H, bot = -H + 2.9 + sag;
+    layer(g, u, () => {
+      g.moveTo(0, top * u);
+      g.quadraticCurveTo(dir * Fp * 0.5 * u, (top + wave * 0.6) * u, dir * Fp * u, (top + 0.2 + wave2 * 0.6 + sag) * u);
+      g.lineTo(dir * Fp * u, (bot + wave2 * 0.5) * u);
+      g.quadraticCurveTo(dir * Fp * 0.5 * u, (bot + 0.2 + wave * 0.5) * u, 0, (bot - sag * 0.5) * u);
+      g.closePath();
+    }, 'accent', color);
+    layer(g, u, () => g.rect(dir > 0 ? 0.35 * u : -(Fp - 0.35) * u, (top + 1.0 + sag * 0.5 + wave * 0.3) * u, (Fp - 0.7) * u, 0.75 * u), 'accent', 'rgba(255,255,255,.88)', 0);
+  } else if (FLAG.shape === 'square' && !tall) {
+    const Fs = F * 0.62 * reach;
+    layer(g, u, () => {
+      g.moveTo(0, -H * u);
+      g.quadraticCurveTo(dir * Fs * 0.5 * u, (-H + wave * 0.5) * u, dir * Fs * u, (-H + 0.2 + wave2 * 0.5 + sag) * u);
+      g.lineTo(dir * Fs * u, (-H + 2.1 + wave2 * 0.4 + sag) * u);
+      g.quadraticCurveTo(dir * Fs * 0.5 * u, (-H + 2.2 + wave * 0.4) * u, 0, (-H + 2.1) * u);
+      g.closePath();
+    }, 'accent', color);
+  } else {
+    layer(g, u, () => {
+      g.moveTo(0, -H * u);
+      g.quadraticCurveTo(dir * F * 0.5 * reach * u, (-H - 0.3 + wave + sag * 0.5) * u, dir * F * reach * u, (-H + 0.9 + wave2 + sag) * u);
+      g.lineTo(dir * F * 0.95 * reach * u, (-H + 1.9 + wave2 * 0.8 + sag) * u);
+      g.quadraticCurveTo(dir * F * 0.5 * reach * u, (-H + 2.2 + wave + sag * 0.5) * u, 0, (-H + 2.3) * u);
+      g.closePath();
+    }, 'accent', color);
+  }
   g.restore();
   g.globalAlpha = 1;
 }

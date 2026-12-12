@@ -10,7 +10,17 @@ import { SKIER, FALLEN } from './slalomskier.js';
 import { FALL, TUNE } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
-export { LIFE, setLife } from './slalompaper.js';
+export { LIFE, setLife, FLAG, FLAG_V1 } from './slalompaper.js';
+// How gates show. next: which gate is next ('dots', a faint dotted line across it, as through
+// 0.50.0; 'bold', a solid brass line; 'depth', the dotted line and later gates a little paler;
+// 'none'). made: a gate made ('fade', as before; 'ring', a brass ring spreads from it; 'flash',
+// its line flashes green). missed: 'x' (a red cross, as before), 'limp' (its flags go slack and
+// grey), 'both'. marks: the side to pass a single flag ('chevrons', as before; 'arc', a dotted
+// sweep round the pole; 'none'). size: how big poles are drawn; after: how strong a gate stays
+// once passed.
+export const GATES_V1 = { next: 'dots', made: 'fade', missed: 'x', marks: 'chevrons', size: 1.35, after: 0.45 };
+export const GATES = { ...GATES_V1 };
+export const setGates = o => Object.assign(GATES, o);
 
 const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it
 const INK = '#1c1917', RED = '#a52a21', NAVY = '#213a5c', BRASS = '#c9a55b';
@@ -46,6 +56,20 @@ function singleMarks(g, u, color, dir, fade) {
   }
   g.globalAlpha = 1;
 }
+
+// A dotted sweep round the pole on the side to pass it, ending in an arrowhead.
+function arcMarks(g, u, color, dir, fade) {
+  g.strokeStyle = color; g.lineWidth = 0.42 * u; g.lineCap = 'round'; g.globalAlpha = fade * 0.7;
+  g.setLineDash([0.7 * u, 0.9 * u]);
+  g.beginPath(); g.ellipse(0, 0, 4.2 * u, 2.6 * u, 0, dir > 0 ? -Math.PI / 2 : Math.PI / 2, dir > 0 ? Math.PI / 2 : Math.PI * 1.5, dir < 0); g.stroke();
+  g.setLineDash([]);
+  g.beginPath(); g.moveTo(dir * 0.9 * u, 1.8 * u); g.lineTo(0, 2.6 * u); g.lineTo(dir * 0.9 * u, 3.4 * u); g.stroke();
+  g.globalAlpha = 1;
+}
+const mixHex = (a, b, k) => {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
+};
 
 // Deep snow (a heap of loose snow) or ice (pale blue, set a little into the slope): pieces of
 // paper with ragged edges that differ from patch to patch.
@@ -301,27 +325,51 @@ export function drawScene(g, view, S, o) {
       else if (k === 'tower') P.tower(g, u * 1.3, S.time);
       else P.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
     } else if (it.gate) {
-      const q = it.gate, y = sy(q.y), color = q.n % 2 ? RED : NAVY, fade = q.state !== 1 ? 1 : Math.max(0.45, 1 - Math.max(0, S.time - Math.max(q.hit ? q.hit.at : -9, q.flap ? q.flap.at : -9) - 0.5));
-      if (q === nextGate && q.kind !== 'single') {
-        g.strokeStyle = 'rgba(28,25,23,.28)'; g.lineWidth = 0.3 * u; g.setLineDash([0.9 * u, 1.3 * u]);
-        g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
-        g.setLineDash([]);
+      const q = it.gate, y = sy(q.y), G = GATES, missed = q.state === 2, limp = missed && G.missed !== 'x' ? Math.min(1, (S.time - (q.at || 0)) / 0.5) : 0;
+      const color = limp ? mixHex(q.n % 2 ? RED : NAVY, '#9aa3ad', limp * 0.75) : q.n % 2 ? RED : NAVY;
+      const later = G.next === 'depth' && nextGate && q.n > nextGate.n ? 0.62 : 1;
+      const fade = (q.state !== 1 ? 1 : Math.max(G.after, 1 - Math.max(0, S.time - Math.max(q.hit ? q.hit.at : -9, q.flap ? q.flap.at : -9) - 0.5))) * later;
+      const pu = u * G.size;
+      if (q === nextGate && q.kind !== 'single' && G.next !== 'none') {
+        if (G.next === 'bold') {
+          g.strokeStyle = 'rgba(201,165,91,.22)'; g.lineWidth = 1.6 * u; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(sx(q.x - q.w / 2 + 0.6), y); g.lineTo(sx(q.x + q.w / 2 - 0.6), y); g.stroke();
+          g.strokeStyle = 'rgba(201,165,91,.85)'; g.lineWidth = 0.35 * u;
+          g.beginPath(); g.moveTo(sx(q.x - q.w / 2 + 0.6), y); g.lineTo(sx(q.x + q.w / 2 - 0.6), y); g.stroke();
+        } else {
+          g.strokeStyle = 'rgba(28,25,23,.28)'; g.lineWidth = 0.3 * u; g.setLineDash([0.9 * u, 1.3 * u]);
+          g.beginPath(); g.moveTo(sx(q.x - q.w / 2), y); g.lineTo(sx(q.x + q.w / 2), y); g.stroke();
+          g.setLineDash([]);
+        }
+      }
+      if (q.state === 1 && q.at != null && G.made !== 'fade') {
+        const a = S.time - q.at, cx = sx(q.kind === 'single' ? q.pole + q.pass * 3 : q.x), half = q.kind === 'single' ? 3 : q.w / 2;
+        if (G.made === 'ring' && a < 0.7) {
+          const k = a / 0.7;
+          g.strokeStyle = `rgba(201,165,91,${0.9 * (1 - k)})`; g.lineWidth = 0.5 * u * (1 - k * 0.6);
+          g.beginPath(); g.ellipse(cx, y, (half * 0.5 + half * 0.7 * k) * u, (1.2 + 3 * k) * u, 0, 0, 7); g.stroke();
+        } else if (G.made === 'flash' && a < 0.6) {
+          g.strokeStyle = `rgba(29,107,70,${0.85 * (1 - a / 0.6)})`; g.lineWidth = 0.55 * u; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(cx - (half - 0.6) * u, y); g.lineTo(cx + (half - 0.6) * u, y); g.stroke();
+        }
       }
       const lean = i => q.hit && q.hit.i === i ? P.poleTilt(q.hit, S.time) : null;
       const flap = i => q.flap && q.flap.i === i ? P.flapOf(q.flap, S.time) : 0;
       if (q.kind === 'single') {
         g.save(); g.translate(sx(q.pole), y);
-        singleMarks(g, u * 1.35, color, q.pass, fade); P.pole(g, u * 1.35, color, q.pass, fade, S.time, q.n, lean(0), true, flap(0));
+        if (G.marks === 'chevrons') singleMarks(g, pu, color, q.pass, fade);
+        else if (G.marks === 'arc') arcMarks(g, pu, color, q.pass, fade);
+        P.pole(g, pu, color, q.pass, fade, S.time, q.n, lean(0), true, flap(0), limp);
         g.restore();
       } else {
         let i = 0;
         for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {
           g.save(); g.translate(sx(o.x + side * o.w / 2), y);
-          P.pole(g, u * 1.35, color, -side, fade, S.time, q.n * 2 + i, lean(i), false, flap(i));
+          P.pole(g, pu, color, -side, fade, S.time, q.n * 2 + i, lean(i), false, flap(i), limp);
           g.restore(); i++;
         }
       }
-      if (q.state === 2) {
+      if (missed && G.missed !== 'limp') {
         if (q.kind === 'single') g.translate(sx(q.pole + q.pass * 4) - sx(q.x), 0);
         g.strokeStyle = RED; g.lineWidth = 0.6 * u; g.lineCap = 'round';
         const c = sx(q.x), r = 1.5 * u;
