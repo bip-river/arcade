@@ -76,7 +76,7 @@ test('lift line: Jack\'s picks, towers evenly spaced and each passed out wide', 
   const { LIFT, LIFT_V1 } = await import('../js/games/slalompaper.js');
   const { newCourse, GHOST_V } = await import('../js/games/slalom.js');
   assert.equal(LIFT_V1.cable, 'tower');
-  assert.deepEqual({ cable: LIFT.cable, riders: LIFT.riders, shadows: LIFT.shadows, seats: LIFT.seats }, { cable: 'through', riders: 0.65, shadows: true, seats: 'bench' });
+  assert.deepEqual({ cable: LIFT.cable, riders: LIFT.riders, shadows: LIFT.shadows, seats: LIFT.seats, scale: LIFT.scale, gap: LIFT.gap, base: LIFT.base, foot: LIFT.foot }, { cable: 'through', riders: 0.65, shadows: true, seats: 'bench', scale: 2.8, gap: 70, base: 'pad', foot: true });
   const S = newCourse(4), ys = S.obs.filter(o => o.kind === 'tower').map(o => o.y);
   assert.ok(ys.length >= 8);
   const gaps = ys.slice(1).map((y, i) => y - ys[i]);

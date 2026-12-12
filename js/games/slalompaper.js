@@ -278,7 +278,7 @@ export function tower(g, u, t = 0, r = 2 / 1.3) {
 // on. gap: units between chairs (22). speed: units a second (4). shadows: the cables' shadows
 // on the snow too.
 export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false, base: 'today', pad: '#d9822b', foot: false, scale: 1 };
-export const LIFT = { ...LIFT_V1, cable: 'through', riders: 0.65, shadows: true };   // Jack's picks, 2026-12-12
+export const LIFT = { ...LIFT_V1, cable: 'through', riders: 0.65, shadows: true, scale: 2.8, gap: 70, base: 'pad', foot: true };   // Jack's picks, 2026-12-12
 const shade = (hex, k) => {
   const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k)));
   return '#' + ((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0');
