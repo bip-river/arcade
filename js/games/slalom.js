@@ -65,6 +65,13 @@ export const TUNE = {
   iceCarve: 0.2, iceFast: 1.08, deep: 0.55, bermFast: 1.06,
 };
 export const TUNED = { ...TUNE };   // as the game has it
+// How the thumb steers. 'move' (as through 0.50.0): the skier moves across the slope as far
+// as the thumb moves, times `ratio`, wherever the thumb starts. 'point': the skier heads for
+// the spot across the slope under the thumb. 'hold': the thumb's distance from where it went
+// down sets how far to the side the skier heads, so holding to one side keeps them going that
+// way (`gain`). The screen reads it; the rules don't.
+export const STEER = { mode: 'move', ratio: 1.15, gain: 1.6 };
+export const STEERED = { ...STEER };
 const START = 70;                  // distance to the first gate
 const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
@@ -887,14 +894,17 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     if (this.loop.held) { this.go(); return; }
-    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX };
+    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX, off: 0 };
+    if (STEER.mode === 'point') this.move(e);
     if (this.wrap.setPointerCapture) try { this.wrap.setPointerCapture(e.pointerId); } catch { /* not held */ }
   }
   move(e) {
     const d = this.drag;
     if (!d || d.id !== e.pointerId || this.loop.held) return;
     d.at = e.clientX;
-    steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * 1.15);
+    if (STEER.mode === 'point') steer(this.S, (e.clientX - this.canvas.getBoundingClientRect().left) / this.unit);
+    else if (STEER.mode === 'hold') d.off = (e.clientX - d.x0) / this.unit;
+    else steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * STEER.ratio);
   }
 
   // ----- the run -----
@@ -902,6 +912,7 @@ export default class Slalom {
   tick(dt) {
     const S = this.S;
     if (this.keys) steer(S, S.tx + this.keys * 95 * dt);
+    else if (this.drag && STEER.mode === 'hold' && !S.hold) steer(S, S.x + this.drag.off * STEER.gain);
     this.prev = { x: S.x, y: S.y };
     const was = S.down > 0;
     const events = step(S, dt);
@@ -914,7 +925,7 @@ export default class Slalom {
     if (this.tape) while (this.tape.x.length * GHOST_STEP <= S.time) { this.tape.x.push(Math.round(S.x * 10) / 10); this.tape.y.push(Math.round(S.y * 10) / 10); }
     for (const e of events) {
       // back on their feet somewhere new: a thumb still down steers from here, not from before
-      if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; }
+      if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; this.drag.off = 0; }
       if (e.gate) {
         // In a Score: a gate made is the tune, every fifth in a row adds a bell, and a
         // course's last gate is a landmark. A miss is the soft "not that".

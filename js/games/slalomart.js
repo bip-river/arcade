@@ -4,12 +4,14 @@
 import * as P from './slalompaper.js';
 import * as E from './slalomedges.js';
 import * as C from './slalomcrest.js';
+import { drawSkier, skierStep } from './slalomskier.js';
+export { SKIER, SKIER_V1, setSkier } from './slalomskier.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
 export { LIFE, setLife } from './slalompaper.js';
 
 const GHOST = '70,140,200', GO = '#1d6b46';     // the ghost's ice blue; ahead of it
-const INK = '#1c1917', RED = '#a52a21', NAVY = '#213a5c', BRASS = '#c9a55b', SHADE = 'rgba(126,150,172,.42)';
+const INK = '#1c1917', RED = '#a52a21', NAVY = '#213a5c', BRASS = '#c9a55b';
 export const SKIER_AT = 0.25;      // how far down the screen the skier is drawn
 // Things are drawn a little larger than the rules count them, so a near miss is a miss.
 
@@ -31,34 +33,6 @@ function wisp(g, u, p, sx, sy) {
   g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
 }
 
-// lift: 0 on the snow, up to 1 at the top of a jump (the shadow falls away and the skier looms).
-function skier(g, u, turn, down, lift = 0) {
-  g.fillStyle = SHADE;
-  g.beginPath(); g.ellipse((1.1 + lift * 2.4) * u, (1.0 + lift * 4.2) * u, 2.6 * u, 1.5 * u, 0, 0, 7); g.fill();
-  if (lift) { g.translate(0, -lift * 1.6 * u); g.scale(1 + lift * 0.28, 1 + lift * 0.28); }
-  g.save();
-  const strip = (x0, y0, x1, y1, w, color) => P.layer(g, u, () => {
-    const a = Math.atan2(y1 - y0, x1 - x0), dx = Math.sin(a) * w / 2, dy = -Math.cos(a) * w / 2;
-    g.moveTo((x0 + dx) * u, (y0 + dy) * u); g.lineTo((x1 + dx) * u, (y1 + dy) * u); g.lineTo((x1 - dx) * u, (y1 - dy) * u); g.lineTo((x0 - dx) * u, (y0 - dy) * u); g.closePath();
-  }, 'base', color, 0.5);
-  if (down) {
-    // on the snow: skis crossed, poles flung
-    strip(-3.2, -2.2, 2.6, 2.6, 0.75, INK); strip(3.0, -2.4, -1.6, 3.0, 0.75, INK);
-    strip(-4.2, 1.2, -1.4, 3.6, 0.3, '#675d4f'); strip(3.6, 0.6, 4.6, 3.4, 0.3, '#675d4f');
-    g.rotate(1.1);
-  } else {
-    g.rotate(turn);
-    // skis with turned-up tips, poles out behind the hands
-    for (const x of [-0.9, 0.9]) { strip(x, -3.1, x, 4.0, 0.75, INK); P.layer(g, u, () => g.ellipse(x * u, -3.2 * u, 0.38 * u, 0.5 * u, 0, 0, 7), 'base', INK, 0.5); }
-    strip(-2.3, -0.4, -3.0, -3.2, 0.3, '#675d4f'); strip(2.3, -0.4, 3.0, -3.2, 0.3, '#675d4f');
-  }
-  // a red jacket with a darker band, and a brass helmet with its goggle strap
-  P.layer(g, u, () => g.ellipse(0, 0, 1.9 * u, 1.5 * u, 0, 0, 7), 'base', RED, 0.6);
-  P.layer(g, u, () => g.ellipse(0, 1.0 * u, 1.7 * u, 0.5 * u, 0, 0, 7), 'accent', '#7e1f19', 0.2);
-  P.layer(g, u, () => g.arc(0, 0.6 * u, 1.0 * u, 0, 7), 'accent', BRASS, 0.4);
-  P.layer(g, u, () => g.rect(-1.0 * u, 0.45 * u, 2.0 * u, 0.32 * u), 'accent', NAVY, 0.15);
-  g.restore();
-}
 
 // The three marks in the snow on the side to pass a single flag.
 function singleMarks(g, u, color, dir, fade) {
@@ -340,7 +314,8 @@ export function drawScene(g, view, S, o) {
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
-      skier(g, u * 1.4, -Math.atan2(S.vx, Math.max(20, S.speed)) * 0.9, S.down > 0, air);
+      skierStep(S);
+      drawSkier(g, u * 1.4, { vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time });
     } else if (it.post) {
       if (S.firstCrest == null) S.firstCrest = it.post.y;
       C.post(g, u, it.post, sx, sy, it.post.y === S.firstCrest);
