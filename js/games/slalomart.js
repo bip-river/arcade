@@ -7,10 +7,10 @@ import * as C from './slalomcrest.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE } from './slalom.js';
+import { FALL, TUNE, hitRadius } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
-export { LIFE, setLife, FLAG, FLAG_V1 } from './slalompaper.js';
+export { LIFE, setLife, FLAG, FLAG_V1, WOODS, WOODS_V1 } from './slalompaper.js';
 // How gates show. next: which gate is next ('dots', a faint dotted line across it, as through
 // 0.50.0; 'bold', a solid brass line; 'depth', the dotted line and later gates a little paler;
 // 'none'). made: a gate made ('fade', as before; 'ring', a brass ring spreads from it; 'flash',
@@ -243,6 +243,15 @@ export function drawScene(g, view, S, o) {
     if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); zone(g, u, r.zone); g.restore(); }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
     g.save(); g.translate(sx(r.x), sy(r.y)); P.ramp(g, u, r.half, r.used); g.restore();
+  }
+
+  // the shadows of trees and rocks, and the hollow round each one's foot
+  if (P.WOODS.well || P.WOODS.shadow) for (const t of S.obs) {
+    if (t.kind === 'log' || t.kind === 'tower' || t.y < top - 6 || t.y > bottom + 12) continue;
+    g.save(); g.translate(sx(t.x), sy(t.y));
+    const n = t.x * 3 + t.y, tall = t.kind === 'rock' ? 1.5 : t.kind === 'birch' ? 7 : 8 * P.drawnSize('tree', n) * (t.big ? 1.35 : 1);
+    P.foot(g, u, hitRadius(t), tall);
+    g.restore();
   }
 
   // the tracks of the skis

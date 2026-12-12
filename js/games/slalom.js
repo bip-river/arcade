@@ -22,6 +22,7 @@ import { sound } from '../core/sound.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
+import { drawnSize } from './slalompaper.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
 export const WIDE = 100;
@@ -85,6 +86,13 @@ export const FALL_V1 = { slide: 0, stumble: 0, getup: 'glide' };
 // Jack's picks (2026-12-12): slide as on real snow, a graze up to 0.8 deep is a stumble, and
 // getting up by steps. A fall still costs only the time it takes.
 export const FALL = { slide: 1, stumble: 0.8, getup: 'steps' };
+// How big a tree or rock is to hit. 'same' (as through 0.50.0): every tree the same, whatever
+// its drawn size; 'drawn': as big as it is drawn, so a big pine is bigger to hit than a small
+// one (on average the same as before). The hint line keeps its distance either way.
+export const WOODS_HIT_V1 = 'same';
+export const HIT = { woods: WOODS_HIT_V1 };
+const rOf = o => (HIT.woods === 'drawn' && (o.kind === 'tree' || o.kind === 'rock' || o.kind === 'birch') && !o.big ? o.r * drawnSize(o.kind, o.x * 3 + o.y) / (o.kind === 'rock' ? 1.075 : 1.05) : o.r);
+export { rOf as hitRadius };
 const SLIDE_DECEL = 60;            // how hard sliding on snow slows a fallen skier
 const STUMBLE_COST = 0.3;          // share of speed a stumble costs
 const START = 70;                  // distance to the first gate
@@ -629,12 +637,12 @@ export function step(S, dt) {
       if (o.hit || Math.abs(o.y - S.y) > 6) continue;
       const struck = o.kind === 'log'
         ? Math.abs(o.y - S.y) < 1 + SKIER && Math.abs(o.x - S.x) < o.half + SKIER / 2
-        : Math.hypot(o.x - S.x, o.y - S.y) < o.r + SKIER;
+        : Math.hypot(o.x - S.x, o.y - S.y) < rOf(o) + SKIER;
       if (struck) {
         o.hit = true;
         // only grazed a tree or rock: a stumble that costs speed and pushes the skier off it.
         // How deep is how far inside the edge the skier's line runs, across the hill.
-        const depth = o.kind === 'log' ? Infinity : o.r + SKIER - Math.abs(o.x - S.x);
+        const depth = o.kind === 'log' ? Infinity : rOf(o) + SKIER - Math.abs(o.x - S.x);
         if (depth < FALL.stumble) {
           S.speed *= 1 - STUMBLE_COST;
           S.vx += (Math.sign(S.x - o.x) || 1) * 14;

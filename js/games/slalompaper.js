@@ -31,16 +31,43 @@ export function layer(g, u, make, kind, color, lift = 1) {
   g.fillStyle = color; g.fill(); g.restore();
 }
 
+// How trees and rocks look. pine: 'today' (as through 0.50.0), 'snowy' (heavy snow on every
+// tier and a drift at the foot), 'spruce' (taller and narrower, five tiers, blue-green).
+// spread: how much sizes differ (1 as before). well: a soft hollow in the snow round each
+// trunk and rock, as big as what you'd hit. shadow: a soft shadow cast down-right.
+export const WOODS_V1 = { pine: 'today', spread: 1, well: false, shadow: false };
+export const WOODS = { ...WOODS_V1 };
+// How big a tree or rock is drawn, around 1 (n: its number, from where it stands).
+export const sizeOf = (kind, n) => (kind === 'rock' ? 1.075 + (hash(n) - 0.5) * 0.45 : kind === 'birch' ? 1.05 + (hash(n) - 0.5) * 0.3 : 1.05 + (hash(n) - 0.5) * 0.4) * 1;
+export const drawnSize = (kind, n) => { const s = sizeOf(kind, n), mid = kind === 'rock' ? 1.075 : 1.05; return mid + (s - mid) * WOODS.spread; };
+// A tree's shadow and the hollow round its foot, drawn flat on the snow before anything stands.
+export function foot(g, u, r, tall) {
+  if (WOODS.shadow) {
+    // light from the upper left: a long soft shadow down and to the right
+    g.save(); g.rotate(-0.55);
+    g.fillStyle = 'rgba(110,135,165,.24)';
+    g.beginPath(); g.ellipse(0, (tall * 0.42) * u, r * 0.75 * u, tall * 0.5 * u, 0, 0, 7); g.fill();
+    g.restore();
+  }
+  if (WOODS.well) {
+    // the hollow is a true circle on the slope, exactly what the rules count as the trunk or rock
+    const gr = g.createRadialGradient(0, 0, r * 0.3 * u, 0, 0, r * u);
+    gr.addColorStop(0, 'rgba(120,145,172,.40)'); gr.addColorStop(0.85, 'rgba(120,145,172,.24)'); gr.addColorStop(1, 'rgba(120,145,172,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r * u, 0, 7); g.fill();
+  }
+}
 // A pine: three or four tiers of boughs with ragged edges, lit from the upper left, snow
 // along the boughs. Size, lean and how much snow differ from tree to tree.
 export function pine(g, u, n = 0, shake = 0) {
-  const s = 0.85 + hash(n) * 0.4, tiers = hash(n + 1) < 0.45 ? 4 : 3, lean = (hash(n + 2) - 0.5) * 0.08, snowy = 0.5 + hash(n + 3) * 0.5;
+  const look = WOODS.pine, spruce = look === 'spruce';
+  const s = 1.05 + (hash(n) * 0.4 - 0.2) * WOODS.spread, tiers = spruce ? 5 : hash(n + 1) < 0.45 ? 4 : 3, lean = (hash(n + 2) - 0.5) * 0.08, snowy = look === 'snowy' ? 1 : 0.5 + hash(n + 3) * 0.5;
   u *= s;
+  if (look === 'snowy') layer(g, u, () => g.ellipse(0, 0.6 * u, 2.6 * u, 0.9 * u, 0, 0, 7), 'snow', SNOW);
   layer(g, u, () => g.rect(-0.45 * u, -0.6 * u, 0.9 * u, 1.6 * u), 'base', '#5c3d1c');
   g.save(); g.rotate(lean + shake * Math.sin(shake * 40) * 0.06);
-  const step = tiers === 4 ? 1.85 : 2.3;
+  const step = spruce ? 1.75 : tiers === 4 ? 1.85 : 2.3;
   for (let i = 0; i < tiers; i++) {
-    const base = 0.7 - i * step, top = base - (tiers === 4 ? 3.4 : 3.9) - (i === tiers - 1 ? 0.7 : 0), half = 3.6 - i * (tiers === 4 ? 0.62 : 0.8);
+    const base = 0.7 - i * step, top = base - (spruce ? 3.1 : tiers === 4 ? 3.4 : 3.9) - (i === tiers - 1 ? 0.7 : 0), half = spruce ? 2.7 - i * 0.42 : 3.6 - i * (tiers === 4 ? 0.62 : 0.8);
     const jag = k => (hash(n * 3 + i * 7 + k) - 0.5) * 0.5;
     const edge = () => {
       g.moveTo(0, top * u);
@@ -49,7 +76,7 @@ export function pine(g, u, n = 0, shake = 0) {
       for (let k = 2; k >= 0; k--) { const f = k / 3; g.lineTo((-half * f - 0.35 + jag(k + 9)) * u, (top + (base - top) * f - 0.45) * u); g.lineTo((-half * f) * u, (top + (base - top) * f) * u); }
       g.closePath();
     };
-    const tone = ['#1b5240', '#215c48', '#286a53', '#2f775e'][i];
+    const tone = spruce ? ['#1c4648', '#214f52', '#27595b', '#2d6364', '#336c6c'][i] : ['#1b5240', '#215c48', '#286a53', '#2f775e'][i];
     layer(g, u, edge, 'base', tone);
     // the dark side, right of a line from the top to just right of the middle
     g.save(); g.beginPath(); edge(); g.clip();
@@ -57,6 +84,7 @@ export function pine(g, u, n = 0, shake = 0) {
     g.restore();
     // snow lying along the upper left of the boughs and on their tips
     if (snowy > 0.55 || i === tiers - 1) {
+      const heavy = look === 'snowy';
       layer(g, u, () => {
         const a = { x: -0.15, y: top + 0.35 }, b = { x: -half * 0.7, y: top + (base - top) * 0.72 };
         g.moveTo(a.x * u, a.y * u);
@@ -64,6 +92,11 @@ export function pine(g, u, n = 0, shake = 0) {
         g.quadraticCurveTo((b.x + 0.5) * u, (b.y + 0.2) * u, (a.x + b.x) / 2 * u + 0.4 * u, (a.y + b.y) / 2 * u + 0.5 * u);
         g.quadraticCurveTo(0.35 * u, (a.y + 1.1) * u, a.x * u, a.y * u);
       }, 'snow', SNOW);
+      // heavy snow: a second band along the lower right of the bough, and a cap on the top
+      if (heavy) {
+        layer(g, u, () => g.ellipse(half * 0.35 * u, (base - 0.25) * u, half * 0.55 * u, 0.42 * u, -0.08, 0, 7), 'snow', SNOW);
+        if (i === tiers - 1) layer(g, u, () => g.ellipse(0, (top + 0.5) * u, 0.75 * u, 0.6 * u, 0, 0, 7), 'snow', SNOW);
+      }
     }
     layer(g, u, () => g.ellipse((-half + 0.4) * u, (base + 0.05) * u, 0.75 * u * snowy, 0.32 * u, 0, 0, 7), 'snow', SNOW);
   }
@@ -73,7 +106,7 @@ export function pine(g, u, n = 0, shake = 0) {
 // A birch in winter: bare, a white trunk with dark marks that forks into thin purple-brown
 // twigs, a little snow in the forks.
 export function birch(g, u, n = 0) {
-  const s = 0.9 + hash(n) * 0.3, lean = (hash(n + 1) - 0.5) * 0.12;
+  const s = 1.05 + (hash(n) * 0.3 - 0.15) * WOODS.spread, lean = (hash(n + 1) - 0.5) * 0.12;
   u *= s;
   g.save(); g.rotate(lean);
   // twigs: a fan of fine lines from three limbs
@@ -100,7 +133,7 @@ export function birch(g, u, n = 0) {
 // A rock: an outline that differs from rock to rock, a lit face and a dark face, and a cap
 // of snow that follows its top.
 export function rock(g, u, n = 0) {
-  const s = 0.85 + hash(n) * 0.45, k = 5 + Math.floor(hash(n + 1) * 3);
+  const s = 1.075 + (hash(n) * 0.45 - 0.225) * WOODS.spread, k = 5 + Math.floor(hash(n + 1) * 3);
   u *= s;
   const pts = [];
   for (let i = 0; i < k; i++) {
