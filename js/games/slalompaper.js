@@ -44,13 +44,18 @@ export const WOODS = { ...WOODS_V1, spread: 1.5, well: true, shadow: true };
 // How big a tree or rock is drawn, around 1 (n: its number, from where it stands).
 export const sizeOf = (kind, n) => (kind === 'rock' ? 1.075 + (hash(n) - 0.5) * 0.45 : kind === 'birch' ? 1.05 + (hash(n) - 0.5) * 0.3 : 1.05 + (hash(n) - 0.5) * 0.4) * 1;
 export const drawnSize = (kind, n) => { const s = sizeOf(kind, n), mid = kind === 'rock' ? 1.075 : 1.05; return mid + (s - mid) * WOODS.spread; };
+// The sun as through 0.50.0: from the upper left, the same by day, dawn, dusk and night.
+export const SUN_V1 = { a: 0.55, k: 1, alpha: 1 };
 // A tree's shadow and the hollow round its foot, drawn flat on the snow before anything stands.
-export function foot(g, u, r, tall) {
-  if (WOODS.shadow) {
-    // light from the upper left: a long soft shadow down and to the right
-    g.save(); g.rotate(-0.55);
-    g.fillStyle = 'rgba(110,135,165,.24)';
-    g.beginPath(); g.ellipse(0, (tall * 0.42) * u, r * 0.75 * u, tall * 0.5 * u, 0, 0, 7); g.fill();
+// sh: where the shadow falls ({ a: radians from straight down, toward the right; k: length;
+// alpha }), or a list of them (one per light); by default light from the upper left.
+export function foot(g, u, r, tall, sh = SUN_V1) {
+  if (WOODS.shadow) for (const d of Array.isArray(sh) ? sh : [sh]) {
+    if (!d || d.alpha < 0.02) continue;
+    // a long soft shadow cast away from the light
+    g.save(); g.rotate(-d.a);
+    g.fillStyle = `rgba(110,135,165,${(0.24 * d.alpha).toFixed(3)})`;
+    g.beginPath(); g.ellipse(0, (tall * 0.42 * d.k) * u, r * 0.75 * u, tall * 0.5 * d.k * u, 0, 0, 7); g.fill();
     g.restore();
   }
   if (WOODS.well) {

@@ -151,19 +151,48 @@ function zone(g, u, z) {
   }
 }
 
+// How the light falls. lamp: 'round' (a round pool just ahead, as through 0.50.0) or 'beam'
+// (a head-torch beam thrown ahead the way you're going, with a small pool round you);
+// reach: how far the beam throws (1 as today's pool). lantern: how wide each lantern's
+// pool of light is (1 as before). dark: how dark night is (1 as before). moon: a faint moon
+// at night, so the lie of the hill shows. shadows: 'fixed' (always the day sun's, as before)
+// or 'true' (cast by whatever light there is: a low sun at dawn and dusk, the lamp at night).
+// dawn: 'today' (pink, sun at the top right) or 'golden' (warmer, the sun where the shadows
+// say it is).
+export const LIGHT_V1 = { lamp: 'round', reach: 1, lantern: 1, dark: 1, moon: false, shadows: 'fixed', dawn: 'today' };
+export const LIGHT = { ...LIGHT_V1 };
+export const setLight = o => Object.assign(LIGHT, o);
+// How dark it is here, 0 (day) to 1 (night). Dusk is 0 in the shading but counts as half dark.
+const darkOf = (S, o) => S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
+// Where the shadow of a thing at (x, y) falls: a list, one per light that reaches it.
+function shadowsAt(S, o, x, y) {
+  if (LIGHT.shadows !== 'true' || !S.light) return P.SUN_V1;
+  if (S.light === 'dawn') return LIGHT.dawn === 'golden' ? { a: 0.95, k: 1.9, alpha: 0.9 } : { a: -0.95, k: 1.9, alpha: 0.9 };
+  if (S.light === 'dusk') return { a: 1.05, k: 2.1, alpha: 0.75 };
+  const k = darkOf(S, o), out = [];
+  if (k < 1) out.push({ a: 1.05, k: 2.1, alpha: 0.75 * (1 - k) });
+  // the lamp: shadows thrown away from the skier, longer the further off, gone past its reach
+  const lx = o.x, ly = o.y + 4, dx = x - lx, dy = y - ly, dist = Math.hypot(dx, dy), reach = 34 * LIGHT.reach;
+  if (dist < reach && dist > 1) out.push({ a: Math.atan2(dx, dy), k: 0.6 + dist / 14, alpha: k * 1.6 * (1 - dist / reach) });
+  if (LIGHT.moon && k > 0) out.push({ a: 0.35, k: 0.7, alpha: 0.35 * k });
+  return out;
+}
+
 // Dusk and night: the slope goes dark but for lanterns at the gates and the skier's lamp.
 let shade = null;
 function lights(g, view, S, o, sx, sy, u, top, bottom) {
   const { w, h, dpr } = view;
   // k: how dark, 0 at dusk to 1 at night. Nightfall goes from one to the other on the way down.
-  const k = S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
+  const k = darkOf(S, o);
   const night = k > 0.5, mix = (a, b) => a + (b - a) * k;
   if (S.light === 'dawn') {
-    // first light: a pink wash, brighter where the sun comes over the hill at the top
-    const sky = g.createLinearGradient(0, 0, w * 0.4, h);
-    sky.addColorStop(0, 'rgba(255,176,150,.32)'); sky.addColorStop(0.5, 'rgba(255,200,190,.16)'); sky.addColorStop(1, 'rgba(150,140,200,.14)');
+    // first light: a pink wash (or a golden one), brighter where the sun comes over the hill
+    const gold = LIGHT.dawn === 'golden', sx0 = gold ? 0.12 : 0.85;
+    const sky = g.createLinearGradient(gold ? w : 0, 0, gold ? w * 0.6 : w * 0.4, h);
+    if (gold) { sky.addColorStop(0, 'rgba(255,196,120,.3)'); sky.addColorStop(0.5, 'rgba(255,214,170,.14)'); sky.addColorStop(1, 'rgba(140,150,205,.14)'); }
+    else { sky.addColorStop(0, 'rgba(255,176,150,.32)'); sky.addColorStop(0.5, 'rgba(255,200,190,.16)'); sky.addColorStop(1, 'rgba(150,140,200,.14)'); }
     g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    const sun = g.createRadialGradient(w * 0.85, 0, 0, w * 0.85, 0, w * 0.7);
+    const sun = g.createRadialGradient(w * sx0, 0, 0, w * sx0, 0, w * 0.7);
     sun.addColorStop(0, 'rgba(255,232,190,.55)'); sun.addColorStop(1, 'rgba(255,232,190,0)');
     g.fillStyle = sun; g.fillRect(0, 0, w, h);
     return;
@@ -177,17 +206,25 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   d.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sky = d.createLinearGradient(0, 0, 0, h);
   const c = (a, b) => a.map((v, i) => i < 3 ? Math.round(mix(v, b[i])) : mix(v, b[i]).toFixed(3)).join(',');
-  sky.addColorStop(0, `rgba(${c([58, 44, 92, 0.42], [10, 18, 38, 0.86])})`); sky.addColorStop(1, `rgba(${c([120, 70, 80, 0.3], [14, 24, 48, 0.8])})`);
+  const moon = LIGHT.moon ? 0.8 : 1, dk = a => Math.min(0.96, a * LIGHT.dark * (k > 0 ? moon + (1 - moon) * (1 - k) : 1));
+  sky.addColorStop(0, `rgba(${c([58, 44, 92, dk(0.42)], [10, 18, 38, dk(0.86)])})`); sky.addColorStop(1, `rgba(${c([120, 70, 80, dk(0.3)], [14, 24, 48, dk(0.8)])})`);
   d.fillStyle = sky; d.fillRect(0, 0, w, h);
   d.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a) => { const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill(); };
-  hole(sx(o.x), sy(o.y + mix(8, 12) + (lampOnly ? 8 : 0)), (lampOnly ? 38 : mix(40, 30)) * u, mix(0.8, 0.95));
+  if (LIGHT.lamp === 'beam') {
+    // a head torch: a beam thrown ahead the way the skier is heading, and a small pool round them
+    const ang = Math.atan2(S.vx || 0, Math.max(1, S.speed || 1)), R = (lampOnly ? 44 : mix(46, 36)) * LIGHT.reach * u;
+    d.save(); d.translate(sx(o.x), sy(o.y)); d.rotate(-ang); d.scale(0.5, 1);
+    hole(0, R * 0.55, R * 0.75, mix(0.85, 0.97));
+    d.restore();
+    hole(sx(o.x), sy(o.y), 9 * u, mix(0.6, 0.8));
+  } else hole(sx(o.x), sy(o.y + mix(8, 12) + (lampOnly ? 8 : 0)), (lampOnly ? 38 : mix(40, 30)) * LIGHT.reach * u, mix(0.8, 0.95));
   const lamps = [];
   for (const q of S.gates) {
     if (q.y < top - 10 || q.y > bottom + 10) continue;
     if (lampOnly) break;
     const xs = q.kind === 'single' ? [q.pole] : [q, q.alt, q.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
-    for (const x of xs) { lamps.push([sx(x), sy(q.y) - 6 * u]); hole(sx(x), sy(q.y) - 3 * u, 11 * u, mix(0.6, 0.85)); }
+    for (const x of xs) { lamps.push([sx(x), sy(q.y) - 6 * u]); hole(sx(x), sy(q.y) - 3 * u, 11 * LIGHT.lantern * u, mix(0.6, 0.85)); }
   }
   d.globalCompositeOperation = 'source-over';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(shade, 0, 0); g.restore();
@@ -250,7 +287,7 @@ export function drawScene(g, view, S, o) {
     if (t.kind === 'log' || (t.kind === 'tower' && !P.LIFT.foot) || t.y < top - 6 || t.y > bottom + 12) continue;
     g.save(); g.translate(sx(t.x), sy(t.y));
     const n = t.x * 3 + t.y, tall = t.kind === 'tower' ? 11 : t.kind === 'rock' ? 1.5 : t.kind === 'birch' ? 7 : 8 * P.drawnSize('tree', n) * (t.big ? 1.35 : 1);
-    P.foot(g, u, hitRadius(t), tall);
+    P.foot(g, u, hitRadius(t), tall, shadowsAt(S, o, t.x, t.y));
     g.restore();
   }
 

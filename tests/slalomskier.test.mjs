@@ -110,3 +110,16 @@ test('snow: Jack\'s picks; real tracks smear only where the turn is sharp', asyn
   }
   Object.assign(GROUND, mine);
 });
+
+test('light: defaults as today; options draw on every lit course', async () => {
+  const { LIGHT, LIGHT_V1, drawScene } = await import('../js/games/slalomart.js');
+  const { newCourse, step } = await import('../js/games/slalom.js');
+  assert.deepEqual(LIGHT, LIGHT_V1);
+  const g = new Proxy({}, { get: (t, k) => ['createLinearGradient', 'createRadialGradient'].includes(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : t[k] || (() => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  for (const c of [12, 18, 21, 24]) for (const set of [LIGHT_V1, { lamp: 'beam', lantern: 1.2, moon: true, shadows: 'true', dawn: 'golden' }]) {
+    Object.assign(LIGHT, set);
+    const S = newCourse(c); for (let i = 0; i < 90; i++) step(S, 1 / 60);
+    drawScene(g, { w: 390, h: 700, dpr: 1, unit: 3.9 }, S, { x: S.x, y: S.y, trail: [] });
+  }
+  Object.assign(LIGHT, LIGHT_V1);
+});
