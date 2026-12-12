@@ -4,6 +4,8 @@
 import * as P from './slalompaper.js';
 import * as E from './slalomedges.js';
 import * as C from './slalomcrest.js';
+import * as N from './slalomsnow.js';
+export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
@@ -216,17 +218,8 @@ export function drawScene(g, view, S, o) {
   P.setDpr(dpr);
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4));
 
-  const snow = g.createLinearGradient(0, 0, w, h);
-  snow.addColorStop(0, '#fbfaf5'); snow.addColorStop(1, '#e6ecf1');
-  g.fillStyle = snow;
-  g.fillRect(0, 0, w, h);
-
-  // marks in the snow, so the hill can be seen to move even with nothing else in view
-  g.strokeStyle = 'rgba(169,188,205,.38)'; g.lineWidth = 0.5 * u; g.lineCap = 'round';
-  for (let k = Math.floor(top / 14) - 1; k <= Math.floor(bottom / 14) + 1; k++) {
-    const x = hash(k) * 100, len = 4 + hash(k + 0.5) * 9, y = k * 14 + hash(k + 0.25) * 10;
-    g.beginPath(); g.moveTo(sx(x), sy(y)); g.quadraticCurveTo(sx(x + len / 2), sy(y - 1.1), sx(x + len), sy(y)); g.stroke();
-  }
+  // the snow itself: its surface, the light on it, and the marks on it
+  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0);
 
   // what lies flat on the slope: deep snow, ice, ramps
   for (const p of S.patches || []) {
@@ -255,20 +248,7 @@ export function drawScene(g, view, S, o) {
   }
 
   // the tracks of the skis
-  if (o.trail && o.trail.length) {
-    g.strokeStyle = 'rgba(150,172,193,.8)'; g.lineWidth = 0.42 * u; g.lineJoin = 'round';
-    for (const off of [-1.25, 1.25]) {
-      g.beginPath();
-      let pen = false;
-      for (const p of o.trail) {
-        if (p.gap) { pen = false; continue; }
-        if (pen) g.lineTo(sx(p.x + off), sy(p.y)); else g.moveTo(sx(p.x + off), sy(p.y));
-        pen = true;
-      }
-      if (pen && !S.down) g.lineTo(sx(o.x + off), sy(o.y));
-      g.stroke();
-    }
-  }
+  N.tracks(g, u, o.trail, o, S.down, sx, sy);
 
   // where a fallen skier slid: a broad, shallow groove in the snow, drawn as far as they've got
   if (S.grooves && FALLEN.look !== 'today') {

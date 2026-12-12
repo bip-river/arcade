@@ -13,7 +13,9 @@ let dpr = 1;
 export const setDpr = d => { dpr = d || 1; };
 // Small signs of life (Jack wanted all four): flags in the wind, snow shaken off trees you
 // pass close to, spray off the skis in a hard turn, chairs going up the lift.
-export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0.7 };
+// sprayLook: 'today' (white bits) or 'shaded' (each bit casts a soft shadow, so it shows on
+// white snow); sprayAmt: how much a hard turn throws (1 as before).
+export const LIFE = { wind: true, shake: true, spray: true, chairs: true, spill: true, puff: 0.7, sprayLook: 'today', sprayAmt: 1 };
 // puff (0 to 1, 0 through 0.50.0; Jack's pick 0.7): a burst of snow where a skier falls, bigger the faster.
 // spill (Jack, 2026-12-11: "try it"): ski close to a ridge's edge and crumbs of snow break
 // off and tumble down its side; fly off a cornice and a piece of its lip goes with you.
@@ -357,7 +359,7 @@ export function lifeStep(S, near) {
   }
   if (!dt || S.down > 0 || S.air > 0 || S.ended) return;
   if (LIFE.spray && Math.abs(S.vx) > 14 && S.speed > 12) {
-    const k = Math.min(3, Math.floor(Math.abs(S.vx) / 12));
+    const k = Math.round(Math.min(3, Math.floor(Math.abs(S.vx) / 12)) * LIFE.sprayAmt);
     for (let i = 0; i < k; i++) bits.push({ x: S.x - Math.sign(S.vx) * 1.2 + (Math.random() - 0.5), y: S.y + 1.5, vx: -S.vx * (0.25 + Math.random() * 0.25), vy: S.speed * 0.55, z: 0.3, vz: 6 + Math.random() * 5, life: 0.45 + Math.random() * 0.25, r: 0.25 + Math.random() * 0.3 });
   }
   if (LIFE.spill) {
@@ -388,6 +390,11 @@ export function lifeDraw(g, u, sx, sy) {
   for (const b of bits) {
     // a crumb falling down a drop sinks (drawn lower, smaller) as it goes further down
     const k = b.drop ? 1 / (1 + b.drop * 0.12) : 1;
+    if (LIFE.sprayLook === 'shaded' && !b.drop) {
+      // its shadow on the snow, further off the higher it flies (light from the upper left)
+      g.fillStyle = `rgba(110,135,165,${Math.min(1, b.life * 2.2) * 0.3})`;
+      g.beginPath(); g.arc(sx(b.x) + b.z * 0.45 * u, sy(b.y) + b.z * 0.25 * u, b.r * u * 1.1, 0, 7); g.fill();
+    }
     g.fillStyle = `rgba(255,255,255,${Math.min(1, b.life * 2.2) * 0.95})`;
     g.beginPath(); g.arc(sx(b.x), sy(b.y) - b.z * u + (b.drop || 0) * 0.6 * u, b.r * u * k, 0, 7); g.fill();
   }
