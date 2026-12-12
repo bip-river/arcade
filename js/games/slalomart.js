@@ -254,7 +254,8 @@ function berm(g, u, p) {
 // Worked out pixel by pixel once per size, then kept.
 const walls = new WeakMap();
 function bermWall(g, u, p) {
-  const k = g.getTransform().a || 1, side = p.side, pad = 3;
+  if (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return;
+  const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
   const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
   let c = walls.get(p);
   if (!c || c.W !== W || c.H !== H || c.marks !== BERM.marks) {

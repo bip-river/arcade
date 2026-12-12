@@ -103,7 +103,7 @@ const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
 const LONG_AIR = 0.85;             // and off a long jump's ramp
 export const BONUS = 0.3;          // seconds off for landing a long jump in its zone
-export const BANK = { ride: 3.5 };               // how far wide of its line the hint rides a bank
+export const BANK = { ride: 6 };               // how far wide of its line the hint rides a bank
 const BERM_CARRY = 0.9;              // seconds a bank's extra speed takes to fade (to about a third)
 const BUMP = 6;                    // distance between moguls (rows, as through 0.50.0)
 // Moguls. layout: 'rows' (ridges straight across the hill, BUMP apart, as through 0.50.0: where
@@ -143,7 +143,9 @@ export const setMoguls = o => Object.assign(MOGULS, o);
 // look: 'terraces' (three flat bands, as before) or 'wall' (a curved wall of snow shaded as the
 // rules shape it); marks: grooming round the curve and old ride lines on it. Both in slalomart.js.
 export const BERM_V1 = { place: 'pole', bank: 0, sling: 0, hint: 'straight', look: 'terraces', marks: false };
-export const BERM = { ...BERM_V1 };
+// Jack's picks (2026-12-12): on the line, the wall turns you back, riding high carries speed out
+// of the turn, the hint line rides it, a curved wall with grooming and old ride lines.
+export const BERM = { ...BERM_V1, place: 'line', bank: 60, sling: 0.3, hint: 'bank', look: 'wall', marks: true };
 export const setBerm = o => Object.assign(BERM, o);
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
 export function bankAt(p, x, y) {
@@ -187,7 +189,7 @@ export const FEATURES = {
   flush: { name: 'hairpins', how: 'Two to four gates stacked almost straight down. Make quick, small turns.' },
   fork: { name: 'forks', how: 'Trees split a gate in two. The narrow side is the short way; the wide side is easier but longer.' },
   crest: { name: 'blind crests', how: 'You can’t see over a crest until you’re on it. The arrow on top points to the next gate.' },
-  berm: { name: 'banked turns', how: 'Ride the banked snow round the outside of the turn and you lose no speed.' },
+  berm: { name: 'banked turns', how: 'Ride high on the banked snow round the turn and you come out faster.' },
   chute: { name: 'tree chutes', how: 'A narrow lane through the trees. Stay in the middle.' },
   landing: { name: 'landing zones', how: 'Long jumps. Keep your speed up to the ramp and land in the marked zone for 0.3 seconds off.' },
   cornice: { name: 'cornices', how: 'An edge with no ramp. Wherever you cross it, you fly, so line up before the edge.' },
@@ -222,7 +224,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 13: 2 };
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 13: 2, 17: 2, 18: 2, 21: 2, 23: 2, 24: 2 };   // 17-24: banks moved onto the line
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -879,7 +881,12 @@ export function follow(S) {
   if (BERM.hint === 'bank') {
     // round a banked gate, swing a little wide, onto the low side of the bank
     const b = (S.patches || []).find(p => p.kind === 'berm' && Math.abs(ahead - p.y) < p.ry * 0.8 && inPatch({ ...p, rx: p.rx + 6 }, on, ahead));
-    if (b) { const k = 1 - Math.abs(ahead - b.y) / (b.ry * 0.8); on += b.side * BANK.ride * k * k * (3 - 2 * k); }
+    if (b) {
+      const k = 1 - Math.abs(ahead - b.y) / (b.ry * 0.8);
+      on += b.side * BANK.ride * k * k * (3 - 2 * k);
+      // but never so wide that it brushes the gate's outer flag
+      if (Math.abs(ahead - g.y) < 6) on = clamp(on, g.x - g.w / 2 + TUNE.pole + 1.5, g.x + g.w / 2 - TUNE.pole - 1.5);
+    }
   }
   return on + (on - S.x) * 0.6;            // lean past it a little, to make up for the skier's lag
 }
@@ -1369,7 +1376,7 @@ export default class Slalom {
     else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
     else if (patch && patch.kind === 'moguls') say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.';
     else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
-    else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = 'Ride high on the banked snow round the outside of the next gate. You keep all your speed.';
+    else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
     else if (after && after.y - g.y < 22) say = 'Gates stacked straight down. Keep your turns small and quick, close to the middle.';
     else if (g.kind === 'single') say = `Pass the next flag on its ${g.pass < 0 ? 'left' : 'right'}, the side its pennant points to. Stay close to it.`;
     else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
