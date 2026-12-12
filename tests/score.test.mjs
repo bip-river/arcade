@@ -517,3 +517,21 @@ test('Golden Koi: the player conducts, and each part of it can be switched off',
     assert.ok(dips.length === 1 && dips[0] < 1, 'the band stepped back under the move');
   } finally { Object.assign(CONTROL, was); }
 });
+
+test('a game can ask for its own notes back: Chimes plays a cleared wall back on the bells', () => {
+  const pc = f => ((Math.round(12 * Math.log2(f / 440)) % 12) + 12) % 12, pcm = m => ((m % 12) + 3) % 12;
+  for (const S of Object.values(SCORES)) {
+    const book = notebook(), player = new ScorePlayer(S, book, { endings: ENDINGS });
+    player.event('deal');
+    for (let i = 0; i < 6; i++) { book.clock += 0.7; player.event('place', { ring: i % 7, keep: true }); }
+    const kept = player.mine.slice();
+    assert.equal(kept.length, 6, `${S.name}: a note kept for each move`);
+    book.clock += 0.8;
+    const before = book.notes.length;
+    player.event('home', { replay: true, peal: 8 });
+    const back = book.notes.slice(before).filter(n => n.part === (S.parts.bells ? 'bells' : 'lead')).sort((a, b) => a.t - b.t);
+    // the same notes, in order (moved by octaves into a range a bell carries in)
+    assert.deepEqual(back.slice(0, 6).map(n => pc(n.f)), kept.map(pcm), `${S.name}: the same notes, in order`);
+    assert.equal(player.mine.length, 0, 'and then forgets them');
+  }
+});

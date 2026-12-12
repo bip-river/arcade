@@ -1,0 +1,78 @@
+/* Hearts: a table seen from your seat. Ada, Finn and Mara sit round the far edge of the
+   felt, each with a face and a name plate; the trick is played in the middle; your cards
+   fan out along the bottom. Card sizes hang off --cw / --ch (set by the game). */
+
+.ht {
+  position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column;
+  color: var(--ivory); touch-action: manipulation;
+  background:
+    repeating-linear-gradient(91deg, #0000 0 29px, #00000026 29px 30px, #0000 30px 67px, #ffffff0d 67px 68px, #0000 68px 113px, #0000001a 113px 115px),
+    linear-gradient(#7a4f2c, #4a2e1a);
+}
+.ht-room { position: relative; flex: 1; min-height: 0; }
+.ht-top {
+  position: absolute; left: -17%; right: -17%; top: 12px; bottom: 6px; border-radius: 50% / 44%;
+  background:
+    url("../assets/img/felt.png") 0 0 / 108px 108px,
+    radial-gradient(90% 80% at 50% 45%, #2f7c63 0%, var(--felt) 60%, #123a2b 100%);
+  box-shadow: 0 0 0 13px #5a3519, 0 0 0 15px #c9a55b55, inset 0 10px 40px #0009, 0 16px 26px #0008;
+}
+/* Once a heart has been played, a faint warm glow under the felt. */
+.ht-room.broken .ht-top { box-shadow: 0 0 0 13px #5a3519, 0 0 0 15px #c9a55b55, inset 0 10px 40px #0009, inset 0 0 90px #a52a2133, 0 16px 26px #0008; }
+
+.ht-seat { position: absolute; z-index: 1; width: 96px; display: flex; flex-direction: column; align-items: center; }
+.ht-seat.s-l { left: 8px; top: 34%; } .ht-seat.s-r { right: 8px; top: 34%; }
+.ht-seat.s-c { left: 50%; margin-left: -48px; top: 20px; }
+.ht-who { width: 56px; height: 56px; border-radius: 50%; transition: box-shadow .2s; }
+.ht-who svg { display: block; width: 100%; height: 100%; }
+.ht-seat.turn .ht-who { box-shadow: 0 0 0 3px var(--brass), 0 0 16px #f1cf7a88; }
+.ht-plate {
+  position: relative; z-index: 1; margin-top: -6px; min-width: 70px; padding: 2px 9px 3px; border-radius: 8px;
+  background: #1b100acc; border: 1px solid #c9a55b88; font-size: 14px; line-height: 1.2; text-align: center; white-space: nowrap;
+}
+.ht-plate b { font-weight: 400; } .ht-plate span { color: #f1dca6; margin-left: 4px; font-variant-numeric: lining-nums tabular-nums; }
+.ht-plate small { display: block; font-size: 11.5px; color: #e0c9a0; min-height: 1.2em; }
+.ht-plate.me { margin: 0; }
+.ht-plate.me.turn { box-shadow: 0 0 0 2px var(--brass), 0 0 12px #f1cf7a66; }
+
+.ht-msg {
+  position: absolute; z-index: 1; left: 0; right: 0; bottom: 10px; margin: 0; padding: 0 16px;
+  text-align: center; font-size: 15px; font-style: italic; color: #f1dca6; text-wrap: balance; min-height: 1.4em;
+}
+.ht-hint {
+  position: absolute; z-index: 5; left: 12px; right: 12px; bottom: 40px; margin: 0; padding: 10px 16px;
+  border-radius: 14px; border: 1px solid var(--brass); background: var(--walnut); color: var(--ivory);
+  font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; box-shadow: 0 6px 18px #0006;
+}
+
+.ht-foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 6px 10px 2px; }
+.ht-act {
+  height: 44px; min-width: 150px; padding: 0 18px; border-radius: 12px; border: 2px solid var(--brass);
+  background: var(--brass); color: var(--walnut); font-size: 16px; font-weight: 700;
+}
+.ht-act:disabled { background: transparent; color: var(--ivory); opacity: .6; }
+
+/* Your hand: each card a button, fanned along a gentle curve. */
+.ht-hand { position: relative; flex: none; height: calc(var(--ch) * 1.28 + var(--sab)); }
+.ht-c {
+  position: absolute; top: calc(var(--ch) * .12); width: var(--cw); height: var(--ch); padding: 0; border: 0; background: none;
+  transform-origin: 50% 160%; transition: transform .22s cubic-bezier(.2, .75, .2, 1), filter .2s;
+}
+.ht-c .card { position: absolute; left: 0; top: 0; transition: none; }
+.ht-c.up .card .card-in { box-shadow: 0 0 0 2.5px var(--brass), 0 9px 16px -5px #000000b0; }
+.ht-c.dim .card .card-in { filter: brightness(.62) saturate(.8); }
+.ht-c.new .card .card-in { box-shadow: 0 0 0 2.5px #f1cf7a, 0 0 14px #f1cf7a99; }
+
+/* The trick: cards on a layer over everything, so they can travel from a hand to the felt. */
+.ht-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.ht-layer .card { transition: transform .36s cubic-bezier(.2, .75, .2, 1), opacity .3s ease; }
+.ht-layer .card.no-anim { transition: none; }
+
+@media (max-height: 700px) {
+  .ht-who { width: 46px; height: 46px; }
+  .ht-seat.s-c { top: 14px; }
+  .ht-plate { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ht-c, .ht-layer .card { transition: none; }
+}

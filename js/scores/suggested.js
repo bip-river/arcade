@@ -14,6 +14,7 @@ export const SUGGESTED = {
   freecell: 'nocturne',
   pyramid: 'cathedral',
   golf: 'harbour',
+  spider: 'parlour',
   mines: 'cabinet',
   2048: 'neon',
   mahjong: 'veranda',
@@ -23,7 +24,10 @@ export const SUGGESTED = {
   tictactoe: 'pizzicato',
   catmouse: 'silentpicture',
   slide: 'workshop',
+  sudoku: 'stillwater',  // a placeholder: Sudoku gets its own Score at polish time
+  nonogram: 'parlour',
   bubbles: 'fizz',
+  chimes: 'snowfall',
   slalom: 'alpine',
   walls: 'starfield',
   pinball: 'clockwork',      // a placeholder: Orrery gets its own Score once it plays well
@@ -32,7 +36,9 @@ export const SUGGESTED = {
   escape: 'countdown',
   dominoes: 'island',
   checkers: 'frontporch',
+  reversi: 'stillwater',
   liarsdice: 'tavern',
+  hearts: 'parlour',          // a placeholder: music comes last, once Hearts plays well
   blueribbon: 'noir',
   chess: 'invention',
   go: 'stillwater',
