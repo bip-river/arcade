@@ -33,7 +33,7 @@ export const SECTIONS = [
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'chimes', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
-  { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops'] },
+  { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops', 'rollingstaff'] },
 ];
 
 // The family a game belongs to.
@@ -394,6 +394,21 @@ export const GAMES = [
       `<g stroke-width="3.6" stroke-linecap="round"><path d="M22 24L38 28.500" stroke="#e0b867"/><path d="M44 35L24 40" stroke="#c99a4c"/><path d="M14 46L32 49.500" stroke="#b9873e"/></g>` +
       `<circle cx="30" cy="20" r="2.600" fill="#eef4f5" stroke="none"/><circle cx="41" cy="31" r="2.600" fill="#eef4f5" stroke="none"/>` +
       `<path d="M39.500 24.500q2 -1.500 3 -4" stroke="#f3d68d" stroke-width="1.2" fill="none"/>`),
+  },
+  {
+    // A music toy: a marble rolls across a staff and rings the bells written on it.
+    id: 'rollingstaff', name: 'Rolling staff', blurb: 'Write a tune with bells', toy: true,
+    load: () => import('./rollingstaff/index.js'),
+    note: () => {
+      const k = store.get('rollingstaff:kept', []);
+      return Array.isArray(k) && k.length ? `${fmtNum(k.length)} kept` : null;
+    },
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="5" fill="#f6efdd" stroke="none"/>` +
+      `<g stroke="#3a2f25" stroke-opacity=".6" stroke-width="1.2"><path d="M10 20H50M10 26H50M10 32H50M10 38H50M10 44H50"/></g>` +
+      `<g stroke="none"><ellipse cx="18" cy="38" rx="4.200" ry="3.200" transform="rotate(-17 18 38)" fill="#2a9d94"/><ellipse cx="30" cy="29" rx="4.200" ry="3.200" transform="rotate(-17 30 29)" fill="#d9483b"/><ellipse cx="42" cy="23" rx="4.200" ry="3.200" transform="rotate(-17 42 23)" fill="#dcb12a"/>` +
+      `<circle cx="36" cy="16" r="3" fill="#c9d6de"/><circle cx="35" cy="15" r="1" fill="#fff"/></g>` +
+      `<path d="M31 24q2.500 -7 4.500 -8" stroke="#3a2f25" stroke-opacity=".35" stroke-width="1" fill="none" stroke-dasharray="1.500 1.500"/>`),
   },
 
 ];
