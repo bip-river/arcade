@@ -38,7 +38,8 @@ export const W = 400, TOP = 34, DEGREES = 10, BARS_MAX = 24, BALLS_MAX = 24;
 //   lay               'end': a drag lays a bar from where it starts; 'middle': from its middle out
 //   angle             'free', 'flat' (snaps level when near) or 'steps' (every 15 degrees)
 //   edit              'none': touching a bar lays a new one; 'move': drag a bar to move it, an end to turn or retune it
-//   remove            'tap': a tap takes a piece away; 'drag': drag it out of the room
+//   remove            'tap': a tap takes a piece away; 'drag': drag it to the room's edge; 'trash': drop it on
+//                     the trash can that shows while a piece is carried; 'select': a tap picks it and shows ✕
 //   thick, contact    bar thickness; 'line' marbles touch the bar's middle line, 'surface' its edge
 //   hit               'glow', 'wobble' (the bar shivers), 'ripple' (a ring spreads where it was struck)
 //   ring, bright, room, band, dyn   bell ring length and brightness (x today), room echo, band level, soft-hit range
@@ -447,6 +448,7 @@ export default class BellDrops {
 
   starter(m) { return machine(machineBars(m), m.spout, m.mood, m.speed, m.name); }
   open(m) {
+    this.sel = null;
     this.bars = barsOf(m); this.spouts = spoutsOf(m); this.mood = m.mood; this.speed = m.speed; this.name = m.name || '';
     this.balls = []; this.hist = []; this.glow.clear(); this.wipe();
     this.refresh(); this.draw(); this.save();
@@ -651,8 +653,13 @@ export default class BellDrops {
       if (far) this.moveSpout(i, p.x);
       return;
     }
-    // a piece under the finger can be picked up (TUNE.edit 'move', or dragged out with TUNE.remove 'drag')
-    if (TUNE.edit === 'move' || TUNE.remove === 'drag') {
+    // a picked piece's ✕ takes it away (TUNE.remove 'select')
+    if (this.sel != null) {
+      const xb = this.xButton(this.sel);
+      if (xb && Math.hypot(p.x - xb[0], p.y - xb[1]) < 16) { this.remember(); this.bars.splice(this.sel, 1); this.forget(this.sel); this.sel = null; haptics.tick(); this.changed(); return; }
+    }
+    // a piece under the finger can be picked up (TUNE.edit 'move', or carried away when TUNE.remove isn't 'tap')
+    if (TUNE.edit === 'move' || TUNE.remove !== 'tap') {
       const i = this.pieceAt(p);
       if (i >= 0) {
         const b = this.bars[i], ends = !(b.kind === 'bell' || b.kind === 'spring') || TUNE.edit !== 'move' ? [] : [[b.x1, b.y1, b.x2, b.y2], [b.x2, b.y2, b.x1, b.y1]];
@@ -670,6 +677,22 @@ export default class BellDrops {
       : near(b, p.x, p.y).d < 14);
   }
   outside(b) { const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2; return cx < 0 || cx > W || cy < TOP || cy > (this.H || 600); }
+  // The trash can, shown at the foot of the room while a piece is carried (TUNE.remove 'trash').
+  bin() { return [W / 2, (this.H || 600) - 44, 24]; }
+  // Whether letting go of a carried piece now takes it away.
+  binned(D) {
+    if (!D || D.grab == null || !D.moved || D.px == null) return false;
+    if (TUNE.remove === 'trash') { const [bx, by, br] = this.bin(); return Math.hypot(D.px - bx, D.py - by) < br + 12; }
+    if (TUNE.remove === 'drag') return D.px < 18 || D.px > W - 18 || D.py > (this.H || 600) - 18 || this.outside(this.bars[D.grab]);
+    return false;
+  }
+  // Where a picked piece's ✕ sits: above its higher end, or above and right of a round piece.
+  xButton(i) {
+    const b = this.bars[i];
+    if (!b) return null;
+    const [x, y] = CENTERED.has(b.kind) ? [b.x1 + 24, b.y1 - 30] : b.y1 < b.y2 ? [b.x1, b.y1 - 20] : [b.x2, b.y2 - 20];
+    return [clamp(x, 16, W - 16), clamp(y, TOP + 14, (this.H || 600) - 16)];
+  }
   move(e) {
     const D = this.drag;
     if (!D) return;
@@ -678,6 +701,7 @@ export default class BellDrops {
     if (D.grab != null) {
       if (!D.moved && Math.hypot(p.x - D.x, p.y - D.y) < 8) return;
       if (!D.moved) { D.moved = true; this.remember(); }
+      D.px = p.x; D.py = p.y;
       const o = D.orig, i = D.grab;
       if (D.end) {                            // turn or retune: the other end stays put
         const nb = o.kind === 'spring' ? sprung(D.end[0], D.end[1], p.x, p.y) : laid(D.end[0], D.end[1], p.x, p.y);
@@ -720,16 +744,18 @@ export default class BellDrops {
     if (D.grab != null) {
       const i = D.grab, b = this.bars[i];
       if (D.moved) {
-        if (TUNE.remove === 'drag' && this.outside(b)) { this.bars.splice(i, 1); this.forget(i); }
+        if (this.binned(D)) { this.bars.splice(i, 1); this.forget(i); this.sel = null; haptics.tick(); }
         else { haptics.tick(); this.glow.set(i, 1); }
         this.changed(); return;
       }
-      // a tap on a piece: take it away, or (when pieces are dragged out instead) hear it
-      if (TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); }
+      // a tap on a piece: take it away, or hear it (and, with TUNE.remove 'select', pick it)
+      if (TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
+      if (TUNE.remove === 'select') this.sel = this.sel === i ? null : i;
       else if (b.kind === 'bell' || b.kind === 'round') { this.ring(b.d, clock(), 0.6, (b.x1 + b.x2) / 2, this.instFor(b, { inst: this.spoutInst[0] })); this.glow.set(i, 1); }
       else if (b.kind === 'block') { this.knockAt(clock(), 0.6, b.x1); this.glow.set(i, 1); }
       return;
     }
+    if (!D.bar && this.sel != null) { this.sel = null; return; }    // a tap away from a picked piece lets it go
     if (!D.bar) {                            // a tap: take away the piece under it, or set a funnel
       const i = this.pieceAt(p);
       if (i >= 0 && TUNE.remove === 'tap') { this.remember(); this.bars.splice(i, 1); this.forget(i); this.changed(); return; }
@@ -757,11 +783,12 @@ export default class BellDrops {
   }
   forget(i) {                                  // bar i is gone: the marbles' memory of bars shifts down
     for (const b of this.balls) { const h = {}; for (const [k, v] of Object.entries(b.hit)) { const n = +k; if (n !== i) h[n > i ? n - 1 : n] = v; } b.hit = h; b.seq = b.seq.filter(n => n !== i).map(n => (n > i ? n - 1 : n)); }
-    this.glow.clear();
+    this.glow.clear(); this.sel = null;
   }
   remember() { this.hist.push(JSON.stringify(this.current().bars)); if (this.hist.length > 100) this.hist.shift(); }
   changed() { this.name = this.keptIndex() >= 0 ? this.name : ''; this.refresh(); this.save(); }
   undo() {
+    this.sel = null;
     const last = this.hist.pop();
     if (last == null) return;
     this.bars = barsOf({ bars: JSON.parse(last) });
@@ -770,6 +797,7 @@ export default class BellDrops {
     this.refresh(); this.save();
   }
   fresh() {
+    this.sel = null;
     if (this.bars.length) this.remember();
     this.bars = []; this.balls = []; this.name = ''; this.glow.clear(); this.wipe();
     this.refresh(); this.save();
@@ -865,7 +893,7 @@ export default class BellDrops {
     all.forEach((b, i) => {
       const g = this.glow.get(i) || 0, ghost = this.drag && b === this.drag.bar;
       x.lineCap = 'round'; x.lineJoin = 'round';
-      x.globalAlpha = ghost || (this.drag && this.drag.grab === i && TUNE.remove === 'drag' && this.outside(b)) ? 0.4 : ghost ? 0.6 : 1;
+      x.globalAlpha = (this.drag && this.drag.grab === i && this.binned(this.drag)) ? 0.35 : ghost ? 0.6 : 1;
       if (b.kind === 'funnel') {
         x.strokeStyle = 'rgba(200,214,214,.75)'; x.lineWidth = 4;
         for (const w of funnelWalls(b.x1, b.y1)) { x.beginPath(); x.moveTo(w.x1, w.y1); x.lineTo(w.x2, w.y2); x.stroke(); }
@@ -938,6 +966,20 @@ export default class BellDrops {
       }
       x.globalAlpha = 1;
     });
+    // the trash can while a piece is carried, and a picked piece's ✕
+    if (TUNE.remove === 'trash' && this.drag && this.drag.grab != null && this.drag.moved) {
+      const [bx, by, br] = this.bin(), over = this.binned(this.drag);
+      x.fillStyle = over ? 'rgba(200,70,55,.9)' : 'rgba(8,24,28,.75)'; x.strokeStyle = 'rgba(239,232,218,.7)'; x.lineWidth = 1.5;
+      x.beginPath(); x.arc(bx, by, br * (over ? 1.15 : 1), 0, 7); x.fill(); x.stroke();
+      x.strokeStyle = '#efe8da'; x.lineWidth = 2; x.lineJoin = 'round';
+      x.beginPath(); x.moveTo(bx - 8, by - 6); x.lineTo(bx - 6, by + 10); x.lineTo(bx + 6, by + 10); x.lineTo(bx + 8, by - 6); x.stroke();
+      x.beginPath(); x.moveTo(bx - 11, by - 9); x.lineTo(bx + 11, by - 9); x.moveTo(bx - 3, by - 12); x.lineTo(bx + 3, by - 12); x.stroke();
+    }
+    if (this.sel != null && this.bars[this.sel]) {
+      const [sx, sy] = this.xButton(this.sel);
+      x.fillStyle = 'rgba(200,70,55,.92)'; x.beginPath(); x.arc(sx, sy, 11, 0, 7); x.fill();
+      x.strokeStyle = '#fff'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(sx - 4.5, sy - 4.5); x.lineTo(sx + 4.5, sy + 4.5); x.moveTo(sx + 4.5, sy - 4.5); x.lineTo(sx - 4.5, sy + 4.5); x.stroke();
+    }
     // where bells were struck (TUNE.hit 'ripple'): a ring spreads and fades
     const tn = clock();
     this.ripples = this.ripples.filter(r => tn - r.t < 0.8);
