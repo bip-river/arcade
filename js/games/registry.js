@@ -33,7 +33,7 @@ export const SECTIONS = [
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
     games: ['blocks', 'bubbles', 'chimes', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
-  { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops'] },
+  { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops', 'beadtube'] },
 ];
 
 // The family a game belongs to.
@@ -394,6 +394,21 @@ export const GAMES = [
       `<g stroke-width="3.6" stroke-linecap="round"><path d="M22 24L38 28.500" stroke="#e0b867"/><path d="M44 35L24 40" stroke="#c99a4c"/><path d="M14 46L32 49.500" stroke="#b9873e"/></g>` +
       `<circle cx="30" cy="20" r="2.600" fill="#eef4f5" stroke="none"/><circle cx="41" cy="31" r="2.600" fill="#eef4f5" stroke="none"/>` +
       `<path d="M39.500 24.500q2 -1.500 3 -4" stroke="#f3d68d" stroke-width="1.2" fill="none"/>`),
+  },
+  {
+    // A music toy: string colored marbles like beads; each color is a note (beadtube/).
+    id: 'beadtube', name: 'Bead tube', blurb: 'String a tune in color', toy: true,
+    load: () => import('./beadtube/index.js'),
+    note: () => {
+      const k = store.get('beadtube:kept', []);
+      return Array.isArray(k) && k.length ? `${fmtNum(k.length)} kept` : null;
+    },
+    emblem: svg(
+      `<rect x="7" y="7" width="46" height="46" rx="5" fill="#17162b" stroke="none"/>` +
+      `<path d="M14 18H46" stroke="#cdd8ee" stroke-opacity=".35" stroke-width="10" stroke-linecap="round"/>` +
+      ['#e2483d', '#f2c831', '#2fb3a6', '#8f5fd6'].map((c, i) => `<circle cx="${17 + i * 8.6}" cy="18" r="3.600" fill="${c}" stroke="none"/>`).join('') +
+      `<path d="M10 33L50 35" stroke="#c9a55b" stroke-width="1.4"/>` +
+      ['#e2483d', '#f2c831', '#2fb3a6', '#8f5fd6'].map((c, i) => `<rect x="${13 + i * 10}" y="${39}" width="6" height="${12 - i * 2}" rx="1.500" fill="${c}" stroke="none"/>`).join('')),
   },
 
 ];
