@@ -402,6 +402,9 @@ export default class BellDrops {
     this.spoutInst = ['bell', 'marimba', 'glass'];     // TUNE.instBy 'spout': each spout's instrument
     this.lay = el('div', { class: 'bd-lay', role: 'group', 'aria-label': 'What to lay' });
     this.makeLay();
+    // a soft fade at the row's right edge says there are more pieces; it goes at the end
+    const more = () => this.lay.classList.toggle('more', this.lay.scrollLeft + this.lay.clientWidth < this.lay.scrollWidth - 4);
+    this.lay.addEventListener('scroll', more, { passive: true }); requestAnimationFrame(more);
     this.wrap.append(this.cv, this.lay, this.idea);
     // the paint the marbles leave, in room units, twice over for sharpness; it fades slowly
     this.paint = document.createElement('canvas'); this.paint.width = W * PAINT_K; this.paint.height = PAINT_H * PAINT_K;
@@ -414,7 +417,8 @@ export default class BellDrops {
     this.cv.addEventListener('pointerup', e => this.up(e));
     this.cv.addEventListener('pointercancel', e => { this.fingers.delete(e.pointerId); this.cancelDrag(); this.draw(); });
     this.fingers = new Map();
-    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
+    // the room keeps its touches; the piece row above it scrolls sideways, so it is left alone
+    this.wrap.addEventListener('touchstart', e => { if (!e.target.closest('.bd-lay')) haptics.hold(e); }, { passive: false });
     this.ro = new ResizeObserver(() => this.draw());
     this.ro.observe(this.stage);
     this.onHide = () => { if (document.hidden) this.stop(); };

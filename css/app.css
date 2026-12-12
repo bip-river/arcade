@@ -208,9 +208,11 @@ input { font: inherit; }
   border-radius: 18px; padding: 8px 16px; min-height: 36px; text-align: center; cursor: pointer; transition: background .4s, color .4s; }
 .bd.carry .bd-idea { visibility: hidden; }
 .bd-idea.met { background: rgba(201, 165, 91, .9); color: #1c1917; font-style: normal; }
-.bd-lay { position: absolute; left: 8px; right: 8px; display: flex; gap: 4px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; pointer-events: none; }
+/* The piece row scrolls sideways under a finger. It takes its own touches (it sits over the band above the room, not over the room). */
+.bd-lay { position: absolute; left: 0; right: 0; padding: 0 8px; display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x; overscroll-behavior-x: contain; }
 .bd-lay::-webkit-scrollbar { display: none; }
-.bd-lay button { pointer-events: auto; flex: none; font: inherit; font-size: 13px; color: #efe8da; background: rgba(15, 42, 51, .72); border: 1px solid rgba(201, 165, 91, .45); border-radius: 999px; padding: 4px 11px; min-height: 32px; }
+.bd-lay.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.bd-lay button { flex: none; touch-action: pan-x; font: inherit; font-size: 13px; color: #efe8da; background: rgba(15, 42, 51, .72); border: 1px solid rgba(201, 165, 91, .45); border-radius: 999px; padding: 4px 11px; min-height: 32px; }
 .bd-lay button[aria-pressed="true"] { background: rgba(201, 165, 91, .92); color: #1c1917; border-color: transparent; }
 
 .tools {
