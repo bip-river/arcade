@@ -129,6 +129,13 @@ takematch VCSL pluckpsaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/P
 takematch VCSL bowpsaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow" "_LongBow_"
 takematch VCSL vibesbow "Idiophones/Struck Idiophones/Vibraphone/Bowed" "_rr1_Main"
 takematch VCSL wineglass "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow" "_Main"
+# For Pavilion, Mahjong's own Score (2026-12-13): it shares the dan tranh and both psalteries above, and
+# adds the zither's slow glissando up, a Nepalese hand bell and a gong (soft and medium). Mark trees were
+# for a round 1 draft only.
+git -C VCSL ls-tree -r --name-only HEAD -- "Chordophones/Zithers/Dan Tranh" | grep -E 'Gliss_Up_Slw_mf_1' | { k=1; while read -r p; do take VCSL dangliss drum$k "$p"; k=$((k+1)); done; }
+take VCSL handbells drum1 "Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav"
+take VCSL gong drum1 "Idiophones/Struck Idiophones/Gong 1/gong_p.wav"
+take VCSL gong drum2 "Idiophones/Struck Idiophones/Gong 1/gong_mf.wav"
 
 # For Walls' own Score, Rose Window (2026-12-13): a bell tree and mark trees (the wine glasses are above).
 B="Idiophones/Struck Idiophones/Bell Tree/Individual"

@@ -548,8 +548,15 @@ export default class Mahjong {
     if (!free(S, i)) { this.shake(i); if (LOOK.blocked === 'show') this.showHolding(i); return; }
     if (i === this.sel) { this.select(-1); return; }
     if (this.sel >= 0 && matches(S, this.sel, i)) { this.takePair(this.sel, i); return; }
-    sound.play('select');
+    sound.play('select', this.heard(i));
     this.select(i);
+  }
+
+  // What a tile's sound needs: its kind (Mahjong's own Score plays a tile's number), and where it
+  // is, left (-1) to right (1), and how high it sits (z, 0 at the bottom).
+  heard(i) {
+    const [x, , z] = LAYOUTS[this.S.layout].places[i], cols = geoOf(this.S).cols;
+    return { kind: kindOf(this.S.face[i]), pan: cols > 1 ? Math.max(-1, Math.min(1, x / (cols - 1) - 1)) : 0, z };
   }
 
   takePair(a, b) {
@@ -570,7 +577,7 @@ export default class Mahjong {
     // In a Score every pair is the next note of the tune. A flower or season pair rings a
     // bell over it, and the pair that clears a whole layer away is a landmark.
     const layer = layersGone(S) > before ? layersGone(S) : 0;
-    sound.play('match', layer ? { layer } : special ? { bell: true } : undefined);
+    sound.play('match', { ...this.heard(b), ...(layer ? { layer } : special ? { bell: true } : {}) });
     this.pause();
     if (!pairs(S).length) setTimeout(() => { if (!this.dead && this.S === S && !pairs(S).length && left(S)) this.stuck(); }, 450);
   }
@@ -652,7 +659,7 @@ export default class Mahjong {
     this.plan = h.line || null;
     this.select(-1);
     this.setHint(h.move);
-    if (h.move) sound.play('select');
+    if (h.move) sound.play('select', this.heard(h.move[0]));
     const words = hintWords(S, h);
     if (words) this.shell.toast(words);
   }
