@@ -63,7 +63,7 @@ const PLANT = 0.32;               // seconds a pole stays in the snow
 // (0 to 1); back the way to where they fell, in the skier's own units; act the comedy's
 // acting (slalomfun.js acting(), none = as before).
 export function drawSkier(g, u, info) {
-  const k = SKIER, lift = info.lift || 0;
+  const k = SKIER, lift = info.lift || 0, rise = info.rise || 1;   // rise: how high a lift of 1 is (1 as through 0.50.0)
   u *= k.size;
   const head = -Math.atan2(info.vx, Math.max(20, info.speed)) * k.heading;
   // its shadow: down and to the right as through 0.50.0, or (shade) cast away from the light
@@ -73,10 +73,10 @@ export function drawSkier(g, u, info) {
     const ox = sh ? Math.sin(sh.a) * 1.5 * sh.k : 1.1, oy = sh ? Math.cos(sh.a) * 1.5 * sh.k : 1.0;
     g.save(); if (sh) g.globalAlpha *= Math.min(1, sh.alpha);
     g.fillStyle = SHADE;
-    g.beginPath(); g.ellipse((ox + lift * 2.4) * u, (oy + lift * 4.2) * u, 2.6 * u, 1.5 * u, sh ? -sh.a + 0.83 : 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse((ox + lift * 2.4 * rise) * u, (oy + lift * 4.2 * rise) * u, 2.6 * u, 1.5 * u, sh ? -sh.a + 0.83 : 0, 0, 7); g.fill();
     g.restore();
   }
-  if (lift) { g.translate(0, -lift * 1.6 * u); g.scale(1 + lift * 0.28, 1 + lift * 0.28); }
+  if (lift) { g.translate(0, -lift * 1.6 * rise * u); g.scale(1 + lift * 0.28 * Math.sqrt(rise), 1 + lift * 0.28 * Math.sqrt(rise)); }
   g.save();
   const strip = (x0, y0, x1, y1, w, color) => P.layer(g, u, () => {
     const a = Math.atan2(y1 - y0, x1 - x0), dx = Math.sin(a) * w / 2, dy = -Math.cos(a) * w / 2;

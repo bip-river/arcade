@@ -11,7 +11,7 @@ import * as F from './slalomfun.js';
 export { FUN, FUN_V1, FUN_PICK, FUN_ONE, FUN_IDS, setFun, funReset, zoomOf } from './slalomfun.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -291,6 +291,60 @@ function bermWall(g, u, p) {
   g.drawImage(c.cv, -(p.rx + pad) * u, -(p.ry + pad) * u, (p.rx + pad) * 2 * u, (p.ry + pad) * 2 * u);
 }
 
+// Trail signs at a fork: one at the top of each island, showing the ways either side of it:
+// black diamond the narrow way, blue square the middle, green circle the wide (as on real trail
+// maps: harder to easier), each with an arrow its way.
+function forkSigns(q) {
+  const ways = [{ x: q.x, w: q.w, k: 'narrow' }, { ...q.alt, k: 'wide' }, q.alt2 && { ...q.alt2, k: 'mid' }].filter(Boolean).sort((a, b) => a.x - b.x);
+  const out = [];
+  for (let i = 0; i + 1 < ways.length; i++) out.push({ x: (ways[i].x + ways[i].w / 2 + ways[i + 1].x - ways[i + 1].w / 2) / 2, y: q.y - (FORKS.split === 'grove' ? 23 : 12.5), left: ways[i].k, right: ways[i + 1].k });
+  return out;
+}
+const SIGN_COLOR = { narrow: INK, mid: '#2b5ea8', wide: '#2f7d4a' };
+function trailSign(g, u, sg) {
+  g.fillStyle = 'rgba(126,150,172,.42)'; g.beginPath(); g.ellipse(0.9 * u, 0.5 * u, 3.6 * u, 0.9 * u, 0, 0, 7); g.fill();
+  P.layer(g, u, () => g.rect(-0.25 * u, -4.4 * u, 0.5 * u, 4.6 * u), 'base', '#675d4f', 0.5);
+  P.layer(g, u, () => g.roundRect(-4.2 * u, -7.4 * u, 8.4 * u, 3.4 * u, 0.6 * u), 'base', '#fbf8f0', 0.6);
+  for (const [side, k] of [[-1, sg.left], [1, sg.right]]) {
+    const cx = side * 1.55 * u, cy = -5.7 * u, r = 0.9 * u, c = SIGN_COLOR[k];
+    g.fillStyle = c; g.beginPath();
+    if (k === 'narrow') { g.moveTo(cx, cy - r * 1.15); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r * 1.15); g.lineTo(cx - r, cy); g.closePath(); }
+    else if (k === 'mid') g.rect(cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7);
+    else g.arc(cx, cy, r, 0, 7);
+    g.fill();
+    // the arrow, out to its side
+    g.strokeStyle = c; g.lineWidth = 0.28 * u; g.lineCap = 'round';
+    const ax = side * 3.55 * u; g.beginPath(); g.moveTo(ax - side * 0.55 * u, cy - 0.6 * u); g.lineTo(ax, cy); g.lineTo(ax - side * 0.55 * u, cy + 0.6 * u); g.stroke();
+  }
+}
+
+// A tree chute's lane, flat on the snow: firmer, paler snow between the inside rows of trees,
+// shaded along its edges, with two old tracks down the middle.
+function chuteFloor(g, u, S, sx, sy, top, bottom) {
+  const rows = new Map();
+  for (const t of S.obs) if (t.lane === 1 && t.y > top - 10 && t.y < bottom + 10) { const k = Math.round(t.y * 10); (rows.get(k) || rows.set(k, []).get(k)).push(t); }
+  const pts = [...rows.values()].filter(r => r.length === 2).map(r => { const [a, b] = r[0].x < r[1].x ? r : [r[1], r[0]]; return { y: a.y, l: a.x + 1.5, r: b.x - 1.5 }; }).sort((p, q) => p.y - q.y);
+  if (pts.length < 2) return;
+  g.save();
+  let run = [pts[0]];
+  const flush = () => {
+    if (run.length < 2) return;
+    const first = run[0], last = run[run.length - 1];
+    const lane = () => { g.beginPath(); g.moveTo(sx(first.l), sy(first.y - 4)); for (const p of run) g.lineTo(sx(p.l), sy(p.y)); g.lineTo(sx(last.l), sy(last.y + 4)); g.lineTo(sx(last.r), sy(last.y + 4)); for (const p of [...run].reverse()) g.lineTo(sx(p.r), sy(p.y)); g.lineTo(sx(first.r), sy(first.y - 4)); g.closePath(); };
+    g.fillStyle = 'rgba(126,150,172,.16)'; lane(); g.fill();                         // the wood's shade over the lane's edges
+    g.save(); lane(); g.clip();
+    g.fillStyle = 'rgba(252,253,254,.55)';
+    g.beginPath(); g.moveTo(sx((first.l + first.r) / 2 - 1), sy(first.y - 4));
+    for (const p of run) g.lineTo(sx(p.l + 2.2), sy(p.y)); for (const p of [...run].reverse()) g.lineTo(sx(p.r - 2.2), sy(p.y)); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(150,172,193,.4)'; g.lineWidth = 0.32 * u;
+    for (const off of [-1.3, 1.3]) { g.beginPath(); g.moveTo(sx((first.l + first.r) / 2 + off), sy(first.y - 4)); for (const p of run) g.lineTo(sx((p.l + p.r) / 2 + off), sy(p.y)); g.lineTo(sx((last.l + last.r) / 2 + off), sy(last.y + 4)); g.stroke(); }
+    g.restore();
+  };
+  for (let i = 1; i < pts.length; i++) { if (pts[i].y - pts[i - 1].y > 8) { flush(); run = []; } run.push(pts[i]); }
+  flush();
+  g.restore();
+}
+
 // Where a long jump should land: a pale brass oval with red paper marks round its edge.
 function zone(g, u, z) {
   g.fillStyle = 'rgba(201,165,91,.2)';
@@ -299,6 +353,47 @@ function zone(g, u, z) {
     const a = (k / 12) * 6.283, x = Math.cos(a) * z.rx * u, y = Math.sin(a) * z.ry * u;
     P.layer(g, u, () => g.ellipse(x, y, 0.75 * u, 0.4 * u, a + Math.PI / 2, 0, 7), 'accent', RED, 0.3);
   }
+}
+
+// A landing zone as a real one is marked: blue dye lines across the landing slope where it
+// starts and ends, the sweet spot between in red, small pennants at the ends of the red line.
+function zoneLines(g, u, z) {
+  const w = z.rx * 1.15 * u;
+  g.fillStyle = 'rgba(70,110,170,.07)'; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u);
+  g.lineCap = 'round';
+  for (const [y, c, lw] of [[-z.ry, 'rgba(40,90,170,.55)', 0.45], [z.ry, 'rgba(40,90,170,.55)', 0.45], [0, 'rgba(165,42,33,.6)', 0.55]]) {
+    g.strokeStyle = c; g.lineWidth = lw * u; g.setLineDash([2.2 * u, 0.9 * u]);
+    g.beginPath(); g.moveTo(-w, y * u); g.quadraticCurveTo(0, (y + 0.6) * u, w, y * u); g.stroke();
+  }
+  g.setLineDash([]);
+  for (const side of [-1, 1]) {
+    const x = side * (w + 0.8 * u);
+    g.strokeStyle = '#675d4f'; g.lineWidth = 0.22 * u; g.beginPath(); g.moveTo(x, 0.3 * u); g.lineTo(x, -3 * u); g.stroke();
+    P.layer(g, u, () => { g.moveTo(x, -3 * u); g.lineTo(x - side * 2 * u, -2.4 * u); g.lineTo(x, -1.8 * u); g.closePath(); }, 'accent', RED, 0.2);
+  }
+}
+
+// A ramp as a built kicker: a packed face rising to a curved lip marked in blue dye, packed
+// walls down its sides, grooming lines up the face, and the shadow thrown below the lip
+// (longer than a flat ramp's: the lip stands up off the slope).
+function kicker(g, u, r) {
+  const w = r.half * u, long = !!r.zone, L = (long ? 8 : 7) * u;
+  const sh = g.createLinearGradient(0, 0, 0, 4 * u);
+  sh.addColorStop(0, 'rgba(110,135,165,.5)'); sh.addColorStop(1, 'rgba(110,135,165,0)');
+  g.fillStyle = sh; g.beginPath(); g.moveTo(-w, 0); g.lineTo(w, 0); g.lineTo(w * 0.9, 4 * u); g.lineTo(-w * 0.9, 4 * u); g.closePath(); g.fill();
+  const face = () => { g.moveTo(-w * 0.78, -L); g.lineTo(w * 0.78, -L); g.lineTo(w, 0); g.quadraticCurveTo(0, 0.9 * u, -w, 0); g.closePath(); };
+  const gr = g.createLinearGradient(0, -L, 0, 0);
+  gr.addColorStop(0, '#e9eef3'); gr.addColorStop(0.7, '#f7f9fb'); gr.addColorStop(1, '#ffffff');
+  P.layer(g, u, face, 'base', gr);
+  for (const side of [-1, 1]) {
+    // packed walls down the sides, shaded on the right (away from the light)
+    g.fillStyle = side > 0 ? 'rgba(110,135,165,.38)' : 'rgba(150,170,190,.22)';
+    g.beginPath(); g.moveTo(side * w * 0.78, -L); g.lineTo(side * w, 0); g.lineTo(side * (w + 1.1 * u), 0.2 * u); g.lineTo(side * (w * 0.78 + 0.9 * u), -L); g.closePath(); g.fill();
+  }
+  g.strokeStyle = 'rgba(150,172,193,.4)'; g.lineWidth = 0.18 * u;
+  for (const f of [-0.45, 0, 0.45]) { g.beginPath(); g.moveTo(f * w * 0.78, -L + 0.5 * u); g.lineTo(f * w * 0.95, -0.4 * u); g.stroke(); }
+  g.strokeStyle = r.used ? 'rgba(40,90,170,.25)' : 'rgba(40,90,170,.7)'; g.lineWidth = 0.55 * u; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-w * 0.96, -0.15 * u); g.quadraticCurveTo(0, 0.75 * u, w * 0.96, -0.15 * u); g.stroke();
 }
 
 // How the light falls. lamp: 'round' (a round pool just ahead, as through 0.50.0) or 'beam'
@@ -440,9 +535,9 @@ export function drawScene(g, view, S, o) {
     E.ridge(g, u, r, sx, sy, view.w);
   }
   for (const r of S.ramps || []) {
-    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); zone(g, u, r.zone); g.restore(); }
+    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); (JUMPS.zone === 'lines' ? zoneLines : zone)(g, u, r.zone); g.restore(); }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
-    g.save(); g.translate(sx(r.x), sy(r.y)); P.ramp(g, u, r.half, r.used); g.restore();
+    g.save(); g.translate(sx(r.x), sy(r.y)); if (JUMPS.ramp === 'kicker') kicker(g, u, r); else P.ramp(g, u, r.half, r.used); g.restore();
   }
 
   // the shadows of trees and rocks, and the hollow round each one's foot
@@ -471,6 +566,9 @@ export function drawScene(g, view, S, o) {
       for (const off of [-1.4, 1.4]) { g.beginPath(); g.moveTo(sx(q.x0 + off), sy(q.y0)); g.lineTo(sx(x1 + off), sy(end)); g.stroke(); }
     }
   }
+
+  // a tree chute's own lane: packed snow between the inside rows, and old tracks down it
+  if (CHUTE.floor) chuteFloor(g, u, S, sx, sy, top, bottom);
 
   // the hint line
   if (o.line && o.line.length > 1) {
@@ -511,6 +609,7 @@ export function drawScene(g, view, S, o) {
   if (o.ghost && o.ghost.show > 0.01 && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
   for (const c of S.cornices || []) if (c.y > top - 4 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 2) things.push({ y: c.y, post: c });
+  if (FORKS.signs) for (const q of S.gates) if (q.alt && q.y > top - 30 && q.y < bottom + 30) for (const sg of forkSigns(q)) things.push({ y: sg.y, sign: sg });
   things.push({ y: o.y, me: true });
   things.sort((a, b) => a.y - b.y);
   const nextGate = S.gates[S.next];
@@ -580,7 +679,10 @@ export function drawScene(g, view, S, o) {
       skierStep(S);
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
       g.save();
+      const land = JUMPS.land === 'puff' && S.landAt != null ? S.time - S.landAt : 9;
+      if (land < 0.3) { const q = 1 - land / 0.3; g.scale(1 + 0.08 * q, 1 - 0.14 * q); }   // the knees take the landing
       drawSkier(g, u * 1.4, {
+        rise: S.air > 0 ? JUMPS.rise : 1,
         vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble,
         fall: S.down > 0 ? f : null, getup: FALL.getup, p: f ? Math.max(0, Math.min(1, (e - f.t) / TUNE.down)) : 0,
         back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
@@ -588,6 +690,15 @@ export function drawScene(g, view, S, o) {
         act: F.FUN.on ? F.acting(S) : undefined,
       });
       g.restore();
+      if (land < 0.5) {
+        // snow bursting out round the skis on landing, harder the harder the landing
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * 6.283 + 0.3, d = (1.5 + land * 14) * (0.8 + 0.4 * hash(i * 3 + 1)) * u;
+          g.globalAlpha = Math.max(0, 1 - land / 0.5) * 0.9;
+          g.fillStyle = '#ffffff'; g.beginPath(); g.arc(Math.cos(a) * d * 1.3, Math.sin(a) * d * 0.7 + 1.5 * u, (0.35 + 0.3 * hash(i)) * u, 0, 7); g.fill();
+        }
+        g.globalAlpha = 1;
+      }
       if (SURF.sink && S.down === 0 && under(S) === 'deep') {
         // in deep snow the skis are under it: snow over the tips and tails, and a bow wave
         const head = -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading;
@@ -600,6 +711,9 @@ export function drawScene(g, view, S, o) {
         }
         g.restore();
       }
+    } else if (it.sign) {
+      g.translate(sx(it.sign.x), sy(it.sign.y));
+      trailSign(g, u, it.sign);
     } else if (it.post) {
       if (S.firstCrest == null) S.firstCrest = it.post.y;
       C.post(g, u, it.post, sx, sy, it.post.y === S.firstCrest);

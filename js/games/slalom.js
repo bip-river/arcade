@@ -102,6 +102,7 @@ const START = 70;                  // distance to the first gate
 const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
 const LONG_AIR = 0.85;             // and off a long jump's ramp
+const TAKEOFF = 0.95;               // with flights by speed: a good skier's takeoff speed against the top, where zones are set for
 export const BONUS = 0.3;          // seconds off for landing a long jump in its zone
 export const BANK = { ride: 6 };               // how far wide of its line the hint rides a bank
 const BERM_CARRY = 0.9;              // seconds a bank's extra speed takes to fade (to about a third)
@@ -147,6 +148,41 @@ export const BERM_V1 = { place: 'pole', bank: 0, sling: 0, hint: 'straight', loo
 // of the turn, the hint line rides it, a curved wall with grooming and old ride lines.
 export const BERM = { ...BERM_V1, place: 'line', bank: 60, sling: 0.3, hint: 'bank', look: 'wall', marks: true };
 export const setBerm = o => Object.assign(BERM, o);
+// Jumps and landing zones. air: 'fixed' (every flight off a ramp lasts the same, as through
+// 0.50.0, so a slow skier still flies far) or 'speed' (as off a real kicker: the faster you hit
+// it the longer you fly, so the distance grows with speed squared; at full speed as before).
+// knuckle: on a long jump, landing short of the zone (on the flat before the landing slope) or
+// past it costs speed, this share short and half of it long (0 as before: only the zone's
+// bonus counted). runin: how far below the gate a long jump's ramp stands (14 as before: too
+// soon after the turn to straighten out and hit it square, so you take off slower than the zone
+// expects). rise, land, zone, ramp: how it's drawn (slalomart.js): how high the skier
+// flies (1 as before), 'puff' (snow bursts and the knees take it) on landing, the zone 'oval'
+// or 'lines' (dye lines across the landing slope), the ramp 'today' or 'kicker'.
+export const JUMPS_V1 = { air: 'fixed', knuckle: 0, runin: 14, rise: 1, land: 'none', zone: 'oval', ramp: 'today' };
+export const JUMPS = { ...JUMPS_V1 };
+export const setJumps = o => Object.assign(JUMPS, o);
+// Forks. clear: 'some' (as through 0.50.0: the straight way, the way to the wide side and the
+// way on from it are kept clear of trees, but not wide side to wide side, nor the middle way of
+// a three-way fork) or 'all' (every way from each opening of the last gate to each opening of
+// this one). split: 'two' (two trees part the ways, as before) or 'grove' (a narrow island of
+// trees and a rock above the gate, so the split reads from further up). signs: a trail sign at
+// the top of each island: black diamond the narrow way, blue square the middle, green circle
+// the wide (drawn in slalomart.js). order: 'any' (as before: the wide way goes on whichever side
+// fits, usually the inside of the turn, which makes it the short cut) or 'out' (narrow, middle,
+// wide from the middle of the hill outward: the narrow way is the short one).
+export const FORKS_V1 = { clear: 'some', split: 'two', signs: false, order: 'any', narrow: 1, ice: false };
+// Jack's picks (2026-12-12): every way clear, the wide way outside, a grove, signs. He found the
+// narrow way "too easy": narrower (85%) and its approach packed to ice (my answer, his to tune).
+export const FORKS = { ...FORKS_V1, clear: 'all', order: 'out', split: 'grove', signs: true, narrow: 0.85, ice: true };
+export const setForks = o => Object.assign(FORKS, o);
+// Tree chutes. look: 'rows' (one tree each side every 6.5, in line, as before) or 'woods' (the
+// inside row stands back a little, unevenly, never closer than before, with a second row of
+// trees and birches behind it, so it's a lane through a wood). floor: the lane's own packed snow
+// and old tracks drawn down it (slalomart.js).
+export const CHUTE_V1 = { look: 'rows', floor: false };
+export const CHUTE = { ...CHUTE_V1, look: 'woods', floor: true };   // Jack's picks, 2026-12-12
+export const setChute = o => Object.assign(CHUTE, o);
+const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
 export function bankAt(p, x, y) {
   const across = clamp(((x - p.x) * p.side + 2) / (p.rx + 2), 0, 1), along = 1 - ((y - p.y) / p.ry) ** 2;
@@ -224,7 +260,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 13: 2, 17: 2, 18: 2, 21: 2, 23: 2, 24: 2 };   // 17-24: banks moved onto the line
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 13: 2, 15: 2, 17: 2, 18: 3, 19: 2, 21: 2, 23: 2, 24: 3 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -362,7 +398,8 @@ function addGate(S) {
     if (what === 'flush' && S.count && G.n >= S.count - 4) what = null;
   }
   if (what === 'jump') y += 34;
-  if (what === 'landing') y += 62;
+  if (what === 'landing') y += 62 + JUMPS.runin - 14;   // the run-in, the flight and the landing
+  if (what === 'chute' && G.alt && (FORKS.clear === 'all' || CHUTE.look === 'woods')) what = null;   // a chute starts from one way, not a fork's
   if (what === 'chute') x = G.x + (x - G.x) * 0.5;     // a chute runs nearly straight down
   if (what === 'crest') y += S.sig === 'rollers' ? 4 : 12;
   if (what === 'cornice') y += 34;
@@ -371,15 +408,27 @@ function addGate(S) {
   if (what === 'fork') {
     // The narrow side is on the straight way; the wide side is past a stand of trees. On
     // three-way forks the narrow side is narrower, with a middle one past trees on the other side.
-    const three = S.sig === 'fork3', nw = w * (three ? 0.5 : 0.6), aw = w * 1.15, mw = w * 0.8;
+    const three = S.sig === 'fork3', nw = w * (three ? 0.5 : 0.6) * FORKS.narrow, aw = w * 1.15, mw = w * 0.8;
     const fits = (cx, cw) => cx - cw / 2 > 6 && cx + cw / 2 < WIDE - 6;
-    for (const o of [G.side, -G.side]) {
-      const ax = x + o * (nw / 2 + 13 + aw / 2);
-      if (fits(ax, aw)) { alt = { x: r1(ax), w: r1(aw), o }; break; }
-    }
-    if (alt && three) {
-      const mx = x - alt.o * (nw / 2 + 13 + mw / 2);
-      if (fits(mx, mw)) alt2 = { x: r1(mx), w: r1(mw), o: -alt.o };
+    if (FORKS.order === 'out') {
+      // narrow nearest the middle of the hill, then the middle way, then the wide way furthest
+      // out: the quick way is the short one. The fork moves in from the edge to fit.
+      // On a three-way fork the middle way goes on the inside, the narrow one between.
+      const o = G.side, reach = nw / 2 + 13 + aw, inner = three ? nw / 2 + 13 + mw : nw / 2;
+      x = o > 0 ? Math.min(x, WIDE - 6 - reach) : Math.max(x, 6 + reach);
+      x = o > 0 ? Math.max(x, 6 + inner) : Math.min(x, WIDE - 6 - inner);
+      alt = { x: r1(x + o * (nw / 2 + 13 + aw / 2)), w: r1(aw), o };
+      if (three) alt2 = { x: r1(x - o * (nw / 2 + 13 + mw / 2)), w: r1(mw), o: -o };
+      if (!fits(alt.x, aw) || (alt2 && !fits(alt2.x, mw))) alt = alt2 = null;
+    } else {
+      for (const o of [G.side, -G.side]) {
+        const ax = x + o * (nw / 2 + 13 + aw / 2);
+        if (fits(ax, aw)) { alt = { x: r1(ax), w: r1(aw), o }; break; }
+      }
+      if (alt && three) {
+        const mx = x - alt.o * (nw / 2 + 13 + mw / 2);
+        if (fits(mx, mw)) alt2 = { x: r1(mx), w: r1(mw), o: -alt.o };
+      }
     }
     if (alt) w = nw; else what = null;
   }
@@ -411,7 +460,7 @@ function addGate(S) {
     keep.push([a.x, a.y, 9], [b.x, b.y, 15]);
   } else if (what === 'landing') {
     // A long jump: the ramp, a log below it, and a zone where a skier at full speed lands.
-    const dy = gate.y - G.y, a = at(14 / dy), b = at(34 / dy), land = 14 + g.speed * LONG_AIR, c = at(land / dy);
+    const run = JUMPS.runin, dy = gate.y - G.y, a = at(run / dy), b = at((run + 20) / dy), land = run + g.speed * LONG_AIR * (JUMPS.air === 'speed' ? TAKEOFF ** 2 : 1), c = at(land / dy);
     const k = S.sig === 'kickers' ? (G.kick = (G.kick || 0) + 1) % 3 : 0;      // a kicker line's zones get smaller
     S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5.5, air: LONG_AIR, zone: { x: r1(c.x), y: r1(c.y), rx: 9 - 1.5 * k, ry: 6 - k } });
     S.obs.push({ kind: 'log', x: r1(b.x), y: r1(b.y), half: 10, r: 10 });
@@ -429,11 +478,40 @@ function addGate(S) {
   } else if (what === 'crest') {
     const c = at(0.4);
     S.crests.push({ x: r1(c.x), y: r1(c.y), side: gate.x < c.x ? -1 : 1, ...(S.sig === 'rollers' ? { far: 1 } : {}) });
+  } else if (what === 'fork' && FORKS.clear === 'all') {
+    // An island of trees between each two neighboring ways, bending with the ways into them
+    // (from the last gate), each tree only where every way from every opening of the last gate
+    // to every opening of this one stays clear.
+    const ways = [{ x: gate.x, w: gate.w }, alt, alt2].filter(Boolean).sort((p, q) => p.x - q.x);
+    const from = [G.x, G.alt && G.alt.x, G.alt2 && G.alt2.x].filter(v => v != null), to = ways.map(o => o.x);
+    const pathX = (edge, y) => G.x + (edge - G.x) * (y - G.y) / ((gate.y - G.y) || 1);
+    const ups = FORKS.split === 'grove' ? [1, 6.5, 12.5, 18] : [1, 6.5];
+    for (let i = 0; i + 1 < ways.length; i++) {
+      const A = ways[i], B = ways[i + 1], n = gate.n * 7 + i;
+      ups.forEach((up, k) => {
+        const y = gate.y - up, x = (pathX(A.x + A.w / 2, y) + pathX(B.x - B.w / 2, y)) / 2 + (hash01(n + k) - 0.5) * 1.2;
+        const o = k === 3 ? { x, y, r: 2.4, kind: 'rock' } : { x, y, r: 3.2, kind: 'tree' };
+        if (from.some(f => to.some(t => distToSegment(o.x, o.y, f, G.y, t, gate.y) < o.r * 1.4 + SKIER + 1))) return;
+        S.obs.push({ ...o, x: r1(o.x), y: r1(o.y) });
+        keep.push([x, y, 7]);
+      });
+    }
   } else if (what === 'fork') {
     for (const a of [alt, alt2]) {
       if (!a) continue;
-      const tx = gate.x + a.o * (gate.w / 2 + 6.5);
+      const tx = a.x - a.o * (a.w / 2 + 6.5);         // the island on this opening's inner side
       S.obs.push({ x: r1(tx), y: r1(gate.y - 1), r: 3.2, kind: 'tree' }, { x: r1(tx + a.o * 1.8), y: r1(gate.y - 6.5), r: 3.2, kind: 'tree' });
+      if (FORKS.split === 'grove') {
+        // the island goes on up: a narrowing line of trees, and a rock at its tip
+        // (each only where it leaves every way into the gate clear)
+        const n = gate.n * 7 + a.o, from = [G.x, G.alt && G.alt.x, G.alt2 && G.alt2.x].filter(v => v != null);
+        const to = [gate.x, alt.x, alt2 && alt2.x].filter(v => v != null);
+        for (const o of [{ x: tx + a.o * (0.6 + 0.8 * hash01(n)), y: gate.y - 12.5, r: 3.2, kind: 'tree' }, { x: tx + a.o * 1.2, y: gate.y - 17.5, r: 2.4, kind: 'rock' }]) {
+          if (from.some(f => to.some(t => distToSegment(o.x, o.y, f, G.y, t, gate.y) < o.r * 1.4 + SKIER + 2))) continue;
+          S.obs.push({ ...o, x: r1(o.x), y: r1(o.y) });
+        }
+        keep.push([tx, gate.y - 14, 8]);
+      }
       keep.push([tx, gate.y - 3, 7]);
     }
   } else if (what === 'cornice') {
@@ -448,8 +526,20 @@ function addGate(S) {
     const d = gate.w / 2 + 6;
     for (let yy = G.y + 12; yy < gate.y - 7; yy += 6.5) {
       const p = at((yy - G.y) / (gate.y - G.y));
-      for (const side of [-1, 1]) S.obs.push({ x: r1(p.x + side * d), y: r1(yy), r: 3.2, kind: 'tree', lane: 1 });
+      for (const side of [-1, 1]) {
+        if (CHUTE.look !== 'woods') { S.obs.push({ x: r1(p.x + side * d), y: r1(yy), r: 3.2, kind: 'tree', lane: 1 }); continue; }
+        // a lane through a wood: the inside row stands back unevenly (never closer), a second row behind
+        const n = Math.round(yy * 3) + side, ix = p.x + side * (d + 1.4 * hash01(n)), ox = p.x + side * (d + 6 + 2.5 * hash01(n + 5));
+        S.obs.push({ x: r1(ix), y: r1(yy), r: 3.2, kind: 'tree', lane: 1 });
+        if (ox > 2 && ox < WIDE - 2) S.obs.push(hash01(n + 9) < 0.3 ? { x: r1(ox), y: r1(yy + 3.2), r: 1.6, kind: 'birch', lane: 2 } : { x: r1(ox), y: r1(yy + 3.2), r: 3.2, kind: 'tree', lane: 2 });
+      }
     }
+  }
+  if (what === 'fork' && FORKS.ice) {
+    // the narrow way's approach, packed to ice by everyone taking it: fast, but you can hardly
+    // turn on it, so line up before you reach it
+    const p = at(0.72);
+    S.patches.push({ kind: 'ice', x: r1(p.x), y: r1(p.y), rx: 5.5, ry: 10 });
   }
   if (S.sig === 'field' && G.n === 3) {
     // one long field of moguls, wall to wall, over the middle of the course
@@ -476,6 +566,11 @@ function addGate(S) {
     if (distToSegment(ox, oy, G.x, G.y, gate.x, gate.y) < clear) continue;
     if (gate.alt && distToSegment(ox, oy, G.x, G.y, gate.alt.x, gate.y) < clear) continue;          // the long way round a fork
     if (G.alt && distToSegment(ox, oy, G.alt.x, G.y, gate.x, gate.y) < clear) continue;            // and on from it
+    if (FORKS.clear === 'all' && (G.alt || gate.alt)) {
+      // every way: from each opening of the last gate to each opening of this one
+      const from = [G.x, G.alt && G.alt.x, G.alt2 && G.alt2.x].filter(v => v != null), to = [gate.x, gate.alt && gate.alt.x, gate.alt2 && gate.alt2.x].filter(v => v != null);
+      if (from.some(a => to.some(b => distToSegment(ox, oy, a, G.y, b, gate.y) < clear))) continue;
+    }
     if (S.obs.some(o => o.kind !== 'log' && Math.hypot(o.x - ox, o.y - oy) < 8)) continue;
     if (keep.some(([kx, ky, near]) => Math.hypot(kx - ox, ky - oy) < near)) continue;
     if ((S.cornices || []).some(c => oy > c.y - 3 && oy < c.clear)) continue;          // where a cornice's flyers land
@@ -489,6 +584,8 @@ function addGate(S) {
   G.x = gate.x; G.y = gate.y; G.n++;
   G.alt = gate.alt || null;
   if (!G.alt) delete G.alt;
+  G.alt2 = gate.alt2 || null;
+  if (!G.alt2) delete G.alt2;
 }
 
 // spec: { t, gates, feat } for a run on the clock; nothing for the open hill.
@@ -637,8 +734,15 @@ export function step(S, dt) {
       const z = S.flight && S.flight.zone;
       const inZone = !!z && inPatch(z, S.x, S.y + S.speed * dt);
       if (inZone) S.bonus = Math.round(((S.bonus || 0) + BONUS) * 100) / 100;
+      let hard = 0;
+      if (z && !inZone && JUMPS.knuckle) {
+        // short of the zone is the flat before the landing slope: a hard landing; past it, less so
+        hard = S.y < z.y ? JUMPS.knuckle : JUMPS.knuckle / 2;
+        S.speed *= 1 - hard;
+      }
       S.flight = null;
-      ev.push({ land: true, zone: inZone });
+      S.landAt = S.time;
+      ev.push({ land: true, zone: inZone, hard });
     }
   } else {
     // Just up after a fall: for a moment (GRACE), unless the player steers first, keep to the
@@ -739,7 +843,7 @@ export function step(S, dt) {
     for (const r of S.ramps) {
       if (r.used || r.y <= y0 || r.y > S.y || Math.abs(S.x - r.x) > r.half) continue;
       r.used = true;
-      S.air = r.air || AIR;
+      S.air = (r.air || AIR) * (JUMPS.air === 'speed' ? clamp(S.speed / g.speed, 0.4, 1.3) : 1);
       S.flight = { air: S.air, zone: r.zone || null };
       S.jumps = (S.jumps || 0) + 1;
       ev.push({ jump: r });

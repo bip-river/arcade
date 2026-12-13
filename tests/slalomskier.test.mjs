@@ -206,3 +206,38 @@ test('banked turns: Jack\'s picks; placed on the line they are ridden, faster, a
   for (let c = 1; c <= COURSES; c++) assert.equal(run(c).bad, 0, 'course ' + c + ' clean');
   Object.assign(BERM, mine);
 });
+
+test('forks and chutes: Jack\'s picks; with every way clear and the wide way outside, every way is clean and the narrow way is quickest', async () => {
+  const { FORKS, FORKS_V1, CHUTE, CHUTE_V1, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
+  assert.deepEqual(FORKS, { ...FORKS_V1, clear: 'all', order: 'out', split: 'grove', signs: true, narrow: 0.85, ice: true });
+  assert.deepEqual(CHUTE, { ...CHUTE_V1, look: 'woods', floor: true });
+  const mine = [{ ...FORKS }, { ...CHUTE }];
+  const ride = (c, way) => {
+    const S = newCourse(c); let last = { x: 50, y: 0 }, k = 0, pick = null;
+    for (let i = 0; i < 60 * 300 && !S.ended; i++) {
+      const g = S.gates[S.next]; let x = follow(S);
+      if (g && g.alt && (!pick || pick.g !== g)) { k++; pick = { g, a: way === 'wide' || (way === 'alt' && k % 2) ? g.alt : way === 'mid' ? g.alt2 || g : g }; }
+      if (g && (g.alt || last.alt)) { const a = g.alt ? pick.a : g; const u = Math.min(1, Math.max(0, (S.y + S.speed * 0.16 - last.y) / (g.y - last.y))); const on = last.x + (a.x - last.x) * u; x = on + (on - S.x) * 0.6; }
+      steer(S, x);
+      for (const e of step(S, 1 / 60)) if (e.gate) last = { x: S.x, y: e.gate.y, alt: !!e.gate.alt };
+    }
+    return { t: total(S), bad: S.falls + S.missed };
+  };
+  for (const c of [15, 18, 24]) for (const way of ['narrow', 'alt', 'mid']) assert.equal(ride(c, way).bad, 0, `course ${c} the ${way} way is clean`);
+  for (const c of [18, 24]) assert.equal(ride(c, 'wide').bad, 0, `course ${c} the wide way every time is clean`);
+  assert.ok(ride(15, 'narrow').t < ride(15, 'alt').t, 'the narrow way is quicker than the wide');
+  for (let c = 1; c <= COURSES; c++) { const S = newCourse(c); for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
+  assert.ok(newCourse(19).obs.some(o => o.lane === 2), 'a chute has a second row behind');
+  Object.assign(FORKS, mine[0]); Object.assign(CHUTE, mine[1]);
+});
+
+test('jumps: defaults as today; with flights by speed and a longer run-in every course stays clean and the hint line lands in every zone', async () => {
+  const { JUMPS, JUMPS_V1, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
+  assert.deepEqual(JUMPS, JUMPS_V1);
+  const ski = c => { const S = newCourse(c); let zin = 0, hard = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); for (const e of step(S, 1 / 60)) { if (e.land && e.zone) zin++; if (e.land && e.hard) hard++; } } return { S, zin, hard, zall: newCourse(c).ramps.filter(r => r.zone).length }; };
+  Object.assign(JUMPS, { air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker' });
+  try {
+    for (let c = 1; c <= COURSES; c++) { const { S } = ski(c); assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
+    const r = ski(20); assert.ok(r.zall >= 10); assert.equal(r.zin, r.zall, 'course 20 lands in every zone'); assert.equal(r.hard, 0);
+  } finally { Object.assign(JUMPS, JUMPS_V1); }
+});
