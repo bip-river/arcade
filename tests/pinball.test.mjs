@@ -49,18 +49,71 @@ test('a skill shot needs the gold band, which drifts while the ball waits', () =
 test('the lit landing: the strength that brings the ball down through it pays and lights stars there', () => {
   const hits = [], misses = [];
   for (const seed of [3, 8, 21, 40, 77]) {
-    const S = P.newGame(seed, 1), A = S.aim;
+    const S = P.newGame(seed, 1), A = S.aim; S.parts = ['moons'];   // before the windows arrive
     assert.ok(A && A.state === 'lit' && A.x > 0.1 && A.x < 0.74, 'each ball lights a spot across the top');
     P.launch(S, (0.74 - A.x) / 1.55);
     let ev = []; for (let t = 0; t < 3.2; t += DT) ev.push(...P.tick(S, DT, [false, false]));
     (ev.some(e => e.type === 'aimshot') ? hits : misses).push(seed);
-    const T = P.newGame(seed, 1);
+    const T = P.newGame(seed, 1); T.parts = ['moons'];
     P.launch(T, Math.min(1, (0.74 - T.aim.x) / 1.55 + 0.12));
     ev = []; for (let t = 0; t < 3.2; t += DT) ev.push(...P.tick(T, DT, [false, false]));
     assert.ok(!ev.some(e => e.type === 'aimshot'), 'a pull well off the mark misses it');
     assert.equal(T.aim.state, 'missed');
   }
   assert.deepEqual(misses, [], 'the measured strength finds it every time');
+});
+
+// ---------- the three windows (top lanes) ----------
+const lanePass = (S, i, down = true) => { const b = S.balls[0], x = P.LANES.x0 + (i + 0.5) * P.LANES.w; S.wait = false;
+  Object.assign(b, { on: 'table', x, y: down ? P.LANES.mid - 0.03 : P.LANES.mid + 0.03, vx: 0, vy: down ? 0.6 : -1.2 }); b.lly = null; const out = []; for (let k = 0; k < 12; k++) out.push(...P.tick(S, 1 / 240)); return out; };
+test('the windows: a ball through a dark window lights it; all three ring, go dark and pay', () => {
+  const S = P.newGame(9, 12); S.nextComet = 1e9; S.aim.state = 'missed';
+  let ev = lanePass(S, 0);
+  assert.ok(ev.some(e => e.type === 'lane' && e.i === 0 && e.lit), 'lit');
+  assert.deepEqual(S.lanes.map(Boolean), [true]);
+  ev = lanePass(S, 0, false);
+  assert.ok(ev.some(e => e.type === 'lane' && !e.lit), 'a lit window, rolled through again, stays lit');
+  lanePass(S, 1);
+  const lit0 = Object.keys(S.lit).length;
+  ev = lanePass(S, 2);
+  const set = ev.find(e => e.type === 'lanes');
+  assert.ok(set, 'a full set'); assert.equal(set.x, 2, 'bonus ×2 this ball');
+  assert.ok(ev.some(e => e.type === 'lanestar') && Object.keys(S.lit).length > lit0, 'and a star lit');
+  assert.deepEqual(S.lanes, [], 'the windows go dark');
+  assert.equal(S.tally.lanes, 1);
+});
+test('the windows: a flipper press moves the lit windows; a held flipper does not', () => {
+  const S = P.newGame(9, 12); S.wait = false; S.lanes = [true, false, false];
+  P.tick(S, 1 / 60, [false, true]);
+  assert.deepEqual(S.lanes, [false, true, false], 'right flipper: one place right');
+  P.tick(S, 1 / 60, [false, true]);
+  assert.deepEqual(S.lanes, [false, true, false], 'held: no more');
+  P.tick(S, 1 / 60, [false, false]); P.tick(S, 1 / 60, [true, false]);
+  assert.deepEqual(S.lanes, [true, false, false], 'left flipper: one place left');
+  P.tick(S, 1 / 60, [false, false]); P.tick(S, 1 / 60, [true, false]);
+  assert.deepEqual(S.lanes, [false, false, true], 'round the end');
+});
+test('the windows: lit windows stay lit to the next ball; before chart 3 there are none', () => {
+  const S = P.newGame(9, 12); S.lanes = [true, false, true];
+  P.newBall(S); assert.deepEqual(S.lanes, [true, false, true]);
+  const T = P.newGame(9, 1); T.parts = ['moons']; T.nextComet = 1e9; T.aim.state = 'missed';
+  assert.ok(!lanePass(T, 1).some(e => e.type === 'lane'), 'no windows yet');
+});
+test('the windows take the plunger’s lit landing: the right pull drops through the lit window', () => {
+  // measured: a pull of about .15 comes down through the right window, .21 the middle, .27 the left
+  const want = [0.27, 0.21, 0.15];
+  for (let k = 0; k < 3; k++) {
+    const S = P.newGame(4, 12); S.nextComet = 1e9; S.aim.lane = k; S.lanes = [];
+    P.launch(S, want[k]);
+    const ev = []; for (let t = 0; t < 3.2 && S.aim.state === 'flying'; t += DT) ev.push(...P.tick(S, DT, [false, false]));
+    const hit = ev.find(e => e.type === 'aimshot');
+    assert.ok(hit && hit.lane === k, `window ${k}`);
+    assert.ok(S.lanes[k], 'and the window lights');
+    const T = P.newGame(4, 12); T.nextComet = 1e9; T.aim.lane = k;
+    P.launch(T, want[(k + 1) % 3]);
+    for (let t = 0; t < 3.2 && T.aim.state === 'flying'; t += DT) P.tick(T, DT, [false, false]);
+    assert.equal(T.aim.state, 'missed', 'another window’s pull misses it');
+  }
 });
 
 test('a flipper sends a ball coming down back up the table', () => {
@@ -366,7 +419,8 @@ test('join the dots: a figure lights only in order', () => {
 });
 
 test('the nova lights the stars around it', () => {
-  const S = P.newGame(34, chartWith('nova')), C = P.chartOf(S.win);
+  let n = chartWith('nova'); while (!P.chartOf(n).panes.some(q => q.nova)) n = chartWith('nova', n + 1);   // a chart with no star free of figures has no nova
+  const S = P.newGame(34, n), C = P.chartOf(S.win);
   const i = C.panes.findIndex(q => q.nova);
   onStar(S, i);
   const ev = P.tick(S, 0.0001);
@@ -398,7 +452,7 @@ test('the voyage comes in legs of four, each with its own planets; a later lap a
 
 test('the third chart of a leg asks for something else, and meeting it finishes the chart', () => {
   assert.equal(P.chartOf(3).goal.type, 'all', 'not before the voyage brings special goals');
-  const figs = P.chartOf(11), gold = P.chartOf(15);
+  const figs = P.chartOf(19), gold = P.chartOf(15);
   assert.equal(figs.goal.type, 'figures'); assert.equal(figs.goal.secs.length, 3);
   assert.equal(gold.goal.type, 'gold'); assert.equal(gold.goalStars.length, 10);
   const S = P.newGame(42, 15), C = P.chartOf(15);
@@ -625,7 +679,7 @@ test('a robot game still finishes, and the new things to chase come up', () => {
   const seen = {};
   for (let g = 0; g < 4; g++) {
     const S = P.newGame(900 + g, 1); P.launch(S, 0.6);
-    while (!S.over && S.t < 3000) { for (const e of P.tick(S, DT, P.autoKeys(S))) seen[e.type] = (seen[e.type] || 0) + 1; if (S.charted) P.nextWindow(S); if (S.wait) P.launch(S, 0.6); }
+    while (!S.over && S.t < 6000) { for (const e of P.tick(S, DT, P.autoKeys(S))) seen[e.type] = (seen[e.type] || 0) + 1; if (S.charted) P.nextWindow(S); if (S.wait) P.launch(S, 0.6); }
     assert.ok(S.over, 'the game ends');
   }
   for (const k of ['mult', 'hurry', 'chain']) assert.ok(seen[k] > 0, `${k} happens in play`);
@@ -686,7 +740,8 @@ test('one timed thing at a time: a shower that comes due waits its turn', () => 
   play(S, 1);
   assert.ok(!S.shower);
   S.ms.on = null; S.hurry = null; S.calm.was = 'mission';
-  for (let k = 0; k < 20 && !S.shower; k++) { S.hurry = null; play(S, 0.5); }
+  // the sun kept dark, so the ball's path can't start another mission
+  for (let k = 0; k < 20 && !S.shower; k++) { S.hurry = null; S.ms.sun = false; play(S, 0.5); }
   assert.ok(S.shower, 'the shower starts once the table is free');
 });
 
@@ -784,13 +839,13 @@ test('seals: on the robot, both feats are reachable', () => {
 });
 
 // ---------- table parts, one at a time ----------
-test('parts arrive one a chart from chart 2, the whole table by chart 12; the first leg starts plain', async () => {
+test('parts arrive one a chart from chart 2, the whole table by chart 15; the first leg starts plain', async () => {
   const K = await import('../js/games/pinballsky.js'), G = await import('../js/games/pinballprogress.js');
   assert.deepEqual(K.partsAt(1), []);
   assert.deepEqual(K.PARTS.map(p => p.at), Array.from({ length: K.PARTS.length }, (_, i) => i + 2), 'one part a chart');
-  assert.equal(K.partsAt(12).length, K.PARTS.length);
-  for (let n = 2; n <= 12; n++) assert.ok(G.partOf(n), `chart ${n} brings a part`);
-  assert.equal(G.partOf(1), null); assert.equal(G.partOf(13), null);
+  assert.equal(K.partsAt(15).length, K.PARTS.length);
+  for (let n = 2; n <= 15; n++) assert.ok(G.partOf(n), `chart ${n} brings a part`);
+  assert.equal(G.partOf(1), null); assert.equal(G.partOf(16), null);
   assert.equal(G.partOf(K.tonightN(new Date(2026, 11, 10))), null, 'no show-me on Tonight’s sky');
   // a chart whose planets need a part has it, even before the voyage brings it
   const tn = [0, 1, 2, 3].map(d => K.tonightN(new Date(2026, 11, 10 + d))).find(n => P.missionsOf({ win: n }).some(m => m.kind === 'bank'));
@@ -1140,4 +1195,100 @@ test('the moon targets as refined: a hard hit drops one and notes when, the bank
   assert.ok(ev.some(e => e.type === 'bank') && Math.abs(S.bankAt - S.t - P.TARGET_FEEL.reset) < 0.05);
   assert.deepEqual(P.TARGET_FEEL_V1, { hit: 0.25, reset: 3 });
   assert.deepEqual(Object.keys(P.TARGET_LOOK_V1).sort(), Object.keys(P.TARGET_LOOK).sort());
+});
+
+// The chime posts (round 2 of the playfield items).
+const atPost = (S, i, speed, from = 1) => {
+  const Q = P.CHIME_POSTS[i], d = P.R + P.CHIMES.post + 0.02;
+  S.wait = false; S.saveUntil = 1e9;
+  Object.assign(S.balls[0], { x: Q.x + Q.nx * d * from, y: Q.y + Q.ny * d * from, vx: -Q.nx * speed * from, vy: -Q.ny * speed * from, on: 'table', charge: 0 });
+};
+test('a chime post struck from the front rings, lights, and lights the star nearest it', () => {
+  const S = P.newGame(41, 6); S.parts = ['chimes'];
+  atPost(S, 0, 1.2);
+  const ev = run(S, 6);
+  const c = ev.find(e => e.type === 'chime');
+  assert.ok(c && c.i === 0 && c.lit, 'rang');
+  assert.ok(S.chimes[0]);
+  assert.ok(ev.some(e => e.type === 'chimestar'), 'a star lit');
+  // a soft touch doesn't ring; nor does a ball from behind
+  const T = P.newGame(41, 6); T.parts = ['chimes'];
+  atPost(T, 1, 0.1); assert.ok(!run(T, 8).some(e => e.type === 'chime'), 'soft');
+  const U = P.newGame(41, 6); U.parts = ['chimes'];
+  atPost(U, 1, 1.2, -1); assert.ok(!run(U, 8).some(e => e.type === 'chime'), 'from behind');
+});
+test('all three chime posts ring a chord: they go dark and light the sun', () => {
+  const S = P.newGame(41, 6); S.parts = ['chimes'];
+  S.ms.sun = false; S.ms.relight = 99;
+  S.chimes = [true, false, true];
+  atPost(S, 1, 1.2);
+  const ev = run(S, 6);
+  const set = ev.find(e => e.type === 'chimes');
+  assert.ok(set && set.got === 'sun');
+  assert.ok(ev.some(e => e.type === 'sunlit' && e.by === 'chimes'));
+  assert.ok(S.ms.sun); assert.deepEqual(S.chimes, []);
+  // with the sun already lit, the chord pays points only
+  const T = P.newGame(41, 6); T.parts = ['chimes']; T.chimes = [true, true, false];
+  atPost(T, 2, 1.2);
+  assert.equal(run(T, 6).find(e => e.type === 'chimes').got, 'points');
+});
+test('the chime posts arrive at chart 4, and stars stay clear of them', () => {
+  assert.ok(!Sk.partsAt(3).includes('chimes')); assert.ok(Sk.partsAt(4).includes('chimes'));
+  const S = P.newGame(41, 6); S.parts = ['moons'];
+  atPost(S, 0, 1.2); assert.ok(!run(S, 8).some(e => e.type === 'chime'));
+  for (const Q of P.CHIME_POSTS) assert.ok(P.blocked(Q.x, Q.y));
+});
+test('a lit chime post sinks: the ball passes over it until the chord', () => {
+  const S = P.newGame(41, 6); S.parts = ['chimes'];
+  S.chimes = [true, false, false];
+  atPost(S, 0, 1.2);
+  const ev = run(S, 10);
+  assert.ok(!ev.some(e => e.type === 'chime'), 'no ring from a sunk post');
+  const Q = P.CHIME_POSTS[0], b = S.balls[0];
+  assert.ok((b.x - Q.x) * Q.nx + (b.y - Q.y) * Q.ny < 0, 'went on past it');
+});
+
+// The black hole (round 3 of the playfield items).
+const nearHole = (S, vx, vy, dx = 0.03, dy = 0) => { S.wait = false; S.saveUntil = 1e9; Object.assign(S.balls[0], { x: P.HOLE.x + dx, y: P.HOLE.y + dy, vx, vy, on: 'table', charge: 0 }); };
+test('a slow ball near the black hole is caught, circles in, lights the stars round it, and is hurled out', () => {
+  const S = P.newGame(43, 7); S.parts = ['hole'];
+  nearHole(S, -0.1, 0.3, 0.05, 0);
+  const ev = run(S, 20);
+  const h = ev.find(e => e.type === 'hole');
+  assert.ok(h, 'caught'); assert.ok(h.n >= 1, 'stars lit');
+  const b = S.balls[0];
+  assert.equal(b.on, 'hole');
+  // circling: still off the middle, going round
+  const angs = [];
+  for (let i = 0; i < 4; i++) { run(S, 6); angs.push(Math.atan2(b.y - P.HOLE.y, b.x - P.HOLE.x)); assert.ok(Math.hypot(b.x - P.HOLE.x, b.y - P.HOLE.y) > 0.005, 'not dropped yet'); }
+  assert.ok(new Set(angs.map(a => a.toFixed(2))).size === 4, 'it goes round');
+  const out = run(S, Math.ceil(P.HOLE.hold / DT) + 2);
+  assert.ok(out.some(e => e.type === 'holeout' && e.way === 'left'), 'no flipper held: hurled round the orbit');
+  assert.equal(b.on, 'table');
+});
+test('a flipper held while the ball waits chooses the way out', () => {
+  for (const [side, way, to] of [[0, 'left', 'orbit'], [1, 'right', 'windows']]) {
+    const S = P.newGame(43, 7); S.parts = ['hole'];
+    nearHole(S, -0.1, 0);
+    run(S, 20);
+    const ev = run(S, Math.ceil(P.HOLE.hold / DT) + 2, () => side ? [false, true] : [true, false]);
+    assert.ok(ev.some(e => e.type === 'holeway' && e.way === way && e.to === to));
+    assert.ok(ev.some(e => e.type === 'holeout' && e.way === way));
+    assert.ok(S.balls[0].vy < 0, 'flung up the table');
+  }
+});
+test('a fast ball skims past the black hole; it is shut before chart 5 and in lit mode until a chord', () => {
+  const S = P.newGame(43, 7); S.parts = ['hole'];
+  nearHole(S, -3, 0, 0.06, 0.004);
+  assert.ok(!run(S, 10).some(e => e.type === 'hole'));
+  assert.ok(!Sk.partsAt(4).includes('hole')); assert.ok(Sk.partsAt(5).includes('hole'));
+  P.setHole({ open: 'lit' });
+  try {
+    const T = P.newGame(43, 7); T.parts = ['hole', 'chimes'];
+    assert.ok(!P.holeOpen(T));
+    T.chimes = [true, true, false];
+    const Q = P.CHIME_POSTS[2], d = P.R + P.CHIMES.post + 0.02;
+    T.wait = false; Object.assign(T.balls[0], { x: Q.x + Q.nx * d, y: Q.y + Q.ny * d, vx: -Q.nx * 1.2, vy: -Q.ny * 1.2, on: 'table' });
+    assert.ok(run(T, 6).some(e => e.type === 'holelit')); assert.ok(P.holeOpen(T));
+  } finally { P.setHole({ open: 'always' }); }
 });

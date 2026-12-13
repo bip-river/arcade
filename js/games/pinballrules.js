@@ -78,7 +78,7 @@ export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
 export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
 // Everything scored goes through here, so the multiplier counts for all of it.
 function pay(S, base) { const p = Math.round(base * multOf(S)); S.score += p; return p; }
-export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250 };
+export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250, lane: 100, lanes: 1000, chime: 150, chimes: 1500, hole: 1500 };
 // The orbit and its spinner (refined 2026-12-11; first build in the _V1 consts).
 //   spinner  'plate' a gilt plate off the wall above the lane | 'blade' a blade on a wire between
 //            two brackets, inside the lane, flickering edge-on as it turns
@@ -270,6 +270,83 @@ export const TARGET_LOOK = { face: 'phases', down: 'slot', frame: 'brass' };
 export const TARGET_LOOK_V1 = { face: 'real', down: 'dashed', frame: 'card' };
 export const TARGET_FEEL = { hit: 0.25, reset: 3 };
 export const TARGET_FEEL_V1 = { hit: 0.25, reset: 3 };
+// The top lanes, "the three windows" (2026-12-13): short lanes under the arch. A ball rolling
+// through a dark window lights it; light them all and they ring out, go dark, and give a step
+// of end-of-ball bonus (and a star of the figure you're working on). A flipper press shifts the
+// lit windows one place left or right, so you can move a dark window under a falling ball.
+//   place   'top' under the arch | 'low' above the planets
+//   n       how many windows      change  flippers shift the lit windows
+//   bonus   bonus x a full set gives       stars  stars lit by a full set
+//   keep    lit windows stay lit from one ball to the next
+//   skill   'window' once the windows are on the table, the plunger's lit landing is a lit
+//           window instead (a launch that drops through it pays the landing) | 'spot' as before
+// Measured: up top under the arch, the posts turn away launches coming off the arch; lower
+// down (above the planets) a soft or middling pull drops through a window, so they sit there.
+export const LANES = { place: 'low', n: 3, change: true, bonus: 1, stars: 1, keep: true, look: 'windows', skill: 'window', w: 0.085, post: 0.008 };
+export const LANES_PLACE = { top: { y1: 0.145, y2: 0.215, cx: 0.47 }, low: { y1: 0.355, y2: 0.425, cx: 0.47 } };
+export const LANE_POSTS = [];
+// where the windows' guides stand: n + 1 posts, a lane width apart, round the middle
+export function setLanes(o = {}) {
+  Object.assign(LANES, o);
+  const P0 = LANES_PLACE[LANES.place], x0 = P0.cx - LANES.w * LANES.n / 2;
+  LANE_POSTS.length = 0;
+  for (let i = 0; i <= LANES.n; i++) LANE_POSTS.push({ x: x0 + i * LANES.w, y1: P0.y1, y2: P0.y2 });
+  LANES.y1 = P0.y1; LANES.y2 = P0.y2; LANES.mid = (P0.y1 + P0.y2) / 2; LANES.x0 = x0; LANES.x1 = x0 + LANES.w * LANES.n;
+}
+setLanes();
+// the plunger's lit landing is a window, while the windows are on the table
+export const windowShot = S => LANES.skill === 'window' && partOn(S, 'lanes');
+export const laneOf = x => { const i = Math.floor((x - LANES.x0) / LANES.w); return i >= 0 && i < LANES.n && Math.abs(x - (LANES.x0 + (i + 0.5) * LANES.w)) < LANES.w / 2 - LANES.post ? i : -1; };
+// The chime posts (round 2 of the playfield items, 2026-12-13): three stand-up targets. A lit
+// post sinks flush until the chord (Jack's pick: standing posts blocked 15-20% of the planet
+// and sun shots). A post struck firmly from the front rings its note, lights, and lights the
+// dark goal star nearest it on the chart. All three lit ring a chord, go dark, and pay the set.
+// place: where they stand; hit: what one post lights ('near' the star nearest, 'none');
+// set: what a full set gives ('sun' lights the sun, 'kick' relights the kickback, 'save' ten
+// seconds of ball save, 'points' only points); lit: what a lit post does ('stand' stays up,
+// 'sink' drops flush into the table until the chord, so the way to the orrery opens as you
+// ring them); speed: how hard a hit must be.
+export const CHIMES = { place: 'wide', hit: 'near', set: 'sun', lit: 'sink', speed: 0.25, len: 0.05, post: 0.006, save: 10 };
+// Each post: centre, and the way its face looks (toward the flipper it is shot from).
+export const CHIMES_PLACE = {
+  spread: [{ x: 0.305, y: 1.075, to: [0.56, 1.74] }, { x: 0.47, y: 0.935, to: [0.46, 1.74] }, { x: 0.645, y: 1.075, to: [0.36, 1.74] }],
+  arc: [{ x: 0.385, y: 0.93, to: [0.52, 1.74] }, { x: 0.47, y: 0.955, to: [0.46, 1.74] }, { x: 0.555, y: 0.93, to: [0.40, 1.74] }],
+  wide: [{ x: 0.355, y: 0.975, to: [0.56, 1.74] }, { x: 0.47, y: 0.945, to: [0.46, 1.74] }, { x: 0.6, y: 0.975, to: [0.36, 1.74] }],
+  right: [{ x: 0.752, y: 0.64, to: [0.3, 1.74] }, { x: 0.752, y: 0.72, to: [0.3, 1.74] }, { x: 0.752, y: 0.80, to: [0.3, 1.74] }],
+};
+// The black hole (round 3 of the playfield items, 2026-12-13): a dark well set in the table.
+// A ball that rolls near is pulled toward it; slow enough at the middle, it is swallowed, spirals
+// down and is held a moment, then flung out. While it's held, a flipper chooses the way out:
+// left flipper round the left orbit, right flipper up through the windows; no flipper, a soft
+// roll down to the left flipper. A swallow lights the dark stars round it (its "horizon").
+// place: where it sits; open: 'always', or 'lit' (only after a chord of the chime posts);
+// reach: how far its pull is felt; pull: how hard; vcap: how slow a ball must be to be caught;
+// hold: seconds held (the spiral included); stars: how many dark stars round it light;
+// ways: 'flip' (a flipper chooses), 'random' (it picks a way itself), 'soft' (always the soft roll).
+// grab: how near a slow ball must come to be caught; it then circles in (turns, over `spiral`
+// seconds) before it drops; tug: extra pull on a slow ball (0 = the same pull for every speed);
+// idle: the way out when no flipper is held ('left' hurls it round the orbit, 'soft' a gentle
+// roll to the left flipper, 'pick' either strong way at random).
+export const HOLE = { place: 'right', open: 'always', ways: 'flip', reach: 0.085, pull: 1.6, vcap: 0.75, r: 0.024, hold: 2.0, spiral: 1.1, turns: 2, grab: 0.055, tug: 2, idle: 'left', stars: 3, horizon: 0.14, cool: 1.2 };
+export const HOLE_PLACE = {
+  right: { x: 0.63, y: 1.2, exit: { soft: [-0.75, 0.66, 0.55], left: [-0.971, -0.238, 4.6], right: [0.423, -0.906, 2.4] }, to: { left: 'orbit', right: 'windows' } },
+  low: { x: 0.47, y: 1.235, exit: { soft: [-0.6, 0.4, 0.55], left: [-0.932, -0.362, 4.6], right: [0.866, -0.5, 2.4] }, to: { left: 'orbit', right: 'moons' } },
+};
+// the ways out (direction and speed before gravity scaling), measured from each place to make their shot
+export const HOLE_EXIT = {};
+export function setHole(o = {}) { Object.assign(HOLE, o); const Pl = HOLE_PLACE[HOLE.place]; HOLE.x = Pl.x; HOLE.y = Pl.y; HOLE.to = Pl.to; Object.assign(HOLE_EXIT, Pl.exit); }
+setHole();
+export const holeOpen = S => partOn(S, 'hole') && !S.tilt && (HOLE.open === 'always' || !!S.holeLit);
+export const CHIME_POSTS = [];
+export function setChimes(o = {}) {
+  Object.assign(CHIMES, o);
+  CHIME_POSTS.length = 0;
+  for (const q of CHIMES_PLACE[CHIMES.place]) {
+    const dx = q.to[0] - q.x, dy = q.to[1] - q.y, L = Math.hypot(dx, dy), nx = dx / L, ny = dy / L, h = CHIMES.len / 2;
+    CHIME_POSTS.push({ x: q.x, y: q.y, nx, ny, x1: q.x - ny * h, y1: q.y + nx * h, x2: q.x + ny * h, y2: q.y - nx * h });
+  }
+}
+setChimes();
 export const FLIPPERS = [
   { x: 0.29, y: 1.735, rest: 0.58, up: -0.54 },
   { x: 0.625, y: 1.735, rest: Math.PI - 0.58, up: Math.PI + 0.54 },
@@ -362,6 +439,9 @@ export function blocked(x, y) {
   if (x > 0.15 && x < 0.29 && y > 0.86 && y < 1.03) return true;  // the ramp's mouth
   if (Math.abs(x - ORBIT_X) < 0.03 && y > 0.53 && y < 1.06) return true;
   if (x > LANE - 0.04) return true;
+  if (x > LANES.x0 - 0.03 && x < LANES.x1 + 0.03 && y > LANES.y1 - 0.03 && y < LANES.y2 + 0.015) return true;   // the top lanes
+  if (CHIME_POSTS.some(Q => Math.hypot(x - Q.x, y - Q.y) < 0.045)) return true;   // the chime posts
+  if (Math.hypot(x - HOLE.x, y - HOLE.y) < 0.04) return true;   // the black hole's well (its horizon stars sit round it)
   if (SLINGS.some(t => inTri(x, y, t, 0.03))) return true;            // under a slingshot
   return false;
 }
@@ -509,7 +589,7 @@ export function makeChart(n) {
   }
   // Stars for aimed shots: up the ramp, and up the orbit lane.
   const start = 0.1 + rnd() * 0.05;
-  for (let f = start, n2 = 0; f < 0.96 && n2 < 6; f += 0.12 + rnd() * 0.03) {
+  for (let f = start, n2 = 0; f < 0.96 && n2 < 6; f += 0.05 + rnd() * 0.02) {
     const p = onRamp(f * RAMP_STARS.total, RAMP_STARS);
     if (inField(p.x, p.y) && !blocked(p.x, p.y) && clear(p.x, p.y, 0.08)) { put(p.x, p.y, { aim: true, big: false }); n2++; }
   }
@@ -595,7 +675,7 @@ export const hiddenFor = k => (k >= 3 && pickOf(k, 77) < (isDaily(k) ? 1 / 20 : 
 function placeReal(R, stars, sections, put, rnd, as = null) {
   const okAt = (x, y) => inField(x, y) && y <= 1.58 && !blocked(x, y) && density(x, y) >= 4 && SPOTS.every(([sx, sy, r]) => Math.hypot(x - sx, y - sy) >= r);
   let best = null, bestBump = Infinity;
-  for (let t = 0; t < 400; t++) {
+  for (let t = 0; t < 800; t++) {   // 800 tries: the table's parts leave less room for the big ones
     const cx = 0.14 + rnd() * 0.6, cy = 0.2 + rnd() * 1.25, rot = (rnd() - 0.5) * 0.5, sc = REAL_SCALE * (1 - Math.min(0.4, t * 0.0012));
     const pts = R.p.map(([px, py]) => { const X = px * Math.cos(rot) - py * Math.sin(rot), Y = px * Math.sin(rot) + py * Math.cos(rot); return [cx + X * sc, cy + Y * sc * 1.05]; });
     if (!pts.every(([x, y]) => okAt(x, y))) continue;
@@ -636,8 +716,9 @@ export function newGame(seed = 1, windowN = 1) {
     balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5, kick: true,   // the kickback: lit at the start of a game, then earned
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
-    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0 },
-    spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, calm: { until: 0, was: null, shower: false, hurry: false }, chain: { n: 0, t: -99, best: 0 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: newMissions(0), align: 'off', alignUntil: 0, starlight: 0, tally: { stars: 0, figs: 0, missions: 0 },
+    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0, lanes: 0, chime: 0, chimes: 0, hole: 0 },
+    spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, calm: { until: 0, was: null, shower: false, hurry: false }, chain: { n: 0, t: -99, best: 0 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: newMissions(0), align: 'off', alignUntil: 0, starlight: 0, tally: { stars: 0, figs: 0, missions: 0, lanes: 0 },
+    lanes: [], keyWas: [false, false], chimes: [], chimeReady: [0, 0, 0],
   };
   newBall(S);
   return S;
@@ -659,6 +740,7 @@ export function newBall(S) {
   S.tilt = 0;
   if (S.mult) S.mult = { x: 1, until: 0 }; // a new ball starts at ×1
   S.nudges = [];
+  if (!LANES.keep || !S.lanes) S.lanes = [];
   freshShot(S);
   S.path.push(null);
 }
@@ -679,7 +761,7 @@ function freshShot(S) {
   S.skill = 0.3 + rand(S) * 0.5;
   S.skillT0 = S.t;
   const f = (S.skill * 7.31) % 1;
-  S.aim = { x: aimX(AIM.lo + f * (AIM.hi - AIM.lo)), state: 'lit' };
+  S.aim = { x: aimX(AIM.lo + f * (AIM.hi - AIM.lo)), lane: Math.min(LANES.n - 1, Math.floor(f * LANES.n)), state: 'lit' };
 }
 // Launch speed (before gravity scaling): even the softest pull clears the lane's curve onto the
 // table, and strength chooses how hard the ball comes round the top.
@@ -727,6 +809,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   if (S.over) return out;
   const g = gravity(f), h = dt / SUB, e = f.bounce;
   S.t += dt;
+  laneChange(S, keys, out);
   for (let n = 0; n < SUB; n++) {
     // flippers
     FLIPPERS.forEach((F, i) => {
@@ -740,7 +823,9 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
       if (b.on === 'lockin' || b.on === 'lockout') { cradleStep(S, b, out); continue; }
       if (b.on === 'sun') { if (S.t >= b.until) sunEject(S, b); continue; }
       if (b.on === 'sink') { b.y += (2.4 * R / DRAIN.sink) * h; continue; }
+      if (b.on === 'hole') { holeStep(S, b, keys, out); continue; }
       b.vy += g * h;
+      if (holeOpen(S) && S.t > (b.holeCool || 0)) holePull(S, b, h, out);
       const dr = 1 - DRAG * h; b.vx *= dr; b.vy *= dr;
       b.x += b.vx * h; b.y += b.vy * h;
       const sp = Math.hypot(b.vx, b.vy);
@@ -750,7 +835,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
       // A ball come to rest anywhere but a flipper or the lane is shaken loose.
       if (Math.hypot(b.vx, b.vy) < 0.03 && b.y < 1.6 && b.x < LANE) { b.still = (b.still || 0) + h; if (b.still > 3) { b.still = 0; b.vy = -0.6; b.vx = b.x < 0.46 ? 0.4 : -0.4; } } else b.still = 0;
     }
-    if (n % 2) for (const b of S.balls) if (b.on !== 'sun' && b.on !== 'lockin' && b.on !== 'lockout' && b.on !== 'sink') light(S, b, out);
+    if (n % 2) for (const b of S.balls) if (b.on !== 'sun' && b.on !== 'lockin' && b.on !== 'lockout' && b.on !== 'sink' && b.on !== 'hole') light(S, b, out);
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : S.t < (S.spinUntil || 0) ? 6 : 1)) % (2 * Math.PI);
@@ -925,6 +1010,57 @@ function sunTimer(S, out) {
   const C = chartOf(S.win), dark = C.goalStars.filter(i => S.lit[i] == null).length;
   if (dark < M.relight) { M.sun = true; out.push({ type: 'sunlit' }); }
 }
+// The black hole's pull: felt inside its reach, stronger nearer the middle and stronger on a
+// slow ball. A ball slow enough inside its grab is caught and circles in.
+function holePull(S, b, h, out) {
+  const dx = HOLE.x - b.x, dy = HOLE.y - b.y, d = Math.hypot(dx, dy);
+  if (d > HOLE.reach || d < 1e-6) return;
+  const k = Math.sqrt(gravity() / 2.07), v = Math.hypot(b.vx, b.vy), cap = HOLE.vcap * k;
+  const a = HOLE.pull * (1 - d / HOLE.reach) * k * (1 + HOLE.tug * Math.max(0, 1 - v / (1.5 * cap)));
+  b.vx += dx / d * a * h; b.vy += dy / d * a * h;
+  if (d < HOLE.grab && v < cap) holeSwallow(S, b, out);
+}
+function holeSwallow(S, b, out) {
+  const rx = b.x - HOLE.x, ry = b.y - HOLE.y, ang = Math.atan2(ry, rx), d = Math.max(0.01, Math.hypot(rx, ry));
+  // circle the way it was already going round; start at the speed it had along the circle
+  const turn = rx * b.vy - ry * b.vx, dir = turn < 0 ? -1 : 1, w0 = Math.max(4, Math.abs(turn) / (d * d));
+  Object.assign(b, { on: 'hole', held: S.t, until: S.t + HOLE.hold, ang, d0: d, dir, w0: Math.min(w0, 14), way: null, charge: 1, col: 4 });
+  b.vx = 0; b.vy = 0;
+  S.hits.hole = (S.hits.hole || 0) + 1; S.holeAt = S.t;
+  if (HOLE.open === 'lit') S.holeLit = false;
+  const C = chartOf(S.win), [cx, cy] = toChart(S, C, HOLE.x, HOLE.y), dark = [];
+  for (const j of C.near(cx, cy, HOLE.horizon)) if (S.lit[j] == null) dark.push([j, Math.hypot(C.panes[j].x - cx, C.panes[j].y - cy)]);
+  dark.sort((p, q) => p[1] - q[1]);
+  let n = 0;
+  for (const [j] of dark.slice(0, HOLE.stars)) { lightOne(S, C, j, 4, out); n++; }
+  out.push({ type: 'hole', n, pts: pay(S, POINTS.hole) });
+  mission(S, 'hole', -1, out);
+  charted(S, C, out);
+}
+// Where a caught ball is, t seconds after the catch: circling in, faster as it nears the middle.
+export function holeAt(b, t) {
+  const f = Math.max(0, Math.min(1, t / HOLE.spiral)), extra = Math.max(0, HOLE.turns * 2 * Math.PI - b.w0 * HOLE.spiral);
+  const ang = b.ang + b.dir * (b.w0 * Math.min(t, HOLE.spiral) + extra * f * f * f), d = b.d0 * (1 - f * f);
+  return { x: HOLE.x + Math.cos(ang) * d, y: HOLE.y + Math.sin(ang) * d, f };
+}
+// Caught: the ball circles in and drops, then waits; a flipper pressed picks the way out.
+function holeStep(S, b, keys, out) {
+  const p = holeAt(b, S.t - b.held); b.x = p.x; b.y = p.y;
+  if (!S.tilt && HOLE.ways === 'flip') { const w = keys[0] ? 'left' : keys[1] ? 'right' : null; if (w && w !== b.way) { b.way = w; out.push({ type: 'holeway', way: w, to: HOLE.to[w] }); } }
+  if (S.t >= b.until) {
+    if (HOLE.ways === 'random' || (!b.way && HOLE.idle === 'pick')) b.way = rand(S) < 0.5 ? 'left' : 'right';
+    else if (HOLE.ways === 'soft') b.way = 'soft';
+    else if (!b.way) b.way = HOLE.idle === 'soft' ? 'soft' : 'left';
+    holeFling(S, b); out.push({ type: 'holeout', way: b.way, to: HOLE.to[b.way] || 'flipper' });
+  }
+}
+function holeFling(S, b) {
+  const [ex, ey, v0] = HOLE_EXIT[b.way], L = Math.hypot(ex, ey), v = v0 * Math.sqrt(gravity() / 2.07);
+  Object.assign(b, { on: 'table', x: HOLE.x, y: HOLE.y, vx: ex / L * v, vy: ey / L * v, holeCool: S.t + HOLE.cool, charge: 1, col: 4 });
+  b.flung = { way: b.way, t: S.t };
+  (S.holeOut || (S.holeOut = [])).push({ way: b.way, t: S.t });
+  S.holeWay = { way: b.way, t: S.t };
+}
 // The sun holds a ball a moment, then sends it back toward a flipper.
 function sunCatch(S, b, out) {
   if (b.clean) { b.clean = false; out.push({ type: 'wonder', id: 'plunger' }); }
@@ -1003,6 +1139,103 @@ function lock(S, b, out) {
   freshShot(S);
   out.push({ type: 'lock', n: S.locked, at: CRADLE[S.locked - 1] });
   if (S.locked >= 2) { S.multi = 'lit'; out.push({ type: 'lit' }); }
+}
+
+// The top lanes. A ball crossing a window's middle line lights it (either way, as a rollover
+// switch would); a full set rings, goes dark, and pays.
+function laneRoll(S, b, out) {
+  if (!partOn(S, 'lanes') || S.tilt) return;
+  const i = laneOf(b.x);
+  if (i < 0) return;
+  const L = S.lanes || (S.lanes = []);
+  if (L[i]) { out.push({ type: 'lane', i, lit: false, pts: pay(S, 10) }); return; }
+  lightLane(S, i, b, out);
+}
+// The plunger's lit window: a launch's first fall past the windows' tops decides it. Over the
+// lit window (its posts included) it pays the landing, lights the stars round it and the window.
+function windowLand(S, b, out) {
+  const A = S.aim, k = A.lane % LANES.n, lo = LANE_POSTS[k].x - LANES.post, hi = LANE_POSTS[k + 1].x + LANES.post;
+  if (b.x < lo || b.x > hi) { A.state = 'missed'; return; }
+  A.state = 'hit';
+  const C = chartOf(S.win), n0 = Object.keys(S.lit).length, x = LANES.x0 + (k + 0.5) * LANES.w;
+  const [cx, cy] = toChart(S, C, x, LANES.mid);
+  for (const j of C.near(cx, cy, AIM.stars * 1.6)) if (S.lit[j] == null) lightOne(S, C, j, 3, out);
+  out.push({ type: 'aimshot', x, y: LANES.mid, lane: k, n: Object.keys(S.lit).length - n0, pts: pay(S, AIM.points) });
+  if (!(S.lanes || (S.lanes = []))[k]) lightLane(S, k, b, out);
+  b.skillLane = S.t;                       // its roll through the window a moment later is the same visit
+  charted(S, C, out);
+}
+function lightLane(S, i, b, out) {
+  const L = S.lanes;
+  L[i] = true; S.laneAt = S.laneAt || []; S.laneAt[i] = S.t;
+  charge(b, COLORS.lane);
+  const n = L.filter(Boolean).length;
+  out.push({ type: 'lane', i, lit: true, n, pts: pay(S, POINTS.lane) });
+  if (n < LANES.n) return;
+  S.lanes = []; S.lanesAt = S.t; S.hits.lanes = (S.hits.lanes || 0) + 1;
+  if (S.tally) S.tally.lanes = Math.min(BONUS.maxX - 1, (S.tally.lanes || 0) + LANES.bonus);
+  out.push({ type: 'lanes', x: Math.min(BONUS.maxX, 1 + (S.tally ? S.tally.missions + S.tally.lanes : 0)), pts: pay(S, POINTS.lanes) });
+  const C = chartOf(S.win);
+  for (let k = 0; k < LANES.stars; k++) { const i2 = laneStar(S, C); if (i2 == null) break; lightOne(S, C, i2, COLORS.lane, out); out.push({ type: 'lanestar', i: i2 }); }
+  charted(S, C, out);
+}
+// The star a full set of windows lights: a dark goal star in the figure nearest done.
+function laneStar(S, C) {
+  const goal = new Set(C.goalStars || C.panes.map((_, i) => i));
+  let best = null, bestF = -1;
+  for (const sec of C.sections) {
+    const dark = sec.panes.filter(i => S.lit[i] == null && goal.has(i));
+    if (!dark.length) continue;
+    const f = 1 - dark.length / sec.panes.length;
+    if (f > bestF) { bestF = f; best = dark[0]; }
+  }
+  if (best != null) return best;
+  const any = [...goal].find(i => S.lit[i] == null);
+  return any == null ? null : any;
+}
+// A chime post struck: it rings and lights, and lights the dark goal star nearest it; the
+// third lit post rings the chord and pays the set.
+function chimeHit(S, i, b, out) {
+  const L = S.chimes || (S.chimes = []), Q = CHIME_POSTS[i], C = chartOf(S.win);
+  S.hits.chime = (S.hits.chime || 0) + 1;
+  (S.chimeAt || (S.chimeAt = []))[i] = S.t;
+  charge(b, COLORS.lane);
+  const was = !!L[i]; L[i] = true;
+  const n = L.filter(Boolean).length;
+  out.push({ type: 'chime', i, lit: !was, n, x: Q.x, y: Q.y, pts: pay(S, POINTS.chime) });
+  mission(S, 'chime', i, out);
+  if (CHIMES.hit === 'near') { const j = nearStar(S, C, Q.x, Q.y); if (j != null) { lightOne(S, C, j, COLORS.lane, out); out.push({ type: 'chimestar', i, star: j }); } }
+  if (n >= CHIME_POSTS.length) {
+    S.chimes = []; S.chimesAt = S.t; S.hits.chimes = (S.hits.chimes || 0) + 1;
+    const set = { type: 'chimes', got: CHIMES.set, pts: pay(S, POINTS.chimes) };
+    if (CHIMES.set === 'sun') { const M = S.ms; if (!M.sun && !M.on && S.align === 'off') { M.sun = true; out.push({ type: 'sunlit', by: 'chimes' }); } else set.got = 'points'; }
+    else if (CHIMES.set === 'kick') { if (!S.kick) { S.kick = true; out.push({ type: 'kicklit', by: 'chimes' }); } else set.got = 'points'; }
+    else if (CHIMES.set === 'save') { S.saveUntil = Math.max(S.saveUntil, S.t + CHIMES.save); }
+    if (HOLE.open === 'lit' && partOn(S, 'hole') && !S.holeLit) { S.holeLit = true; out.push({ type: 'holelit' }); }
+    out.push(set);
+  }
+  charted(S, C, out);
+}
+// The dark goal star nearest a spot on the table.
+function nearStar(S, C, x, y) {
+  const [cx, cy] = toChart(S, C, x, y), goal = C.goalStars || C.panes.map((_, k) => k);
+  let best = null, bd = 1e9;
+  for (const k of goal) { if (S.lit[k] != null) continue; const p = C.panes[k], d = Math.hypot(p.x - cx, p.y - cy); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+// A flipper pressed (not held) shifts the lit windows one place: left flipper left, right
+// flipper right, round the end.
+function laneChange(S, keys, out) {
+  const was = S.keyWas || (S.keyWas = [false, false]);
+  for (let i = 0; i < 2; i++) {
+    if (keys[i] && !was[i] && LANES.change && partOn(S, 'lanes') && !S.tilt && (S.lanes || []).some(Boolean) && S.lanes.filter(Boolean).length < LANES.n) {
+      const L = Array.from({ length: LANES.n }, (_, k) => !!S.lanes[k]);
+      S.lanes = i === 0 ? [...L.slice(1), L[0]] : [L[LANES.n - 1], ...L.slice(0, -1)];
+      S.laneShift = { t: S.t, dir: i === 0 ? -1 : 1 };
+      out.push({ type: 'lanechange', dir: i === 0 ? -1 : 1 });
+    }
+    was[i] = !!keys[i];
+  }
 }
 
 // The spinner: a ball through the orbit lane sets it turning, faster for a faster ball; each
@@ -1137,6 +1370,26 @@ function collide(S, b, e, g, f, out) {
       out.push({ type: 'sling', i: s.sling, at: c.t, pts: pay(S, POINTS.sling) });
     }
   }
+  if (partOn(S, 'lanes') && b.y < LANES.y2 + 0.04 && b.y > LANES.y1 - 0.04) for (const Q of LANE_POSTS) {
+    const c = contact(b, Q.x, Q.y1, Q.x, Q.y2, R + LANES.post);
+    if (!c) continue;
+    b.x = c.qx + c.nx * (R + LANES.post); b.y = c.qy + c.ny * (R + LANES.post);
+    bounce(b, c.nx, c.ny, e);
+  }
+  if (partOn(S, 'chimes')) CHIME_POSTS.forEach((Q, i) => {
+    const rad = R + CHIMES.post;
+    if (CHIMES.lit === 'sink' && S.chimes && S.chimes[i]) return;
+    if (Math.abs(b.x - Q.x) > 0.06 || Math.abs(b.y - Q.y) > 0.06) return;
+    const c = contact(b, Q.x1, Q.y1, Q.x2, Q.y2, rad);
+    if (!c) return;
+    b.x = c.qx + c.nx * rad; b.y = c.qy + c.ny * rad;
+    const vn = bounce(b, c.nx, c.ny, e);
+    if (S.tilt || vn > -CHIMES.speed || c.nx * Q.nx + c.ny * Q.ny < 0.5) return;
+    const ready = S.chimeReady || (S.chimeReady = [0, 0, 0]);
+    if (S.t < ready[i]) return;
+    ready[i] = S.t + 0.25;
+    chimeHit(S, i, b, out);
+  });
   if (partOn(S, 'moons')) TARGETS.forEach((T, i) => {
     if (!S.targets[i]) return;
     const c = contact(b, T.x, T.y1, T.x, T.y2, R);
@@ -1216,6 +1469,10 @@ function ballsMeet(balls, e) {
 
 // The orbit: up the left lane and over the top. The lane itself lights the ball.
 function sense(S, b, out) {
+  const yT = LANES.y1 - 0.01;
+  if (S.aim && S.aim.state === 'flying' && windowShot(S) && b.lly != null && b.lly < yT && b.y >= yT) windowLand(S, b, out);
+  if (b.lly != null && (b.lly - LANES.mid) * (b.y - LANES.mid) < 0 && !(S.t - (b.skillLane || -9) < 0.5)) laneRoll(S, b, out);
+  b.lly = b.y;
   if (b.x < ORBIT_X && b.y < 0.62 && b.y > 0.45 && b.vy < 0) { if (!b.orb) charge(b, COLORS.lane); b.orb = S.t; }
   if (b.orb && b.y < 0.14 && b.x > 0.62 && S.t - b.orb < 2.5) {
     b.orb = 0; S.hits.loop++; S.loopAt = S.t;
@@ -1365,6 +1622,7 @@ function aimCheck(S, out) {
   const A = S.aim;
   if (!A || A.state !== 'flying') return;
   if (S.t > A.until) { A.state = 'missed'; return; }
+  if (windowShot(S)) return;          // the windows take the landing (laneRoll checks it)
   if (!S.balls.some(b => b.on === 'table' && b.vy > 0 && Math.hypot(b.x - A.x, b.y - AIM.y) < AIM.r)) return;
   A.state = 'hit';
   const C = chartOf(S.win), n0 = Object.keys(S.lit).length;
@@ -1449,11 +1707,11 @@ function drains(S, out) {
   S.lives.push(Math.round(S.t - S.launchedAt));
   out.push({ type: 'drain', ball: S.ball });
   // the bonus count: what this ball did, tallied (none for a tilted ball)
-  const T = S.tally || { stars: 0, figs: 0, missions: 0 }, x = Math.min(BONUS.maxX, 1 + T.missions);
+  const T = S.tally || { stars: 0, figs: 0, missions: 0 }, x = Math.min(BONUS.maxX, 1 + T.missions + (T.lanes || 0));
   const pts = S.tilt ? 0 : (T.stars * BONUS.star + T.figs * BONUS.fig + T.missions * BONUS.mission) * x;
   S.score += pts;
   out.push({ type: 'bonus', ...T, x, pts, tilt: !!S.tilt });
-  S.tally = { stars: 0, figs: 0, missions: 0 };
+  S.tally = { stars: 0, figs: 0, missions: 0, lanes: 0 };
   if (S.ball >= ballsOf(S)) { S.over = true; out.push({ type: 'over' }); return; }
   S.ball++;
   newBall(S);
@@ -1511,4 +1769,4 @@ export function autoKeys(S) {
 }
 
 // For the tests only.
-export const _inner = { wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
+export const _inner = { holeSwallow, holeFling, chimeHit, nearStar, windowLand, lightLane, laneRoll, laneChange, laneStar, wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };

@@ -15,6 +15,7 @@
 
 import {
   cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X, SUN_LOOK, TARGET_LOOK,
+  LANES, LANE_POSTS, windowShot, CHIMES, CHIME_POSTS, HOLE, HOLE_EXIT, holeOpen, holeAt,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -1418,11 +1419,20 @@ export function drawParts(g, k, S, fx, opts = {}) {
   g.save();
   tablePath(g, k); g.clip();
   if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night, S, opts.still)); }
+  if (partOn(S, 'lanes')) laneWindows(g, k, S, t, opts.still);
+  if (partOn(S, 'chimes')) chimePosts(g, k, S, t, opts.still);
+  if (partOn(S, 'hole')) blackHole(g, k, S, t, opts.still);
   orrery(g, k, S, fx, lean, t, opts.still);
   if (ORBIT_LOOK.path !== 'none') orbitMarks(g, k, S, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   const up = b => b.on === 'ramp' || b.on === 'lockin' || b.on === 'lockout';
-  for (const b of S.balls) if (!up(b) && b.on !== 'back' && b.on !== 'sink') ball(g, k, b, lean, 0, opts.outline !== false);
+  for (const b of S.balls) if (!up(b) && b.on !== 'back' && b.on !== 'sink' && b.on !== 'hole') ball(g, k, b, lean, 0, opts.outline !== false);
+  // a swallowed ball, spiralling down the well and darkening as it goes
+  for (const b of S.balls) if (b.on === 'hole') {
+    const f = Math.min(1, (S.t - b.held) / HOLE.spiral);
+    ball(g, k, b, lean, 0, false);
+    g.fillStyle = `rgba(14,9,5,${0.2 + 0.55 * f})`; g.beginPath(); g.arc(b.x * k, b.y * k, R * k * 1.02, 0, 7); g.fill();
+  }
   if (DRAIN_LOOK.lamp && DRAIN_LOOK.apron === 'lip') saveLamp(g, k, S, t, opts.still);
   // a lost ball going down under the apron's lip, darkening as it goes
   for (const b of S.balls) if (b.on === 'sink') {
@@ -1446,6 +1456,135 @@ export function drawParts(g, k, S, fx, opts = {}) {
   FLIPPERS.forEach((F, i) => flipper(g, k, F, S.flip[i].a, lean));
   kickback(g, k, S.kick, t, opts.still, opts.kicked == null ? 9 : opts.kicked, partOn(S, 'moons'));
   plunger(g, k, S, opts.pull || 0);
+  g.restore();
+}
+
+// The three windows (top lanes): slim brass posts, and between them an arched window in a
+// gilt frame. Dark, a hollow engraved star; lit, gold. A full set flashes all three a moment;
+// the plunger's lit window breathes with a gilt ring until the launch has had its try; a shift
+// of the lit windows leaves a short streak the way they moved.
+function laneWindows(g, k, S, t, still) {
+  const hair = Math.max(0.8, k / 1100), L = S.lanes || [], P = LANE_POSTS, w = LANES.w * k, y1 = LANES.y1 * k, y2 = LANES.y2 * k, h = y2 - y1;
+  const set = S.lanesAt != null && S.t - S.lanesAt < 1.2 ? 1 - (S.t - S.lanesAt) / 1.2 : 0;
+  const A = S.aim, skill = windowShot(S) && A && (A.state === 'lit' || A.state === 'flying') ? A.lane % LANES.n : -1;
+  g.save();
+  for (let i = 0; i < LANES.n; i++) {
+    const x = (P[i].x + LANES.post) * k, x2 = (P[i + 1].x - LANES.post) * k, cx = (x + x2) / 2, ww = x2 - x, r = ww / 2;
+    const lit = !!L[i], flash = set > 0 && !still ? (Math.sin(set * 18) > 0 ? 1 : 0.4) : 0, br = 0.5 + 0.5 * Math.sin(S.t * 4);
+    // the window's opening: a round-topped arch
+    const arch = () => { g.beginPath(); g.moveTo(x, y2); g.lineTo(x, y1 + r); g.arc(cx, y1 + r, r, Math.PI, 0); g.lineTo(x2, y2); g.closePath(); };
+    if (LANES.look === 'windows') {
+      arch(); g.fillStyle = lit || flash ? `rgba(246,221,140,${flash ? 0.75 : 0.5})` : 'rgba(42,29,18,.08)'; g.fill();
+      if (!lit && !flash) { g.save(); arch(); g.clip(); g.strokeStyle = 'rgba(43,29,16,.22)'; g.lineWidth = hair * 0.7; for (let yy = y1; yy < y2 + ww; yy += hair * 4) { g.beginPath(); g.moveTo(x, yy); g.lineTo(x2, yy - ww); g.stroke(); } g.restore(); }
+      arch(); g.strokeStyle = gold(g, x, y1, x2, y2); g.lineWidth = hair * 2.6; g.stroke();
+      arch(); g.strokeStyle = INK; g.lineWidth = hair * 1.1; g.stroke();
+      // a sill under each window
+      g.fillStyle = INK; g.fillRect(x - hair, y2 - hair * 0.5, ww + 2 * hair, hair * 1.6);
+    }
+    const sy = LANES.look === 'windows' ? y1 + r + (h - r) * 0.45 : (y1 + y2) / 2, sr = Math.min(r * 0.62, h * 0.3);
+    if (lit || flash) { g.globalAlpha = flash ? 1 : 0.95; goldStar(g, cx, sy, sr, 8, hair); g.globalAlpha = 1; }
+    else { g.globalAlpha = 0.55; engravedStar(g, cx, sy, sr * 0.85, 8); g.strokeStyle = INK; g.lineWidth = hair; g.stroke(); g.globalAlpha = 1; }
+    if (i === skill) {
+      g.globalAlpha = 0.25 + 0.3 * (still ? 1 : br); g.strokeStyle = '#c8962a'; g.lineWidth = hair * 3;
+      g.beginPath(); g.arc(cx, y1 + h / 2, Math.max(r, h / 2) * (1.25 + 0.08 * br), 0, 7); g.stroke(); g.globalAlpha = 1;
+    }
+  }
+  // the shift of the lit windows: a short streak across the tops, fading
+  const sh = S.laneShift;
+  if (sh && !still && S.t - sh.t < 0.35) { const e = (S.t - sh.t) / 0.35, xa = LANES.x0 * k, xb = LANES.x1 * k, yy = y1 - hair * 4;
+    g.globalAlpha = 0.5 * (1 - e); g.strokeStyle = '#c8962a'; g.lineWidth = hair * 2; g.beginPath();
+    const m = sh.dir > 0 ? xa + (xb - xa) * e : xb - (xb - xa) * e; g.moveTo(m - sh.dir * w * 0.8, yy); g.lineTo(m, yy); g.stroke(); g.globalAlpha = 1; }
+  // the posts: slim brass pins, round at each end
+  for (const Q of P) {
+    const x = Q.x * k, a = Q.y1 * k, b = Q.y2 * k, pw = LANES.post * 2 * k;
+    g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = pw + hair * 1.6; g.beginPath(); g.moveTo(x, a); g.lineTo(x, b); g.stroke();
+    g.strokeStyle = gold(g, x - pw, a, x + pw, b); g.lineWidth = pw; g.beginPath(); g.moveTo(x, a); g.lineTo(x, b); g.stroke();
+    g.strokeStyle = 'rgba(255,246,214,.6)'; g.lineWidth = pw * 0.3; g.beginPath(); g.moveTo(x - pw * 0.15, a + pw * 0.2); g.lineTo(x - pw * 0.15, b - pw * 0.2); g.stroke();
+  }
+  g.restore();
+}
+
+// The chime posts: three brass plates on posts, each with a lamp set in the table in front of
+// it (toward the flipper it is shot from). Dark, a hollow engraved star; lit, gold. A struck
+// post rings: rings of ink spread from its face a moment. A full set flashes all three.
+function chimePosts(g, k, S, t, still) {
+  const hair = Math.max(0.8, k / 1100), L = S.chimes || [], At = S.chimeAt || [];
+  const set = S.chimesAt != null && S.t - S.chimesAt < 1.2 ? 1 - (S.t - S.chimesAt) / 1.2 : 0;
+  g.save();
+  CHIME_POSTS.forEach((Q, i) => {
+    const flash = set > 0 && !still ? (Math.sin(set * 18) > 0 ? 1 : 0.4) : 0, lit = !!L[i] || flash > 0;
+    const lx = (Q.x + Q.nx * 0.045) * k, ly = (Q.y + Q.ny * 0.045) * k, lr = 0.013 * k;
+    // the lamp in front
+    if (lit) { const gl = g.createRadialGradient(lx, ly, lr * 0.4, lx, ly, lr * 2.4); gl.addColorStop(0, `rgba(246,221,140,${flash ? 0.7 : 0.45})`); gl.addColorStop(1, 'rgba(246,221,140,0)'); g.fillStyle = gl; g.beginPath(); g.arc(lx, ly, lr * 2.4, 0, 7); g.fill(); }
+    g.beginPath(); g.arc(lx, ly, lr, 0, 7); g.fillStyle = '#efe3c4'; g.fill(); g.strokeStyle = INK; g.lineWidth = hair * 1.1; g.stroke();
+    if (lit) goldStar(g, lx, ly, lr * 0.72, 8, hair);
+    else { g.globalAlpha = 0.55; engravedStar(g, lx, ly, lr * 0.6, 8); g.strokeStyle = INK; g.lineWidth = hair; g.stroke(); g.globalAlpha = 1; }
+    // the post behind the plate, and the plate: a brass bar across the face, round at the ends
+    const bx = (Q.x - Q.nx * 0.012) * k, by = (Q.y - Q.ny * 0.012) * k;
+    if (!(CHIMES.lit === 'sink' && L[i] && !flash)) { g.beginPath(); g.arc(bx, by, 0.008 * k, 0, 7); g.fillStyle = INK; g.fill(); }
+    const pw = (CHIMES.post * 2 + 0.006) * k, x1 = Q.x1 * k, y1 = Q.y1 * k, x2 = Q.x2 * k, y2 = Q.y2 * k;
+    g.lineCap = 'round';
+    // a lit post that has sunk: flush with the table, a gold slot the ball rolls over
+    if (CHIMES.lit === 'sink' && L[i] && !flash) {
+      g.strokeStyle = 'rgba(42,29,18,.35)'; g.lineWidth = pw * 0.7 + hair * 1.4; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.strokeStyle = '#e8c766'; g.lineWidth = pw * 0.55; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    } else {
+    g.strokeStyle = INK; g.lineWidth = pw + hair * 1.8; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    g.strokeStyle = lit ? '#f1d27a' : gold(g, x1, y1, x2, y2); g.lineWidth = pw; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    g.strokeStyle = 'rgba(255,246,214,.65)'; g.lineWidth = pw * 0.28; g.beginPath(); g.moveTo(x1 + Q.nx * pw * 0.2, y1 + Q.ny * pw * 0.2); g.lineTo(x2 + Q.nx * pw * 0.2, y2 + Q.ny * pw * 0.2); g.stroke();
+    }
+    // the ring of a struck post: arcs of ink spreading out from its face
+    const e = At[i] != null && !still ? (S.t - At[i]) / 0.7 : 1;
+    if (e < 1) {
+      const a0 = Math.atan2(Q.ny, Q.nx), cx = Q.x * k, cy = Q.y * k;
+      for (let j = 0; j < 3; j++) { const ee = e - j * 0.15; if (ee <= 0 || ee >= 1) continue;
+        g.globalAlpha = 0.6 * (1 - ee); g.strokeStyle = j ? INK : '#c8962a'; g.lineWidth = hair * (2 - j * 0.5);
+        g.beginPath(); g.arc(cx, cy, (0.03 + ee * 0.05) * k, a0 - 0.9, a0 + 0.9); g.stroke(); }
+      g.globalAlpha = 1;
+    }
+  });
+  g.restore();
+}
+
+// The black hole: a dark well with a gilt rim, ink arms of its swirl turning slowly (faster
+// while it holds a ball), and a dotted ring where its pull begins. Shut (lit-only, not lit) it
+// is a capped brass plate. While a ball is held, two gilt chevrons show the ways out; the one
+// a flipper has chosen burns bright.
+function blackHole(g, k, S, t, still) {
+  const hair = Math.max(0.8, k / 1100), x = HOLE.x * k, y = HOLE.y * k, r = (HOLE.r + 0.012) * k, open = holeOpen(S);
+  const held = S.balls.find(b => b.on === 'hole'), at = S.holeAt != null ? S.t - S.holeAt : 9;
+  g.save();
+  if (open) {
+    // the reach of the pull: a faint dotted ring
+    g.setLineDash([hair * 2, hair * 4]); g.strokeStyle = 'rgba(42,29,18,.28)'; g.lineWidth = hair;
+    g.beginPath(); g.arc(x, y, HOLE.reach * k, 0, 7); g.stroke(); g.setLineDash([]);
+    // the swirl: ink arms winding in
+    const spin = (still ? 0 : S.t) * (held ? 4 : 0.8);
+    g.strokeStyle = 'rgba(42,29,18,.5)'; g.lineWidth = hair * 1.1;
+    for (let a = 0; a < 5; a++) { g.beginPath();
+      for (let u = 0; u <= 1.001; u += 0.05) { const rr = r * (1 + 1.6 * u), th = spin + a * 2 * Math.PI / 5 + u * 2.4; const px = x + Math.cos(th) * rr, py = y + Math.sin(th) * rr; if (u === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+      g.stroke(); }
+  }
+  // the well
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, open ? '#050302' : '#5b4630'); gr.addColorStop(0.7, open ? '#1d130b' : '#7a5f3c'); gr.addColorStop(1, open ? '#3a2816' : '#a5844e');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.strokeStyle = gold(g, x - r, y - r, x + r, y + r); g.lineWidth = hair * 2.4; g.stroke();
+  g.strokeStyle = INK; g.lineWidth = hair; g.beginPath(); g.arc(x, y, r + hair * 1.4, 0, 7); g.stroke();
+  // a swallow: a gold flash ringing outward
+  if (at < 0.9 && !still) { const e = at / 0.9; g.globalAlpha = 0.7 * (1 - e); g.strokeStyle = '#c8962a'; g.lineWidth = hair * 2.5; g.beginPath(); g.arc(x, y, r + e * HOLE.horizon * k, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  // the ways out
+  if (held && HOLE.ways === 'flip') {
+    for (const way of ['left', 'right']) {
+      const [ex, ey] = HOLE_EXIT[way], L = Math.hypot(ex, ey), ux = ex / L, uy = ey / L, on = held.way === way;
+      const d0 = r + 0.012 * k, d1 = d0 + 0.03 * k, px = -uy, py = ux, w = 0.012 * k;
+      g.globalAlpha = on ? 1 : 0.65 + (still ? 0 : 0.25 * Math.sin(S.t * 8));
+      g.strokeStyle = on ? '#f1d27a' : '#a8761c'; g.lineWidth = hair * (on ? 3.6 : 2.6); g.lineCap = 'round';
+      for (const dd of [d0, d0 + 0.014 * k]) { g.beginPath(); g.moveTo(x + ux * dd + px * w, y + uy * dd + py * w); g.lineTo(x + ux * (dd + 0.012 * k), y + uy * (dd + 0.012 * k)); g.lineTo(x + ux * dd - px * w, y + uy * dd - py * w); g.stroke(); }
+      void d1;
+    }
+    g.globalAlpha = 1;
+  }
   g.restore();
 }
 
@@ -1488,7 +1627,7 @@ function plunger(g, k, S, pull) {
   const x0 = (LANE + 0.016) * k, w = (0.96 - LANE - 0.032) * k, hair = Math.max(1, k / 700);
   // the lit landing near the top: a gilt star in a ring, breathing, until the ball has had its try
   const A = S.aim;
-  if (A && (A.state === 'lit' || A.state === 'flying')) {
+  if (A && (A.state === 'lit' || A.state === 'flying') && !windowShot(S)) {
     const x = A.x * k, y = AIM.y * k, r = AIM.r * k, br = 0.5 + 0.5 * Math.sin(S.t * 4);
     g.globalAlpha = 0.18 + 0.14 * br; g.fillStyle = '#f6dd8c'; g.beginPath(); g.arc(x, y, r * 1.25, 0, 7); g.fill(); g.globalAlpha = 1;
     g.strokeStyle = INK; g.lineWidth = hair; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
