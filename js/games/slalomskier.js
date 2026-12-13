@@ -66,7 +66,7 @@ const PLANT = 0.32;               // seconds a pole stays in the snow
 export function drawSkier(g, u, info) {
   const k = SKIER, lift = info.lift || 0, rise = info.rise || 1;   // rise: how high a lift of 1 is (1 as through 0.50.0)
   u *= k.size;
-  if (VIEW.skier === 'tilt') { drawTilted(g, u, info, k); return; }   // three-quarter view (slalomtilt.js)
+  if (VIEW.skier === 'tilt') { drawTilted(g, u, info.st ? info : { ...info, st: mine }, k); return; }   // three-quarter view (slalomtilt.js)
   const head = -Math.atan2(info.vx, Math.max(20, info.speed)) * k.heading;
   // its shadow: down and to the right as through 0.50.0, or (shade) cast away from the light
   // there is ({ a, k, alpha } as for trees; none by dark, where the skier's own lamp is the light)

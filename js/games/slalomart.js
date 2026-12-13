@@ -8,7 +8,7 @@ import * as N from './slalomsnow.js';
 export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 import * as F from './slalomfun.js';
-export { VIEW, setView } from './slalomtilt.js';
+export { VIEW, setView, MOTION, setMotion } from './slalomtilt.js';
 export { FUN, FUN_V1, FUN_PICK, FUN_ONE, FUN_IDS, setFun, funReset, zoomOf } from './slalomfun.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
@@ -689,6 +689,8 @@ export function drawScene(g, view, S, o) {
         back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
         shade: LIGHT.shadows === 'true' && S.light ? skierShade(S, o) : undefined,
         act: F.FUN.on ? F.acting(S) : undefined,
+        // for the three-quarter skier's body: where the next gate is, bumps, the snow, the start, landing
+        look: nextGate ? (nextGate.kind === 'single' ? nextGate.pole + nextGate.pass * 3 : nextGate.x) - o.x : 0, bump: S.bump || 0, on: under(S), started: !!S.started, landed: S.landAt != null ? S.time - S.landAt : 9,
       });
       g.restore();
       if (land < 0.5) {
