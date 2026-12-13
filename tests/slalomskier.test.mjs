@@ -426,7 +426,7 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
   const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
   try {
     EXTRA.on = true;
-    M.BRIDGE.on = false; M.CAMBER.on = false; M.WALL.on = false; M.FLATS.on = false; M.SLUSH.on = false;
+    M.BRIDGE.on = false; M.CAMBER.on = false; M.WALL.on = false; M.FLATS.on = false; M.SLUSH.on = false; M.POND.on = false;
     assert.equal(lastCourse(), 25); assert.deepEqual(allRuns().slice(4), ['Backcountry', 'Spring']);
     assert.equal(runOf(25), 4); assert.deepEqual(coursesOf(4), [25]);
     const blue = { 'slalom-c7': 1, 'slalom-c8': 1, 'slalom-c9': 1, 'slalom-c10': 1, 'slalom-c11': 1, 'slalom-c12': 1 };
@@ -443,7 +443,7 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
     }
     assert.ok(openFeatures(400).includes('delay'));
     let seen = false; for (let d = 1; d <= 28 && !seen; d++) seen = newDaily(20270100 + d).feat.includes('delay'); assert.ok(seen, 'Today\'s course can bring delay gates');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); M.BRIDGE.on = true; M.CAMBER.on = true; M.WALL.on = true; M.FLATS.on = true; M.SLUSH.on = true; }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); M.BRIDGE.on = true; M.CAMBER.on = true; M.WALL.on = true; M.FLATS.on = true; M.SLUSH.on = true; M.POND.on = true; }
 });
 
 test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; on, course 26 is in Backcountry, clean on the hint line at every setting, a miss is a fall out onto the far bank', async () => {
@@ -454,7 +454,7 @@ test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; 
   try {
     EXTRA.on = true;
     assert.deepEqual({ ...BRIDGE }, { ...BRIDGE_V1, on: true }, 'Jack\'s picks');
-    BRIDGE.on = false; M.CAMBER.on = false; M.WALL.on = false; M.FLATS.on = false; M.SLUSH.on = false;
+    BRIDGE.on = false; M.CAMBER.on = false; M.WALL.on = false; M.FLATS.on = false; M.SLUSH.on = false; M.POND.on = false;
     assert.deepEqual(coursesOf(4), [25]); assert.ok(!openFeatures(400).includes('bridge'));
     BRIDGE.on = true;
     assert.deepEqual(coursesOf(4), [25, 26]); assert.equal(lastCourse(), 26); assert.ok(openFeatures(400).includes('bridge'));
@@ -474,7 +474,7 @@ test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; 
     assert.ok(fell, 'off the bridge is a fall');
     for (let i = 0; i < 60 * 3 && S.down > 0; i++) step(S, 1 / 60);
     assert.ok(S.y > creekY(c, S.x) + c.h, 'up on the far bank');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1, { on: true }); M.CAMBER.on = true; M.WALL.on = true; M.FLATS.on = true; M.SLUSH.on = true; Object.assign(COURSE, saved); }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1, { on: true }); M.CAMBER.on = true; M.WALL.on = true; M.FLATS.on = true; M.SLUSH.on = true; M.POND.on = true; Object.assign(COURSE, saved); }
 });
 
 test('off-camber turns (course 27): Jack\'s picks (on); off keeps it out; on, course 27 is in Backcountry, clean on the hint line at every setting, and the tilt slides the skier out', async () => {
@@ -602,14 +602,15 @@ test('slush: getting up after a fall, it leaves you alone for a moment (no fall 
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(SLUSH, SLUSH_V1, { on: true }); }
 });
 
-test('pond skim (course 31): off by default until Jack picks; on, course 31 is in Spring, clean on the hint line at every setting, a turning thumb sinks and wades out to the far bank', async () => {
+test('pond skim (course 31): Jack\'s picks (on, as built); off keeps it out; on, course 31 is in Spring, clean on the hint line at every setting, a turning thumb sinks and wades out to the far bank', async () => {
   const M = await import('../js/games/slalom.js');
   const { EXTRA, EXTRA_V1, POND, POND_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures } = M;
   const ski = (S, f = follow) => { const out = []; let sinks = 0, w = null; for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, f(S)); for (const e of step(S, 1 / 60)) { if (e.sink) { sinks++; w = e.fall; } if (e.up && w) { out.push(S.y >= w.y1); w = null; } } } return Object.assign(S, { sinks, out }); };
   const saved = { ...COURSE };
   try {
     EXTRA.on = true;
-    assert.deepEqual({ ...POND }, { ...POND_V1 }, 'off until Jack picks');
+    assert.deepEqual({ ...POND }, { ...POND_V1, on: true }, 'Jack\'s picks');
+    POND.on = false;
     assert.ok(!coursesOf(5).includes(31)); assert.ok(!openFeatures(400).includes('pond'));
     POND.on = true;
     assert.ok(coursesOf(5).includes(31)); assert.ok(openFeatures(400).includes('pond'));
@@ -629,5 +630,6 @@ test('pond skim (course 31): off by default until Jack picks; on, course 31 is i
     const S = ski(newCourse(31), yank);
     assert.ok(S.sinks >= 2, 'turning on the water sinks you');
     assert.ok(S.out.length && S.out.every(Boolean), 'and you get up on the far bank');
-  } finally { M.POND_AIM.on = true; Object.assign(EXTRA, EXTRA_V1); Object.assign(POND, POND_V1); Object.assign(COURSE, saved); }
+    assert.ok(S.pondHelp != null && S.sunk === S.sinks, 'after a sink, the lane of floats shows the way across');
+  } finally { M.POND_AIM.on = true; Object.assign(EXTRA, EXTRA_V1); Object.assign(POND, POND_V1, { on: true }); Object.assign(COURSE, saved); }
 });

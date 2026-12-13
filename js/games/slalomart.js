@@ -427,6 +427,22 @@ function pondWater(g, u, w, y0, y1, n, t) {
   g.beginPath(); for (let x = -u; x <= w + 2 * u; x += u) g[x < 0 ? 'moveTo' : 'lineTo'](x, edge(x, y1, 3, -1) - 0.5 * u); g.stroke();
   g.restore();
 }
+// Help after a sink: a lane of floats across the pond on the straight line from the gate above to
+// the gate below (or straight down to the finish), so it's plain where to set your skis.
+function pondLane(g, u, S, w, sx, sy) {
+  let a = null, b = null;
+  for (const q of S.gates) { if (q.y <= w.y0) a = q; else if (q.y >= w.y1 && !b) b = q; }
+  if (!a) return;
+  const bx = b ? b.x : a.x, by = b ? b.y : w.y1 + 10;
+  const xAt = y => a.x + (bx - a.x) * (y - a.y) / (by - a.y || 1);
+  const t = S.time || 0;
+  for (const side of [-1, 1]) for (let y = w.y0 + 1.5; y < w.y1 - 0.5; y += 3.2) {
+    const x = sx(xAt(y) + side * 2.6), py = sy(y) + Math.sin(t * 2.4 + y) * 0.15 * u;
+    g.fillStyle = 'rgba(20,60,90,.3)'; g.beginPath(); g.ellipse(x + 0.2 * u, py + 0.35 * u, 0.75 * u, 0.4 * u, 0, 0, 7); g.fill();
+    g.fillStyle = Math.round(y / 3.2) % 2 ? '#e2553b' : '#fff7ea'; g.beginPath(); g.arc(x, py, 0.6 * u, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(120,40,30,.6)'; g.lineWidth = 0.12 * u; g.stroke();
+  }
+}
 // The wake behind a skier skimming a pond: a V of ripples spreading back from the skis.
 function pondWake(g, u, S, trail, sx, sy, w) {
   const pts = (trail || []).filter(p => !p.gap && w.y0 <= p.y && p.y < w.y1);
@@ -945,6 +961,7 @@ export function drawScene(g, view, S, o) {
     if (w.y1 + 4 < top || w.y0 - 4 > bottom) continue;
     pondWater(g, u, view.w, sy(w.y0), sy(w.y1), w.y0 + (w.ph || 0), S.time || 0);
     pondWake(g, u, S, o.trail, sx, sy, w);
+    if (S.pondHelp > 0 && w.y1 > S.y && !w.sunk) pondLane(g, u, S, w, sx, sy);
   }
 
   // where a fallen skier slid: a broad, shallow groove in the snow, drawn as far as they've got

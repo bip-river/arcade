@@ -454,8 +454,11 @@ export const onSlush = (S, y = S.y) => (S.slush || []).some(w => y >= w.y0 && y 
 // before the water. finale: course 31 ends with a long pond in the runout, ahead of the finish.
 // look: 'melt' (blue water, rippled, a bright rim of wet snow) or 'plain'. spray: a fan of
 // spray off the skis while you skim, shrinking as you slow; the skis dip as you near sinking.
-export const POND_V1 = { on: false, len: 0.55, drag: 30, edge: 0.4, sink: 28, wade: 1.2, line: 0.5, finale: true, look: 'melt', spray: true };
-export const POND = { ...POND_V1 };
+// help: after you sink, the ponds ahead show a lane of floats on the straight line across (and
+// the game says what to do and shows the hint line), until you've skimmed help ponds clean
+// (Jack, 2026-12-13: tricky is fine, but someone who struggles must see what's needed).
+export const POND_V1 = { on: false, len: 0.55, drag: 30, edge: 0.4, sink: 28, wade: 1.2, line: 0.5, finale: true, look: 'melt', spray: true, help: 2 };
+export const POND = { ...POND_V1, on: true };   // Jack's picks (2026-12-13): as built, finale pond, challenge never sink, on the Open hill and Today's course; help after a sink
 export const setPond = o => Object.assign(POND, o);
 export const POND_AIM = { on: true };
 const POND_REF = 65;   // the hint line holds a straight line across a pond
@@ -1178,14 +1181,16 @@ export function step(S, dt) {
   if (!flying && S.down === 0 && S.ponds && S.ponds.length) {
     const w = pondAt(S);
     if (w && !S.inPond) { S.inPond = w; ev.push({ skim: w, speed: S.speed }); }
-    if (!w && S.inPond) { if (!S.inPond.sunk) ev.push({ skimmed: S.inPond }); S.inPond = null; }
+    if (!w && S.inPond) { if (!S.inPond.sunk) { ev.push({ skimmed: S.inPond }); if (S.pondHelp) S.pondHelp--; } S.inPond = null; }
     if (w) S.sinkAt = POND.sink * g.speed / POND_REF;     // (for the drawing: how near sinking)
     if (w && S.speed < S.sinkAt) {
       // too slow to stay up: in you go, and wade out to the far bank
       w.sunk = true; S.inPond = null;
       goDown(S, 'pond', null, null);
       S.fall.climb = w.y1 + 1.5; S.fall.ct = TUNE.down + POND.wade; S.down = S.fall.ct;
-      ev.push({ fall: w, sink: true });
+      ev.push({ fall: w, sink: true, first: !S.sunk });
+      S.sunk = (S.sunk || 0) + 1;
+      if (POND.help) S.pondHelp = POND.help;
       return ev;
     }
   }
@@ -1971,6 +1976,11 @@ export default class Slalom {
       if (e.wobble) sound.play('brush', { side: S.x < WIDE / 2 ? -1 : 1 });
       if (e.edge) sound.play('brush', { side: e.side });
       if (e.flow) sound.play('milepost');
+      if (e.sink && e.first && POND.help) {
+        // the first time you sink: what to do, and the line to do it on
+        this.shell.toast('Too slow, so you sank. Finish your turn before the water, then go straight across: turning on the water slows you.');
+        this.showHint(true);
+      }
       if (e.finish || e.out) this.end();
     }
     if (events.length || Math.round(S.time * 10) !== this.shownTenth) this.refresh();
