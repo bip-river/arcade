@@ -395,7 +395,7 @@ export const setCamber = o => Object.assign(CAMBER, o);
 // shadowed face under a cut-paper step, hachured down the fall line, a bright runout at its
 // foot). wind: streaks rushing past the skier on a wall, the faster the more (0 = none).
 export const WALL_V1 = { on: false, steep: 1.6, scrub: 0.5, swing: 1.4, width: 0.9, gap: 1, look: 'face', wind: 1 };
-export const WALL = { ...WALL_V1 };
+export const WALL = { ...WALL_V1, on: true };   // Jack's picks (2026-12-12, round 2): as built, turning is the speed check, on the Open hill and Today's course
 export const setWall = o => Object.assign(WALL, o);
 export const onWall = (S, y = S.y) => (S.walls || []).some(w => y >= w.y0 && y < w.y1);
 // Where a creek runs at x: its middle, down the hill. It wanders, but crosses the line at c.y.
