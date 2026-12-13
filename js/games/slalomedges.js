@@ -133,16 +133,42 @@ export function ridge(g, u, r, sx, sy, w) {
 // 'poles' (the marker poles along the edge, drawn in order with the things that stand), or
 // both when left out.
 export function cornice(g, u, c, sx, sy, w, part = null) {
-  const y = sy(c.y), n = c.y;
+  const y = sy(c.y), n = c.y, nt = c.notch;
   const edge = x => y + Math.sin(x * 0.37 + c.y) * 0.7 * u;
-  if (part !== 'poles') ground();
+  if (part !== 'poles') {
+    if (nt) {
+      // the drop everywhere but the roll-in
+      g.save(); g.beginPath(); g.rect(0, y - 8 * u, sx(nt.x - nt.half), 40 * u); g.rect(sx(nt.x + nt.half), y - 8 * u, w, 40 * u); g.clip();
+      ground(); g.restore(); rollIn();
+    } else ground();
+  }
+  if (part !== 'ground' && nt) {
+    // two green poles either side of the roll-in
+    for (const x of [nt.x - nt.half - 0.6, nt.x + nt.half + 0.6]) {
+      layer(g, u, () => g.rect(sx(x) - 0.22 * u, edge(x) - 4.4 * u, 0.44 * u, 3.6 * u), 'base', '#2f7d4a', 0.5);
+      layer(g, u, () => g.arc(sx(x), edge(x) - 4.6 * u, 0.7 * u, 0, 7), 'accent', '#2f7d4a', 0.3);
+    }
+  }
   if (part !== 'ground' && EDGES.poles) {
     // bamboo poles with small red flags along the edge, and red chevron boards saying "jump"
     for (let x = 6 + (n % 5); x < 100; x += 18) {
+      if (nt && Math.abs(x - nt.x) < nt.half + 3) continue;
       layer(g, u, () => g.rect(sx(x) - 0.22 * u, edge(x) - 4.4 * u, 0.44 * u, 3.6 * u), 'base', '#e86a1c', 0.5);
       g.fillStyle = '#1c1917'; g.fillRect(sx(x) - 0.22 * u, edge(x) - 2.6 * u, 0.44 * u, 0.5 * u);
       layer(g, u, () => { g.moveTo(sx(x) + 0.2 * u, edge(x) - 4.4 * u); g.lineTo(sx(x) + 2.2 * u, edge(x) - 3.8 * u); g.lineTo(sx(x) + 0.2 * u, edge(x) - 3.2 * u); g.closePath(); }, 'accent', '#a52a21', 0.4);
     }
+  }
+  // the roll-in: the lip broken down into a short steep ramp of packed snow, with a skier's tracks
+  function rollIn() {
+    const a = sx(nt.x - nt.half), b = sx(nt.x + nt.half), d = 5 * EDGES.wall * (c.size || 1) * u * 1.6;
+    const gr = g.createLinearGradient(0, y - 3 * u, 0, y + d);
+    gr.addColorStop(0, '#f4f7fa'); gr.addColorStop(1, '#d5e0ea');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(a - 0.8 * u, y - 3.6 * u); g.lineTo(b + 0.8 * u, y - 3.6 * u); g.lineTo(b + 1.6 * u, y + d); g.lineTo(a - 1.6 * u, y + d); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(120,146,172,.45)'; g.lineWidth = 0.25 * u;
+    for (const f of [-0.35, 0.05, 0.4]) { g.beginPath(); g.moveTo(sx(nt.x + f * nt.half * 2), y - 3.4 * u); g.lineTo(sx(nt.x + f * nt.half * 2.3), y + d); g.stroke(); }
+    // the broken ends of the lip either side
+    g.fillStyle = '#ffffff';
+    for (const [x0, k] of [[a, -1], [b, 1]]) { g.beginPath(); g.moveTo(x0, y - 3.6 * u); g.lineTo(x0 - k * 0.2 * u, y + 1.8 * u); g.lineTo(x0 + k * 1.4 * u, y + 0.6 * u); g.closePath(); g.fill(); }
   }
   function ground() {
   if (EDGES.cornice === 'flat') {
@@ -150,7 +176,7 @@ export function cornice(g, u, c, sx, sy, w, part = null) {
     g.fillStyle = 'rgba(110,134,158,.2)'; g.fillRect(0, y + 3.2 * u, w, 4.2 * u);
     layer(g, u, () => { g.moveTo(0, y - 2.4 * u); for (let x = 0; x <= 100; x += 4) g.lineTo(sx(x), edge(x)); g.lineTo(w, y - 2.4 * u); g.closePath(); }, 'snow', '#ffffff', 1.2);
   } else {
-    const hgt = 5 * EDGES.wall * u;
+    const hgt = 5 * EDGES.wall * (c.size || 1) * u;
     // the lower slope just below the edge: in the shadow of the drop, paling as it falls away
     g.fillStyle = LOWER; g.fillRect(0, y, w, hgt * 1.2);
     g.fillStyle = LOW; g.fillRect(0, y + hgt * 1.2, w, hgt * 1.6);

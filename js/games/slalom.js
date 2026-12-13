@@ -187,6 +187,14 @@ export const setForks = o => Object.assign(FORKS, o);
 export const CHUTE_V1 = { look: 'rows', floor: false };
 export const CHUTE = { ...CHUTE_V1, look: 'woods', floor: true };   // Jack's picks, 2026-12-12
 export const setChute = o => Object.assign(CHUTE, o);
+// Cornices. air: 'fixed' (as through 0.50.0: 0.55 s off the edge whatever your speed) or 'speed'
+// (the faster you go over, the further you fly, as off a jump). size: how big the drop is,
+// drawn and flown (1 = as today). notch: a roll-in, a place where the lip has broken down and
+// you ski down it without flying, off the straight way. below: 'none' or 'powder' (wind lays
+// deep snow under the lip, where flyers land; the roll-in's track is packed).
+export const CORNICE_V1 = { air: 'fixed', size: 1, notch: false, below: 'none' };
+export const CORNICE = { ...CORNICE_V1 };
+export const setCornice = o => Object.assign(CORNICE, o);
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
 export function bankAt(p, x, y) {
@@ -344,7 +352,7 @@ function distToSegment(px, py, ax, ay, bx, by) {
   return Math.hypot(px - ax - u * dx, py - ay - u * dy);
 }
 const r1 = v => Math.round(v * 10) / 10;
-const inPatch = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 <= 1;
+const inPatch = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 <= 1 && !(p.cut && x > p.cut[0] && x < p.cut[1]);
 
 // Sets the next gate below the last, on the other side, and scatters trees and rocks
 // beside the way to it. Nothing is ever put in the straight path between two gates, so
@@ -521,8 +529,29 @@ function addGate(S) {
     }
   } else if (what === 'cornice') {
     // An edge across the whole slope: whoever crosses it flies. Nothing stands where they land.
-    const c = at(26 / (gate.y - G.y));
-    S.cornices.push({ y: r1(c.y), air: 0.55, clear: r1(c.y + g.speed * 0.55 + 10) });
+    const c = at(26 / (gate.y - G.y)), air = 0.55 * CORNICE.size, far = CORNICE.air === 'speed' ? 1.3 : 1;
+    const corn = { y: r1(c.y), air: r1(air * 100) / 100, size: CORNICE.size, clear: r1(c.y + g.speed * air * far + 10) };
+    if (CORNICE.notch) {
+      // the roll-in: off the straight way, to one side or the other, far enough to be a choice
+      const sd = hash01(c.y) < 0.5 ? -1 : 1, off = 11 + 5 * hash01(c.y + 1);
+      // and reachable from the gate above: no more than 14 across from it
+      let nx = c.x + sd * off; if (nx < 10 || nx > 90 || Math.abs(nx - G.x) > 14) nx = c.x - sd * off;
+      if (Math.abs(nx - G.x) > 14) nx = G.x + Math.sign(nx - G.x) * 14;
+      corn.notch = { x: r1(clamp(nx, 10, 90)), half: 4 };
+      keep.push([nx, c.y - 6, 9], [nx, c.y + 6, 8], [(G.x + nx) / 2, (G.y + c.y) / 2, 7]);
+    }
+    if (CORNICE.below === 'powder') {
+      // the drift under the lip, where flyers come down; a roll-in's track through it is packed
+      const y0 = c.y + 8, y1 = corn.clear - 4, cy = r1((y0 + y1) / 2), ry = r1((y1 - y0) / 2);
+      const n = corn.notch;
+      if (!n) S.patches.push({ kind: 'deep', x: 50, y: cy, rx: 62, ry, lip: true });
+      else {
+        const a = n.x - n.half - 1, b = n.x + n.half + 1;
+        if (a > 2) S.patches.push({ kind: 'deep', x: r1(a / 2), y: cy, rx: r1(a / 2 + 6), ry, lip: true, cut: [a, b] });
+        if (b < 98) S.patches.push({ kind: 'deep', x: r1((b + 100) / 2), y: cy, rx: r1((100 - b) / 2 + 6), ry, lip: true, cut: [a, b] });
+      }
+    }
+    S.cornices.push(corn);
   } else if (what === 'ridge') {
     // A raised lane along the straight way, with drops on both sides.
     const a = at(0.12), b = at(0.8);
@@ -839,7 +868,8 @@ export function step(S, dt) {
     for (const c of S.cornices) {
       if (c.used || c.y <= y0 || c.y > S.y) continue;
       c.used = true;
-      S.air = c.air;
+      if (c.notch && Math.abs(S.x - c.notch.x) < c.notch.half) { ev.push({ rollin: c }); continue; }   // down the roll-in, no flight
+      S.air = c.air * (CORNICE.air === 'speed' ? clamp(S.speed / g.speed, 0.4, 1.3) : 1);
       S.flight = { air: S.air, zone: null };
       S.jumps = (S.jumps || 0) + 1;
       ev.push({ jump: c, cornice: true });

@@ -519,7 +519,10 @@ export function drawScene(g, view, S, o) {
   // what lies flat on the slope: deep snow, ice, ramps
   for (const p of S.patches || []) {
     if (p.y + p.ry < top || p.y - p.ry > bottom) continue;
-    g.save(); g.translate(sx(p.x), sy(p.y));
+    g.save();
+    // a drift cut by a roll-in's packed track: drawn either side of it
+    if (p.cut) { g.beginPath(); g.rect(-1e4, -1e4, sx(p.cut[0]) + 1e4, 2e4); g.rect(sx(p.cut[1]), -1e4, 2e4, 2e4); g.clip(); }
+    g.translate(sx(p.x), sy(p.y));
     if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'berm') (BERM.look === 'wall' ? bermWall : berm)(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
     g.restore();
   }

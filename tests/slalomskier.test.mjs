@@ -252,3 +252,20 @@ test('jumps: Jack\'s picks; with flights by speed and a longer run-in every cour
     }
   } finally { Object.assign(JUMPS, mine); }
 });
+
+test('cornices: defaults as today; with flights by speed, a bigger drop, powder under the lip and roll-ins, every course stays clean and every roll-in can be taken', async () => {
+  const { CORNICE, CORNICE_V1, newCourse, step, steer, follow, COURSES } = await import('../js/games/slalom.js');
+  assert.deepEqual(CORNICE, CORNICE_V1);
+  Object.assign(CORNICE, { air: 'speed', size: 1.3, below: 'powder', notch: true });
+  try {
+    for (let c = 1; c <= COURSES; c++) { const S = newCourse(c); for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
+    for (const c of [18, 24]) {
+      const S = newCourse(c); let roll = 0, fly = 0;
+      for (let i = 0; i < 60 * 300 && !S.ended; i++) {
+        let x = follow(S); const k = S.cornices.find(k => !k.used && k.notch && k.y > S.y - 1 && k.y - S.y < 28); if (k) x = k.notch.x;
+        steer(S, x); for (const e of step(S, 1 / 60)) { if (e.rollin) roll++; if (e.jump && e.cornice) fly++; }
+      }
+      assert.equal(fly, 0, 'course ' + c + ': every roll-in taken'); assert.ok(roll >= 2); assert.equal(S.falls + S.missed, 0);
+    }
+  } finally { Object.assign(CORNICE, CORNICE_V1); }
+});
