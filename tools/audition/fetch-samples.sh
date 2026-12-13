@@ -122,3 +122,10 @@ take VCSL slitdrum drum1 "Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_
 
 take VCSL woodblock drum1 "Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr1.wav"
 
+# For Sudoku's own Score drafts (2026-12-13): a plucked zither (dan tranh), a psaltery plucked and bowed,
+# a bowed vibraphone, rubbed wine glasses. Drafts add them with tools/audio/addbanks.mjs; they are packed at build.
+for n in B1 C#2 D#2 F#2 G#2 b2 C#3 D#3 F#3 G#3 B3 C#4 D#4 F#4 G#4 B4; do take VCSL zither "$(echo ${n:0:1} | tr a-z A-Z)${n:1}" "Chordophones/Zithers/Dan Tranh/Normal/${n}_mf_1.wav"; done
+takematch VCSL psaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck" "_Pluck_"
+takematch VCSL psalterybow "Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow" "_LongBow_"
+takematch VCSL vibesbow "Idiophones/Struck Idiophones/Vibraphone/Bowed" "_rr1_Main"
+takematch VCSL wineglass "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow" "_Main"
