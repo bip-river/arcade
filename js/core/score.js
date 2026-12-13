@@ -163,7 +163,7 @@ export class ScorePlayer {
   reset() {
     Object.assign(this, { sec: 0, c: 0, k: 0, homes: 0, moves: 0, G: 0.9, last: null, p: null, ended: false, closing: false, rush: false, run: 0, trem: 0, ev: 0,
       lastPulse: -9, lastTurn: -9, pulseEv: -1, skipEv: -1, said: [], mine: [], pending: [], held: [], pedal: [], ringing: [], visits: new Map(), sounding: new Map(), seen: new Map(),
-      ambChord: null, ambUntil: -9, ambNotes: [], arpI: 0, ambTurn: null });
+      ambChord: null, ambUntil: -9, ambNotes: [], arpI: 0, ambTurn: null, flowing: 0 });
     // What a Score remembers while it plays (its pads, where its bass has got to) is kept
     // here, one copy for each player, so two players of the same Score never share it.
     this.me = Object.create(this.S);
@@ -330,13 +330,18 @@ export class ScorePlayer {
         for (const k of slots) add(arp, t0 + (k - k % 2) * E + (k % 2 ? 2 * E * this.swing : 0), tones[this.arpI++ % tones.length] - down, (A.arpVel ?? 0.12) * (k % 2 ? 0.7 : 1));
       }
       // A Score with a beat of its own (`groove`): its groove for this bar, which keeps going between moves.
-      if (S.groove) this.me.groove({ add, t0, len, E, s, n, C, c: this.c, sec: this.sec, far: this.far, swing: this.swing, idle, ended: this.ended, fresh, moved });
+      if (S.groove) this.me.groove({ add, t0, len, E, s, n, C, c: this.c, sec: this.sec, far: this.far, swing: this.swing, flow: this.flowing || 0, idle, ended: this.ended, fresh, moved });
     } finally { this.amb = false; }
   }
 
   // The player is playing without a move of the game (Klondike's pond): the song keeps
   // going as it would after a move, but nothing of a move is played or dropped.
   stir(t = this.out.now()) { this.stirred = t; }
+  // A game in motion (Powder, 2026-12-13): how fast the player is going, 0 to 1, reported a few
+  // times a second while the run goes on. It counts as playing, as stir() does, so a long run
+  // without a turn never lets the music rest; a Score hears it as `flow` in its groove and as
+  // this.flow in its hooks (its band can pick up as the rider does).
+  flow(f, t = this.out.now()) { this.flowing = this.me.flow = clamp(+f || 0, 0, 1); this.stirred = t; }
 
   event(kind, o = {}) {
     const S = this.S, out = this.out, now = out.now(), move = MOVES.has(kind);
@@ -388,6 +393,8 @@ export class ScorePlayer {
     const self = this, me = this.me;
     const x = { t, o, G: this.G, moves: this.moves, homes: this.homes, p: this.far, stage: this.stage, crest: this.far >= 0.85, rush: this.rush, wrapped: false,
       add: (part, when, pitch, vel, dur) => self.add(now, t, part, when, pitch, vel, dur), room: () => true,
+      // what the band had already lined up for these parts and not yet begun, dropped (Slalom's fall: the pulse sits out at once)
+      hush: (parts, from = t) => { for (const n of self.ambNotes) if (!n.gone && n.t > from && parts.includes(n.part)) { n.gone = true; self.out.cancel(n); } },
       // the band steps back for a moment under what the player plays (its own beat keeps going)
       duck: (depth, hold, at = t) => self.out.duck?.(at, depth, hold),
       // a moment between this move and the next, on an eighth note when the player is timed

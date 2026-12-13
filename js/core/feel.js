@@ -44,7 +44,7 @@ export const FEEL = {
   nonogram: { ...ENDS, stitch: tap('light'), tack: tap('soft') },
   bubbles: { ...ENDS, shoot: tap('light'), pop: app('medium'), clear: app('success') },
   chimes: { ...ENDS, chime: app('light'), paddle: app('soft'), miss: app('heavy'), encore: app('success'), extra: app('medium') },
-  slalom: { ...ENDS, gate: app('light'), ramp: app('medium'), spill: app('heavy') },
+  slalom: { ...ENDS, gate: app('light'), skijump: app('medium'), spill: app('heavy') },
   walls: { ...ENDS, set: app('light'), fence: app('medium'), crack: app('warning'), cleared: app('success') },
   powder: { ...ENDS, carve: app('soft'), close: app('rigid'), milepost: app('medium') },
   marblerun: { ...ENDS, stud: app('select'), bump: app('rigid'), ring: app('medium'), clear: app('success') },

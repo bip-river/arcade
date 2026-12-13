@@ -31,8 +31,8 @@ export { SCORES };
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', hand: 'stock', pass: 'flip', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
-  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
-  stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
+  undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
+  stick: 'flip', gate: 'flip', gatemiss: 'invalid', skijump: 'flip', zone: 'home', glow: 'home', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', pencil: 'flip', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', hole: 'home', holeout: 'flip', moonshot: 'place', fullmoon: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid',
@@ -82,8 +82,9 @@ export const SCORE_ONLY = new Set(['bounce']);
 //             crossing squares off is a soft ornament; the picture's bloom is the win
 //   Bubbles   every shot is the tune; a pop is a bell, higher for a bigger group; bubbles
 //             dropping with it are a peal; the ceiling coming down moves the harmony
-//   Slalom    every gate made is the tune; every fifth gate in a row adds a bell, higher
-//             the longer the row; a course's last gate is a landmark
+//   Slalom    not a conductor game (Jack, 2026-12-13): a gate made is a sound of the run on
+//             its side, not the tune; a course's last gate is a landmark. How fast the skier is
+//             going is reported too (sound.flow), and a Score's band can follow it
 //   Powder    every new turn is the tune; a close pass by a tree or rock rings a bell;
 //             every 250 meters down the hill is a landmark
 //   Checkers  every move is the tune, whoever makes it; a jump adds a bell, higher for each
@@ -138,7 +139,16 @@ const WAYS = {
   card: o => [o.cell ? 'stock' : 'place', o],
   pair: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
   single: o => (o.row ? ['home', { ...o, rank: o.row }] : ['place', o]),
-  gate: o => (o.last ? ['home', { ...o, rank: 6 }] : ['place', o.streak && o.streak % 5 === 0 ? { ...o, ring: Math.min(4, o.streak / 5) } : o]),
+  // Slalom is not a conductor game (Jack, 2026-12-13): nothing the run reports is the tune. A gate
+  // made is a sound of the run on its side (the last gate a landmark); a gate missed, a flag
+  // brushed, a fall, a jump, a landing in the zone, slush skied smooth: each its own sound.
+  gate: o => (o.last ? ['home', { ...o, last: true, rank: 6, tapped: false }] : ['flip', { ...o, gate: true, pan: (o.side || 0) * 0.7, tapped: false }]),
+  gatemiss: o => ['invalid', { ...o, miss: true, tapped: false }],
+  brush: o => ['flip', { ...o, brush: true, pan: (o.side || 0) * 0.8, tapped: false }],
+  spill: o => ['invalid', { ...o, fall: true, tapped: false }],
+  skijump: o => ['flip', { ...o, jump: true, tapped: false }],
+  zone: o => ['home', { ...o, land: true, rank: 2, tapped: false }],
+  glow: o => ['home', { ...o, glow: true, rank: 2, tapped: false }],
   flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
   shift: o => (o.reach ? ['home', { ...o, rank: o.reach * 3 }] : ['place', o.red ? { ...o, ring: 1 } : o]),
   digit: o => (o.nine ? ['home', { ...o, rank: 6 }] : ['place', o.units ? { ...o, ring: o.units } : o]),
@@ -382,15 +392,24 @@ export const SOUNDS = {
   // An extra caught: two notes rising.
   extra: () => [[0, 5, 0.32, 1.8, -0.1], [0.09, 9, 0.34, 2.2, 0.1]],
 
-  // Slalom: a gate made, from the side of the slope it is on; every fifth in a row, and a
-  // course's last gate, reach higher. A fall: two low notes, close together.
-  gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
+  // Slalom (Jack's answers, 2026-12-13, the same ideas as its own Score, Crisp): a gate made is a
+  // note on its side of the slope that swings, a left gate a step below the middle, a right gate a
+  // step above, wider as a clean row grows; every fifth in a row, and a course's last gate, reach
+  // higher. A gate missed: one soft low note. A fall: two notes falling.
+  gate: o => {
+    const span = 1 + Math.min(2, Math.floor((o.streak || 0) / 5)), k = ((o.streak || 1) - 1) % span, p = (o.side || 0) * 0.4;
+    const a = (o.side || 1) < 0 ? 4 - k : 6 + k;
+    return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]];
+  },
   spill: () => [[0, 2, 0.3, 1.4, 0], [0.11, 0, 0.3, 1.8, 0]],
-  // A flag's pole brushed aside: one soft, high note in key, from its side of the slope.
-  brush: o => [[0, 9, 0.16, 1.1, (o.side || 0) * 0.3]],
-  // Off a ramp: two quick notes going up. (Was named 'jump' through 0.44.1, which Checkers'
-  // jump below overwrote, so a ramp played a Checkers capture.)
-  ramp: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
+  gatemiss: () => [[0, 0, 0.24, 1.3, 0]],
+  // Off a jump: two quick notes going up. (Was 'jump' through 0.44.1, which Checkers' jump
+  // overwrote, then 'ramp' until 2026-12-13.)
+  skijump: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
+  zone: () => [[0, 7, 0.38, 2.6, -0.1], [0.09, 10, 0.38, 2.8, 0.1]],
+  glow: () => [[0, 7, 0.3, 2.6, -0.1], [0.09, 10, 0.3, 2.8, 0.1]],
+  // A flag's pole brushed aside: a knock, one soft, low note from its side of the slope.
+  brush: o => [[0, 1, 0.14, 1, (o.side || 0) * 0.4]],
 
   // Powder: a new turn, heard on the side it goes to; a close pass, one bright note;
   // a landmark down the hill, two.
@@ -539,7 +558,10 @@ export const CATALOG = [
   ['Slalom: gate made', 'gate'],
   ['Slalom: a fall', 'spill'],
   ['Slalom: a flag brushed', 'brush'],
-  ['Slalom: off a ramp', 'ramp'],
+  ['Slalom: gate missed', 'gatemiss'],
+  ['Slalom: off a jump', 'skijump'],
+  ['Slalom: landed in the zone', 'zone'],
+  ['Slalom: slush skied smooth', 'glow'],
   ['Powder: a new turn', 'carve'],
   ['Powder: close pass', 'close'],
   ['Powder: landmark', 'milepost'],
@@ -1469,6 +1491,15 @@ export const sound = {
   },
   // How far along the game is, from 0 to 1: the music moves through its sections by this.
   progress(p) { if (band) band.player.progress(p); },
+  // How fast the player is going, from 0 to 1, a few times a second while a run goes on
+  // (Powder). It counts as playing, so the music doesn't rest during a long straight run, and
+  // a Score's band can pick up with the speed (core/score.js flow()).
+  flow(f) {
+    if (!ctx || readLevel() === 'off' || gone() || toy) return;
+    played = nowS();
+    if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
+    if (band) { try { band.player.flow(f, ctx.currentTime); } catch (e) { note(e); } }
+  },
   // The music's beat, for a game that moves in time with it: the length of an eighth note
   // in seconds, and how long ago the last one fell. Null with no Score playing.
   get beat() {

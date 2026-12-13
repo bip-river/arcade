@@ -144,3 +144,7 @@ take VCSL marktrees drum1 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windch
 take VCSL marktrees drum2 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowDesc1.wav"
 # For Ivory, Dominoes' own Score (2026-12-13): an upright piano (Yamaha), played softly
 for n in C1 G1 C2 G2 C3 G3 C4 G4 C5 G5 C6; do take VCSL upright "$n" "Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_${n}_vl2_rr1.wav"; done
+# For Crisp, Slalom's own Score (2026-12-13): a xylophone (medium mallets, soft stroke) and sleigh bells (a shake, a hit)
+git -C VCSL ls-tree -r --name-only HEAD -- "Idiophones/Struck Idiophones/Xylophone/Medium Mallets" | grep -E "_pp_01_far" | while read -r p; do n=$(basename "$p" | sed -E 's/^([A-G]#?[0-9])_.*/\1/; s/.*_([A-G]#?[0-9])[_.].*/\1/'); take VCSL xylo "$n" "$p"; done
+take VCSL sleigh drum1 "Idiophones/Struck Idiophones/Sleigh Bells/sleighbell1_shake1.wav"
+take VCSL sleigh drum2 "Idiophones/Struck Idiophones/Sleigh Bells/Sleighbells_Hit_rr1_Mid.wav"

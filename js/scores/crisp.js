@@ -1,0 +1,186 @@
+// Crisp: Slalom's own Score (2026-12-13; element 23, round 1 draft A, Jack's pick, with all his
+// answers: the Score's own theme carries the music, more of it the faster you go; a gate is one
+// short note on its side that swings; every fifth gate in a row a bell; the last gate a landmark;
+// a gate missed one soft low note; a flag brushed a knock; a fall two falling notes while the
+// pulse sits out). Slalom is not a conductor game: the skier is racing, not playing notes. The
+// music keeps its own time (a chord every bar or two, `onBar`) and listens to the run.
+//
+// A cold, bright race morning: exhilaration with play in it, snow squeaking, flags snapping, the
+// clock running. A xylophone is the gates (dry, quick, wooden: a gate is a tap you hear exactly
+// where it is), plucked violins carry the theme and the pulse that builds with speed over a
+// plucked bass, sleigh bells come in when you're really moving, and a glockenspiel rings every
+// fifth clean gate. G major with a Lydian lift in the middle third, 138 beats a minute.
+//   - how fast the skier is going (the speed report, `flow`, 0 to 1, four times a second) sets how
+//     much plays. Slow: the theme's long notes over held chords. Cruising: the whole theme and a
+//     pulse. Fast (the wall, a Super-G): grace notes, the pulse doubled, sleigh bells on every beat.
+//     The tempo never changes, so the theme is always the same tune and can be learned.
+//   - a gate made: one xylophone note on its side of the slope (`gateNote`). The course's last
+//     gate: the xylophone runs up the whole chord and the sleigh bells shake.
+//   - a jump: the pulse holds its breath in the air; a landing in the zone, a timpani and a bell.
+//   - the run is the journey: three sections by how far down the course (thirds), the chords
+//     changing twice as often on the last third.
+// What the game reports (js/games/slalom.js; core/sound.js WAYS turns each into what the Score
+// hears): deal, gate { streak, last, side } (flip { gate }, the last gate home { last }), gatemiss
+// (invalid { miss }), brush { side, pole?, edge? } (flip { brush }), spill (invalid { fall }),
+// skijump (flip { jump }), zone (home { land }), glow (home { glow }), win / over, select (Hint),
+// flow { f } (sound.flow), and progress.
+// Recordings: VCSL xylophone (medium mallets), sleigh bells, woodblock, timpani; VSCO 2 violin
+// and cello pizzicato, violas, glockenspiel (CC0).
+import { roll } from '../core/score.js';
+import { rec, hit } from './shared.js';
+
+const pc = m => ((m % 12) + 12) % 12;
+const within = (pcs, lo, hi) => { const out = []; for (let m = lo; m <= hi; m++) if (pcs.includes(pc(m))) out.push(m); return out; };
+// A chord, built the same way in every draft from its root, its notes (semitones over the root),
+// its colors (notes the gates may also use: a ninth, a sixth) and the theme over it, a bar at a
+// time: [eighth note, note, length in eighths, level], level 0 the long notes (always), 1 the
+// rest of the tune (once moving), 2 grace notes (fast). R: the draft's registers.
+const chordOf = R => (root, ivs, colors = [], tune = [[]]) => {
+  let b = root; while (b < 45) b += 12; while (b > 56) b -= 12;
+  const pcs = ivs.map(i => pc(root + i)), lead = [...pcs, ...colors.map(i => pc(root + i))];
+  const third = within([pcs[1]], 57, 68)[0], fifth = within([pcs[2]], b + 1, b + 12)[0];
+  const ladder = within(lead, R.gate[0], R.gate[1]);
+  return { root: b, bed: [b, fifth, b - 12, third], ladder, high: within(pcs, R.high, R.high + 16).slice(0, 3), pulse: within(pcs, R.pulse[0], R.pulse[1]),
+    low: within(pcs, R.low[0], R.low[1]), tune, phrases: [ladder.slice(1, 5), ladder.slice(2, 6)] };
+};
+
+// The note of a gate (Jack's pick, "swing"): a left gate a note below the middle of the chord, a
+// right gate a note above it, wider as the row of clean gates grows. Gates alternate sides, so a
+// clean run is a pendulum inside the harmony.
+function gateNote(x, side, streak) {
+  const L = x.C.ladder, mid = Math.floor(L.length / 2);
+  const span = 1 + Math.min(2, Math.floor((streak || 0) / 5)), k = ((streak || 1) - 1) % span;
+  return side < 0 ? L[Math.max(0, mid - 1 - k)] : L[Math.min(L.length - 1, mid + 1 + k)];
+}
+// A gate: its note on its side; every fifth in a row, a bell over it, higher the longer the row.
+function gate(me, x, part, vel, len, bell) {
+  const o = x.o || {}, m = gateNote(x, o.side || 1, o.streak);
+  x.add(part, x.t, m, vel * (0.8 + 0.4 * (me.flow || 0)), len);
+  if (o.streak && o.streak % 5 === 0 && bell) {
+    const H = x.C.high, i = o.streak / 5 - 1;
+    let b = H[i % H.length] + 12 * Math.floor(i / H.length); while (b > 100) b -= 12;
+    x.add(bell, x.t + 0.04, b, Math.min(0.22, 0.12 + 0.02 * i), 3);
+  }
+}
+const letGo = (me, x, after = 0.3) => { if (me.held && !me.held.gone) me.held.dur = Math.min(me.held.dur, x.t - me.held.t + after); me.held = null; };
+
+// The theme, one bar of it (from the Score's groove): what of it plays depends on the speed. A
+// note is held until the next note that plays, so at a slow pace the long notes fill the bar.
+function theme({ add, t0, E, fresh, flow, swing }, me, C, part, vel, down) {
+  me.bi = fresh || me.tuneC !== C ? 0 : (me.bi || 0) + 1; me.tuneC = C;
+  const bar = C.tune[me.bi % C.tune.length] || [], tier = down ? 0 : flow < 0.3 ? 0 : flow < 0.75 ? 1 : 2;
+  const at = k => t0 + (k - k % 2) * E + (k % 2 ? 2 * E * (swing || 0.5) : 0);
+  const on = bar.filter(([, , , lv]) => lv <= tier);
+  on.forEach(([k, m, len], j) => { const end = j + 1 < on.length ? on[j + 1][0] : 8; add(part, at(k), m, vel * (0.9 + 0.2 * flow), Math.max(len, end - k) * E + 0.12); });
+}
+
+const common = {
+  game: 'slalom', collection: 'Slalom', onBar: 0, drop: 999, spread: 0.6,
+  sectionAt: (homes, p) => (p >= 2 / 3 ? 2 : p >= 1 / 3 ? 1 : 0),
+  amb: { level: 1, hold: 'bed', notes: 'bed', bars: 2, low: null, arp: null, holdVel: 0.2 },
+};
+// how much of the pulse: by speed (f, 0 to 1) and how far down (s: 0 to 2), and none in the air
+const pulseOf = (f, s) => (f < 0.3 ? 0 : f < 0.55 ? 1 : f < 0.8 ? 2 : 3) + (s >= 2 && f >= 0.3 ? 1 : 0);
+
+
+const R = { gate: [67, 88], high: 86, pulse: [62, 79], low: [43, 55] };
+const A = chordOf(R);
+const XYLO = rec('xylo', { release: 0.25, level: 0.9 });
+const VPIZZ = rec('violinpizz', { release: 0.25, level: 1.0 });
+const CPIZZ = rec('cellopizz', { release: 0.3, level: 1.1 });
+const AVIOLA = rec('violas', { attack: 1.0, release: 2.0, level: 0.16, soften: 2200 });
+const GLOCK = rec('glock', { release: 1.2, level: 0.5 });
+
+export const Crisp = {
+  ...common, id: 'crisp', bpm: 138, barsPer: [2, 1, 1],
+  name: 'Crisp', players: 'xylophone, plucked strings, sleigh bells', leadName: 'Xylophone', leadIcon: 'marimba', leads: ['kalimba', 'harp'],
+  touch: { part: 'tap', vel: 0.05, len: 0.3 },
+  crown: { part: 'bells', vel: 0.08, top: 98 },
+  cast: { keys: [55, 55, 55], chord: [['bed']], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['bed', 7, 0.6]], top: 93, rolled: 0.03 },
+  loud: 0.1, gain: 2.2, hall: { room: 0.8, damp: 0.5, wet: 0.2 }, most: 12,
+  parts: {
+    lead: { ...VPIZZ, vel: 1.1, len: 1.2, most: 6 }, tap: { ...XYLO, len: 0.8, most: 8 }, run: { ...XYLO, vel: 0.9, len: 0.6, most: 10 },
+    pulse: { ...VPIZZ, len: 0.6, most: 8, pan: 0.15 }, bass: { ...CPIZZ, len: 1.4, most: 3, pan: -0.15 },
+    bed: { ...AVIOLA, len: 9, most: 4 },
+    bells: { ...GLOCK, len: 3, most: 6, pan: 0.1 },
+    sleigh: { ...hit('sleigh', { level: 0.45, release: 0.3 }), len: 0.8, pan: 0.25 },
+    knock: { ...hit('woodblock', { level: 0.35, release: 0.08 }), len: 0.2 },
+    timp: { ...hit('timpani', { level: 0.45, release: 0.6 }), len: 2 },
+  },
+  sections: [
+    [A(43, [0, 4, 7], [2, 9], [[[0, 79, 2, 0], [2, 81, 1, 2], [3, 83, 1, 1], [4, 86, 3, 0], [7, 83, 1, 2]], [[0, 81, 2, 1], [2, 79, 2, 0], [4, 76, 2, 1], [6, 74, 2, 1]]]),
+      A(40, [0, 3, 7], [2], [[[0, 79, 3, 0], [3, 78, 1, 2], [4, 76, 2, 1], [6, 71, 2, 1]], [[0, 74, 4, 0], [4, 76, 2, 1], [6, 78, 2, 2]]]),
+      A(48, [0, 4, 7], [2, 9], [[[0, 76, 2, 1], [2, 79, 2, 0], [4, 84, 4, 0]], [[0, 83, 2, 1], [2, 81, 2, 1], [4, 79, 4, 0]]]),
+      A(50, [0, 4, 7], [2], [[[0, 78, 3, 0], [3, 79, 1, 2], [4, 81, 2, 1], [6, 78, 2, 1]], [[0, 74, 6, 0], [6, 76, 1, 2], [7, 78, 1, 2]]])],
+    [A(48, [0, 4, 7], [2, 6], [[[0, 84, 2, 0], [2, 83, 1, 2], [3, 81, 1, 1], [4, 79, 4, 0]]]),
+      A(43, [0, 4, 7], [2], [[[0, 83, 3, 0], [3, 81, 1, 2], [4, 79, 2, 1], [6, 74, 2, 1]]]),
+      A(45, [0, 3, 7], [2], [[[0, 76, 2, 0], [2, 79, 2, 1], [4, 84, 3, 0], [7, 83, 1, 2]]]),
+      A(50, [0, 4, 7], [2, 5], [[[0, 81, 4, 0], [4, 79, 2, 1], [6, 78, 2, 1]]])],
+    [A(40, [0, 3, 7], [2], [[[0, 83, 2, 0], [2, 86, 2, 1], [4, 88, 4, 0]]]),
+      A(48, [0, 4, 7], [2, 6], [[[0, 84, 2, 0], [2, 83, 1, 2], [3, 84, 1, 2], [4, 88, 4, 0]]]),
+      A(43, [0, 4, 7], [2], [[[0, 86, 3, 0], [3, 83, 1, 2], [4, 79, 2, 1], [6, 83, 2, 1]]]),
+      A(50, [0, 4, 7], [2], [[[0, 81, 2, 0], [2, 78, 2, 1], [4, 81, 2, 1], [6, 86, 2, 0]]])],
+  ],
+  state: () => ({ downUntil: -9, airUntil: -9 }),
+  groove(g) {
+    const { add, t0, E, s, n, C, flow, ended } = g;
+    if (ended) return;
+    const down = t0 < this.downUntil, air = t0 < this.airUntil, k = down || air ? 0 : pulseOf(flow, s), P = C.pulse, v = 0.06 + 0.07 * flow;
+    theme(g, this, C, 'lead', 0.16, down);
+    if (!air && (s >= 1 || flow > 0.2)) add('bass', t0, C.low[0], 0.15 + 0.05 * flow, 1.4);
+    if (k >= 2) add('bass', t0 + 4 * E, C.low[1] || C.low[0] + 7, 0.12, 1.2);
+    const slots = [[], [2, 6], [0, 2, 4, 6], [0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7]][Math.min(4, k)];
+    slots.forEach((e, j) => add('pulse', t0 + e * E, P[(n * 2 + j) % P.length] + (k >= 4 && e % 2 ? 12 : 0), v * (e % 2 ? 0.7 : 1), 0.6));
+    // really moving: the sleigh bells, a shake on 2 and 4, then every beat
+    if (k >= 2) for (const e of k >= 3 ? [0, 2, 4, 6] : [2, 6]) add('sleigh', t0 + e * E, { which: 0 }, 0.07 + 0.05 * flow, 0.8);
+  },
+  arrive(x) { roll(x, 'run', x.t, x.C.ladder.slice(1, 5), 0.06, j => 0.07 + 0.01 * j, 0.5); },
+  intro(x) {
+    x.add('bed', x.t, 43, 0.16, 6); x.add('bed', x.t + 0.2, 50, 0.12, 6);
+    roll(x, 'run', x.t + 0.3, [67, 71, 74, 79], 0.08, j => 0.08 + 0.01 * j, 0.6);
+    x.add('sleigh', x.t + 0.7, { which: 1 }, 0.1, 0.8);
+  },
+  lead(x, note) { x.add('lead', x.t, note, 0.16, 1.2); },
+  flip(x) {
+    const o = x.o || {};
+    if (o.gate) return gate(this, x, 'tap', 0.2, 0.8, 'bells');
+    if (o.brush) { x.add('knock', x.t, { which: 0 }, o.pole ? 0.22 : 0.1, 0.2); if (o.pole) x.add('tap', x.t + 0.01, x.C.low[0] + 24, 0.06, 0.3); return; }
+    if (o.jump) { this.airUntil = x.t + 0.7; roll(x, 'run', x.t, x.C.ladder.slice(2, 6), 0.05, 0.08, 0.4); return; }
+    x.add('bells', x.t, x.C.high[0], 0.08, 2.5);                  // Hint
+  },
+  home(x) {
+    const o = x.o || {};
+    if (o.last) {                                                // the last gate: up the whole chord, the bells shake
+      roll(x, 'run', x.t, x.C.ladder, 0.045, j => 0.1 + 0.008 * j, 0.6);
+      x.add('sleigh', x.t, { which: 0 }, 0.18, 0.8); x.add('timp', x.t, { which: 0 }, 0.16, 2);
+      return;
+    }
+    if (o.land) { x.add('timp', x.t, { which: 0 }, 0.14, 2); x.add('bells', x.t + 0.02, x.C.high[1], 0.14, 3); return; }
+    x.add('bells', x.t, x.C.high[0], 0.1, 3);                     // slush skied smooth
+  },
+  // a gate missed: one soft low note, out of the chord's way (no buzzer). A fall: the music
+  // stumbles, two soft falling notes, and the pulse sits out while the skier gets up (no thud).
+  invalid(x) {
+    const o = x.o || {}, L = x.C.ladder;
+    if (!o.fall) { x.add('tap', x.t, L[0] - 1 > 60 ? L[0] - 1 : L[0], 0.1, 0.5); return; }
+    letGo(this, x); this.downUntil = x.t + 2.4; x.hush?.(['pulse', 'sleigh', 'lead']);
+    const m = L[Math.floor(L.length / 2)];
+    x.add('run', x.t, m, 0.12, 0.5); x.add('run', x.t + 0.16, L[Math.max(0, L.indexOf(m) - 2)], 0.1, 0.8);
+  },
+  win(x) {
+    const t = x.t, home = t + 1.0; letGo(this, x);
+    roll(x, 'run', t, [67, 71, 74, 79, 83, 86, 91], 0.06, j => 0.09 + 0.01 * j, 0.6);
+    [43, 50, 55, 59].forEach(m => x.add('bed', home, m, 0.2, 6));
+    x.add('bass', home, 31, 0.24, 2.5); x.add('timp', home, { which: 0 }, 0.18, 2);
+    [0, 0.22, 0.44].forEach(d => x.add('sleigh', home + d, { which: d ? 1 : 0 }, 0.14, 0.8));
+    roll(x, 'bells', home + 0.3, [91, 95, 98], 0.16, 0.12, 4);
+    [79, 83, 86].forEach((m, j) => x.add('lead', home + 0.6 + j * 0.22, m, 0.18, j === 2 ? 2 : 0.6));
+  },
+  // the open hill's last chance gone: the xylophone walks down and stops short of home
+  over(x) {
+    const t = x.t; letGo(this, x);
+    [79, 76, 74, 71].forEach((m, j) => x.add('tap', t + 0.3 + j * 0.4, m, 0.14 - 0.015 * j, 0.9));
+    [40, 47, 55].forEach(m => x.add('bed', t + 0.2, m, 0.16, 5));
+    x.add('bass', t + 1.9, 40, 0.14, 2);
+  },
+};
