@@ -417,7 +417,7 @@ export const onWall = (S, y = S.y) => (S.walls || []).some(w => y >= w.y0 && y <
 // drag: more slowing the faster you go (share of speed per second). cue: when you're slowing
 // on a flat, arrows either side of the skier pulse left, right, to show the skating flick.
 export const FLATS_V1 = { on: false, slow: 0, bleed: 6, drag: 0.15, scrub: 0.6, line: 0.35, look: 'level', skate: true, kick: 7, cap: 0.85, flick: 3.5, cue: true };
-export const FLATS = { ...FLATS_V1 };
+export const FLATS = { ...FLATS_V1, on: true };   // Jack's picks (2026-12-13, round 2): a flat stops you, skate on, arrows, hint zigzags, challenge no flag touched, on the Open hill and Today's course
 export const setFlats = o => Object.assign(FLATS, o);
 export const onFlat = (S, y = S.y) => (S.flats || []).some(w => y >= w.y0 && y < w.y1);
 // Where a creek runs at x: its middle, down the hill. It wanders, but crosses the line at c.y.
