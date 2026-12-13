@@ -414,3 +414,29 @@ test('scoring: Jack\'s picks (Diamond at the line\'s time, next goal, retry, cha
     assert.ok(g0.some(g => openGoalMet(O, g.id, 0)), 'the hint line meets a first-level goal on the open hill');
   } finally { Object.assign(SCORE, SCORE_V1); Object.assign(COURSE, saved); }
 });
+
+test('side areas and delay gates: hidden until Jack picks; course 25 is clean on the hint line, its delay gates far across', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, DELAY, newCourse, follow, steer, step, lastCourse, runOf, runOpen, coursesOf, allRuns, openFeatures, newDaily } = M;
+  assert.deepEqual(EXTRA, EXTRA_V1); assert.equal(lastCourse(), 24); assert.equal(allRuns().length, 4);
+  const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
+  try {
+    EXTRA.on = true;
+    assert.equal(lastCourse(), 25); assert.deepEqual(allRuns().slice(4), ['Backcountry', 'Spring']);
+    assert.equal(runOf(25), 4); assert.deepEqual(coursesOf(4), [25]);
+    const blue = { 'slalom-c7': 1, 'slalom-c8': 1, 'slalom-c9': 1, 'slalom-c10': 1, 'slalom-c11': 1, 'slalom-c12': 1 };
+    assert.ok(runOpen(4, n => ({ won: blue['slalom-c' + n] || 0 }), () => ({})), 'Backcountry opens once Blue is finished');
+    assert.ok(!runOpen(4, () => ({}), () => ({})));
+    for (const across of [1.6, 1.8, 2.0]) {
+      DELAY.across = across;
+      const S = ski(newCourse(25)), d = S.gates.filter(g => g.delay);
+      assert.ok(!S.falls && !S.missed, `course 25 clean at across ${across}`);
+      assert.ok(d.length >= 6, 'delay gates on course 25');
+      const dx = g => Math.abs(g.x - S.gates[g.n - 2].x), mean = a => a.reduce((n, g) => n + dx(g), 0) / a.length;
+      const plain = S.gates.filter(g => !g.delay && g.n > 2);
+      assert.ok(mean(d) > 1.3 * mean(plain), `delay gates sit further across than the rest (${mean(d).toFixed(1)} vs ${mean(plain).toFixed(1)})`);
+    }
+    assert.ok(openFeatures(400).includes('delay'));
+    let seen = false; for (let d = 1; d <= 28 && !seen; d++) seen = newDaily(20270100 + d).feat.includes('delay'); assert.ok(seen, 'Today\'s course can bring delay gates');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); }
+});

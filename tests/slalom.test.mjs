@@ -171,7 +171,7 @@ test('the open hill brings in the new things the deeper you go', async () => {
   const { openFeatures } = await import('../js/games/slalom.js');
   assert.deepEqual(openFeatures(20), []);
   assert.deepEqual(openFeatures(25), ['single']);
-  assert.equal(openFeatures(400).length, Object.keys(FEATURES).length);
+  assert.equal(openFeatures(400).length, Object.keys(FEATURES).length - 1, 'every thing but the side areas\' (those come with them)');
   const S = ski(newRun('open', 0, 4242), 400);
   assert.ok(S.made > 200, 'a long run: ' + S.made);
 });
@@ -278,7 +278,7 @@ test('the course of the day is the same all day, changes with the day, and can b
     assert.equal(S.jumps, S.ramps.length + S.cornices.length, `${d}: every ramp and cornice taken`);
     assert.ok(valid(JSON.parse(JSON.stringify(S))));
   }
-  assert.equal(seen.size, Object.keys(FEATURES).length, 'a month of days uses every new thing');
+  assert.equal(seen.size, Object.keys(FEATURES).length - 1, 'a month of days uses every new thing (the side areas\' come with them)');
 });
 
 test('medals: the line’s own time is gold, and slower times earn less', () => {
