@@ -210,6 +210,12 @@ export function hint(S) {
   return best;
 }
 
+// How long each end of the wall just started will take to reach the side if nothing breaks it,
+// in seconds: [end 0, end 1]. The music holds the wall's note that long.
+export const wallSecs = S => (S.wall ? [0, 1].map(k => +(room(S, S.wall, k) / GROW).toFixed(2)) : [0, 0]);
+// Where a square is, left (-1) to right (1), for placing its sound.
+export const panOf = c => +clamp((c + 0.5) / COLS * 2 - 1, -1, 1).toFixed(2);
+
 // How far along the run is, for the music: each board cleared is a fifth.
 export const progress = S => clamp((S.cleared - (S.done ? 1 : 0) + Math.min(1, fencedPart(S) / TARGET)) / 5, 0, 1);
 
@@ -354,7 +360,7 @@ export default class Walls {
     this.loop.hold('new');
     this.S = newGame((Math.random() * 2147483646) | 0);
     this.S.art = { panes: [], leads: [] };
-    sound.play('deal');
+    sound.play('deal', { lives: this.S.lives });
     this.build();
     this.save();
   }
@@ -539,6 +545,7 @@ export default class Walls {
     newBoard(S);
     S.art = { panes: [], leads: [] };
     this.trails = [];
+    sound.play('board', { n: S.board, balls: S.balls.length, lives: S.lives });
     this.paintGlass();
     this.refresh();
     this.showBanner();
@@ -559,20 +566,29 @@ export default class Walls {
     const S = this.S;
     let changed = false;
     for (const e of events) {
+      if (e.bounce != null) {
+        // a ball off a wall or the edge: in a Score, its own soft note (a single instrument
+        // stays quiet). At most one every eighth of a second reaches the music, but every one
+        // counts as play, so the music rests only once the balls have stopped.
+        const now = performance.now();
+        if (now - (this.bounced || 0) >= 120) { this.bounced = now; sound.play('bounce', { ball: e.bounce, pan: panOf(e.x) }); }
+        continue;
+      }
       if (e.built != null) {
         S.art.leads.push([...e.rect, e.dir]);
         if (e.cells && e.cells.length) {
           const panes = cutPanes(e.cells);
           S.art.panes.push(...panes);
           this.fresh.push({ t: performance.now(), panes });
-          // In a Score: a part fenced off rings bells, more for a larger part.
-          sound.play('clear', { n: Math.max(1, Math.round(e.fenced / (COLS * ROWS) * 100)) });
-        } else sound.play('lay');
+          // A part fenced off rings bells, more for a larger part. `both`: the wall is finished
+          // (its other end set or broke), so its held note lets go.
+          sound.play('fence', { n: Math.max(1, Math.round(e.fenced / (COLS * ROWS) * 100)), pan: panOf((e.rect[0] + e.rect[2]) / 2), both: !S.wall });
+        } else sound.play('set', { end: e.built, pan: panOf((e.rect[0] + e.rect[2]) / 2), both: !S.wall });
         this.paintGlass();
         changed = true;
       } else if (e.broke != null) {
         this.cracks.push({ t: performance.now(), rect: e.rect, dir: e.dir });
-        sound.play('invalid');
+        sound.play('crack', { pan: panOf(e.rect[0]), lives: S.lives });
         changed = true;
       } else if (e.cleared != null) this.boardCleared();
       else if (e.lost) this.lost();
@@ -582,7 +598,7 @@ export default class Walls {
 
   boardCleared() {
     const S = this.S;
-    sound.play('clear', { n: 40 });
+    sound.play('cleared', { board: S.board });
     sound.progress(progress(S));
     this.loop.hold('done');
   }
@@ -668,7 +684,8 @@ export default class Walls {
     const h = this.ghost;
     if (h && cell && h.dir === dir && Math.abs(cell[0] - h.c) <= 3 && Math.abs(cell[1] - h.r) <= 3) cell = [h.c, h.r];
     if (this.loop.held) this.go();
-    if (cell && startWall(S, cell[0], cell[1], dir)) { sound.play('select'); this.swiped = true; }
+    // A wall: its note is held as long as the wall will take to grow.
+    if (cell && startWall(S, cell[0], cell[1], dir)) { sound.play('grow', { secs: wallSecs(S), pan: panOf(cell[0]), lives: S.lives }); this.swiped = true; }
     else if (!S.wall) sound.play('invalid');
     this.redraw();
   }

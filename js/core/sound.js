@@ -30,13 +30,17 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
-  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', pass: 'flip', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
+  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', hand: 'stock', pass: 'flip', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', pencil: 'flip', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', hole: 'home', holeout: 'flip', moonshot: 'place', fullmoon: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid',
-  stride: 'flip', key: 'home', door: 'home', locked: 'invalid', lever: 'flip', stairs: 'home' };
+  stride: 'flip', key: 'home', door: 'home', locked: 'invalid', lever: 'flip', stairs: 'home',
+  grow: 'place', set: 'flip', fence: 'home', crack: 'invalid', cleared: 'home', board: 'stock', bounce: 'flip' };
+// Heard only in a Score: with a single instrument these make no sound (Walls' balls, Jack 2026-12-13),
+// though they still count as play, so the music doesn't rest while they happen.
+export const SCORE_ONLY = new Set(['bounce']);
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -94,11 +98,22 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             the ramp rings higher each time up; the orbit and a skill shot are a landmark;
 //             a constellation drawn in is a peal, and a finished chart a long one; the
 //             launch moves the harmony
+//   Walls     not a conductor game (Jack, 2026-12-13): a wall is the tune, held while it grows
+//             (`secs`, how long each end will take); an end that sets is an ornament; a part
+//             fenced off is a bell, or a peal with a bell for about every four parts in a
+//             hundred; a broken end is a refused move; a board cleared is a long peal, and the
+//             next board moves the harmony. A ball off a wall is an ornament, not a touch
+//             (Rose Window gives each ball its own note), heard only in a Score
 //   Chimes    every bar broken is the tune, and its row rings a bell above it: the higher the
 //             row, the higher the bell. The ball off the paddle is a soft ornament; a wall
 //             cleared is a peal
 const WAYS = {
   chime: o => ['place', { ...o, ring: o.row || 0, keep: true }],
+  // Walls
+  bounce: o => ['flip', { ...o, bounce: true, tapped: false }],
+  crack: o => ['invalid', { ...o, tapped: false }],
+  fence: o => ['home', o.n >= 4 ? { ...o, peal: Math.max(2, Math.min(7, Math.round(o.n / 4) + 1)) } : { ...o, rank: 1 + (o.n || 1) }],
+  cleared: o => ['home', { ...o, cleared: true, peal: 8 }],
   // Escape (footsteps come from walking, not a touch: no touch sound before them)
   stride: o => ['flip', { ...o, stride: true, tapped: false }],
   key: o => ['home', { ...o, rank: 1 }],
@@ -163,6 +178,9 @@ const WAYS = {
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
 export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
+// A game's own Score may take what its game reports its own way (`way(name, o)` on the Score,
+// returning [kind, o], or nothing for the usual way): Ivory hears every domino as a move.
+export const wayFor = (S, name, o = {}) => (S && S.way && S.way(name, o)) || way(name, o);
 
 const step = i => Math.max(0, Math.min(SCALE.length - 1, Math.round(i)));
 export const pitch = i => SCALE[step(i)];
@@ -203,7 +221,8 @@ export const SOUNDS = {
   card: (o, m) => [[0, m.walk('card', 3, 7), 0.42, 2.4, m.side(0.15)]],
   // A card going home: one step up the scale for each rank, ace to king.
   home: o => { const r = step((o.rank || 1) - 1); return [[0, r, 0.48, 2.8, -0.3 + r * 0.05]]; },
-  draw: (o, m) => [[0, m.turn('draw', [0, 1]), 0.26, 2.0, -0.3]],
+  // (Dominoes says who drew: the other side lower and to the left)
+  draw: (o, m) => (o.who == null ? [[0, m.turn('draw', [0, 1]), 0.26, 2.0, -0.3]] : [[0, o.who ? 0 : 4, 0.2, 1.8, o.who ? -0.4 : 0.2]]),
   flip: () => [[0, 5, 0.24, 1.6, 0.25], [0.07, 7, 0.26, 1.8, 0.25]],
   deal: () => [2, 5, 7, 9].map((i, k) => [k * 0.085, i, 0.34, 2.6, -0.3 + k * 0.2]),
   gather: () => [[0, 5, 0.26, 2.0, 0.2], [0.09, 2, 0.28, 2.2, -0.2]],
@@ -253,8 +272,22 @@ export const SOUNDS = {
     return out;
   },
 
-  // Dominoes: a tile played; a double is two notes; the last tile of a hand reaches up.
-  domino: (o, m) => { const a = m.walk('domino', 2, 6); return o.out ? [[0, a, 0.38, 2.4, -0.1], [0.09, step(a + 3), 0.4, 2.8, 0.1]] : o.double ? [[0, a, 0.34, 2.2, -0.12], [0.08, a, 0.3, 2.2, 0.12]] : [[0, a, 0.36, 2.2, m.side(0.15)]]; },
+  // Dominoes (2026-12-13, as in its Score, Ivory): the spots are notes, blank low to six high. A
+  // tile plays the number it joins on, softly, then the number it leaves open; the other side
+  // (o.who 1) a register lower and to the left, so a hand is a conversation. A double is its note
+  // and its octave; the last tile of a hand runs up after it. A pass: two soft notes falling. The
+  // hand's end: a short cadence, rising and warm if you won it, falling if not, hanging if blocked.
+  domino: o => {
+    const base = o.who ? 0 : 4, pan = (o.who ? -0.4 : 0.2) + (o.pan || 0) * 0.15, a = base + (o.a ?? 3), b = base + (o.b ?? 3), gap = 0.2;
+    if (o.double) return [[0, a, 0.34, 2.2, pan], [0.02, a + 5 <= 12 ? a + 5 : a - 5, 0.26, 2.2, pan]];
+    const notes = [[0, a, o.first ? 0.3 : 0.2, o.first ? 2 : 1.4, pan], [gap, b, o.first ? 0.3 : 0.36, 2.2, pan]];
+    if (o.out) notes.push(...[0, 2, 4, 5].map((i, k) => [0.7 + k * 0.08, step(b + i), 0.22 + 0.01 * k, 2.4, pan - 0.1 + 0.1 * k]));
+    return notes;
+  },
+  pass: o => { const base = o.who ? 0 : 4, pan = o.who ? -0.4 : 0.2; return [[0, base + 3, 0.2, 1.4, pan], [0.35, base + 2, 0.16, 1.8, pan]]; },
+  hand: o => (o.blocked ? [[0.5, 3, 0.22, 3, -0.2], [0.62, 6, 0.22, 3, 0], [0.74, 7, 0.22, 3.4, 0.2]]
+    : o.won ? [0, 2, 4, 5, 7, 10].map((i, k) => [0.5 + k * 0.08, i, 0.26 + 0.01 * k, 3.2, -0.3 + k * 0.1])
+      : [[0.5, 7, 0.2, 2.4, 0.1], [0.6, 5, 0.2, 2.4, 0], [0.7, 4, 0.2, 2.6, -0.1], [0.8, 1, 0.2, 3, -0.2]]),
 
   // Pipes: a piece laid; water entering a pipe, quietly; through a crossing the second
   // way, or the pipe that makes the board's length, a brighter note.
@@ -300,6 +333,21 @@ export const SOUNDS = {
   locked: () => [[0, 1, 0.26, 1.2, 0], [0.16, 0, 0.26, 1.4, 0]],
   lever: o => (o.open ? [3, 4, 5, 6] : [6, 5, 4, 3]).map((i, k) => [k * 0.05, i, 0.22, 1.4, (o.pan || 0) * 0.4]),
   stairs: () => [0, 1, 2, 3, 4, 5, 6, 7].map((i, k) => [k * 0.1, i, 0.24 + 0.012 * k, k === 7 ? 3 : 1.6, -0.2 + k * 0.05]),
+  // Walls (2026-12-13, as in its Score, Rose Window): a wall is a held note, as long as the wall
+  // takes to grow, and a second a fifth up joins as it nears the far side; an end that sets is a
+  // high soft note; a part fenced off climbs, a note for about every four parts in a hundred; a
+  // broken end lets the wall's note go (LETS_GO) with one soft low note; a board cleared climbs
+  // the chord; the next board is two notes. The balls are silent with a single instrument.
+  grow: (o, m) => {
+    const s = o.secs || [0.8, 0.8], far = Math.max(...s), near = Math.min(...s), a = m.walk('grow', 3, 7), p = (o.pan || 0) * 0.4;
+    const len = v => Math.max(1, Math.min(6, v));
+    return [[0, a, 0.3, len(far + 0.6), p], ...(far > 0.45 ? [[Math.min(2, Math.max(0.25, Math.min(near, far * 0.55))), step(a + 4), 0.22, len(far * 0.6 + 0.5), p]] : [])];
+  },
+  set: o => [[0, 9, 0.18, 1.4, (o.pan || 0) * 0.4]],
+  fence: o => { const k = (o.n || 1) >= 4 ? Math.max(2, Math.min(7, Math.round(o.n / 4) + 1)) : 1, p = (o.pan || 0) * 0.4; return Array.from({ length: k }, (_, j) => [j * 0.1, step(4 + j), 0.24 + 0.01 * j, j === k - 1 ? 2.6 : 2, p]); },
+  crack: o => [[0, 0, 0.22, 2, (o.pan || 0) * 0.4]],
+  cleared: () => [4, 6, 7, 9, 11, 12].map((i, k) => [k * 0.12, i, 0.26 + 0.01 * k, k === 5 ? 3 : 2.2, -0.2 + k * 0.08]),
+  board: () => [[0, 2, 0.22, 2.4, -0.1], [0.12, 6, 0.2, 2.4, 0.1]],
   // Labyrinth: each new square of the way is a step of the tune; a wall is a low soft
   // note, louder for a harder knock; a hole is two notes falling.
   roll: (o, m) => [[0, m.walk('roll', 2, 8), 0.3, 1.8, m.side(0.15)]],
@@ -399,8 +447,6 @@ export const SOUNDS = {
   },
 
   // Go: a stone played; a capture adds a higher note.
-  // Go: a pass, a breath: one soft low note (Dominoes' own pass, if merged first, replaces this).
-  pass: () => [[0, 1, 0.16, 1.6, 0]],
   stone: (o, m) => { const a = m.walk('stone', 1, 6); return o.captured ? [[0, a, 0.34, 2.0, -0.12], [0.1, step(a + 4), 0.38, 2.4, 0.12]] : [[0, a, 0.34, 2.0, m.side(0.15)]]; },
   // Reversi: a disc placed walks the tune; one that turns many adds a note above it, and a
   // corner is a brighter pair.
@@ -449,6 +495,8 @@ export const CATALOG = [
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
   ['Dominoes: tile played', 'domino'],
+  ['Dominoes: a player passes', 'pass'],
+  ['Dominoes: a hand ends', 'hand'],
   ['Pipes: water fills a pipe', 'flow'],
   ['Blocks: shape set down', 'land'],
   ['Blocks: rows cleared', 'rows'],
@@ -460,6 +508,12 @@ export const CATALOG = [
   ['Escape: door without its key', 'locked'],
   ['Escape: switch', 'lever'],
   ['Escape: the stairs', 'stairs'],
+  ['Walls: a wall grows', 'grow'],
+  ['Walls: an end reaches the side', 'set'],
+  ['Walls: a part fenced off, more for a larger part', 'fence'],
+  ['Walls: a ball breaks the wall', 'crack'],
+  ['Walls: board cleared', 'cleared'],
+  ['Walls: the next board', 'board'],
   ['Labyrinth: farther along the way', 'roll'],
   ['Labyrinth: marble meets a wall', 'knock'],
   ['Labyrinth: marble drops into a hole', 'drop'],
@@ -497,7 +551,6 @@ export const CATALOG = [
   ['Checkers: king made', 'crown'],
   ['Chess: a move', 'chess'],
   ['Go: stone played', 'stone'],
-  ['Go: a pass', 'pass'],
   ['Reversi: disc placed', 'reversi'],
   ['Backgammon: checker moved', 'move'],
   ['Backgammon: checker taken off', 'bear'],
@@ -687,13 +740,22 @@ function strike(r, t, i, vel, dur, pan) {
     tone.node.connect(gate);
   }
   gate.connect(r.input);
-  r.voices.push({ t, end: tone.end, gate });
+  const v = { t, end: tone.end, gate };
+  r.voices.push(v);
+  return v;
 }
 
 function playNotes(r, notes, t0) {
   const I = INSTRUMENTS[r.id];
-  for (const [at, i, vel, dur, pan] of notes) strike(r, t0 + at, i, vel * I.vel, dur * I.len, pan);
+  return notes.map(([at, i, vel, dur, pan]) => strike(r, t0 + at, i, vel * I.vel, dur * I.len, pan)).filter(Boolean);
 }
+// With a single instrument, notes one sound holds that another lets go of: Walls' wall note,
+// held while the wall grows, lets go when an end breaks (quickly) or when the wall is
+// finished (gently).
+const LETS_GO = { crack: () => 0.05, set: o => (o.both ? 0.25 : 0), fence: o => (o.both ? 0.25 : 0) };
+const HOLDERS = { grow: 1 };
+let holding = null;
+function letGo(t, tau) { if (!holding) return; for (const v of holding) if (v.end > t) { v.gate.gain.setTargetAtTime(0, Math.max(t, v.t), tau); v.end = Math.max(t, v.t) + tau * 5; } holding = null; }
 
 let ctx = null;        // the live AudioContext, made on the first touch
 let live = null;       // the rig notes are played through
@@ -869,10 +931,13 @@ function strike_up() {
 // until the next touch, to spare the battery.
 const REST = { think: 60, cards: 30, fast: 10 };
 const KIND = {
-  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', mahjong: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
-  blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', pinball: 'fast', walls: 'fast',
+  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', mahjong: 'think', dominoes: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
+  blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', pinball: 'fast',
 };
-export const restFor = id => REST[KIND[id] || 'cards'];
+// Walls (Jack, 2026-12-13): never while the balls are moving (each bounce counts as play), and
+// 40 s once they stop (paused, or between boards), whichever Score is on.
+const OWN_REST = { walls: 40 };
+export const restFor = id => OWN_REST[id] ?? REST[KIND[id] || 'cards'];
 const MENU_IDLE = 180, AHEAD = 0.9, RING_OUT = 8;
 let touched = 0, played = 0, ticker = null;
 
@@ -1436,7 +1501,7 @@ export const sound = {
       if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
     }
     if (band) {
-      try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: o.tapped !== false && nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
+      try { if (ROLE[name]) { const [kind, o] = wayFor(band.S, name, opts || {}); band.player.event(kind, { ...o, tapped: o.tapped !== false && nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
       return;
     }
     const make = SOUNDS[name];
@@ -1444,7 +1509,11 @@ export const sound = {
     try {
       const o = opts || {};
       const r = liveRig();
-      if (r) playNotes(r, make(o, memory), ctx.currentTime + 0.004 + (o.delay || 0));
+      if (!r) return;
+      const t0 = ctx.currentTime + 0.004 + (o.delay || 0), tau = LETS_GO[name] ? LETS_GO[name](o) : 0;
+      if (tau) letGo(t0, tau);
+      const struck = playNotes(r, make(o, memory), t0);
+      if (HOLDERS[name]) holding = struck;
     } catch (e) { note(e); /* a missed sound is not worth stopping the game for */ }
   },
 
@@ -1455,7 +1524,7 @@ export const sound = {
     const say = (what, o) => {
       if (!band) return this.play(what, o);
       if (!ctx || readLevel() === 'off' || !ROLE[what]) return;
-      try { band.preview.event(...way(what, o || {})); } catch (e) { note(e); }
+      try { band.preview.event(...wayFor(band.S, what, o || {})); } catch (e) { note(e); }
     };
     if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => say('home', { rank, delay: i * (band ? 0.6 : 0.3) }));        // (with a Score on, far enough apart not to count as a run)
     else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => say('chain', { n, delay: i * (band ? 0.6 : 0.3) }));

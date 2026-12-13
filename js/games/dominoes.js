@@ -20,6 +20,16 @@ export const LENGTHS_OFFERED = [50];
 const NAMES = ['Player 1', 'Player 2'];
 const id = t => t[0] + '-' + t[1];
 
+// What a played tile tells the music (Ivory, Dominoes' own Score, 2026-12-13): who played it (the
+// seat), the number it joins on (a) and the one it leaves open (b), whether it is a double or the
+// hand's first tile, and which end of the line it went to. Asked before the move is made.
+export function heard(G, move) {
+  const e = G.line.length ? ends(G) : null, [x, y] = move.tile;
+  let a = x, b = y;
+  if (e) { a = move.side === 'L' ? e[0] : e[1]; b = x === a ? y : x; }
+  return { who: G.turn, a, b, double: x === y, first: !e, pan: !e ? 0 : move.side === 'L' ? -0.6 : 0.6 };
+}
+
 // A saved game is only used if it is whole.
 export function valid(save) {
   const G = save && save.G;
@@ -225,17 +235,18 @@ export default class Dominoes {
       const src = mine ? this.handEl.querySelector(`.dm-h[data-i="${i}"]`) : this.oppEl;
       if (src) from = src.getBoundingClientRect();
     }
+    const told = move.type === 'play' ? heard(G, move) : { who: G.turn };
     let ev;
     try { ev = apply(G, move); } catch { sound.play('invalid'); return; }
     this.sel = null; this.setHint(null);
     if (ev.type === 'play') {
       this.enter = { key: id(ev.tile), from };
-      sound.play('domino', { double: ev.tile[0] === ev.tile[1], scored: ev.scored || 0, out: !!(ev.over && !ev.over.blocked) });
+      sound.play('domino', { ...told, scored: ev.scored || 0, left: G.hands[ev.player].length, out: !!(ev.over && !ev.over.blocked) });
       if (ev.scored) this.shell.toast(`${seat.name === 'You' ? 'You score' : seat.name + ' scores'} ${ev.scored}.`);
     } else if (ev.type === 'draw') {
-      sound.play('draw');
+      sound.play('draw', told);
     } else {
-      sound.play('select');
+      sound.play('pass', told);
       this.shell.toast(seat.name === 'You' ? 'Nothing fits. You pass.' : `${seat.name} passes.`);
     }
     sound.progress(progress(G));
@@ -271,7 +282,8 @@ export default class Dominoes {
       }, restored ? 0 : 900);
       return;
     }
-    if (!restored) sound.play('gather', { delay: 0.3 });
+    // the hand's end: warmer when you won it (between friends, when anyone did)
+    if (!restored) sound.play('hand', { delay: 0.3, won: you ? o.winner === 0 : o.winner != null, blocked: !!o.blocked });
     const title = o.winner == null ? 'Nobody won the hand' : you && o.winner === 0 ? 'You won the hand!' : `${names[o.winner]} won the hand${you ? '' : '!'}`;
     setTimeout(() => {
       if (this.dead || this.G !== G) return;
