@@ -567,7 +567,7 @@ test('slush (course 30): off until Jack picks; when on, course 30 is in Spring, 
     assert.ok(!coursesOf(5).includes(30)); assert.ok(!openFeatures(400).includes('slush'));
     SLUSH.on = true;
     assert.ok(coursesOf(5).includes(30)); assert.ok(openFeatures(400).includes('slush'));
-    for (const grab of [40, 44, 52]) for (const swing of [1, 1.1]) for (const shape of ['even', 'build']) {
+    for (const grab of [40, 44, 50]) for (const swing of [1, 1.1]) for (const shape of ['even', 'build']) {
       Object.assign(SLUSH, SLUSH_V1, { on: true, grab, swing }); COURSE.shape = shape;
       const S = ski(newCourse(30));
       assert.ok(!S.falls && !S.missed && !S.grabs, `course 30 clean, no grab (grab ${grab}, swing ${swing}, ${shape})`);
@@ -579,4 +579,24 @@ test('slush (course 30): off until Jack picks; when on, course 30 is in Spring, 
     const yank = S => { const f = follow(S); if (tx == null) tx = S.x; tx += (f - tx) / 60 / 0.3; if (Math.abs(f - tx) > 3 && S.time > cool) { tx = f; cool = S.time + 0.6; } return tx; };
     assert.ok(ski(newCourse(30), yank).grabs >= 3, 'yanking gets grabbed');
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(SLUSH, SLUSH_V1); Object.assign(COURSE, saved); }
+});
+
+test('slush: getting up after a fall, it leaves you alone for a moment (no fall again at once)', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, SLUSH, SLUSH_V1, newCourse, follow, steer, step } = M;
+  try {
+    EXTRA.on = true; SLUSH.on = true;
+    let falls = 0, quick = 0;
+    for (const lag of [0.3, 0.4]) for (const off of [3, 5]) {
+      const S = newCourse(30); let tx = S.x, cool = 0, upAt = -9;
+      for (let i = 0; i < 60 * 120 && !S.ended; i++) {
+        const f = follow(S); tx += (f - tx) * Math.min(1, 1 / 60 / lag);
+        if (Math.abs(f - tx) > off && S.time > cool) { tx = f; cool = S.time + 0.6; }
+        steer(S, tx);
+        for (const e of step(S, 1 / 60)) { if (e.up) { tx = S.x; upAt = S.time; } if (e.fall) { falls++; if (S.time - upAt < 2) quick++; } }
+      }
+    }
+    assert.ok(falls >= 4, 'a yanking thumb does fall in slush');
+    assert.equal(quick, 0, 'never down again within 2 s of getting up');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(SLUSH, SLUSH_V1); }
 });

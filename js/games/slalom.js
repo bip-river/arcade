@@ -428,12 +428,16 @@ export const onFlat = (S, y = S.y) => (S.flats || []).some(w => y >= w.y0 && y <
 // course. drag: the top speed slush lets you keep; push: how fast you get speed back in it (a
 // share of the hill's). grab: how hard a yank of the thumb (how fast the sideways speed it asks
 // for changes, per tenth of a second, smoothed) the slush takes before it grabs your skis: you
-// lurch and lose loss of your speed. fall: a yank this many times past grab throws you down.
+// lurch and lose loss of your speed. fall: a yank this many times past grab throws you down,
+// and so does a second grab within again seconds of the last. warn: slush heaps up at the ski
+// tips as a yank nears a grab, so you can see it coming.
 // swing: gates in slush sit this much further across, so you must turn. look: 'mash' (heaped
 // wet snow, clumps, shine) or 'plain'. The hint line eases across in slush (SLUSH_AIM).
-export const SLUSH_V1 = { on: false, drag: 0.85, push: 0.35, grab: 44, fall: 1.35, loss: 0.35, swing: 1.1, look: 'mash' };
+export const SLUSH_V1 = { on: false, drag: 0.85, push: 0.35, grab: 40, fall: 1.2, again: 1.2, loss: 0.35, swing: 1.1, look: 'mash', warn: true };
 export const SLUSH = { ...SLUSH_V1 };
 export const setSlush = o => Object.assign(SLUSH, o);
+const SLUSH_CALM = 0.8;
+const SLUSH_FLOW = 1;    // seconds of smooth skiing in slush before the tracks glow   // seconds after getting up (past the grace) before slush can grab
 export const SLUSH_AIM = { look: 0.35, lean: 0.3, tau: 0.15 };
 export const onSlush = (S, y = S.y) => (S.slush || []).some(w => y >= w.y0 && y < w.y1);
 // Where a creek runs at x: its middle, down the hill. It wanders, but crosses the line at c.y.
@@ -1003,7 +1007,7 @@ export function step(S, dt) {
         const q = clamp((e - f.t) / TUNE.down, 0, 1);
         S.y = f.y + (f.climb - f.y) * q * q * (3 - 2 * q);
       }
-      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; ev.push({ up: true }); }
+      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; S.pwant = null; S.lat = 0; S.calm = S.time + GRACE + SLUSH_CALM; ev.push({ up: true }); }
     }
     return ev;
   }
@@ -1048,15 +1052,26 @@ export function step(S, dt) {
     const jerk = S.pwant == null ? 0 : Math.abs(want - S.pwant) / dt * 0.1;   // how much the ask changed, per tenth of a second
     S.pwant = want;
     S.lat = (S.lat || 0) + (jerk - (S.lat || 0)) * Math.min(1, dt / 0.1);
-    if (onSlush(S) && S.lat > SLUSH.grab && !(S.grabAt > S.time - 0.5)) {
+    // (not while getting going again after a fall: Jack, 2026-12-13, fell again at once, over and over)
+    if (onSlush(S) && S.lat > SLUSH.grab && !(S.grabAt > S.time - 0.35) && !(S.calm > S.time)) {
       // a yank the slush won't take: it grabs the skis
+      const again = S.grabAt > S.time - SLUSH.again;   // grabbed twice running throws you down
       S.grabAt = S.time;
-      if (S.lat > SLUSH.grab * SLUSH.fall) { goDown(S, 'slush', null, S.x); ev.push({ fall: true, slush: true }); return ev; }
+      if (S.lat > SLUSH.grab * SLUSH.fall || again) { goDown(S, 'slush', null, S.x); ev.push({ fall: true, slush: true }); return ev; }
       S.speed *= 1 - SLUSH.loss;
       S.stumble = { at: S.time, side: Math.sign(S.vx) || 1 };
       S.flow = 0;
       ev.push({ grab: true, wobble: true });
     }
+    // smooth in slush: after a second of turning without yanking, the tracks glow and a chime
+    // says so (the same glow as flowing through moguls); a grab ends it
+    const inSl = onSlush(S);
+    if (inSl) {
+      S.smooth = S.lat < SLUSH.grab * 0.5 && !(S.grabAt > S.time - 0.35) ? (S.smooth || 0) + dt : 0;
+      if (S.smooth >= SLUSH_FLOW && (S.flow || 0) < 5) { S.flow = 5; ev.push({ flow: true }); }
+      else if (!S.smooth) S.flow = 0;
+    } else if (S.inSl) { S.flow = 0; S.smooth = 0; }
+    S.inSl = inSl;
     if (on === 'moguls' && (MOGULS.push || MOGULS.jolt || MOGULS.wobble)) {
       // the mound's own slope: its side pushes you off sideways, its face slows you
       const e = 0.3, b = buildAt(S, S.x, S.y);

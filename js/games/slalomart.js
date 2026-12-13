@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -307,35 +307,73 @@ function flatStretch(g, u, w, y0, y1, n) {
   g.fillStyle = roll; g.fillRect(0, y1 - 1.5 * u, w, 3.5 * u);
 }
 
-// Slush: heavy wet spring snow, grey-gold, heaped in clumps with wet shine, its edges ragged.
+// Slush: heavy wet spring snow, darker than the snow round it and soaked grey, heaped into
+// rounded piles, cut by the deep grooves of earlier skiers, with water lying in the hollows.
 function slushStretch(g, u, w, y0, y1, n) {
   const h = y1 - y0;
-  // the ragged top and bottom edges
-  const edge = (x, y, k) => y + (Math.sin(x / (4 * u) + n * k) * 0.9 + Math.sin(x / (1.7 * u) + n * 2 * k) * 0.4) * u;
+  const edge = (x, y, k) => y + (Math.sin(x / (4 * u) + n * k) * 1.1 + Math.sin(x / (1.7 * u) + n * 2 * k) * 0.5) * u;
   g.save();
   g.beginPath(); g.moveTo(0, edge(0, y0, 1));
   for (let x = 0; x <= w + u; x += u) g.lineTo(x, edge(x, y0, 1));
   for (let x = w + u; x >= 0; x -= u) g.lineTo(x, edge(x, y1, 3));
   g.closePath();
-  g.fillStyle = 'rgba(206,196,170,.5)'; g.fill();
+  g.fillStyle = 'rgba(168,164,146,.5)'; g.fill();
+  g.strokeStyle = 'rgba(126,120,100,.5)'; g.lineWidth = 0.3 * u; g.stroke();
   if (SLUSH.look !== 'mash') { g.restore(); return; }
   g.clip();
-  // clumps: lumps of wet snow, shaded below, lit on top, a few with a wet glint
-  const cl = Math.round(w * h / (14 * u * u));
-  for (let i = 0; i < cl; i++) {
-    const x = hash(n + i * 2.3) * w, y = y0 + hash(n + i * 4.1) * h, r = (0.5 + hash(n + i * 1.7) * 0.9) * u;
-    g.fillStyle = 'rgba(150,138,112,.35)'; g.beginPath(); g.ellipse(x + 0.2 * r, y + 0.35 * r, r * 1.1, r * 0.6, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(236,230,214,.85)'; g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0, 0, 7); g.fill();
-    if (hash(n + i * 9.3) < 0.25) { g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(x - 0.3 * r, y - 0.15 * r, r * 0.35, r * 0.15, -0.3, 0, 7); g.fill(); }
+  // grooves of earlier skiers: S-curves pushed deep into it, with slush heaped either side
+  for (let i = 0; i < Math.max(2, Math.round(w / (22 * u))); i++) {
+    const x0 = (0.15 + hash(n + i * 5.3) * 0.7) * w, amp = (3 + hash(n + i) * 4) * u, per = (14 + hash(n + i * 2) * 8) * u, ph = hash(n + i * 7) * 6.3;
+    for (const [col, lw, dx] of [['rgba(236,232,220,.8)', 1.6, 0.7], ['rgba(236,232,220,.8)', 1.6, -0.7], ['rgba(104,98,82,.55)', 1.1, 0]]) {
+      g.strokeStyle = col; g.lineWidth = lw * u; g.lineCap = 'round';
+      g.beginPath();
+      for (let y = y0 - u; y <= y1 + u; y += u) { const x = x0 + Math.sin(y / per * 6.283 + ph) * amp + dx * u; y > y0 - u ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    }
   }
-  // wet shine: a few soft streaks of water lying on it
-  for (let i = 0; i < Math.round(w / (14 * u)); i++) {
-    const x = hash(n + i * 7.7) * w, y = y0 + (0.2 + hash(n + i * 3.9) * 0.6) * h;
-    const sh = g.createLinearGradient(x - 3 * u, y, x + 3 * u, y);
-    sh.addColorStop(0, 'rgba(190,214,232,0)'); sh.addColorStop(0.5, 'rgba(190,214,232,.55)'); sh.addColorStop(1, 'rgba(190,214,232,0)');
-    g.fillStyle = sh; g.beginPath(); g.ellipse(x, y, 3 * u, 0.45 * u, 0, 0, 7); g.fill();
+  // rounded piles, shaded low right, lit high left
+  const cl = Math.round(w * h / (34 * u * u));
+  for (let i = 0; i < cl; i++) {
+    const x = hash(n + i * 2.3) * w, y = y0 + hash(n + i * 4.1) * h, r = (0.9 + hash(n + i * 1.7) * 1.4) * u;
+    // soft heaps, flattened and blurred at the edge, so they read as mush and never as rocks
+    g.fillStyle = 'rgba(110,104,86,.22)'; g.beginPath(); g.ellipse(x + 0.25 * r, y + 0.3 * r, r * 1.3, r * 0.62, 0, 0, 7); g.fill();
+    const pg = g.createRadialGradient(x - 0.3 * r, y - 0.2 * r, 0, x, y, r * 1.2);
+    pg.addColorStop(0, 'rgba(250,248,240,.9)'); pg.addColorStop(0.7, 'rgba(214,208,190,.75)'); pg.addColorStop(1, 'rgba(200,194,176,0)');
+    g.fillStyle = pg; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.6, 0, 0, 7); g.fill();
+  }
+  // water lying in the hollows: blue-grey pools with a bright glint
+  for (let i = 0; i < Math.round(w * h / (220 * u * u)); i++) {
+    const x = hash(n + i * 7.7) * w, y = y0 + hash(n + i * 3.9) * h, r = (1.6 + hash(n + i * 6.1) * 1.8) * u;
+    g.fillStyle = 'rgba(120,150,176,.55)'; g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.6, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(x - 0.4 * r, y - 0.15 * r, r * 0.6, r * 0.12, -0.1, 0, 7); g.fill();
   }
   g.restore();
+}
+// In slush the skis are down in it: slush over the tips and tails. As a yank nears a grab, slush
+// heaps up in front of the skis (warn), and turning throws clumps off the outside ski.
+function inSlush(g, u, S, L, head) {
+  g.save(); g.rotate(head);
+  const strain = SLUSH.warn ? Math.max(0, Math.min(1, ((S.lat || 0) / SLUSH.grab - 0.45) / 0.55)) : 0;
+  for (const [y, r] of [[3.3, 1.8 + 1.6 * strain], [-2.9, 1.6]]) {
+    const gr = g.createRadialGradient(0, y * L, 0, 0, y * L, r * 1.3 * L);
+    gr.addColorStop(0, 'rgba(200,194,174,.97)'); gr.addColorStop(0.6, 'rgba(188,182,162,.85)'); gr.addColorStop(1, 'rgba(188,182,162,0)');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, y * L, r * 1.3 * L, r * L, 0, 0, 7); g.fill();
+  }
+  if (strain > 0) {
+    // the heap building at the tips, with a dark rim: the slush is about to grab
+    g.strokeStyle = `rgba(150,70,40,${(0.25 + 0.6 * strain).toFixed(2)})`; g.lineWidth = (0.25 + 0.35 * strain) * L;
+    g.beginPath(); g.ellipse(0, 3.6 * L, (2.2 + 1.8 * strain) * L, (1.2 + 1.2 * strain) * L, 0, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
+  }
+  g.restore();
+  // clumps off the outside ski while turning
+  const k = Math.min(1, Math.abs(S.vx) / 45);
+  if (k > 0.15) for (let i = 0; i < 6; i++) {
+    const ph = (S.time * 3 + hash(i)) % 1, side = -Math.sign(S.vx);
+    g.globalAlpha = k * (1 - ph) * 0.9;
+    g.fillStyle = i % 2 ? 'rgba(214,208,190,1)' : 'rgba(160,152,128,1)';
+    g.beginPath(); g.ellipse(side * (2 + 5 * ph) * u + (hash(i + 3) - 0.5) * 2 * u, (0.5 + 3 * ph * ph) * u - 2 * ph * u, (0.4 + 0.3 * hash(i + 1)) * u, 0.3 * u, 0, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
 }
 // Slush thrown up when it grabs the skis: heavy clumps, flung out and falling back.
 function slushSplat(g, u, S) {
@@ -797,7 +835,7 @@ export function drawScene(g, view, S, o) {
   }
 
   // the tracks of the skis
-  const surfAt = !SURF.marks ? null : (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return null; };
+  const surfAt = !SURF.marks ? null : (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return onSlush(S, y) ? 'deep' : null; };
   N.tracks(g, u, o.trail, o, S.down, sx, sy, surfAt);
 
   // where a fallen skier slid: a broad, shallow groove in the snow, drawn as far as they've got
@@ -970,6 +1008,7 @@ export function drawScene(g, view, S, o) {
         }
         g.globalAlpha = 1;
       }
+      if (S.down === 0 && onSlush(S, o.y)) inSlush(g, u, S, k * u, -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading);
       if (SURF.sink && S.down === 0 && under(S) === 'deep') {
         // in deep snow the skis are under it: snow over the tips and tails, and a bow wave
         const head = -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading;
