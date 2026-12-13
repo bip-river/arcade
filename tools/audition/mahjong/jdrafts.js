@@ -295,4 +295,35 @@ export const Ink = {
   },
 };
 
-export const DRAFTS = { pavilion: Pavilion, moongate: MoonGate, ink: Ink };
+// ---------- A2  Pavilion, re-voiced (2026-12-13) ----------
+// Sudoku's own Score (Blue Glaze) leads on the same dan tranh, so here the pairs move to a plucked
+// psaltery (brighter, glassier, a hammered-dulcimer cousin), a fourth higher; the zither keeps only
+// the low honor tiles and its glissando when a layer clears. Everything else is Pavilion.
+const PLUCK = rec('pluckpsaltery', { release: 0.5, level: 1.05, soften: 2800 });
+const UP = [[68, 71, 73, 75, 78, 80, 83, 85, 87], [68, 71, 73, 75, 78, 80, 83, 85, 87], [71, 73, 75, 78, 80, 83, 85, 87, 90]];
+export const Pavilion2 = {
+  ...Pavilion, id: 'pavilion2', name: 'Pavilion (psaltery lead)', players: 'plucked psaltery, zither, bowed psaltery, hand bells, gong', leadName: 'Psaltery',
+  crown: { part: 'orn', vel: 0.07, top: 90 },
+  parts: { ...Pavilion.parts, lead: { ...PLUCK, len: 3.5, ring: true, most: 8 }, orn: { ...PLUCK, vel: 0.55, len: 1.2 }, ask: { ...PLUCK, vel: 0.5, len: 2, pan: -0.05 }, bells: { ...PLUCK, vel: 0.6, len: 3, pan: 0.25 } },
+  sections: Pavilion.sections.map((sec, i) => sec.map(C => ({ ...C, ladder: UP[i] }))),
+  lead(x, note) {
+    const k = kindOf(x), m = pick(this, x, note);
+    if (m == null) return honor(x, 'bass', 0.26);
+    x.add('lead', x.t, m, 0.3, 3.5);
+    x.add('orn', x.t + 0.11, m - 12, 0.12, 2);
+    if (k >= 34) x.add('hb', x.t + 0.2, { which: k === 34 ? 0 : 1 }, 0.16, 3);
+  },
+  win(x) {
+    const t = x.t, home = t + 1.6;
+    for (const b of this.mid.notes) b.dur = Math.min(b.dur, t - b.t + 1.6);
+    x.add('gliss', t, { which: 0 }, 0.26, 6);
+    x.add('gong', home, { which: 1 }, 0.18, 8);
+    x.add('bass', home, 47, 0.3, 5);
+    for (const m of [47, 54, 59]) x.add('bed', home, m, 0.24, 8);
+    for (const m of [75, 78, 83]) x.add('air', home + 0.4, m, 0.14, 7);
+    roll(x, 'lead', home + 0.3, [71, 75, 78, 80, 83, 87], 0.16, j => 0.18 + 0.008 * j, 4);
+    x.add('hb', home + 2.2, { which: 0 }, 0.16, 3);
+  },
+};
+
+export const DRAFTS = { pavilion: Pavilion, pavilion2: Pavilion2, moongate: MoonGate, ink: Ink };
