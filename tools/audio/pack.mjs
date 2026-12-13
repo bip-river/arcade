@@ -24,7 +24,7 @@ import { SCORES } from '../../js/scores/index.js';
 import { RECORDED } from '../../js/core/recordings.js';
 import { LEADS, dress } from '../../js/core/sound.js';
 
-export const PACK = 6;
+export const PACK = 7;
 const out = process.argv[2] || fileURLToPath(new URL('../../audio', import.meta.url)), rate = process.argv[3] || '72';
 
 // Long made-up games: every section, every chord, every kind of move, both endings.
@@ -41,12 +41,26 @@ function game(n, ending) {
   ev.push([t + 4.5, ending, 0, 1]);
   return ev;
 }
+function reported(kind) {
+  const d = 1 + Math.floor(rnd() * 9), r = rnd(), o = { d, num: d - 1, pan: rnd() * 2 - 1 };
+  if (kind === 'place' || kind === 'home') {
+    if (r < 0.1) o.clash = true;
+    else if (r < 0.3) o.kinds = [['row', 'col', 'box'][Math.floor(rnd() * 3)], ...(r < 0.18 ? ['box', 'col'] : [])];
+    if (kind === 'home') o.nine = d;
+  }
+  if (kind === 'flip') { if (r < 0.5) o.pencil = true; else if (r < 0.65) o.fill = true; else if (r < 0.8) o.hint = true; }
+  return o;
+}
 let notes = 0;
 const ADD = process.env.ADD ? process.env.ADD.split(',') : null;
 for (const S of Object.values(SCORES)) {
   if (!Object.values(S.parts).some(P => RECORDED.has(P.voice))) continue;
   if (ADD && !Object.values(S.parts).some(P => RECORDED.has(P.voice) && ADD.includes(P.opt.bank))) continue;
   const games = [[420, 'win'], [420, 'over'], [260, 'win']].map(([n, ending]) => game(n, ending));
+  // a Score whose pitch follows what the game reports (a Sudoku digit, a Mines number) gets games
+  // that report it, so every note it can play is heard: digits and numbers, finished groups,
+  // clashes, pencil notes, Fill notes and hints
+  if (S.pitchBy) for (const n of [420, 260]) games.push(game(n, 'win').map(e => [...e, undefined, reported(e[1])]));
   // every ending, in every section it can be heard in
   for (let which = 0; which < 5; which++) for (const p of [0.1, 0.5, 0.95]) for (const kind of ['win', 'over']) games.push([[0.4, 'deal', 0, p], [2, 'place', 0, p], [3, 'place', 0, p], [4, 'stock', 0, p], [5, 'place', 0, p], [7, kind, 0, p, which]]);
   for (const ev of games) for (const note of perform(S, ev)) if (RECORDED.has(note.voice)) { sound({ ...note, end: undefined }); notes++; }      // working the note out marks the recording it came from

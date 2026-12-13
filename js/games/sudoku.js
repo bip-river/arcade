@@ -35,6 +35,9 @@ function record(S, squares) {
   return m;
 }
 
+// Where square i sits, left (-1) to right (1), for the sound.
+const panOf = i => ((i % 9) / 8) * 2 - 1;
+
 // Places digit d at square i (or takes it out, if it is already there). Notes of d in
 // the same row, column and box are taken out. Returns false if i holds a given digit.
 export function place(S, given, i, d) {
@@ -354,7 +357,7 @@ export default class Sudoku {
 
   enter(i, d) {
     if (this.mode === 'notes') {
-      if (note(this.S, this.given, i, d)) { this.counted(); this.pause(); }
+      if (note(this.S, this.given, i, d)) { this.counted(); sound.play('pencil', { d, on: !!(this.S.notes[i] & bit(d)), pan: panOf(i) }); this.pause(); }
       this.draw();
       return;
     }
@@ -366,8 +369,10 @@ export default class Sudoku {
     if (!S.counted) { S.counted = true; stats.played('sudoku-' + S.level); }
   }
 
-  // Places a digit and plays it: every digit placed is the next note of the tune; one that
-  // completes a row, column or box rings a bell for each; the ninth of a digit is a landmark.
+  // Places a digit and plays it. The sound hears the digit, where it sits (pan), the rows,
+  // columns and boxes it finishes (in that order: row, column, box), whether it clashes with a
+  // digit the player can already see, and whether it is the ninth of its digit. A Score of
+  // the game's own plays the digit's own note; others play the next note of their tune.
   put(i, d) {
     const S = this.S;
     const was = S.g[i];
@@ -375,10 +380,15 @@ export default class Sudoku {
     this.counted();
     this.pending = null;
     if (S.g[i]) {
-      const units = completes(S.g, i).length;
+      const done = completes(S.g, i);
+      const units = done.length;
+      const kinds = done.map(u => (u < 9 ? 'row' : u < 18 ? 'col' : 'box'));
+      const clash = PEERS[i].some(j => S.g[j] === d);
       const nine = S.g.filter(v => v === d).length === 9 && !clashes(S.g).size;
-      sound.play('digit', nine ? { nine: d } : units ? { units } : undefined);
-    } else if (was) sound.play('undo');
+      const o = { d, pan: panOf(i), kinds, clash };
+      if (nine) o.nine = d; else if (units) o.units = units;
+      sound.play('digit', o);
+    } else if (was) sound.play('undo', { d: was, pan: panOf(i) });
     this.draw();
     this.tellProgress();
     if (solved(S, this.answer)) this.win(); else this.pause();
@@ -386,21 +396,25 @@ export default class Sudoku {
 
   eraseSel() {
     if (this.dead || this.S.won || this.sel < 0) return;
-    if (erase(this.S, this.given, this.sel)) { sound.play('undo'); this.clearHint(); this.draw(); this.tellProgress(); this.pause(); }
+    const i = this.sel, was = this.S.g[i];
+    if (erase(this.S, this.given, i)) { sound.play('undo', was ? { d: was, pan: panOf(i) } : {}); this.clearHint(); this.draw(); this.tellProgress(); this.pause(); }
   }
 
   fill() {
     if (this.dead || this.S.won) return;
-    if (fillNotes(this.S)) { this.counted(); sound.play('select'); this.clearHint(); this.draw(); this.pause(); }
+    if (fillNotes(this.S)) { this.counted(); sound.play('select', { fill: true }); this.clearHint(); this.draw(); this.pause(); }
     else this.shell.toast('Every possible digit is already noted.');
   }
 
   undo() {
     const S = this.S;
     if (this.dead || S.won || !S.hist.length) return;
+    const now = S.hist[S.hist.length - 1].map(([i]) => [i, S.g[i]]);
     undo(S);
     this.clearHint();
-    sound.play('undo');
+    // the digit the undo takes back out, if the move undone placed one
+    const out = now.find(([i, d]) => d && S.g[i] !== d);
+    sound.play('undo', out ? { d: out[1], pan: panOf(out[0]) } : {});
     this.draw();
     this.tellProgress();
     this.pause();
@@ -439,7 +453,7 @@ export default class Sudoku {
     this.sel = this.marks.target;
     this.held = 0;
     this.said = hintWords(S, h);
-    sound.play('select');
+    sound.play('select', { hint: true });
     this.draw();
     this.pause();
   }
