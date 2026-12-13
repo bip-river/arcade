@@ -444,3 +444,33 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
     let seen = false; for (let d = 1; d <= 28 && !seen; d++) seen = newDaily(20270100 + d).feat.includes('delay'); assert.ok(seen, 'Today\'s course can bring delay gates');
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); }
 });
+
+test('snow bridges (course 26): off until Jack picks; when on, course 26 is in Backcountry, clean on the hint line at every setting, a miss is a fall out onto the far bank', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, BRIDGE, BRIDGE_V1, COURSE, newCourse, follow, steer, step, coursesOf, lastCourse, openFeatures, creekY } = M;
+  const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.equal(BRIDGE.on, false, 'off until picked');
+    assert.deepEqual(coursesOf(4), [25]); assert.ok(!openFeatures(400).includes('bridge'));
+    BRIDGE.on = true;
+    assert.deepEqual(coursesOf(4), [25, 26]); assert.equal(lastCourse(), 26); assert.ok(openFeatures(400).includes('bridge'));
+    for (const count of [1, 2, 3]) for (const narrow of [1.6, 2, 3]) for (const off of [12, 18, 22]) for (const shape of ['even', 'build']) {
+      Object.assign(BRIDGE, BRIDGE_V1, { on: true, count, narrow, off }); COURSE.shape = shape;
+      const S = ski(newCourse(26));
+      assert.ok(!S.falls && !S.missed, `course 26 clean (count ${count}, narrow ${narrow}, off ${off}, ${shape})`);
+      assert.ok(S.creekCount >= 5, 'creeks on course 26');
+      assert.ok(M.challengeDone(S) || !M.SCORE.challenge, 'the hint line takes every narrow bridge');
+    }
+    // straight down the middle, never steering: into a creek, then out on its far bank
+    Object.assign(BRIDGE, BRIDGE_V1, { on: true });
+    const S = newCourse(26), c = S.creeks[0];
+    S.x = S.tx = c.bridges[0].x + 6;
+    let fell = null;
+    for (let i = 0; i < 60 * 30 && !fell; i++) { S.x = S.tx = c.bridges[0].x + 6; S.vx = 0; for (const e of step(S, 1 / 60)) if (e.creek) fell = e; }
+    assert.ok(fell, 'off the bridge is a fall');
+    for (let i = 0; i < 60 * 3 && S.down > 0; i++) step(S, 1 / 60);
+    assert.ok(S.y > creekY(c, S.x) + c.h, 'up on the far bank');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1); Object.assign(COURSE, saved); }
+});

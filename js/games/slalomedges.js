@@ -229,3 +229,68 @@ export function cornice(g, u, c, sx, sy, w, part = null) {
   }
   }
 }
+
+// A creek across the slope (snow bridges, course 26): dark water between two snow banks,
+// the near bank's face lit, the far bank overhanging; and each bridge a white span of snow
+// that casts its shadow on the water. yAt(x) is the creek's middle in hill units.
+export function creek(g, u, c, sx, sy, w, yAt, t = 0) {
+  const step = 2, xs = [];
+  for (let x = -2; x <= w / u + 2; x += step) xs.push(x);
+  const band = (a, b) => { g.beginPath(); xs.forEach((x, i) => (i ? g.lineTo : g.moveTo).call(g, sx(x), sy(yAt(x) + a))); for (let i = xs.length - 1; i >= 0; i--) g.lineTo(sx(xs[i]), sy(yAt(xs[i]) + b)); g.closePath(); };
+  const h = c.h, n = c.y;
+  // the near (uphill) bank's face, dropping to the water, lit from above
+  g.fillStyle = '#b9cad9'; band(-h - 0.2, -h + 1.1); g.fill();
+  // the water, deeper in the middle, with a little light moving down it
+  g.fillStyle = '#56758f'; band(-h + 0.9, h - 0.2); g.fill();
+  g.fillStyle = '#3a5870'; band(-h * 0.35 + 0.5, h * 0.45); g.fill();
+  g.strokeStyle = 'rgba(214,230,242,.55)'; g.lineWidth = 0.18 * u; g.lineCap = 'round';
+  g.beginPath();
+  for (let k = 0; k < 14; k++) {
+    const x = ((hash(n + k) * (w / u) + t * (1.5 + hash(n + k + 2))) % (w / u + 6)) - 3, y = yAt(x) + (hash(n + k + 4) - 0.5) * h;
+    g.moveTo(sx(x), sy(y)); g.lineTo(sx(x + 1.2 + hash(n + k + 1)), sy(yAt(x + 1.5) + (hash(n + k + 4) - 0.5) * h));
+  }
+  g.stroke();
+  // the snow lips on each bank, a little ragged where they overhang
+  for (const [edge, out, k0] of [[-h - 0.1, -2.4, 0], [h - 0.1, 2.6, 40]]) {
+    layer(g, u, () => {
+      xs.forEach((x, i) => { const y = sy(yAt(x) + edge + (hash(n + k0 + i) - 0.5) * 0.45); i ? g.lineTo(sx(x), y) : g.moveTo(sx(x), y); });
+      for (let i = xs.length - 1; i >= 0; i--) g.lineTo(sx(xs[i]), sy(yAt(xs[i]) + edge + out));
+      g.closePath();
+    }, 'snow', '#fdfcf8', out > 0 ? 0.25 : 0.5);
+  }
+  // the bridges: spans of snow, a little pinched in the middle, with a blue sag along them
+  for (const b of c.bridges) {
+    const a = b.x - b.half, z = b.x + b.half, ya = yAt(a), yz = yAt(z), pin = Math.min(0.5, b.half * 0.15);
+    // its shadow on the water, down and to the right
+    g.fillStyle = 'rgba(16,30,48,.5)';
+    g.beginPath(); g.moveTo(sx(z + 0.2), sy(yz - h + 0.9)); g.lineTo(sx(z + 1.5), sy(yz - h + 1.4)); g.lineTo(sx(z + 1.5), sy(yz + h)); g.lineTo(sx(z + 0.2), sy(yz + h)); g.closePath(); g.fill();
+    layer(g, u, () => {
+      g.moveTo(sx(a - 0.5), sy(ya - h - 0.6));
+      g.quadraticCurveTo(sx(a + pin), sy((ya + yz) / 2), sx(a - 0.5), sy(ya + h + 0.6));
+      g.lineTo(sx(z + 0.5), sy(yz + h + 0.6));
+      g.quadraticCurveTo(sx(z - pin), sy((ya + yz) / 2), sx(z + 0.5), sy(yz - h - 0.6));
+      g.closePath();
+    }, 'snow', '#fdfcf8', 1.1);
+    // its two edges, crisp over the water, and a blue sag where it thins over the middle
+    g.strokeStyle = 'rgba(96,122,148,.75)'; g.lineWidth = 0.2 * u;
+    g.beginPath();
+    g.moveTo(sx(a - 0.4), sy(ya - h + 0.7)); g.quadraticCurveTo(sx(a + pin), sy((ya + yz) / 2), sx(a - 0.4), sy(ya + h - 0.1));
+    g.moveTo(sx(z + 0.4), sy(yz - h + 0.7)); g.quadraticCurveTo(sx(z - pin), sy((ya + yz) / 2), sx(z + 0.4), sy(yz + h - 0.1));
+    g.stroke();
+    g.fillStyle = 'rgba(150,176,200,.3)';
+    g.beginPath(); g.ellipse(sx(b.x), sy(yAt(b.x)), Math.max(0.3, b.half - pin - 0.5) * u, h * 0.5 * u, 0, 0, 7); g.fill();
+    // the packed one on the line shows its ski tracks
+    if (b.line) {
+      g.strokeStyle = 'rgba(150,172,193,.6)'; g.lineWidth = 0.14 * u; g.beginPath();
+      for (const f of [-0.3, 0.3]) { const x = sx(b.x + f * b.half); g.moveTo(x, sy(yAt(b.x) - h - 1.5)); g.lineTo(x, sy(yAt(b.x) + h + 1.5)); }
+      g.stroke();
+    }
+    // marker wands at the corners of the near end, as on a real backcountry crossing
+    for (const x of [a - 0.3, z + 0.3]) {
+      const y = sy(yAt(x) - h - 1.2);
+      g.strokeStyle = '#8a6a3c'; g.lineWidth = 0.22 * u;
+      g.beginPath(); g.moveTo(sx(x), y); g.lineTo(sx(x), y - 2.4 * u); g.stroke();
+      g.fillStyle = '#e86a1c'; g.fillRect(sx(x) - 0.25 * u, y - 2.6 * u, 0.5 * u, 0.8 * u);
+    }
+  }
+}
