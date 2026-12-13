@@ -78,7 +78,7 @@ export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
 export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
 // Everything scored goes through here, so the multiplier counts for all of it.
 function pay(S, base) { const p = Math.round(base * multOf(S)); S.score += p; return p; }
-export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250, lane: 100, lanes: 1000, chime: 150, chimes: 1500, hole: 1500 };
+export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250, lane: 100, lanes: 1000, chime: 150, chimes: 1500, hole: 1500, moon: 500, fullmoon: 5000 };
 // The orbit and its spinner (refined 2026-12-11; first build in the _V1 consts).
 //   spinner  'plate' a gilt plate off the wall above the lane | 'blade' a blade on a wire between
 //            two brackets, inside the lane, flickering edge-on as it turns
@@ -337,6 +337,30 @@ export const HOLE_EXIT = {};
 export function setHole(o = {}) { Object.assign(HOLE, o); const Pl = HOLE_PLACE[HOLE.place]; HOLE.x = Pl.x; HOLE.y = Pl.y; HOLE.to = Pl.to; Object.assign(HOLE_EXIT, Pl.exit); }
 setHole();
 export const holeOpen = S => partOn(S, 'hole') && !S.tilt && (HOLE.open === 'always' || !!S.holeLit);
+// The orbiting moon (round 4 of the playfield items): a small moon going round one planet as
+// the planets turn round the sun. Clip it for a moonshot.
+//   host    0 | 1 | 2 the planet it circles, or 'sun' (a wide path round the whole orrery)
+//   orbit   its distance from the host's middle; r its size
+//   period  seconds for one trip round; dwell 0..1 how much it lingers at the front of its
+//           path (the side nearest the flippers), so a shot can be timed
+//   kind    'solid' the ball bounces off it | 'pass' the ball rolls over it (it never blocks)
+//   give    'phase' each moonshot waxes it a phase; full, it brings moonlight (`light` seconds:
+//           every planet strike pays double and lights the dark star nearest it) |
+//           'stars' each moonshot lights the `stars` dark stars nearest it | 'points' a
+//           moonshot pays more each time
+export const MOON = { host: 1, orbit: 0.085, r: 0.016, period: 7, dwell: 0, kind: 'solid', give: 'phase', phases: 4, light: 20, stars: 2, cool: 0.4 };
+export const MOON_HOSTS = ['sun', 0, 1, 2];
+export function setMoon(o = {}) { Object.assign(MOON, o); }
+export function moonAt(S) {
+  const H = MOON.host === 'sun' ? SUN : planetAt(S, MOON.host), a = S ? S.moonA || 0 : 0;
+  return { x: H.x + Math.cos(a) * MOON.orbit, y: H.y + Math.sin(a) * MOON.orbit, r: MOON.r, a };
+}
+// It goes round at its own pace, slower at the front of its path when it dwells.
+function moonTurn(S, dt) {
+  const a = S.moonA || 0, front = Math.max(0, Math.cos(a - Math.PI / 2));
+  S.moonA = (a + dt * 2 * Math.PI / MOON.period * (1 - 0.8 * MOON.dwell * front * front) * (S.align === 'on' ? 2 : 1)) % (2 * Math.PI);
+}
+export const moonlit = S => !!S.moonUntil && S.t < S.moonUntil;
 export const CHIME_POSTS = [];
 export function setChimes(o = {}) {
   Object.assign(CHIMES, o);
@@ -839,6 +863,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : S.t < (S.spinUntil || 0) ? 6 : 1)) % (2 * Math.PI);
+  if (partOn(S, 'moon')) { moonTurn(S, dt); if (S.moonUntil && S.t >= S.moonUntil) { S.moonUntil = 0; out.push({ type: 'moonset' }); } }
   wonders(S, dt, keys, out);
   aimCheck(S, out);
   sunTimer(S, out);
@@ -1352,6 +1377,37 @@ function bounce(b, nx, ny, e) {
   return vn;
 }
 
+// The moon met: a solid moon bounces the ball; either kind counts a clip as a moonshot.
+function moonCollide(S, b, e, out) {
+  const M = moonAt(S), nx0 = b.x - M.x, ny0 = b.y - M.y, d = Math.hypot(nx0, ny0);
+  if (d >= R + M.r || d < 1e-9) return;
+  const nx = nx0 / d, ny = ny0 / d;
+  let vn = b.vx * nx + b.vy * ny;
+  if (MOON.kind === 'solid') { b.x = M.x + nx * (R + M.r); b.y = M.y + ny * (R + M.r); vn = bounce(b, nx, ny, e); }
+  if (S.tilt || S.t < (S.moonReady || 0)) return;
+  if (MOON.kind === 'solid' && vn > -0.25) return;
+  S.moonReady = S.t + MOON.cool;
+  moonHit(S, b, M, out);
+}
+function moonHit(S, b, M, out) {
+  const C = chartOf(S.win);
+  S.hits.moon = (S.hits.moon || 0) + 1; S.moonAt = S.t;
+  charge(b, COLORS.lane);
+  const n = S.hits.moon, ev = { type: 'moon', x: M.x, y: M.y, n };
+  if (MOON.give === 'phase') {
+    if (moonlit(S)) { ev.pts = pay(S, POINTS.moon * 2); ev.ph = MOON.phases; }
+    else {
+      S.moonPh = (S.moonPh || 0) + 1; ev.ph = S.moonPh; ev.pts = pay(S, POINTS.moon);
+      if (S.moonPh >= MOON.phases) { S.moonPh = 0; S.moonUntil = S.t + MOON.light; S.hits.fullmoon = (S.hits.fullmoon || 0) + 1; out.push(ev); out.push({ type: 'fullmoon', pts: pay(S, POINTS.fullmoon) }); mission(S, 'moon', -1, out); charted(S, C, out); return; }
+    }
+  } else if (MOON.give === 'stars') {
+    ev.pts = pay(S, POINTS.moon); ev.lit = 0;
+    for (let k = 0; k < MOON.stars; k++) { const j = nearStar(S, C, M.x, M.y); if (j == null) break; lightOne(S, C, j, COLORS.lane, out); ev.lit++; }
+  } else ev.pts = pay(S, POINTS.moon * Math.min(10, n));
+  out.push(ev);
+  mission(S, 'moon', -1, out);
+  charted(S, C, out);
+}
 function collide(S, b, e, g, f, out) {
   const kickScale = Math.sqrt(g / 2.07) * f.kick;
   for (const s of WALLS) {
@@ -1419,8 +1475,10 @@ function collide(S, b, e, g, f, out) {
     S.hits.bumper++;
     out.push({ type: 'bumper', i, pts: pay(S, POINTS.bumper) });
     if (S.jack && S.balls.length > 1) S.jack.value += JACKPOT.planet;
+    if (moonlit(S)) { const C = chartOf(S.win), j = nearStar(S, C, B.x, B.y); out[out.length - 1].pts += pay(S, POINTS.bumper); if (j != null) { lightOne(S, C, j, COLORS.bumper[i], out); out.push({ type: 'moonstar', i, star: j }); charted(S, C, out); } }
     mission(S, 'bumper', i, out);
   });
+  if (partOn(S, 'moon')) moonCollide(S, b, e, out);
   FLIPPERS.forEach((F, i) => {
     const st = S.flip[i], ex = Math.cos(st.a) * FLIP_LEN, ey = Math.sin(st.a) * FLIP_LEN;
     const dx = ex, dy = ey, L2 = dx * dx + dy * dy;
@@ -1769,4 +1827,4 @@ export function autoKeys(S) {
 }
 
 // For the tests only.
-export const _inner = { holeSwallow, holeFling, chimeHit, nearStar, windowLand, lightLane, laneRoll, laneChange, laneStar, wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
+export const _inner = { moonHit, holeSwallow, holeFling, chimeHit, nearStar, windowLand, lightLane, laneRoll, laneChange, laneStar, wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
