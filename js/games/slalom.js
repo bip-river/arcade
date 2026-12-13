@@ -334,7 +334,38 @@ const SPECS = {
 };
 // The summit's legs, top to bottom (Jack, 2026-12-11: 24 felt samey).
 const SUMMIT = [['moguls', 'flush'], ['fork', 'chute'], ['crest', 'berm'], ['cornice', 'ice'], ['ridge', 'tight'], ['landing', 'single']];
-const specOf = course => SPECS[course];
+// The courses as a set (element 19, defaults as today until Jack picks).
+// order: 'today', or 'climb': Black and Double black re-ordered by how hard they measured
+//   for a thumb that lags a quarter second and wanders, each run's mixed course kept last;
+//   how hard (t) stays with the place in the run, so each course is still a step harder.
+// length: 'today', or 'even': gate counts set so each run's courses take about as long
+//   (LENGTH_EVEN, worked out by skiing them; a test holds them).
+// shape: 'even' (new things anywhere after gate 2) or 'build': few early, most late.
+// daily: 'random' (how hard and which things from the date) or 'week': Monday easiest,
+//   Sunday hardest, Green and Blue things only on weekdays.
+export const COURSE_V1 = { order: 'today', length: 'today', shape: 'even', daily: 'random' };
+export const COURSE = { ...COURSE_V1 };
+// Per-course dial overrides, for the options page: { 22: { p: 0.6 } }.
+export const CTUNE = {};
+const CLIMB = { 13: 17, 14: 14, 15: 16, 16: 13, 17: 15, 18: 18, 19: 23, 20: 19, 21: 20, 22: 21, 23: 22, 24: 24 };
+// Gates per course for 'even' length: about 25 s on Green, 27 on Blue and Black, 29 on
+// Double black, 3 s more on each run's last course (worked out by skiing the hint line).
+export const LENGTH_EVEN = {
+  today: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 24, 14: 43, 15: 26, 16: 25, 17: 27, 18: 31, 19: 30, 20: 21, 21: 32, 22: 27, 23: 19, 24: 33 },
+  climb: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 26, 14: 43, 15: 24, 16: 24, 17: 27, 18: 31, 19: 18, 20: 32, 21: 20, 22: 31, 23: 26, 24: 33 },
+};
+export const sourceOf = course => (COURSE.order === 'climb' && CLIMB[course]) || course;
+function specOf(course) {
+  const src = sourceOf(course);
+  let sp = src === course ? SPECS[course] : { ...SPECS[src], t: SPECS[course].t };
+  const g = COURSE.length === 'even' && (LENGTH_EVEN[COURSE.order] || {})[course];
+  if (g) sp = { ...sp, gates: g };
+  if (CTUNE[course]) sp = { ...sp, ...CTUNE[course] };
+  return sp;
+}
+// Anything above that changes a course's layout, so stats and ghosts of the old layout
+// are kept apart from the new (Jack, 2026-12-12: losing bests never matters).
+const layoutTag = course => (course > 12 && COURSE.order !== 'today' ? 'o' : '') + (COURSE.length !== 'today' ? 'l' : '') + (COURSE.shape !== 'even' && (SPECS[course].feat || []).length ? 's' : '');
 export const gatesIn = course => specOf(course).gates;
 export const featuresOf = course => specOf(course).feat;
 export const lightOf = course => specOf(course).light || null;
@@ -422,7 +453,8 @@ function addGate(S) {
     if (cx - w / 2 > 6 && cx + w / 2 < WIDE - 6 && k * B + B / 2 > G.y + 20) { x = cx; y = k * B + B / 2; G.onMound = true; }
   }
   let what = null;
-  if (feat.length && !second && !stacked && G.n >= 2 && rnd(S) < (S.p || (S.mix ? 0.6 : 0.45))) {
+  const share = (S.p || (S.mix ? 0.6 : 0.45)) * (S.shape === 'build' && S.count ? 0.5 + Math.min(1, G.n / (S.count - 1)) : 1);
+  if (feat.length && !second && !stacked && G.n >= 2 && rnd(S) < Math.min(0.95, share)) {
     // A mixed course takes its things in turn, so each one comes up; the others draw one.
     what = S.mix ? feat[(G.k = (G.k || 0) + 1) % feat.length] : feat[Math.floor(rnd(S) * feat.length)];
     // The summit is a journey: a few gates of each pair of things, in turn, as night falls.
@@ -667,6 +699,7 @@ export function newRun(mode, course, seed, spec = null) {
     // Dials for a course's difficulty: extra speed, a gate-width factor, and the share of
     // gates that bring a new thing. None of the first twelve courses sets them.
     for (const k of ['fast', 'wide', 'p', 'dyx', 'swingx', 'sig', 'gold']) if (sp[k] != null) S[k] = sp[k];
+    if (COURSE.shape !== 'even') S.shape = COURSE.shape;
     S.cornices = []; S.ridges = [];
     for (let i = 0; i < sp.gates; i++) addGate(S);
     S.finish = S.gen.y + RUNOUT;
@@ -682,6 +715,7 @@ export const newCourse = n => newRun('course', n, 7919 * n + 101);
 // The course of the day: `day` is a date as a number, 20261208. How hard it is, how long,
 // and which two or three of the new things it has all come from the date.
 export function newDaily(day) {
+  if (COURSE.daily === 'week') return weekDaily(day);
   const h = { rs: day | 0 };
   rnd(h);
   const names = Object.keys(FEATURES);
@@ -691,6 +725,32 @@ export function newDaily(day) {
   const S = newRun('daily', 0, (day * 31 + 7) | 0, { t: r1(0.35 + 0.5 * rnd(h)), gates: 18 + Math.floor(rnd(h) * 9), feat: names.filter(f => feat.includes(f)) });
   S.day = day;
   return S;
+}
+// 'week': like a newspaper puzzle, easiest on Monday and hardest on Sunday. Weekdays draw
+// only on what Green and Blue have; Saturday skis like Black, Sunday like Double black.
+const WEEK = [
+  /* Sun */ { t: 1.25, n: 3, ...DOUBLE }, /* Mon */ { t: 0.2, n: 1 }, /* Tue */ { t: 0.4, n: 1 }, /* Wed */ { t: 0.55, n: 2 },
+  /* Thu */ { t: 0.7, n: 2 }, /* Fri */ { t: 0.85, n: 2, any: true }, /* Sat */ { t: 1.08, n: 3, ...BLACK },
+];
+const EASY = ['single', 'deep', 'ice', 'tight', 'jump'];
+export const weekdayOf = day => new Date(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100).getDay();
+function weekDaily(day) {
+  const w = WEEK[weekdayOf(day)], h = { rs: day | 0 };
+  rnd(h);
+  const pool = w.any || w.fast ? Object.keys(FEATURES) : EASY.slice();
+  const { n, any, ...dials } = w;
+  // the same day always gives the same course; one the hint line can't ski clean is
+  // drawn again (Jack's rule: every course clean on the hint line)
+  for (let k = 0; ; k++) {
+    const feat = [];
+    while (feat.length < n) { const f = pool[Math.floor(rnd(h) * pool.length)]; if (!feat.includes(f)) feat.push(f); }
+    const S = newRun('daily', 0, (day * 31 + 7 + k * 977) | 0, { ...dials, gates: 20 + Math.floor(rnd(h) * 5), feat: Object.keys(FEATURES).filter(f => feat.includes(f)), mix: n > 2 });
+    S.day = day;
+    if (k >= 8) return S;
+    const T = structuredClone(S);
+    for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
+    if (!T.falls && !T.missed) return S;
+  }
 }
 export const dayOf = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
@@ -1107,7 +1167,7 @@ export function follow(S) {
 // The time the line above takes on a course: the yardstick for its medals.
 const pars = new Map();
 export function par(S) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([COURSE, CTUNE[S.course] || 0]);
   if (!pars.has(key)) {
     const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course);
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
@@ -1138,7 +1198,8 @@ export function fmtRun(t) {
 
 // ---------- screen ----------
 
-export const keyOf = (mode, course) => (mode === 'course' ? 'slalom-c' + course : mode === 'daily' ? 'slalom-daily' : 'slalom-open');
+export const courseKey = n => 'slalom-c' + n + layoutTag(n);
+export const keyOf = (mode, course) => (mode === 'course' ? courseKey(course) : mode === 'daily' ? 'slalom-daily' : 'slalom-open');
 const nameOf = (mode, course) => (mode === 'course' ? 'Course ' + course : mode === 'daily' ? 'Today’s course' : 'Open hill');
 const cap = t => t[0].toUpperCase() + t.slice(1);
 // "Every gate ✓  No falls ✓  Gold –"
@@ -1157,7 +1218,7 @@ export const GOALS = ['Every gate', 'No falls', 'Gold'];
 export const goalsMet = s => [!!(s.allGates || s.clean), !!(s.noFalls || s.clean), (s.medal || 0) >= 3];
 // A run is open when every course of the run before has been finished, or when one of its
 // own courses already has been (so no one loses a course they have skied).
-export function runOpen(r, get = n => stats.get('slalom-c' + n)) {
+export function runOpen(r, get = n => stats.get(courseKey(n))) {
   if (r <= 0) return true;
   const done = n => (get(n).won || 0) > 0;
   const of = k => Array.from({ length: 6 }, (_, i) => k * 6 + i + 1);
@@ -1184,7 +1245,7 @@ export const setGhosts = o => Object.assign(GHOSTS, o);
 // The gold pace as a ghost: the hint line's run, its clock stretched to the gold time.
 const paces = new Map();
 export function paceGhost(S, m = 3) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + ':' + m;
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + ':' + m + JSON.stringify([COURSE, CTUNE[S.course] || 0]);
   if (!paces.has(key)) {
     const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course), xs = [], ys = [];
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { if (i % 3 === 0) { xs.push(T.x); ys.push(T.y); } steer(T, follow(T)); step(T, 1 / 60); }
@@ -1225,7 +1286,7 @@ export function ghostTimeAt(G, y) {
   }
   return null;
 }
-const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : ''));
+const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course));
 
 export default class Slalom {
   constructor(ctx) {
@@ -1660,7 +1721,7 @@ export default class Slalom {
     const d = dailyStats(), o = stats.get('slalom-open');
     const runHint = r => {
       if (!runOpen(r)) return `Finish ${RUNS[r - 1]} to open`;
-      const all = Array.from({ length: 6 }, (_, i) => stats.get('slalom-c' + (r * 6 + i + 1)));
+      const all = Array.from({ length: 6 }, (_, i) => stats.get(courseKey(r * 6 + i + 1)));
       const done = all.filter(s => s.won > 0).length, goals = all.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0);
       return done ? `${done} of 6 finished · ${goals} of 18 goals` : 'Courses ' + (r * 6 + 1) + ' to ' + (r * 6 + 6);
     };
@@ -1673,7 +1734,7 @@ export default class Slalom {
 
   courseItems(r) {
     const hintFor = n => {
-      const s = stats.get('slalom-c' + n);
+      const s = stats.get(courseKey(n));
       const met = goalsMet(s).filter(Boolean).length;
       if (s.bestTime != null) return fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '') + ` · ${met} of 3 goals`;
       return SIGS[sigOf(n)].name;
@@ -1708,7 +1769,7 @@ export default class Slalom {
 
   showStats() {
     const open = stats.get('slalom-open'), daily = stats.get('slalom-daily');
-    const courses = Array.from({ length: COURSES }, (_, i) => stats.get('slalom-c' + (i + 1)));
+    const courses = Array.from({ length: COURSES }, (_, i) => stats.get(courseKey(i + 1)));
     const count = m => courses.filter(s => (s.medal || 0) >= m).length;
     this.shell.dialog({
       title: 'Statistics',

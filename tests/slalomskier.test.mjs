@@ -335,3 +335,34 @@ test('hint: Jack\'s picks (skied line, beads, 4 gates); the skied path is the li
     assert.ok(line(S, 4).length > 1 && passed(S) >= 4);
   }
 });
+
+test('courses: settings as today until Jack picks; every order, length and shape skis clean on the hint line', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { COURSE, COURSE_V1, newCourse, newDaily, follow, steer, step, total, courseKey, sourceOf, LENGTH_EVEN } = M;
+  assert.deepEqual(COURSE, COURSE_V1);
+  assert.equal(courseKey(13), 'slalom-c13');
+  const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
+  try {
+    for (const order of ['today', 'climb']) for (const length of ['today', 'even']) for (const shape of ['even', 'build']) {
+      Object.assign(COURSE, { order, length, shape });
+      for (let n = 1; n <= 24; n++) { const S = ski(newCourse(n)); assert.ok(!S.falls && !S.missed, `${order}/${length}/${shape}: course ${n} clean`); }
+    }
+    Object.assign(COURSE, COURSE_V1, { order: 'climb' });
+    assert.deepEqual([13, 14, 15, 16, 17, 18].map(sourceOf), [17, 14, 16, 13, 15, 18], 'Black climbs, its mixed course last');
+    assert.equal(sourceOf(24), 24); assert.equal(sourceOf(5), 5);
+    assert.equal(courseKey(13), 'slalom-c13o', 'a new layout keeps its own best');
+    Object.assign(COURSE, COURSE_V1, { length: 'even' });
+    for (let n = 1; n <= 24; n++) {
+      const want = [25, 27, 27, 29][Math.floor((n - 1) / 6)] + (n % 6 === 0 ? 3 : 0), t = total(ski(newCourse(n)));
+      assert.ok(Math.abs(t - want) < 2, `course ${n} lasts about ${want} s (${t})`);
+      assert.equal(newCourse(n).gates.length, LENGTH_EVEN.today[n]);
+    }
+    Object.assign(COURSE, COURSE_V1, { daily: 'week' });
+    for (let d = 7; d <= 20; d++) {
+      const day = 20261200 + d, S = newDaily(day);
+      assert.deepEqual(newDaily(day).gates, S.gates, 'the same day, the same course');
+      assert.ok(!ski(S).falls && !S.missed, `${day} clean`);
+      if (M.weekdayOf(day) >= 1 && M.weekdayOf(day) <= 4) assert.ok(S.feat.every(f => ['single', 'deep', 'ice', 'tight', 'jump'].includes(f)), 'weekdays: Green and Blue things only');
+    }
+  } finally { Object.assign(COURSE, COURSE_V1); }
+});
