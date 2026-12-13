@@ -555,3 +555,28 @@ test('flats (course 29): Jack\'s picks (on, round 2 as built); off keeps it out;
     assert.ok((S.skates || []).length <= 3, 'steering alone hardly ever skates by accident');
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(FLATS, FLATS_V1, { on: true }); Object.assign(COURSE, saved); }
 });
+
+test('slush (course 30): off until Jack picks; when on, course 30 is in Spring, clean on the hint line without a grab, and a yanking thumb gets grabbed', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, SLUSH, SLUSH_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures } = M;
+  const ski = (S, f = follow) => { let grabs = 0; for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, f(S)); for (const e of step(S, 1 / 60)) if (e.grab) grabs++; } return Object.assign(S, { grabs }); };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.equal(SLUSH.on, false, 'off until picked');
+    assert.ok(!coursesOf(5).includes(30)); assert.ok(!openFeatures(400).includes('slush'));
+    SLUSH.on = true;
+    assert.ok(coursesOf(5).includes(30)); assert.ok(openFeatures(400).includes('slush'));
+    for (const grab of [40, 44, 52]) for (const swing of [1, 1.1]) for (const shape of ['even', 'build']) {
+      Object.assign(SLUSH, SLUSH_V1, { on: true, grab, swing }); COURSE.shape = shape;
+      const S = ski(newCourse(30));
+      assert.ok(!S.falls && !S.missed && !S.grabs, `course 30 clean, no grab (grab ${grab}, swing ${swing}, ${shape})`);
+      assert.ok(S.slush.length >= 6, 'slush on course 30');
+    }
+    Object.assign(SLUSH, SLUSH_V1, { on: true }); COURSE.shape = saved.shape;
+    // a thumb that drifts late, then yanks back onto the line when it's 3 off
+    let tx = null, cool = 0;
+    const yank = S => { const f = follow(S); if (tx == null) tx = S.x; tx += (f - tx) / 60 / 0.3; if (Math.abs(f - tx) > 3 && S.time > cool) { tx = f; cool = S.time + 0.6; } return tx; };
+    assert.ok(ski(newCourse(30), yank).grabs >= 3, 'yanking gets grabbed');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(SLUSH, SLUSH_V1); Object.assign(COURSE, saved); }
+});

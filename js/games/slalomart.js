@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -305,6 +305,50 @@ function flatStretch(g, u, w, y0, y1, n) {
   const roll = g.createLinearGradient(0, y1 - 1.5 * u, 0, y1 + 2 * u);
   roll.addColorStop(0, 'rgba(255,255,255,0)'); roll.addColorStop(0.45, 'rgba(255,255,255,.75)'); roll.addColorStop(1, 'rgba(170,190,212,0)');
   g.fillStyle = roll; g.fillRect(0, y1 - 1.5 * u, w, 3.5 * u);
+}
+
+// Slush: heavy wet spring snow, grey-gold, heaped in clumps with wet shine, its edges ragged.
+function slushStretch(g, u, w, y0, y1, n) {
+  const h = y1 - y0;
+  // the ragged top and bottom edges
+  const edge = (x, y, k) => y + (Math.sin(x / (4 * u) + n * k) * 0.9 + Math.sin(x / (1.7 * u) + n * 2 * k) * 0.4) * u;
+  g.save();
+  g.beginPath(); g.moveTo(0, edge(0, y0, 1));
+  for (let x = 0; x <= w + u; x += u) g.lineTo(x, edge(x, y0, 1));
+  for (let x = w + u; x >= 0; x -= u) g.lineTo(x, edge(x, y1, 3));
+  g.closePath();
+  g.fillStyle = 'rgba(206,196,170,.5)'; g.fill();
+  if (SLUSH.look !== 'mash') { g.restore(); return; }
+  g.clip();
+  // clumps: lumps of wet snow, shaded below, lit on top, a few with a wet glint
+  const cl = Math.round(w * h / (14 * u * u));
+  for (let i = 0; i < cl; i++) {
+    const x = hash(n + i * 2.3) * w, y = y0 + hash(n + i * 4.1) * h, r = (0.5 + hash(n + i * 1.7) * 0.9) * u;
+    g.fillStyle = 'rgba(150,138,112,.35)'; g.beginPath(); g.ellipse(x + 0.2 * r, y + 0.35 * r, r * 1.1, r * 0.6, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(236,230,214,.85)'; g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0, 0, 7); g.fill();
+    if (hash(n + i * 9.3) < 0.25) { g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(x - 0.3 * r, y - 0.15 * r, r * 0.35, r * 0.15, -0.3, 0, 7); g.fill(); }
+  }
+  // wet shine: a few soft streaks of water lying on it
+  for (let i = 0; i < Math.round(w / (14 * u)); i++) {
+    const x = hash(n + i * 7.7) * w, y = y0 + (0.2 + hash(n + i * 3.9) * 0.6) * h;
+    const sh = g.createLinearGradient(x - 3 * u, y, x + 3 * u, y);
+    sh.addColorStop(0, 'rgba(190,214,232,0)'); sh.addColorStop(0.5, 'rgba(190,214,232,.55)'); sh.addColorStop(1, 'rgba(190,214,232,0)');
+    g.fillStyle = sh; g.beginPath(); g.ellipse(x, y, 3 * u, 0.45 * u, 0, 0, 7); g.fill();
+  }
+  g.restore();
+}
+// Slush thrown up when it grabs the skis: heavy clumps, flung out and falling back.
+function slushSplat(g, u, S) {
+  const e = S.time - S.grabAt;
+  if (!(e >= 0 && e < 0.5)) return;
+  const q = e / 0.5;
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (hash(i * 3 + Math.floor(S.grabAt * 10)) - 0.5) * 2.6, d = (2 + 6 * q) * (0.7 + 0.5 * hash(i)) * u;
+    g.globalAlpha = 1 - q;
+    g.fillStyle = i % 3 ? 'rgba(220,212,190,1)' : 'rgba(170,158,130,1)';
+    g.beginPath(); g.ellipse(Math.cos(a) * d * 1.2, Math.sin(a) * d * 0.6 + 1.5 * u + 4 * q * q * u, (0.5 + 0.4 * hash(i + 2)) * u, (0.35 + 0.3 * hash(i + 4)) * u, 0, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
 }
 
 // Skate tracks: each stroke leaves the pushing ski's mark, angled out behind the skier.
@@ -729,6 +773,9 @@ export function drawScene(g, view, S, o) {
   const fs = (S.flats || []).slice().sort((p, q) => p.y0 - q.y0), fr = [];
   for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else fr.push({ ...q }); }
   for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) flatStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  const ss = (S.slush || []).slice().sort((p, q) => p.y0 - q.y0), sr = [];
+  for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else sr.push({ ...q }); }
+  for (const r of sr) if (r.y1 > top - 2 && r.y0 < bottom + 4) slushStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
   if (S.skates && S.skates.length) skateTracks(g, u, S, sx, sy);
   for (const c of S.creeks || []) {
     if (c.y + c.amp * 2 + 4 < top || c.y - c.amp * 2 - 6 > bottom) continue;
@@ -898,6 +945,7 @@ export function drawScene(g, view, S, o) {
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
       if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
+      if (S.grabAt != null) slushSplat(g, u, S);
       if (FLATS.cue && FLATS.skate && S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skierStep(S);
