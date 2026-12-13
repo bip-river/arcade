@@ -48,7 +48,7 @@ export const FEEL = {
   walls: { ...ENDS, lay: app('light'), clear: app('success') },
   powder: { ...ENDS, carve: app('soft'), close: app('rigid'), milepost: app('medium') },
   marblerun: { ...ENDS, stud: app('select'), bump: app('rigid'), ring: app('medium'), clear: app('success') },
-  escape: { ...ENDS, lay: app('light'), flip: app('soft'), clear: app('success') },
+  escape: { ...ENDS, key: app('light'), door: app('medium'), lever: app('soft'), locked: app('warning'), stairs: app('success') },
   dominoes: { ...ENDS, deal: app('soft'), domino: tap('medium'), draw: tap('light') },
   checkers: { ...ENDS, step: tap('light'), jump: tap('medium'), crown: tap('heavy') },
   liarsdice: { ...ENDS, deal: tap('medium'), draw: tap('light') },

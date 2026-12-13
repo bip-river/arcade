@@ -99,7 +99,7 @@ export const FITS = {
     hidden: ['veranda', 'ballroom', 'silentpicture', 'sunday', 'invention', 'cathedral', 'stillwater', 'rainyday'],
   },
   escape: {
-    keep: ['countdown', 'noir', 'bluehour', 'mesa', 'stillwater', 'cathedral'],
+    keep: ['lantern', 'noir', 'bluehour', 'mesa', 'stillwater', 'cathedral'],
     hidden: ['invention', 'veranda', 'rainyday', 'starfield', 'island', 'alpine', 'cafe', 'pizzicato', 'ballroom', 'fizz'],
   },
   dominoes: {

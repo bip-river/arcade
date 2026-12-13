@@ -33,7 +33,7 @@ export const SUGGESTED = {
   pinball: 'clockwork',      // a placeholder: Orrery gets its own Score once it plays well
   powder: 'snowfall',
   marblerun: 'clockwork',
-  escape: 'countdown',
+  escape: 'lantern',
   dominoes: 'ivory',
   checkers: 'frontporch',
   reversi: 'stillwater',
