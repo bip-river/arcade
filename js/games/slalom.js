@@ -23,6 +23,7 @@ import { realtime, tapToGo } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
 import { drawnSize } from './slalompaper.js';
+import * as CARD from './slalomcards.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
 export const WIDE = 100;
@@ -100,6 +101,7 @@ const SLIDE_DECEL = 60;            // how hard sliding on snow slows a fallen sk
 const STUMBLE_COST = 0.3;          // share of speed a stumble costs
 const START = 70;                  // distance to the first gate
 const RUNOUT = 45;                 // from the last gate to the finish
+const FINALE_POND = 16;            // the Spring finale's runout is this much longer, for its pond
 const AIR = 0.6;                   // seconds in the air off a ramp
 const LONG_AIR = 0.85;             // and off a long jump's ramp
 const TAKEOFF = 0.95;               // with flights by speed: a good skier's takeoff speed against the top, where zones are set for
@@ -264,6 +266,10 @@ export const FEATURES = {
   cornice: { name: 'cornices', how: 'An edge with no ramp. Wherever you cross it, you fly, so line up before the edge.' },
   ridge: { name: 'ridges', how: 'A raised lane with drops on both sides, narrowing as it goes. Crumbling snow warns you near the edge. Leave the lane and you fall.' },
   delay: { name: 'delay gates', how: 'Some gates sit far across the hill. Start the turn early and make one big round arc.' },
+  wall: { name: 'the wall', how: 'A steep drop: you speed up fast and its gates sit far across. Start each turn early and make it round.' },
+  pond: { name: 'meltwater ponds', how: 'Spring meltwater pools across the hill. Set your line before the water, then hold your thumb still and you skim across. Turn on the water, or come in slow, and you sink and wade out.' },
+  slush: { name: 'slush', how: 'Soft wet spring snow. It slows you, and a sharp, jerky turn makes it grab your skis: you lurch and lose speed, or fall. Turn early, smooth and round.' },
+  flat: { name: 'flats', how: 'A nearly level stretch: you slow down until you stop. Skate across it: flick your thumb a little one way, then the other, again and again. Each flick pushes you on.' },
   camber: { name: 'off-camber turns', how: 'The slope tilts away from the turn, so your skis slide out toward the outside. Come in high, start the turn early, and steer against the slide.' },
   bridge: { name: 'snow bridges', how: 'A creek crosses the hill. Cross it on a snow bridge: the narrow one is on the line, a wider one is off to the side. Miss and you drop into the creek.' },
 };
@@ -298,6 +304,10 @@ export const SIGS = {
   delay: { name: 'Delay gates', how: FEATURES.delay.how },
   bridge: { name: 'Snow bridges', how: FEATURES.bridge.how },
   camber: { name: 'Off-camber', how: FEATURES.camber.how },
+  wall: { name: 'The wall', how: FEATURES.wall.how },
+  flat: { name: 'Flats', how: FEATURES.flat.how },
+  slush: { name: 'Slush', how: FEATURES.slush.how },
+  pond: { name: 'Pond skim', how: FEATURES.pond.how },
 };
 export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 16: 2, 17: 2, 18: 5, 19: 2, 20: 2, 21: 3, 22: 2, 23: 4, 24: 7 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest; 22, 24: ridges narrow
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
@@ -336,21 +346,25 @@ const SPECS = {
   // 23 and 24: Jack (2026-12-11) found them flat, so 23 has terrain between its big gates and
   // 24 runs in legs from dusk into night.
   23: { ...DOUBLE, t: 1.31, gates: 18, feat: ['ice', 'crest', 'landing', 'berm'], sig: 'superg', dyx: 1.7, fast: 12, wide: 0.75, p: 0.85, mix: true },
-  24: { ...DOUBLE, t: 1.35, gates: 32, feat: Object.keys(FEATURES).filter(f => !['delay', 'bridge', 'camber'].includes(f)), sig: 'summit', light: 'nightfall', mix: true, p: 0.85 },
+  24: { ...DOUBLE, t: 1.35, gates: 32, feat: Object.keys(FEATURES).filter(f => !['delay', 'bridge', 'camber', 'wall', 'flat', 'slush', 'pond'].includes(f)), sig: 'summit', light: 'nightfall', mix: true, p: 0.85 },
 };
 // Side areas (Jack, 2026-12-12): Backcountry and Spring, each opening once Blue is finished,
 // each course bringing one new thing (built one per round; EXTRA.on shows them).
 SPECS[25] = { t: 0.7, gates: 21, feat: ['delay'], sig: 'delay' };
 SPECS[26] = { t: 0.75, gates: 20, feat: ['bridge'], sig: 'bridge', p: 0.6 };
 SPECS[27] = { t: 0.8, gates: 22, feat: ['camber'], sig: 'camber', p: 0.6 };
+SPECS[28] = { t: 0.85, gates: 22, feat: ['wall'], sig: 'wall', p: 0.6 };
+SPECS[29] = { t: 0.8, gates: 22, feat: ['flat'], sig: 'flat', p: 0.6 };
+SPECS[30] = { t: 0.85, gates: 22, feat: ['slush'], sig: 'slush', p: 0.6 };
+SPECS[31] = { t: 0.9, gates: 22, feat: ['pond'], sig: 'pond', p: 0.6 };
 export const EXTRA_V1 = { on: false };
 export const EXTRA = { ...EXTRA_V1, on: true };   // Jack's picks (2026-12-12): delay gates as built, plain look, on the Open hill and Today's course too
 // A course whose new thing is still waiting on Jack's picks stays out until its switch is on.
-const AREA_COURSES = [[25, 26, 27], []];
-const thingOn = f => (f === 'bridge' ? BRIDGE.on : f === 'camber' ? CAMBER.on : true);
+const AREA_COURSES = [[25, 26, 27, 28], [29, 30, 31]];
+const thingOn = f => (f === 'bridge' ? BRIDGE.on : f === 'camber' ? CAMBER.on : f === 'wall' ? WALL.on : f === 'flat' ? FLATS.on : f === 'slush' ? SLUSH.on : f === 'pond' ? POND.on : true);
 export const courseOn = n => !SPECS[n] || thingOn(SPECS[n].sig);
 export const AREAS = [{ name: 'Backcountry', get courses() { return AREA_COURSES[0].filter(courseOn); } }, { name: 'Spring', get courses() { return AREA_COURSES[1].filter(courseOn); } }];
-const EXTRA_THINGS = ['delay', 'bridge', 'camber'];
+const EXTRA_THINGS = ['delay', 'bridge', 'camber', 'wall', 'flat', 'slush', 'pond'];
 const thingsNow = () => Object.keys(FEATURES).filter(f => (EXTRA.on || !EXTRA_THINGS.includes(f)) && thingOn(f));
 export const lastCourse = () => (EXTRA.on ? Math.max(COURSES, ...AREAS.flatMap(a => a.courses)) : COURSES);
 export const allRuns = () => (EXTRA.on ? [...RUNS, ...AREAS.map(a => a.name)] : RUNS);
@@ -379,6 +393,78 @@ export const setBridge = o => Object.assign(BRIDGE, o);
 export const CAMBER_V1 = { on: false, slip: 50, grip: 0.6, size: 1, width: 0.75 };
 export const CAMBER = { ...CAMBER_V1, on: true };   // Jack's picks (2026-12-12): as built, steps look, on the Open hill and Today's course, challenge no flag touched
 export const setCamber = o => Object.assign(CAMBER, o);
+// The wall (course 28): a steep pitch across the whole slope, from one gate to the next (two
+// or more walls in a row make one long one). on: course 28 opens in Backcountry, and walls
+// join the Open hill and Today's course. steep: how much faster you run on it (top speed and
+// how fast you gain it). scrub: how much speed a sideways skid sheds on it (0.22 is the
+// usual; higher lets you check your speed by skidding a turn). swing: gates on a wall sit
+// this much further across (times the usual swing), as setters turn a wall to check speed.
+// width: gates on a wall are this much narrower (1 = as usual). gap: and this much closer
+// together down the hill (1 = as usual), so they come at you quicker still.
+// (Round 1 was steep 1.35, swing 1.3, width 1, look 'shade': Jack found it too easy and flat.)
+// look: how it is drawn, 'shade' (round 1: a faint shade and sluff lines) or 'face' (a
+// shadowed face under a cut-paper step, hachured down the fall line, a bright runout at its
+// foot). wind: streaks rushing past the skier on a wall, the faster the more (0 = none).
+export const WALL_V1 = { on: false, steep: 1.6, scrub: 0.5, swing: 1.4, width: 0.9, gap: 1, look: 'face', wind: 1 };
+export const WALL = { ...WALL_V1, on: true };   // Jack's picks (2026-12-12, round 2): as built, turning is the speed check, on the Open hill and Today's course
+export const setWall = o => Object.assign(WALL, o);
+export const onWall = (S, y = S.y) => (S.walls || []).some(w => y >= w.y0 && y < w.y1);
+// Flats (course 29, the first in Spring): a nearly level stretch from one gate to the next
+// (flats back to back make one long one). on: course 29 opens in Spring, and flats join the
+// Open hill and Today's course. slow: the speed a flat lets you keep, as a share of the hill's
+// (straight running; turning lowers it further by scrub). bleed: how fast you lose speed
+// down to that, per second (the hill's own brake is 60, so a flat lets you glide). scrub:
+// how much a sideways skid lowers it (the hill's is 0.22). line: gates on a flat swing only
+// this much of the usual, nearly in a line, so the straight running line is the fast one.
+// look: 'level' (warm low sun, wide level lines, the break of the slope above it) or 'plain'.
+// skate: on a flat, a quick flick of the thumb to one side and then the other skates: each
+// flick (flick units of thumb in under 0.22 s, the other way from the last, at most one every
+// 0.3 s) adds kick to your speed, up to cap of the hill's speed. The hint line skates too.
+// (Round 1 kept half your speed, so gliding finished fine; Jack: skating must be needed to
+// finish at all.) So now slow 0: a flat stops you dead. bleed: steady friction, per second;
+// drag: more slowing the faster you go (share of speed per second). cue: when you're slowing
+// on a flat, arrows either side of the skier pulse left, right, to show the skating flick.
+export const FLATS_V1 = { on: false, slow: 0, bleed: 6, drag: 0.15, scrub: 0.6, line: 0.35, look: 'level', skate: true, kick: 7, cap: 0.85, flick: 3.5, cue: true };
+export const FLATS = { ...FLATS_V1, on: true };   // Jack's picks (2026-12-13, round 2): a flat stops you, skate on, arrows, hint zigzags, challenge no flag touched, on the Open hill and Today's course
+export const setFlats = o => Object.assign(FLATS, o);
+export const onFlat = (S, y = S.y) => (S.flats || []).some(w => y >= w.y0 && y < w.y1);
+// Slush (course 30, Spring): soft wet afternoon snow from one gate to the next (back to back,
+// one long stretch). on: course 30 opens in Spring, and slush joins the Open hill and Today's
+// course. drag: the top speed slush lets you keep; push: how fast you get speed back in it (a
+// share of the hill's). grab: how hard a yank of the thumb (how fast the sideways speed it asks
+// for changes, per tenth of a second, smoothed) the slush takes before it grabs your skis: you
+// lurch and lose loss of your speed. fall: a yank this many times past grab throws you down,
+// and so does a second grab within again seconds of the last. warn: slush heaps up at the ski
+// tips as a yank nears a grab, so you can see it coming.
+// swing: gates in slush sit this much further across, so you must turn. look: 'mash' (heaped
+// wet snow, clumps, shine) or 'plain'. The hint line eases across in slush (SLUSH_AIM).
+export const SLUSH_V1 = { on: false, drag: 0.85, push: 0.35, grab: 40, fall: 1.2, again: 1.2, loss: 0.35, swing: 1.1, look: 'mash', warn: true };
+export const SLUSH = { ...SLUSH_V1, on: true };   // Jack's picks (2026-12-13, round 2): as built, glow for smooth, challenge never grabbed, on the Open hill and Today's course
+export const setSlush = o => Object.assign(SLUSH, o);
+const SLUSH_CALM = 0.8;
+const SLUSH_FLOW = 1;    // seconds of smooth skiing in slush before the tracks glow   // seconds after getting up (past the grace) before slush can grab
+export const SLUSH_AIM = { look: 0.35, lean: 0.3, tau: 0.15 };
+export const onSlush = (S, y = S.y) => (S.slush || []).some(w => y >= w.y0 && y < w.y1);
+// Pond skim (course 31, the Spring finale): a pool of meltwater across the whole hill between
+// two gates. on: course 31 opens in Spring, and ponds join the Open hill and Today's course.
+// len: how much of the way from one gate to the next is water. On the water nothing pushes you
+// on: you lose drag of speed a second, and more while you turn, edge times how hard (how fast
+// your sideways speed changes, units a second each second, smoothed). Below sink you go in: down
+// in the water and you wade out to the far bank, wade seconds more than a fall. line: the gate
+// past a pond swings only this much of the usual, so you can set a straight line across it
+// before the water. finale: course 31 ends with a long pond in the runout, ahead of the finish.
+// look: 'melt' (blue water, rippled, a bright rim of wet snow) or 'plain'. spray: a fan of
+// spray off the skis while you skim, shrinking as you slow; the skis dip as you near sinking.
+// help: after you sink, the ponds ahead show a lane of floats on the straight line across (and
+// the game says what to do and shows the hint line), until you've skimmed help ponds clean
+// (Jack, 2026-12-13: tricky is fine, but someone who struggles must see what's needed).
+export const POND_V1 = { on: false, len: 0.55, drag: 30, edge: 0.4, sink: 28, wade: 1.2, line: 0.5, finale: true, look: 'melt', spray: true, help: 2 };
+export const POND = { ...POND_V1, on: true, line: 0.25 };   // Jack's picks (2026-12-13): as built, finale pond, challenge never sink, on the Open hill and Today's course; help after a sink; then (card) a still thumb is taught and the gate past a pond sits half as far across
+export const setPond = o => Object.assign(POND, o);
+export const POND_AIM = { on: true };   // the hint line holds the thumb still on the water
+const POND_REF = 65;   // the hint line holds a straight line across a pond
+export const pondAt = (S, y = S.y) => (S.ponds || []).find(w => y >= w.y0 && y < w.y1) || null;
+export const onPond = (S, y = S.y) => !!pondAt(S, y);
 // Where a creek runs at x: its middle, down the hill. It wanders, but crosses the line at c.y.
 export const creekY = (c, x) => c.y + c.amp * (Math.sin(x * 0.07 + c.ph) - Math.sin(c.x * 0.07 + c.ph));
 // The bridge a skier at x is on, or null.
@@ -403,8 +489,8 @@ const CLIMB = { 13: 17, 14: 14, 15: 16, 16: 13, 17: 15, 18: 18, 19: 23, 20: 19, 
 // Gates per course for 'even' length: about 25 s on Green, 27 on Blue and Black, 29 on
 // Double black, 3 s more on each run's last course (worked out by skiing the hint line).
 export const LENGTH_EVEN = {
-  today: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 24, 14: 43, 15: 26, 16: 25, 17: 27, 18: 31, 19: 30, 20: 21, 21: 32, 22: 27, 23: 19, 24: 33, 25: 21, 26: 22, 27: 23 },
-  climb: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 26, 14: 43, 15: 24, 16: 24, 17: 27, 18: 31, 19: 18, 20: 32, 21: 20, 22: 31, 23: 26, 24: 33, 25: 21, 26: 22, 27: 23 },
+  today: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 24, 14: 43, 15: 26, 16: 25, 17: 27, 18: 31, 19: 30, 20: 21, 21: 32, 22: 27, 23: 19, 24: 33, 25: 21, 26: 22, 27: 23, 28: 24, 29: 19, 30: 22, 31: 24 },
+  climb: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 26, 14: 43, 15: 24, 16: 24, 17: 27, 18: 31, 19: 18, 20: 32, 21: 20, 22: 31, 23: 26, 24: 33, 25: 21, 26: 22, 27: 23, 28: 24, 29: 19, 30: 22, 31: 24 },
 };
 export const sourceOf = course => (COURSE.order === 'climb' && CLIMB[course]) || course;
 function specOf(course) {
@@ -426,7 +512,7 @@ export const sigOf = course => specOf(course).sig;
 // The open hill brings the new things in the deeper you go (Jack's pick, 2026-12-11): one
 // more every 15 gates from gate 25.
 const OPEN_ORDER = ['single', 'tight', 'flush', 'moguls', 'deep', 'berm', 'fork', 'crest', 'ice', 'chute', 'jump', 'landing', 'cornice', 'ridge'];
-export const openFeatures = n => (EXTRA.on ? OPEN_ORDER.slice(0, 3).concat(['delay'], OPEN_ORDER.slice(3, 6), thingOn('bridge') ? ['bridge'] : [], OPEN_ORDER.slice(6, 9), thingOn('camber') ? ['camber'] : [], OPEN_ORDER.slice(9)) : OPEN_ORDER).slice(0, Math.max(0, Math.floor((n - 10) / 15)));
+export const openFeatures = n => (EXTRA.on ? OPEN_ORDER.slice(0, 3).concat(['delay'], OPEN_ORDER.slice(3, 6), thingOn('bridge') ? ['bridge'] : [], OPEN_ORDER.slice(6, 9), thingOn('camber') ? ['camber'] : [], OPEN_ORDER.slice(9, 11), thingOn('wall') ? ['wall'] : [], OPEN_ORDER.slice(11), thingOn('flat') ? ['flat'] : [], thingOn('slush') ? ['slush'] : [], thingOn('pond') ? ['pond'] : []) : OPEN_ORDER).slice(0, Math.max(0, Math.floor((n - 10) / 15)));
 
 export const timed = S => S.mode !== 'open';
 const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
@@ -520,6 +606,12 @@ function addGate(S) {
     x = clamp(G.c + G.side * g.swing * DELAY.across, w / 2 + 6, WIDE - w / 2 - 6);
     y = G.y + (y - G.y) * DELAY.gap;
   } else if (what === 'delay') what = null;
+  if (what === 'wall' && !G.alt) { x = clamp(G.c + G.side * g.swing * WALL.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6); y = G.y + (y - G.y) * WALL.gap; }
+  if (what === 'slush' && !G.alt) x = clamp(G.c + G.side * g.swing * SLUSH.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6);
+  if (what === 'flat' && !G.alt) x = clamp(G.c + G.side * g.swing * FLATS.line, w / 2 + 6, WIDE - w / 2 - 6);
+  if (what === 'pond' && G.pond) what = null;       // never two ponds running: room to get your speed back
+  if (what === 'pond' && !G.alt) x = clamp(G.x + (clamp(G.c + G.side * g.swing, w / 2 + 6, WIDE - w / 2 - 6) - G.x) * POND.line, w / 2 + 6, WIDE - w / 2 - 6);
+  else if (what === 'pond') what = null;
   if (what === 'jump') y += 34;
   if (what === 'landing') y += 62 + JUMPS.runin - 14;   // the run-in, the flight and the landing
   if (what === 'chute' && G.alt && (FORKS.clear === 'all' || CHUTE.look === 'woods')) what = null;   // a chute starts from one way, not a fork's
@@ -675,6 +767,20 @@ function addGate(S) {
     const a = at(0.12), b = at(0.8);
     const bow = RIDGES.bow ? r1(RIDGES.bow * (hash01(a.y) < 0.5 ? -1 : 1)) : 0;
     S.ridges.push({ x0: r1(a.x), y0: r1(a.y), x1: r1(b.x), y1: r1(b.y), half: RIDGES.half, ...(RIDGES.taper ? { taper: RIDGES.taper } : {}), ...(bow ? { bow } : {}), ...(RIDGES.edge ? { edge: RIDGES.edge } : {}) });
+  } else if (what === 'pond') {
+    // meltwater across the whole hill, between the last gate and this one, banks either side
+    const dy = gate.y - G.y, a = G.y + dy * (1 - POND.len) * 0.55, b = gate.y - dy * (1 - POND.len) * 0.45;
+    S.ponds.push({ y0: r1(a), y1: r1(b), ph: r1(6.28 * hash01(a)) });
+  } else if (what === 'slush') {
+    // wet snow from the last gate down to this one
+    S.slush.push({ y0: r1(G.y), y1: r1(gate.y) });
+  } else if (what === 'flat') {
+    // a nearly level stretch from the last gate down to this one
+    S.flats.push({ y0: r1(G.y), y1: r1(gate.y) });
+  } else if (what === 'wall') {
+    // a steep pitch from the last gate down to this one
+    S.walls.push({ y0: r1(G.y), y1: r1(gate.y) });
+    if (WALL.width !== 1) gate.w = r1(gate.w * WALL.width);
   } else if (what === 'camber') {
     // The slope round this gate tilts away toward the outside of the turn (this gate's side).
     const k = CAMBER.size;
@@ -755,6 +861,7 @@ function addGate(S) {
     if ((S.cornices || []).some(c => oy > c.y - 3 && oy < c.clear)) continue;          // where a cornice's flyers land
     if ((S.ridges || []).some(r => oy > r.y0 - 4 && oy < r.y1 + 4)) continue;           // beside a ridge is the drop
     if ((S.creeks || []).some(c => Math.abs(oy - creekY(c, ox)) < c.h + 4)) continue;     // nor in or on the edge of a creek
+    if ((S.ponds || []).some(w => oy > w.y0 - 5 && oy < w.y1 + 5)) continue;              // nor in a pond or on its shore
     if (what && S.patches.length && inPatch({ ...S.patches[S.patches.length - 1], rx: S.patches[S.patches.length - 1].rx + 3, ry: S.patches[S.patches.length - 1].ry + 3 }, ox, oy)) continue;
     if (S.sig === 'birch' && !rock) S.obs.push({ x: r1(ox), y: r1(oy), r: 1.6, kind: 'birch' });
     else S.obs.push({ x: r1(ox), y: r1(oy), r: rock ? 2.4 : 3.2, kind: rock ? 'rock' : 'tree' });
@@ -762,6 +869,7 @@ function addGate(S) {
   if (what || S.sig === 'lift' || S.sig === 'open') S.obs.sort((p, q) => p.y - q.y);
   S.gates.push(gate);
   G.x = gate.x; G.y = gate.y; G.n++;
+  if (what === 'pond') G.pond = true; else delete G.pond;
   G.alt = gate.alt || null;
   if (!G.alt) delete G.alt;
   G.alt2 = gate.alt2 || null;
@@ -787,11 +895,16 @@ export function newRun(mode, course, seed, spec = null) {
     // gates that bring a new thing. None of the first twelve courses sets them.
     for (const k of ['fast', 'wide', 'p', 'dyx', 'swingx', 'sig', 'gold']) if (sp[k] != null) S[k] = sp[k];
     if (COURSE.shape !== 'even') S.shape = COURSE.shape;
-    S.cornices = []; S.ridges = []; S.creeks = [];
+    S.cornices = []; S.ridges = []; S.creeks = []; S.walls = []; S.flats = []; S.slush = []; S.ponds = [];
     for (let i = 0; i < sp.gates; i++) addGate(S);
     S.finish = S.gen.y + RUNOUT;
+    if (S.sig === 'pond' && POND.on && POND.finale) {
+      // the finale: a long pond in the runout, straight down to the finish
+      S.finish += FINALE_POND;
+      S.ponds.push({ y0: r1(S.gen.y + 14), y1: r1(S.finish - 10), ph: 1.3, finale: true });
+    }
   } else {
-    Object.assign(S, { patches: [], ramps: [], crests: [], cornices: [], ridges: [], creeks: [], air: 0, jumps: 0, bonus: 0 });
+    Object.assign(S, { patches: [], ramps: [], crests: [], cornices: [], ridges: [], creeks: [], walls: [], flats: [], slush: [], ponds: [], air: 0, jumps: 0, bonus: 0 });
     while (S.gen.y < 320) addGate(S);
   }
   return S;
@@ -885,7 +998,7 @@ function goDown(S, what, from, rise) {
   S.falls++; S.streak = 0; S.flow = 0;
   const v = S.speed;
   let dist = 0, dx = 0;
-  if (FALL.slide > 0 && what !== 'ridge' && what !== 'creek') {
+  if (FALL.slide > 0 && what !== 'ridge' && what !== 'creek' && what !== 'pond') {
     dist = (v * v) / (2 * SLIDE_DECEL) * FALL.slide;
     const g = S.gates[S.next];
     if (g) dist = Math.min(dist, g.y - 2.5 - S.y);
@@ -929,11 +1042,11 @@ export function step(S, dt) {
         S.x = f.from + (S.rise - f.from) * q * q * (3 - 2 * q);
       } else S.x += (S.rise - S.x) * Math.min(1, dt * 6);
       if (f && f.climb != null) {
-        // out of the creek bed and up the far bank
-        const q = clamp((e - f.t) / TUNE.down, 0, 1);
+        // out of the creek bed and up the far bank (or wading out of a pond)
+        const q = clamp((e - f.t) / (f.ct || TUNE.down), 0, 1);
         S.y = f.y + (f.climb - f.y) * q * q * (3 - 2 * q);
       }
-      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; ev.push({ up: true }); }
+      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; S.pwant = null; S.lat = 0; S.calm = S.time + GRACE + SLUSH_CALM; ev.push({ up: true }); }
     }
     return ev;
   }
@@ -972,7 +1085,35 @@ export function step(S, dt) {
     const onTop = CRESTS.light && (S.crests || []).find(c => S.y > c.y - 1.5 && S.y < c.y + 4);
     const light = onTop ? 1 - CRESTS.light * Math.min(1, S.speed / g.speed) : 1;
     const carve = light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
+    const vx0 = S.vx;
     S.vx += clamp(want - S.vx, -carve, carve);
+    // how hard the skis are edging: how fast the sideways speed changes, smoothed (for ponds)
+    S.edgeA = (S.edgeA || 0) + (Math.abs(S.vx - vx0) / dt - (S.edgeA || 0)) * Math.min(1, dt / 0.1);
+    // how hard the thumb is yanking: how fast the sideways speed it asks for changes (per tenth
+    // of a second), smoothed over a tenth of a second. A steady traverse asks the same all along.
+    const jerk = S.pwant == null ? 0 : Math.abs(want - S.pwant) / dt * 0.1;   // how much the ask changed, per tenth of a second
+    S.pwant = want;
+    S.lat = (S.lat || 0) + (jerk - (S.lat || 0)) * Math.min(1, dt / 0.1);
+    // (not while getting going again after a fall: Jack, 2026-12-13, fell again at once, over and over)
+    if (onSlush(S) && S.lat > SLUSH.grab && !(S.grabAt > S.time - 0.35) && !(S.calm > S.time)) {
+      // a yank the slush won't take: it grabs the skis
+      const again = S.grabAt > S.time - SLUSH.again;   // grabbed twice running throws you down
+      S.grabAt = S.time;
+      if (S.lat > SLUSH.grab * SLUSH.fall || again) { goDown(S, 'slush', null, S.x); ev.push({ fall: true, slush: true }); return ev; }
+      S.speed *= 1 - SLUSH.loss;
+      S.stumble = { at: S.time, side: Math.sign(S.vx) || 1 };
+      S.flow = 0;
+      ev.push({ grab: true, wobble: true });
+    }
+    // smooth in slush: after a second of turning without yanking, the tracks glow and a chime
+    // says so (the same glow as flowing through moguls); a grab ends it
+    const inSl = onSlush(S);
+    if (inSl) {
+      S.smooth = S.lat < SLUSH.grab * 0.5 && !(S.grabAt > S.time - 0.35) ? (S.smooth || 0) + dt : 0;
+      if (S.smooth >= SLUSH_FLOW && (S.flow || 0) < 5) { S.flow = 5; ev.push({ flow: true }); }
+      else if (!S.smooth) S.flow = 0;
+    } else if (S.inSl) { S.flow = 0; S.smooth = 0; }
+    S.inSl = inSl;
     if (on === 'moguls' && (MOGULS.push || MOGULS.jolt || MOGULS.wobble)) {
       // the mound's own slope: its side pushes you off sideways, its face slows you
       const e = 0.3, b = buildAt(S, S.x, S.y);
@@ -1009,8 +1150,50 @@ export function step(S, dt) {
       S.mrow = row;
     } else if (S.mrow != null) { S.mrow = null; S.flow = 0; }
     const flow = on === 'moguls' && MOGULS.flow ? 1 + MOGULS.flow * Math.min(1, (S.flow || 0) / 5) : 1;
-    const top = g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - TUNE.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1) * (1 + (S.sling || 0));
-    S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * dt);
+    // on a wall: faster, and a sideways skid sheds more speed
+    const steep = onWall(S) ? WALL.steep : 1, scrub = steep > 1 ? WALL.scrub : TUNE.scrub;
+    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1) * (1 + (S.sling || 0));
+    if (onFlat(S) && FLATS.skate) {
+      // skating: a quick flick of the thumb, the other way from the last one, pushes you on
+      const K = S.sk || (S.sk = { x: S.tx, t: S.time, px: S.tx, dir: 0, last: -9 });
+      const mv = S.tx - K.px; K.px = S.tx;
+      if (Math.abs(mv) < 1e-6 || (mv > 0) !== (S.tx > K.x) || S.time - K.t > 0.22) { K.x = S.tx - mv; K.t = S.time - dt; }
+      const d = S.tx - K.x, dir = Math.sign(d);
+      if (Math.abs(d) >= FLATS.flick && dir !== K.dir && S.time - K.last >= 0.3) {
+        K.dir = dir; K.last = S.time; K.x = S.tx; K.t = S.time;
+        if (S.speed < FLATS.cap * g.speed) { S.speed = Math.min(FLATS.cap * g.speed, S.speed + FLATS.kick); ev.push({ skate: dir }); }
+        (S.skates || (S.skates = [])).push({ x: r1(S.x), y: r1(S.y), dir, t: S.time });   // the track the pushing ski leaves
+      }
+    } else if (S.sk) S.sk = null;
+    if (onFlat(S)) {
+      // on a flat: you keep less speed, turning costs more, and it bleeds away slowly
+      const ftop = FLATS.slow * g.speed * (1 - FLATS.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : 1);
+      // friction (bleed, steady) and the air (drag, more the faster), more again turning
+      if (S.speed > ftop) S.speed = Math.max(ftop, S.speed - (FLATS.bleed + (FLATS.drag || 0) * S.speed) * (1 + 2 * Math.abs(S.vx) / TUNE.maxv) * dt);
+      else S.speed = Math.min(ftop, S.speed + TUNE.push * 0.3 * dt);
+    } else if (onPond(S)) {
+      // skimming: nothing pushes you on, the water drags, and turning digs the skis in
+      // (drag and sink are set for a hill speed of POND_REF, and scale with the hill's: the same
+      // pond is as hard on a slower course or early on the Open hill)
+      const k = g.speed / POND_REF;
+      S.speed -= (POND.drag * k + POND.edge * S.edgeA) * dt;
+    } else S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * steep * (onSlush(S) ? SLUSH.push : 1) * dt);
+  }
+  if (!flying && S.down === 0 && S.ponds && S.ponds.length) {
+    const w = pondAt(S);
+    if (w && !S.inPond) { S.inPond = w; ev.push({ skim: w, speed: S.speed }); }
+    if (!w && S.inPond) { if (!S.inPond.sunk) { ev.push({ skimmed: S.inPond }); if (S.pondHelp) S.pondHelp--; } S.inPond = null; }
+    if (w) S.sinkAt = POND.sink * g.speed / POND_REF;     // (for the drawing: how near sinking)
+    if (w && S.speed < S.sinkAt) {
+      // too slow to stay up: in you go, and wade out to the far bank
+      w.sunk = true; S.inPond = null;
+      goDown(S, 'pond', null, null);
+      S.fall.climb = w.y1 + 1.5; S.fall.ct = TUNE.down + POND.wade; S.down = S.fall.ct;
+      ev.push({ fall: w, sink: true, first: !S.sunk });
+      S.sunk = (S.sunk || 0) + 1;
+      if (POND.help) S.pondHelp = POND.help;
+      return ev;
+    }
   }
   if (!flying && S.patches) {
     // on an off-camber tilt the skis slide out, down the tilt, the faster the more
@@ -1160,6 +1343,11 @@ export function step(S, dt) {
     while (S.obs.length && S.obs[0].y < S.y - 90) S.obs.shift();
     for (const k of ['patches', 'ramps', 'crests', 'cornices']) while (S[k] && S[k].length && S[k][0].y < S.y - 90) S[k].shift();
     while (S.ridges && S.ridges.length && S.ridges[0].y1 < S.y - 90) S.ridges.shift();
+    while (S.walls && S.walls.length && S.walls[0].y1 < S.y - 90) S.walls.shift();
+    while (S.flats && S.flats.length && S.flats[0].y1 < S.y - 90) S.flats.shift();
+    while (S.slush && S.slush.length && S.slush[0].y1 < S.y - 90) S.slush.shift();
+    while (S.ponds && S.ponds.length && S.ponds[0].y1 < S.y - 90) S.ponds.shift();
+    while (S.skates && S.skates.length && S.skates[0].y < S.y - 90) S.skates.shift();
     while (S.creeks && S.creeks.length && S.creeks[0].y < S.y - 90) S.creeks.shift();
   }
   return ev;
@@ -1266,7 +1454,9 @@ export function follow(S) {
   const after = S.gates[S.next + 1] || g;
   const room = Math.max(0, g.w / 2 - 3.5);
   const to = { x: g.x + clamp((prev.x + after.x) / 2 - g.x, -room, room) * 0.6, y: g.y };
-  const ahead = S.y + S.speed * 0.16;
+  // in slush, look further ahead and lean less: smooth, round turns
+  const sl = !!(S.slush && S.slush.length) && onSlush(S, S.y + S.speed * 0.6);
+  const ahead = S.y + S.speed * (sl ? SLUSH_AIM.look : 0.16);
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
   let on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
   // along a bending ridge, its middle
@@ -1294,7 +1484,24 @@ export function follow(S) {
       if (Math.abs(ahead - g.y) < 6) on = clamp(on, g.x - g.w / 2 + TUNE.pole + 1.5, g.x + g.w / 2 - TUNE.pole - 1.5);
     }
   }
-  return on + (on - S.x) * 0.6;            // lean past it a little, to make up for the skier's lag
+  let aim = on + (on - S.x) * (sl ? SLUSH_AIM.lean : 0.6);   // lean past it a little, to make up for the skier's lag
+  // in slush, the line itself eases across: no sudden swings of the thumb
+  if (sl && SLUSH_AIM.tau > 0) {
+    const F = S.fs && S.time - S.fs.t < 0.1 ? S.fs : { x: S.fa != null && S.time - S.faT < 0.1 ? S.fa : aim, t: S.time };
+    F.x += (aim - F.x) * Math.min(1, (S.time - F.t) / SLUSH_AIM.tau); F.t = S.time;
+    S.fs = F; aim = F.x;
+  } else if (S.fs) S.fs = null;
+  // on a flat, skate: flick the thumb one way and then the other, about three times a second
+  if (FLATS.skate && onFlat(S, ahead) && onFlat(S) && S.down === 0) aim += (Math.floor(S.time / 0.32) % 2 ? 1 : -1) * (FLATS.flick * 0.55 + 0.2);
+  if (S.slush && S.slush.length) { S.fa = aim; S.faT = S.time; }
+  // on a pond, hold the thumb still from the moment you reach the water (Jack, 2026-12-13: an
+  // angled line needs the thumb to slide at just the right speed, and any hitch is a turn)
+  const pw = POND_AIM.on && S.down === 0 ? pondAt(S) : null;
+  if (pw) {
+    if (S.pondAimFor !== pw.y0) { S.pondAimFor = pw.y0; S.pondAim = aim; }
+    aim = S.pondAim;
+  }
+  return aim;
 }
 
 // ---------- scoring (element 20; defaults as today until Jack picks) ----------
@@ -1313,6 +1520,8 @@ function tally(S, ev, dt) {
   for (const e of ev) {
     if (e.pole) T.touch++;
     if (e.wobble) T.wobble++;
+    if (e.grab) T.grab = (T.grab || 0) + 1;
+    if (e.sink) T.sink = (T.sink || 0) + 1;
     if (e.stumble) T.stumble++;
     if (e.edge) T.edge++;
     if (e.bridge) { T.bridges = (T.bridges || 0) + 1; if (e.narrow) T.narrowBr = (T.narrowBr || 0) + 1; }
@@ -1361,6 +1570,10 @@ export const CHALLENGES = {
   summit: { text: 'Every gate, no falls, no flag touched', ok: (S, T) => !S.missed && !S.falls && !T.touch },
   delay: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
   camber: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
+  wall: { text: 'Every gate, no falls', ok: (S, T) => !S.missed && !S.falls },
+  flat: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
+  slush: { text: 'Every gate, and the slush never grabs you', ok: (S, T) => !S.missed && !S.falls && !T.grab },
+  pond: { text: 'Every gate, and skim every pond without sinking', ok: (S, T) => !S.missed && !T.sink },
   bridge: { text: 'Cross every creek on its narrow bridge', ok: (S, T) => (T.narrowBr || 0) >= (S.creekCount || 0) && !S.falls },
 };
 export const challengeOf = S => (SCORE.challenge && S.mode === 'course' ? CHALLENGES[S.sig] || null : null);
@@ -1398,7 +1611,7 @@ export const openGoalMet = (S, id, level) => { const g = OPEN_GOALS.find(q => q.
 // The time the line above takes on a course: the yardstick for its medals.
 const pars = new Map();
 export function par(S) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([COURSE, CTUNE[S.course] || 0]);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([COURSE, CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND]);
   if (!pars.has(key)) {
     const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course);
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
@@ -1428,6 +1641,92 @@ export function valid(S) {
 }
 
 // 0:31.42
+// ---------- the top bar (element 21; defaults as today until Jack picks) ----------
+// items: 'today' (Gate, Missed, Time) or 'goal' (Gate, Time, and the next medal you haven't won
+// on this course with its time, as "Gold 0:24.5"; your best once you've won them all). A miss
+// adds its seconds to the Time either way. flash: for a moment after a miss, the Time reads
+// "+3 s", so the jump in the clock is explained. clock: 'tenths' (today) or 'seconds' while
+// running (calmer at the edge of your eye; the finish shows hundredths). strip: a thin strip
+// across the top of the slope: how far down you are, each gate made (brass) or missed (red),
+// and, with pace, a notch where the medal pace you're racing is now. chances (Open hill):
+// 'number' or 'dots' (filled for each left).
+export const TOPBAR_V1 = { items: 'today', flash: false, clock: 'tenths', strip: false, pace: false, chances: 'number' };
+export const TOPBAR = { ...TOPBAR_V1, items: 'goal', flash: true, strip: true, pace: true, chances: 'dots' };   // Jack's picks (2026-12-13)
+export const setTopbar = o => Object.assign(TOPBAR, o);
+export const FLASH_FOR = 1.2;      // seconds a miss shows as "+3 s" in the Time
+// The top bar's items for a run: [label, value] pairs. s: the course's stats; missAt: when the
+// last gate was missed (on the run's clock); best: the Open hill's best score.
+export function topItems(S, s = {}, missAt = null, best = 0) {
+  const T = TOPBAR;
+  if (!timed(S)) {
+    const left = chancesLeft(S);
+    return [['Gates', fmtNum(S.made)], ['Chances', T.chances === 'dots' ? '\u25cf'.repeat(left) + '\u25cb'.repeat(Math.max(0, CHANCES - left)) : left], ['Best', fmtNum(Math.max(S.made, best || 0))]];
+  }
+  const gate = ['Gate', `${Math.min(passed(S) + (S.ended ? 0 : 1), S.gates.length)} of ${S.gates.length}`];
+  const t = total(S);
+  let time = T.clock === 'seconds' && !S.ended ? fmtRun(Math.floor(t)).slice(0, -3) : fmtRun(Math.floor(t * 10) / 10).slice(0, -1);
+  if (T.flash && missAt != null && !S.ended && S.time - missAt < FLASH_FOR) time = `+${PENALTY} s`;
+  if (T.items !== 'goal') return [gate, ['Missed', S.missed], ['Time', time]];
+  const have = (s && s.medal) || 0;
+  const goal = have < topMedal() ? [MEDALS[have + 1], fmtRun(medalTime(S, have + 1)).slice(0, -1)] : ['Best', s && s.bestTime != null ? fmtRun(s.bestTime).slice(0, -1) : '\u2013'];
+  return [gate, ['Time', time], goal];
+}
+// The strip across the top of the slope (TOPBAR.strip): progress down the course, each gate's
+// state, and where the pace ghost is (a distance down the hill), or null.
+export function stripOf(S, paceY = null) {
+  if (!TOPBAR.strip || !timed(S) || !(S.finish > 0)) return null;
+  return { at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: TOPBAR.pace && paceY != null ? clamp(paceY / S.finish, 0, 1) : null };
+}
+
+// ---------- start and finish cards (element 22; defaults as today until Jack picks) ----------
+// start: 'text' (today) or 'picture': the start card shows the course's new thing in a little
+// moving picture, the hint line skiing through it (the real drawing, from the course itself).
+// chips: the start and finish cards show the four goals as a row of chips, ticked when done,
+// with the gold time on its chip. finish: 'today' (rows of numbers) or 'clean': your time big,
+// how it compares with your best, the medal as a badge, the chips, and only the rows that
+// matter (missed, falls, landings). splits: the finish card shows, gate by gate, where you
+// gained (green, down) or lost (red, up) time against the pace you raced, and names the
+// stretch where you lost the most.
+export const CARDS_V1 = { start: 'text', chips: false, finish: 'today', splits: false };
+// Jack's picks (2026-12-13): a moving picture of the new thing, goal chips, the clean finish, splits.
+export const CARDS = { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: true };
+export const setCards = o => Object.assign(CARDS, o);
+// The four goals of a course as chips: { text, done }.
+export function goalChips(S, s = {}) {
+  if (!timed(S)) return [];
+  const met = goalsMet(s), gold = fmtRun(medalTime(S, 3)).slice(0, -1);
+  const out = [{ text: 'Every gate', done: met[0] }, { text: 'No falls', done: met[1] }, { text: 'Gold ' + gold, done: met[2] }];
+  const c = challengeOf(S);
+  if (c) out.push({ text: 'Challenge', done: !!met[3], long: c.text });
+  return out;
+}
+// Where down the course its new thing first comes (for the start card's picture), or null.
+export function thingY(S) {
+  const ys = [];
+  const add = (arr, f) => { for (const q of arr || []) { const y = f(q); if (y != null && y > 20) { ys.push(y); break; } } };
+  add(S.patches, p => p.y - p.ry); add(S.ramps, r => r.y - 8); add(S.crests, c => c.y); add(S.cornices, c => c.y);
+  add(S.ridges, r => r.y0); add(S.creeks, c => c.y); add(S.walls, w => w.y0); add(S.flats, w => w.y0);
+  add(S.slush, w => w.y0); add(S.ponds, w => w.y0);
+  add(S.gates, g => (g.delay || g.alt || g.kind === 'single' || g.mound ? g.y - 20 : null));
+  add(S.obs, o => (o.kind === 'tower' || o.lane ? o.y - 10 : null));
+  return ys.length ? Math.min(...ys) : null;
+}
+// The finish card's splits: from each gate's gap to the ghost (cumulative, + behind), how much
+// each gate gained or lost, and the three gates running where the most was lost.
+export function splitsOf(gaps) {
+  const d = [];
+  let last = 0;
+  for (const v of gaps) { if (v == null) { d.push(null); continue; } d.push(Math.round((v - last) * 100) / 100); last = v; }
+  let worst = null;
+  for (let i = 0; i + 3 <= d.length; i++) {
+    const w = d.slice(i, i + 3);
+    if (w.some(x => x == null)) continue;
+    const sum = w.reduce((a, b) => a + b, 0);
+    if (sum > 0.15 && (!worst || sum > worst.lost)) worst = { from: i + 1, to: i + 3, lost: Math.round(sum * 10) / 10 };
+  }
+  return { d, worst, total: last };
+}
+
 export function fmtRun(t) {
   if (t == null) return '–';
   const c = Math.round(t * 100), m = Math.floor(c / 6000), s = Math.floor(c / 100) % 60, h = c % 100;
@@ -1578,9 +1877,14 @@ export default class Slalom {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the hint line’s own time earns Diamond.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
+      (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time against the hint line, gate by gate.' : '') + '\n' : '') +
+      (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
-      'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + '\n' +
+      'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep drop: you speed up fast and its gates sit far across, so start each turn early.' : '') + '\n' +
+      (FLATS.on ? 'Spring: Opens when Blue is finished too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' : '') +
+      (SLUSH.on ? 'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' : '') +
+      (POND.on ? 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n' : '') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
@@ -1642,6 +1946,9 @@ export default class Slalom {
     this.prev = { x: S.x, y: S.y };
     this.ghost = null;
     this.gap = null;               // the last gate's gap to the ghost, while it shows
+    this.missAt = null;            // when the last gate was missed (the top bar flashes "+3 s")
+    this.gaps = [];                // each gate's gap to the hint line's own pace (the finish card's splits)
+    this.lineGhost = CARDS.splits && timed(S) ? paceGhost(S, topMedal()) : null;
     if (timed(S)) {
       const kept = store.get(ghostKey(S));
       if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
@@ -1683,7 +1990,7 @@ export default class Slalom {
     const feat = S.feat || [];
     if (S.mode === 'daily') return `${dateOf(S.day)}. ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}`;
     const sig = SIGS[sigOf(S.course)];
-    const ch = challengeOf(S), chal = ch ? ` Challenge: ${ch.text.toLowerCase()}${s.challenge ? ' ✓' : ''}.` : '';
+    const ch = challengeOf(S), chal = ch && !CARDS.chips ? ` Challenge: ${ch.text.toLowerCase()}${s.challenge ? ' ✓' : ''}.` : '';
     if (s.bestTime == null) return `New: ${sig.name}. ${sig.how}${chal}`;
     return `${S.gates.length} gates. ${sig.name}.${best}${chal}`;
   }
@@ -1692,7 +1999,16 @@ export default class Slalom {
     const S = this.S;
     if (!S || S.ended || !this.loop.held) { this.banner.hide(); return; }
     if (S.started) this.banner.show('Paused', 'The skier is waiting.');
-    else this.banner.show(nameOf(S.mode, S.course), this.intro());
+    else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
+  }
+  // The start card's own pieces (CARDS): the new thing in a moving picture, and the goals.
+  introMore() {
+    const S = this.S;
+    if (!timed(S) || (CARDS.start !== 'picture' && !CARDS.chips)) return null;
+    const box = el('div', { class: 'sl-start' });
+    if (CARDS.start === 'picture') { const fresh = structuredClone(S); box.append(CARD.vignette(() => structuredClone(fresh))); }
+    if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
+    return box;
   }
   held() { this.drag = null; this.keys = 0; this.showBanner(); this.save(); this.draw(0); }
 
@@ -1747,6 +2063,7 @@ export default class Slalom {
       if (e.gate) {
         // In a Score: a gate made is the tune, every fifth in a row adds a bell, and a
         // course's last gate is a landmark. A miss is the soft "not that".
+        if (!e.made) this.missAt = S.time;
         if (e.made) sound.play('gate', { streak: e.streak, last: e.last, side: e.gate.x < WIDE / 2 ? -1 : 1 });
         else sound.play('invalid');
         sound.progress(progress(S));
@@ -1754,6 +2071,7 @@ export default class Slalom {
           const t = ghostTimeAt(this.ghost, e.gate.y);
           if (t != null) this.gap = { v: Math.round((S.time - t) * 10) / 10, at: S.time };
         }
+        if (this.gaps && this.lineGhost) { const t = ghostTimeAt(this.lineGhost, e.gate.y); this.gaps.push(t != null ? S.time - t : null); }
       }
       if (e.jump) { sound.play('ramp'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.land && e.zone) sound.play('milepost');
@@ -1763,6 +2081,11 @@ export default class Slalom {
       if (e.wobble) sound.play('brush', { side: S.x < WIDE / 2 ? -1 : 1 });
       if (e.edge) sound.play('brush', { side: e.side });
       if (e.flow) sound.play('milepost');
+      if (e.sink && e.first && POND.help) {
+        // the first time you sink: what to do, and the line to do it on
+        this.shell.toast('Too slow, so you sank. Finish your turn before the water, then hold your thumb still until you’re across.');
+        this.showHint(true);
+      }
       if (e.finish || e.out) this.end();
     }
     if (events.length || Math.round(S.time * 10) !== this.shownTenth) this.refresh();
@@ -1770,8 +2093,7 @@ export default class Slalom {
 
   status() {
     const S = this.S;
-    if (timed(S)) return [['Gate', `${Math.min(passed(S) + (S.ended ? 0 : 1), S.gates.length)} of ${S.gates.length}`], ['Missed', S.missed], ['Time', fmtRun(Math.floor(total(S) * 10) / 10).slice(0, -1)]];
-    return [['Gates', fmtNum(S.made)], ['Chances', chancesLeft(S)], ['Best', fmtNum(Math.max(S.made, stats.get('slalom-open').bestScore || 0))]];
+    return topItems(S, timed(S) ? statsOf(S.mode, S.course) : {}, this.missAt, timed(S) ? 0 : stats.get('slalom-open').bestScore || 0);
   }
 
   refresh() {
@@ -1788,6 +2110,7 @@ export default class Slalom {
     store.del('save:slalom');
     const nextRun = S.mode === 'course' && S.course <= 24 ? runOf(S.course) + 1 : 0;
     const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
+    const before = timed(S) ? statsOf(S.mode, S.course).bestTime : null;   // your best before this run
     const rec = this.record(S);
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 && EXTRA.on ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     this.refresh();
@@ -1801,7 +2124,33 @@ export default class Slalom {
         const list = S.mode === 'course' ? coursesOf(runOf(S.course)) : [], after = S.course <= 24 ? S.course + 1 : list[list.indexOf(S.course) + 1];
         const more = S.mode === 'course' && after != null && after <= lastCourse() && (S.course === 24 ? false : runOpen(runOf(after)));
         const have = rec.stats.medal || 0;
+        // the cards' own pieces (CARDS): time and medal big, goal chips, splits
+        const bits = [];
+        if (CARDS.finish === 'clean') bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun));
+        if (CARDS.chips && S.mode === 'course') bits.push(CARD.chips(goalChips(S, rec.stats), false));
+        if (CARDS.splits && this.gaps && this.gaps.some(v => v != null)) bits.push(CARD.splits(splitsOf(this.gaps), 'the hint line'));
+        const node = bits.length ? el('div', { class: 'sl-finish' }, ...bits) : null;
+        if (CARDS.finish === 'clean') {
+          this.shell.dialog({
+            title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,
+            node, nodeFirst: true,
+            text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', nextGoal(S, rec.stats)].filter(Boolean).join(' '),
+            center: true,
+            rows: [
+              ...(S.missed ? [['Missed gates', `${S.missed} (+${S.missed * PENALTY} s)`]] : []),
+              ...(S.falls ? [['Falls', S.falls]] : []),
+              ...(S.bonus ? [['Landings', `−${S.bonus} s`]] : []),
+            ],
+            actions: [
+              { label: 'Close' },
+              { label: 'Again', primary: !more, onTap: () => this.newRun() },
+              ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
+            ],
+          });
+          return;
+        }
         this.shell.dialog({
+          node,
           title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,
           text: [rec.medal ? `${MEDALS[rec.medal]} medal!` : '', rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', nextGoal(S, rec.stats)].filter(Boolean).join(' '),
           center: true,
@@ -1923,6 +2272,7 @@ export default class Slalom {
       x, y, trail: this.trail,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
       gap: this.gap && !S.ended && S.time - this.gap.at < GAP_FOR ? { v: this.gap.v, fade: clamp((GAP_FOR - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
+      strip: stripOf(S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
   }
@@ -1944,6 +2294,10 @@ export default class Slalom {
     let say;
     if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
     else if (g.delay) say = 'The next gate is far across the hill. Start your turn early and make one big round arc.';
+    else if ((S.ponds || []).some(w => w.y0 > S.y - 2 && w.y0 < g.y)) say = 'A pond: finish your turn before the water, then hold your thumb still until you’re across. Turning on the water slows you, and too slow, you sink.';
+    else if (onSlush(S, g.y - 1)) say = 'Slush: heavy wet snow. Steer smoothly: a sudden yank of your thumb makes it grab your skis. Start the turn early and keep it round.';
+    else if (onFlat(S, g.y - 1)) say = 'A flat: it stops you. Skate: flick your thumb a little one way, then the other, about three times a second.';
+    else if (onWall(S, g.y - 1)) say = 'The wall: a steep drop. You speed up fast and the gates sit far across, so start each turn early and make it round.';
     else if ((S.patches || []).some(p => p.kind === 'camber' && Math.abs(p.y - g.y) < 14)) say = 'An off-camber turn: the slope tilts away and your skis slide out. Come in high and turn early.';
     else if ((S.creeks || []).some(c => !c.used && c.y > S.y && c.y < g.y)) say = 'A creek: cross on a snow bridge. The narrow one is on the line; the wide one is safer but longer. Ski straight across it.';
     else if ((S.ramps || []).some(r => !r.used && !r.zone && between(r))) say = 'Line up with the ramp before you reach it. It carries you over the log, and you can’t steer in the air.';

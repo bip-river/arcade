@@ -5,3 +5,31 @@
   display: flex; justify-content: center; touch-action: none; cursor: ew-resize;
 }
 .sl-canvas { display: block; flex: none; }
+
+/* Start and finish cards (element 22): the new thing in a moving picture, the goal chips, the
+   big time with its medal, the splits. They sit in the dark start banner and the ivory dialog,
+   so they take their colours from the card. */
+.sl-start { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 2px 0; }
+.sl-vig { display: block; max-width: 100%; height: auto; border-radius: 10px; background: #f4f6f7; box-shadow: inset 0 0 0 1px #ffffff33; }
+.sl-chips { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sl-chiprow { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.sl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; font-size: 13px; line-height: 1.5; border: 1px solid currentColor; opacity: .75; white-space: nowrap; }
+.sl-chip i { font-style: normal; font-size: 12px; }
+.sl-chip.done { opacity: 1; background: #c9a55b; border-color: #c9a55b; color: #1c1917; }
+.sl-chal { margin: 2px 0 0 !important; font-size: 13.5px !important; text-align: center !important; opacity: .9; }
+.sl-finish { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 4px 0 6px; }
+.sl-big { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.sl-time { font-size: 40px; font-weight: 700; line-height: 1.05; font-variant-numeric: lining-nums tabular-nums; }
+.sl-vs { font-size: 14px; opacity: .8; }
+.sl-vs.up { color: #2f7a4e; opacity: 1; font-weight: 700; }
+.sl-vs.down { color: #a52a21; opacity: 1; }
+.sl-medal { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 16px; font-weight: 700; }
+.sl-disc { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 -2px 0 #0003, 0 1px 2px #0004; }
+.m1 .sl-disc { background: radial-gradient(circle at 35% 30%, #e7b48a, #a8683a); }
+.m2 .sl-disc { background: radial-gradient(circle at 35% 30%, #f3f5f7, #9aa3ab); }
+.m3 .sl-disc { background: radial-gradient(circle at 35% 30%, #f6dd94, #c39a3e); }
+.m4 .sl-disc { background: radial-gradient(circle at 35% 30%, #ffffff, #7fcbe3); }
+.sl-splits { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sl-split-h { font-size: 13px; opacity: .75; }
+.sl-splits canvas { border-radius: 6px; max-width: 100%; height: auto; }
+.sl-split-l { margin: 0 !important; font-size: 13.5px !important; text-align: center !important; }
