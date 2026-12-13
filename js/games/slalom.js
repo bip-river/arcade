@@ -23,6 +23,7 @@ import { realtime, tapToGo } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
 import { drawnSize } from './slalompaper.js';
+import * as CARD from './slalomcards.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
 export const WIDE = 100;
@@ -1677,6 +1678,54 @@ export function stripOf(S, paceY = null) {
   return { at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: TOPBAR.pace && paceY != null ? clamp(paceY / S.finish, 0, 1) : null };
 }
 
+// ---------- start and finish cards (element 22; defaults as today until Jack picks) ----------
+// start: 'text' (today) or 'picture': the start card shows the course's new thing in a little
+// moving picture, the hint line skiing through it (the real drawing, from the course itself).
+// chips: the start and finish cards show the four goals as a row of chips, ticked when done,
+// with the gold time on its chip. finish: 'today' (rows of numbers) or 'clean': your time big,
+// how it compares with your best, the medal as a badge, the chips, and only the rows that
+// matter (missed, falls, landings). splits: the finish card shows, gate by gate, where you
+// gained (green, down) or lost (red, up) time against the pace you raced, and names the
+// stretch where you lost the most.
+export const CARDS_V1 = { start: 'text', chips: false, finish: 'today', splits: false };
+export const CARDS = { ...CARDS_V1 };
+export const setCards = o => Object.assign(CARDS, o);
+// The four goals of a course as chips: { text, done }.
+export function goalChips(S, s = {}) {
+  if (!timed(S)) return [];
+  const met = goalsMet(s), gold = fmtRun(medalTime(S, 3)).slice(0, -1);
+  const out = [{ text: 'Every gate', done: met[0] }, { text: 'No falls', done: met[1] }, { text: 'Gold ' + gold, done: met[2] }];
+  const c = challengeOf(S);
+  if (c) out.push({ text: 'Challenge', done: !!met[3], long: c.text });
+  return out;
+}
+// Where down the course its new thing first comes (for the start card's picture), or null.
+export function thingY(S) {
+  const ys = [];
+  const add = (arr, f) => { for (const q of arr || []) { const y = f(q); if (y != null && y > 20) { ys.push(y); break; } } };
+  add(S.patches, p => p.y - p.ry); add(S.ramps, r => r.y - 8); add(S.crests, c => c.y); add(S.cornices, c => c.y);
+  add(S.ridges, r => r.y0); add(S.creeks, c => c.y); add(S.walls, w => w.y0); add(S.flats, w => w.y0);
+  add(S.slush, w => w.y0); add(S.ponds, w => w.y0);
+  add(S.gates, g => (g.delay || g.alt || g.kind === 'single' || g.mound ? g.y - 20 : null));
+  add(S.obs, o => (o.kind === 'tower' || o.lane ? o.y - 10 : null));
+  return ys.length ? Math.min(...ys) : null;
+}
+// The finish card's splits: from each gate's gap to the ghost (cumulative, + behind), how much
+// each gate gained or lost, and the three gates running where the most was lost.
+export function splitsOf(gaps) {
+  const d = [];
+  let last = 0;
+  for (const v of gaps) { if (v == null) { d.push(null); continue; } d.push(Math.round((v - last) * 100) / 100); last = v; }
+  let worst = null;
+  for (let i = 0; i + 3 <= d.length; i++) {
+    const w = d.slice(i, i + 3);
+    if (w.some(x => x == null)) continue;
+    const sum = w.reduce((a, b) => a + b, 0);
+    if (sum > 0.15 && (!worst || sum > worst.lost)) worst = { from: i + 1, to: i + 3, lost: Math.round(sum * 10) / 10 };
+  }
+  return { d, worst, total: last };
+}
+
 export function fmtRun(t) {
   if (t == null) return '–';
   const c = Math.round(t * 100), m = Math.floor(c / 6000), s = Math.floor(c / 100) % 60, h = c % 100;
@@ -1896,6 +1945,8 @@ export default class Slalom {
     this.ghost = null;
     this.gap = null;               // the last gate's gap to the ghost, while it shows
     this.missAt = null;            // when the last gate was missed (the top bar flashes "+3 s")
+    this.gaps = [];                // each gate's gap to the hint line's own pace (the finish card's splits)
+    this.lineGhost = CARDS.splits && timed(S) ? paceGhost(S, topMedal()) : null;
     if (timed(S)) {
       const kept = store.get(ghostKey(S));
       if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
@@ -1937,7 +1988,7 @@ export default class Slalom {
     const feat = S.feat || [];
     if (S.mode === 'daily') return `${dateOf(S.day)}. ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}`;
     const sig = SIGS[sigOf(S.course)];
-    const ch = challengeOf(S), chal = ch ? ` Challenge: ${ch.text.toLowerCase()}${s.challenge ? ' ✓' : ''}.` : '';
+    const ch = challengeOf(S), chal = ch && !CARDS.chips ? ` Challenge: ${ch.text.toLowerCase()}${s.challenge ? ' ✓' : ''}.` : '';
     if (s.bestTime == null) return `New: ${sig.name}. ${sig.how}${chal}`;
     return `${S.gates.length} gates. ${sig.name}.${best}${chal}`;
   }
@@ -1946,7 +1997,16 @@ export default class Slalom {
     const S = this.S;
     if (!S || S.ended || !this.loop.held) { this.banner.hide(); return; }
     if (S.started) this.banner.show('Paused', 'The skier is waiting.');
-    else this.banner.show(nameOf(S.mode, S.course), this.intro());
+    else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
+  }
+  // The start card's own pieces (CARDS): the new thing in a moving picture, and the goals.
+  introMore() {
+    const S = this.S;
+    if (!timed(S) || (CARDS.start !== 'picture' && !CARDS.chips)) return null;
+    const box = el('div', { class: 'sl-start' });
+    if (CARDS.start === 'picture') { const fresh = structuredClone(S); box.append(CARD.vignette(() => structuredClone(fresh))); }
+    if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
+    return box;
   }
   held() { this.drag = null; this.keys = 0; this.showBanner(); this.save(); this.draw(0); }
 
@@ -2009,6 +2069,7 @@ export default class Slalom {
           const t = ghostTimeAt(this.ghost, e.gate.y);
           if (t != null) this.gap = { v: Math.round((S.time - t) * 10) / 10, at: S.time };
         }
+        if (this.gaps && this.lineGhost) { const t = ghostTimeAt(this.lineGhost, e.gate.y); this.gaps.push(t != null ? S.time - t : null); }
       }
       if (e.jump) { sound.play('ramp'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.land && e.zone) sound.play('milepost');
@@ -2047,6 +2108,7 @@ export default class Slalom {
     store.del('save:slalom');
     const nextRun = S.mode === 'course' && S.course <= 24 ? runOf(S.course) + 1 : 0;
     const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
+    const before = timed(S) ? statsOf(S.mode, S.course).bestTime : null;   // your best before this run
     const rec = this.record(S);
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 && EXTRA.on ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     this.refresh();
@@ -2060,7 +2122,33 @@ export default class Slalom {
         const list = S.mode === 'course' ? coursesOf(runOf(S.course)) : [], after = S.course <= 24 ? S.course + 1 : list[list.indexOf(S.course) + 1];
         const more = S.mode === 'course' && after != null && after <= lastCourse() && (S.course === 24 ? false : runOpen(runOf(after)));
         const have = rec.stats.medal || 0;
+        // the cards' own pieces (CARDS): time and medal big, goal chips, splits
+        const bits = [];
+        if (CARDS.finish === 'clean') bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun));
+        if (CARDS.chips && S.mode === 'course') bits.push(CARD.chips(goalChips(S, rec.stats), false));
+        if (CARDS.splits && this.gaps && this.gaps.some(v => v != null)) bits.push(CARD.splits(splitsOf(this.gaps), 'the hint line'));
+        const node = bits.length ? el('div', { class: 'sl-finish' }, ...bits) : null;
+        if (CARDS.finish === 'clean') {
+          this.shell.dialog({
+            title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,
+            node, nodeFirst: true,
+            text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', nextGoal(S, rec.stats)].filter(Boolean).join(' '),
+            center: true,
+            rows: [
+              ...(S.missed ? [['Missed gates', `${S.missed} (+${S.missed * PENALTY} s)`]] : []),
+              ...(S.falls ? [['Falls', S.falls]] : []),
+              ...(S.bonus ? [['Landings', `−${S.bonus} s`]] : []),
+            ],
+            actions: [
+              { label: 'Close' },
+              { label: 'Again', primary: !more, onTap: () => this.newRun() },
+              ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
+            ],
+          });
+          return;
+        }
         this.shell.dialog({
+          node,
           title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,
           text: [rec.medal ? `${MEDALS[rec.medal]} medal!` : '', rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', nextGoal(S, rec.stats)].filter(Boolean).join(' '),
           center: true,

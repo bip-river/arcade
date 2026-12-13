@@ -673,3 +673,18 @@ test('top bar (element 21): Jack\'s picks (goal, flash, strip with pace, dots); 
     assert.ok(st.at > 0 && st.at < 1 && st.gates.length === S.gates.length && st.pace > st.at);
   } finally { Object.assign(TOPBAR, TOPBAR_V1, { items: 'goal', flash: true, strip: true, pace: true, chances: 'dots' }); }
 });
+
+test('start and finish cards (element 22): as today until Jack picks; goal chips, where the new thing is, splits', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { CARDS, CARDS_V1, goalChips, thingY, splitsOf, newCourse, medalTime, fmtRun } = M;
+  assert.deepEqual({ ...CARDS }, { ...CARDS_V1 }, 'as today until Jack picks');
+  const S = newCourse(13);
+  const c = goalChips(S, { allGates: true, medal: 2 });
+  assert.deepEqual(c.slice(0, 3).map(q => q.done), [true, false, false]);
+  assert.equal(c[2].text, 'Gold ' + fmtRun(medalTime(S, 3)).slice(0, -1));
+  for (const n of [13, 20, 26, 29, 31]) { const T = newCourse(n), y = thingY(T); assert.ok(y > 20 && y < T.finish, `course ${n}: its new thing is on the course (${y})`); }
+  const sp = splitsOf([0.1, 0.3, null, 0.2, 0.9, 1.2, 1.1]);
+  assert.deepEqual(sp.d, [0.1, 0.2, null, -0.1, 0.7, 0.3, -0.1]);
+  assert.deepEqual(sp.worst, { from: 4, to: 6, lost: 0.9 });
+  assert.equal(splitsOf([0.05, 0.1, 0.12]).worst, null, 'no stretch named when little was lost');
+});

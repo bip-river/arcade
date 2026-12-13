@@ -286,6 +286,7 @@ function dialog(opts) {
   const s = scrim(true, opts.dismissable !== false);
   const box = el('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
   box.append(el('h2', { text: opts.title }));
+  if (opts.node && opts.nodeFirst) box.append(opts.node);   // a game's own piece, ahead of the words
   // Text with line breaks is a list of short lines: each starts on its own, a blank line
   // starts a new group, and a lead-in label ("Goal:") is set in bold so lines can be told apart.
   if (opts.text && opts.text.includes('\n')) {
@@ -299,6 +300,7 @@ function dialog(opts) {
     }
     box.append(lines);
   } else if (opts.text) box.append(el('p', { class: opts.center ? 'c' : '', text: opts.text }));
+  if (opts.node && !opts.nodeFirst) box.append(opts.node);   // a game's own piece (a picture, a chart)
   const addRows = rows => {
     const dl = el('dl');
     for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: String(v) }));
