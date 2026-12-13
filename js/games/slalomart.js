@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -192,6 +192,371 @@ function camber(g, u, p, n) {
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * len, y + len * 0.35); g.stroke();
     g.fillStyle = 'rgba(253,253,250,.95)'; g.beginPath(); g.ellipse(x + sd * len, y + len * 0.35, 0.45 * u, 0.3 * u, 0, 0, 7); g.fill();
   }
+}
+
+// The wall: a steep pitch across the whole slope from y0 to y1 (screen pixels). At its top
+// the snow rolls over (a bright lip with shade under it, as the slope drops away); down it,
+// long sluff lines run straight down the fall line, and the pitch is a shade deeper than
+// the snow above; at its foot it eases out.
+function steepPitch(g, u, w, y0, y1, n) {
+  if (WALL.look === 'face') return steepFace(g, u, w, y0, y1, n);
+  const h = y1 - y0;
+  const body = g.createLinearGradient(0, y0, 0, y1);
+  body.addColorStop(0, 'rgba(120,146,172,.3)'); body.addColorStop(0.12, 'rgba(150,172,195,.2)'); body.addColorStop(0.85, 'rgba(165,186,206,.14)'); body.addColorStop(1, 'rgba(180,198,216,0)');
+  g.fillStyle = body; g.fillRect(0, y0, w, h);
+  // sluff lines down the fall line
+  g.lineCap = 'round';
+  const k = Math.round(w / (4.5 * u));
+  for (let i = 0; i < k; i++) {
+    const x = (i + 0.2 + hash(n + i) * 0.6) * w / k, len = h * (0.35 + hash(n + i + 0.5) * 0.55), top = y0 + 1.5 * u + hash(n + i + 0.2) * (h - len - 2 * u);
+    const gr = g.createLinearGradient(0, top, 0, top + len);
+    gr.addColorStop(0, 'rgba(126,152,178,0)'); gr.addColorStop(0.3, 'rgba(126,152,178,.35)'); gr.addColorStop(1, 'rgba(126,152,178,0)');
+    g.strokeStyle = gr; g.lineWidth = (0.18 + hash(n + i + 0.7) * 0.14) * u;
+    g.beginPath(); g.moveTo(x, top); g.quadraticCurveTo(x + (hash(n + i + 0.9) - 0.5) * 1.2 * u, top + len / 2, x, top + len); g.stroke();
+    // a little pile of sluff at its foot
+    g.fillStyle = 'rgba(253,253,250,.9)'; g.beginPath(); g.ellipse(x, top + len, 0.55 * u, 0.32 * u, 0, 0, 7); g.fill();
+  }
+  // the lip: snow rolling over, bright, with the shade of the drop just under it
+  const lip = g.createLinearGradient(0, y0 - 1.2 * u, 0, y0 + 2.4 * u);
+  lip.addColorStop(0, 'rgba(255,255,255,0)'); lip.addColorStop(0.35, 'rgba(255,255,255,.95)'); lip.addColorStop(0.5, 'rgba(120,146,172,.45)'); lip.addColorStop(1, 'rgba(120,146,172,0)');
+  g.fillStyle = lip; g.fillRect(0, y0 - 1.2 * u, w, 3.6 * u);
+  g.strokeStyle = 'rgba(96,122,148,.55)'; g.lineWidth = 0.2 * u;
+  g.beginPath(); for (let x = 0; x <= w; x += 2 * u) { const y = y0 + 0.35 * u + Math.sin(x / (7 * u) + n) * 0.25 * u; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+}
+
+// The wall drawn as a face: the hill drops a paper layer here. The lip is the upper sheet's
+// torn edge, bright, throwing a hard shadow down the face; the face itself lies in shade
+// (it turns away from the sun), hachured down the fall line as maps draw a steep slope; at its
+// foot the runout flattens out bright again.
+function steepFace(g, u, w, y0, y1, n) {
+  const h = y1 - y0;
+  // the face in shade, deepest just under the lip, easing out over the runout
+  const body = g.createLinearGradient(0, y0, 0, y1);
+  body.addColorStop(0, 'rgba(84,110,142,.46)'); body.addColorStop(0.18, 'rgba(98,124,156,.36)');
+  body.addColorStop(0.75, 'rgba(120,144,172,.24)'); body.addColorStop(1, 'rgba(150,172,196,0)');
+  g.fillStyle = body; g.fillRect(0, y0, w, h);
+  // hachures: slim wedges down the fall line, broad end up, thick and close near the lip,
+  // thinning and fading down the face
+  const cols = Math.round(w / (3.2 * u)), rows = Math.max(2, Math.round(h / (5.5 * u)));
+  for (let r = 0; r < rows; r++) {
+    const f = r / rows, yy = y0 + 1.4 * u + r * (h - 2 * u) / rows;
+    g.fillStyle = `rgba(58,84,118,${(0.42 - 0.3 * f).toFixed(3)})`;
+    g.beginPath();
+    for (let i = 0; i < cols; i++) {
+      const q = hash(n + r * 31 + i * 7);
+      if (q < 0.18) continue;                      // gaps, so it reads as texture, not a grid
+      const x = (i + (r % 2) * 0.5 + (hash(n + r * 13 + i) - 0.5) * 0.6) * w / cols, y = yy + (hash(n + r * 17 + i * 3) - 0.5) * 1.4 * u;
+      const len = (2.2 + 2.4 * q) * (1 - 0.45 * f) * u, half = (0.32 - 0.12 * f) * u * (0.7 + 0.6 * hash(n + i + r * 5));
+      g.moveTo(x - half, y); g.lineTo(x + half, y); g.lineTo(x + (hash(n + i * 3 + r) - 0.5) * 0.4 * u, y + len); g.closePath();
+    }
+    g.fill();
+  }
+  // the runout: the slope flattening, lit again
+  const run = g.createLinearGradient(0, y1 - 4 * u, 0, y1 + 3 * u);
+  run.addColorStop(0, 'rgba(255,255,255,0)'); run.addColorStop(0.6, 'rgba(255,255,252,.5)'); run.addColorStop(1, 'rgba(255,255,252,0)');
+  g.fillStyle = run; g.fillRect(0, y1 - 4 * u, w, 7 * u);
+  // the lip: the upper sheet's scalloped edge with its hard shadow cast down the face
+  const edge = x => y0 + 0.25 * u + Math.sin(x / (5.5 * u) + n) * 0.45 * u + Math.sin(x / (2.1 * u) + n * 3) * 0.18 * u;
+  const shade = g.createLinearGradient(0, y0, 0, y0 + 3.2 * u);
+  shade.addColorStop(0, 'rgba(40,62,92,.6)'); shade.addColorStop(1, 'rgba(40,62,92,0)');
+  g.fillStyle = shade; g.beginPath(); g.moveTo(0, edge(0));
+  for (let x = 0; x <= w + u; x += u) g.lineTo(x, edge(x) + 0.5 * u);
+  g.lineTo(w, y0 + 3.2 * u); g.lineTo(0, y0 + 3.2 * u); g.closePath(); g.fill();
+  // the upper sheet itself, bright snow right up to its edge
+  const top = g.createLinearGradient(0, y0 - 3 * u, 0, y0);
+  top.addColorStop(0, 'rgba(255,255,255,0)'); top.addColorStop(1, 'rgba(255,255,255,.95)');
+  g.fillStyle = top; g.beginPath(); g.moveTo(0, y0 - 3 * u); g.lineTo(w, y0 - 3 * u);
+  for (let x = w + u; x >= 0; x -= u) g.lineTo(x, edge(x));
+  g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(70,96,126,.8)'; g.lineWidth = 0.22 * u;
+  g.beginPath(); for (let x = 0; x <= w + u; x += u) x ? g.lineTo(x, edge(x)) : g.moveTo(x, edge(x)); g.stroke();
+}
+
+// A flat: the hill levels out. Warm low spring sun lies across it, wide level lines run
+// across it (the opposite of a wall's hachures), soft sun cups dimple it, and the bend
+// where the slope eases into it shows as a cool band fading down onto the flat.
+function flatStretch(g, u, w, y0, y1, n) {
+  const h = y1 - y0;
+  const warm = g.createLinearGradient(0, y0, 0, y1);
+  warm.addColorStop(0, 'rgba(255,236,196,0)'); warm.addColorStop(0.12, 'rgba(255,236,196,.42)');
+  warm.addColorStop(0.88, 'rgba(255,236,196,.42)'); warm.addColorStop(1, 'rgba(255,236,196,0)');
+  g.fillStyle = warm; g.fillRect(0, y0, w, h);
+  if (FLATS.look !== 'level') return;
+  // the bend into the flat: a cool band, fading down
+  const bend = g.createLinearGradient(0, y0 - 2 * u, 0, y0 + 4 * u);
+  bend.addColorStop(0, 'rgba(150,172,198,0)'); bend.addColorStop(0.35, 'rgba(150,172,198,.32)'); bend.addColorStop(1, 'rgba(150,172,198,0)');
+  g.fillStyle = bend; g.fillRect(0, y0 - 2 * u, w, 6 * u);
+  // level lines across, gently wavy, far apart
+  g.lineCap = 'round';
+  for (let y = y0 + 6 * u, i = 0; y < y1 - 3 * u; y += 7 * u, i++) {
+    g.strokeStyle = 'rgba(176,150,110,.28)'; g.lineWidth = 0.22 * u;
+    g.beginPath();
+    for (let x = -u; x <= w + u; x += 2 * u) { const yy = y + Math.sin(x / (9 * u) + n + i * 1.7) * 0.6 * u; x > -u ? g.lineTo(x, yy) : g.moveTo(x, yy); }
+    g.stroke();
+  }
+  // sun cups: shallow dimples, lit on their far (lower) rim
+  const cups = Math.round(w * h / (60 * u * u));
+  for (let i = 0; i < cups; i++) {
+    const x = hash(n + i * 3.1) * w, y = y0 + 2 * u + hash(n + i * 5.7) * (h - 4 * u), r = (0.6 + hash(n + i) * 0.6) * u;
+    g.fillStyle = 'rgba(196,176,140,.22)'; g.beginPath(); g.ellipse(x, y - 0.15 * r, r, r * 0.55, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,252,240,.7)'; g.beginPath(); g.ellipse(x, y + 0.35 * r, r * 0.8, r * 0.25, 0, 0, Math.PI); g.fill();
+  }
+  // where the slope picks up again below: a bright rollover line
+  const roll = g.createLinearGradient(0, y1 - 1.5 * u, 0, y1 + 2 * u);
+  roll.addColorStop(0, 'rgba(255,255,255,0)'); roll.addColorStop(0.45, 'rgba(255,255,255,.75)'); roll.addColorStop(1, 'rgba(170,190,212,0)');
+  g.fillStyle = roll; g.fillRect(0, y1 - 1.5 * u, w, 3.5 * u);
+}
+
+// Slush: heavy wet spring snow, darker than the snow round it and soaked grey, heaped into
+// rounded piles, with water lying in the hollows. (Old ski grooves drawn in it were
+// distracting: Jack, 2026-12-13.)
+function slushStretch(g, u, w, y0, y1, n) {
+  const h = y1 - y0;
+  const edge = (x, y, k) => y + (Math.sin(x / (4 * u) + n * k) * 1.1 + Math.sin(x / (1.7 * u) + n * 2 * k) * 0.5) * u;
+  g.save();
+  g.beginPath(); g.moveTo(0, edge(0, y0, 1));
+  for (let x = 0; x <= w + u; x += u) g.lineTo(x, edge(x, y0, 1));
+  for (let x = w + u; x >= 0; x -= u) g.lineTo(x, edge(x, y1, 3));
+  g.closePath();
+  g.fillStyle = 'rgba(168,164,146,.5)'; g.fill();
+  g.strokeStyle = 'rgba(126,120,100,.5)'; g.lineWidth = 0.3 * u; g.stroke();
+  if (SLUSH.look !== 'mash') { g.restore(); return; }
+  g.clip();
+  // rounded piles, shaded low right, lit high left
+  const cl = Math.round(w * h / (34 * u * u));
+  for (let i = 0; i < cl; i++) {
+    const x = hash(n + i * 2.3) * w, y = y0 + hash(n + i * 4.1) * h, r = (0.9 + hash(n + i * 1.7) * 1.4) * u;
+    // soft heaps, flattened and blurred at the edge, so they read as mush and never as rocks
+    g.fillStyle = 'rgba(110,104,86,.22)'; g.beginPath(); g.ellipse(x + 0.25 * r, y + 0.3 * r, r * 1.3, r * 0.62, 0, 0, 7); g.fill();
+    const pg = g.createRadialGradient(x - 0.3 * r, y - 0.2 * r, 0, x, y, r * 1.2);
+    pg.addColorStop(0, 'rgba(250,248,240,.9)'); pg.addColorStop(0.7, 'rgba(214,208,190,.75)'); pg.addColorStop(1, 'rgba(200,194,176,0)');
+    g.fillStyle = pg; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.6, 0, 0, 7); g.fill();
+  }
+  // water lying in the hollows: blue-grey pools with a bright glint
+  for (let i = 0; i < Math.round(w * h / (220 * u * u)); i++) {
+    const x = hash(n + i * 7.7) * w, y = y0 + hash(n + i * 3.9) * h, r = (1.6 + hash(n + i * 6.1) * 1.8) * u;
+    g.fillStyle = 'rgba(120,150,176,.55)'; g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.6, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(x - 0.4 * r, y - 0.15 * r, r * 0.6, r * 0.12, -0.1, 0, 7); g.fill();
+  }
+  g.restore();
+}
+// In slush the skis are down in it: slush over the tips and tails. As a yank nears a grab, slush
+// heaps up in front of the skis (warn), and turning throws clumps off the outside ski.
+function inSlush(g, u, S, L, head) {
+  g.save(); g.rotate(head);
+  const strain = SLUSH.warn ? Math.max(0, Math.min(1, ((S.lat || 0) / SLUSH.grab - 0.45) / 0.55)) : 0;
+  // just the tips and tails go under (small, so the skier stays clear: Jack's screenshot, 2026-12-13)
+  for (const [y, r] of [[3.9, 0.9 + 1.4 * strain], [-3.6, 0.8]]) {
+    const gr = g.createRadialGradient(0, y * L, 0, 0, y * L, r * 1.2 * L);
+    gr.addColorStop(0, 'rgba(206,200,182,.95)'); gr.addColorStop(0.7, 'rgba(196,190,170,.8)'); gr.addColorStop(1, 'rgba(196,190,170,0)');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, y * L, r * 1.2 * L, r * 0.8 * L, 0, 0, 7); g.fill();
+  }
+  if (strain > 0) {
+    // the heap building at the tips, with a dark rim: the slush is about to grab
+    g.strokeStyle = `rgba(150,70,40,${(0.25 + 0.6 * strain).toFixed(2)})`; g.lineWidth = (0.25 + 0.35 * strain) * L;
+    g.beginPath(); g.ellipse(0, 4.1 * L, (1.4 + 1.8 * strain) * L, (0.8 + 1.1 * strain) * L, 0, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
+  }
+  g.restore();
+  // clumps off the outside ski while turning
+  const k = Math.min(1, Math.abs(S.vx) / 45);
+  if (k > 0.15) for (let i = 0; i < 6; i++) {
+    const ph = (S.time * 3 + hash(i)) % 1, side = -Math.sign(S.vx);
+    g.globalAlpha = k * (1 - ph) * 0.9;
+    g.fillStyle = i % 2 ? 'rgba(214,208,190,1)' : 'rgba(160,152,128,1)';
+    g.beginPath(); g.ellipse(side * (2 + 5 * ph) * u + (hash(i + 3) - 0.5) * 2 * u, (0.5 + 3 * ph * ph) * u - 2 * ph * u, (0.4 + 0.3 * hash(i + 1)) * u, 0.3 * u, 0, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+// Slush thrown up when it grabs the skis: heavy clumps, flung out and falling back.
+function slushSplat(g, u, S) {
+  const e = S.time - S.grabAt;
+  if (!(e >= 0 && e < 0.5)) return;
+  const q = e / 0.5;
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (hash(i * 3 + Math.floor(S.grabAt * 10)) - 0.5) * 2.6, d = (2 + 6 * q) * (0.7 + 0.5 * hash(i)) * u;
+    g.globalAlpha = 1 - q;
+    g.fillStyle = i % 3 ? 'rgba(220,212,190,1)' : 'rgba(170,158,130,1)';
+    g.beginPath(); g.ellipse(Math.cos(a) * d * 1.2, Math.sin(a) * d * 0.6 + 1.5 * u + 4 * q * q * u, (0.5 + 0.4 * hash(i + 2)) * u, (0.35 + 0.3 * hash(i + 4)) * u, 0, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+// A meltwater pond across the hill: a ragged shore of soaked grey snow, then water, pale at the
+// edge and deep blue in the middle, with the sky's light lying across it in bands, ripples
+// drifting, and a few floating chunks of old snow. 'plain': just the water.
+function pondWater(g, u, w, y0, y1, n, t) {
+  const edge = (x, y, k, d) => y + d * (Math.sin(x / (5 * u) + n * k) * 1.2 + Math.sin(x / (2.1 * u) + n * 2.3 * k) * 0.5) * u;
+  const shape = (pad) => {
+    g.beginPath(); g.moveTo(-u, edge(-u, y0 - pad, 1, 1));
+    for (let x = 0; x <= w + 2 * u; x += u) g.lineTo(x, edge(x, y0 - pad, 1, 1));
+    for (let x = w + 2 * u; x >= -u; x -= u) g.lineTo(x, edge(x, y1 + pad, 3, -1));
+    g.closePath();
+  };
+  g.save();
+  // the shore: wet, grey, sunk snow round the water
+  shape(1.8 * u); g.fillStyle = 'rgba(150,164,174,.55)'; g.fill();
+  shape(0.7 * u); g.fillStyle = 'rgba(126,150,168,.7)'; g.fill();
+  shape(0);
+  const h = y1 - y0, wg = g.createLinearGradient(0, y0, 0, y1);
+  wg.addColorStop(0, '#9cc6dc'); wg.addColorStop(0.18, '#5f9dc2'); wg.addColorStop(0.55, '#3f7fab'); wg.addColorStop(0.85, '#5c9cc2'); wg.addColorStop(1, '#a4cde0');
+  g.fillStyle = POND.look === 'plain' ? '#5a98c0' : wg; g.fill();
+  if (POND.look === 'plain') { g.restore(); return; }
+  g.clip();
+  // the sky lying on the water: long pale bands, a little brighter to the upper left
+  for (let i = 0; i < 4; i++) {
+    const y = y0 + h * (0.2 + 0.2 * i) + Math.sin(t * 0.6 + i + n) * 0.4 * u;
+    g.fillStyle = `rgba(255,255,255,${(0.16 - i * 0.03).toFixed(2)})`;
+    g.beginPath(); g.ellipse(w * (0.3 + 0.15 * Math.sin(i * 2.1 + n)), y, w * (0.35 + 0.1 * i), 0.9 * u, 0, 0, 7); g.fill();
+  }
+  // ripples drifting across: thin bright arcs
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.22 * u; g.lineCap = 'round';
+  const nr = Math.round(w * h / (60 * u * u));
+  for (let i = 0; i < nr; i++) {
+    const x = (hash(n + i * 1.9) * w + t * 2.2 * u * (0.6 + hash(n + i))) % (w + 4 * u) - 2 * u, y = y0 + 1.5 * u + hash(n + i * 3.3) * (h - 3 * u), r = (1 + hash(n + i * 2.7) * 1.4) * u;
+    g.beginPath(); g.ellipse(x, y, r, r * 0.3, 0, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+  }
+  // a few floating chunks of old snow
+  for (let i = 0; i < Math.max(1, Math.round(w * h / (700 * u * u))); i++) {
+    const x = hash(n + i * 5.3) * w, y = y0 + 2 * u + hash(n + i * 7.1) * (h - 4 * u), r = (0.7 + hash(n + i * 4.4) * 0.8) * u;
+    g.fillStyle = 'rgba(40,80,110,.25)'; g.beginPath(); g.ellipse(x + 0.3 * r, y + 0.35 * r, r * 1.2, r * 0.55, 0.2, 0, 7); g.fill();
+    g.fillStyle = 'rgba(246,250,252,.95)'; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.55, 0.2, 0, 7); g.fill();
+  }
+  // the near shore under the water: a pale shelf along each edge
+  g.strokeStyle = 'rgba(220,238,246,.6)'; g.lineWidth = 0.5 * u;
+  g.beginPath(); for (let x = -u; x <= w + 2 * u; x += u) g[x < 0 ? 'moveTo' : 'lineTo'](x, edge(x, y0, 1, 1) + 0.5 * u); g.stroke();
+  g.beginPath(); for (let x = -u; x <= w + 2 * u; x += u) g[x < 0 ? 'moveTo' : 'lineTo'](x, edge(x, y1, 3, -1) - 0.5 * u); g.stroke();
+  g.restore();
+}
+// Help after a sink: a lane of floats across the pond on the hint line's way over it (the thumb
+// held still from the water's edge), so it's plain where to set your skis. Worked out once a pond,
+// from before you reach it.
+const LANES = new WeakMap();
+function pondLane(g, u, S, w, sx, sy) {
+  let path = LANES.get(w);
+  if (!path) {
+    if (S.y > w.y0 - 2 || S.down > 0) return;
+    path = skied(S, 6).filter(p => p.y >= w.y0 - 3 && p.y <= w.y1 + 3);
+    if (path.length < 2) return;
+    LANES.set(w, path);
+  }
+  const xAt = y => { let i = 1; while (i < path.length - 1 && path[i].y < y) i++; const p = path[i - 1], q = path[i]; return p.x + (q.x - p.x) * Math.max(0, Math.min(1, (y - p.y) / ((q.y - p.y) || 1))); };
+  const t = S.time || 0;
+  for (const side of [-1, 1]) for (let y = w.y0 + 1.5; y < w.y1 - 0.5; y += 3.2) {
+    const x = sx(xAt(y) + side * 2.6), py = sy(y) + Math.sin(t * 2.4 + y) * 0.15 * u;
+    g.fillStyle = 'rgba(20,60,90,.3)'; g.beginPath(); g.ellipse(x + 0.2 * u, py + 0.35 * u, 0.75 * u, 0.4 * u, 0, 0, 7); g.fill();
+    g.fillStyle = Math.round(y / 3.2) % 2 ? '#e2553b' : '#fff7ea'; g.beginPath(); g.arc(x, py, 0.6 * u, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(120,40,30,.6)'; g.lineWidth = 0.12 * u; g.stroke();
+  }
+}
+// The wake behind a skier skimming a pond: a V of ripples spreading back from the skis.
+function pondWake(g, u, S, trail, sx, sy, w) {
+  const pts = (trail || []).filter(p => !p.gap && w.y0 <= p.y && p.y < w.y1);
+  if (S.down === 0 && pondAt(S)) pts.push({ x: S.x, y: S.y });
+  if (pts.length < 2) return;
+  const head = pts[pts.length - 1];
+  g.save();
+  g.beginPath(); g.rect(0, sy(w.y0) - u, 4000, sy(w.y1) - sy(w.y0) + 2 * u); g.clip();
+  g.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 0.35 * u;
+    g.beginPath();
+    pts.forEach((p, i) => { const back = Math.max(0, head.y - p.y), x = sx(p.x) + side * (0.6 + back * 0.32) * u; i ? g.lineTo(x, sy(p.y)) : g.moveTo(x, sy(p.y)); });
+    g.stroke();
+  }
+  // the furrow the skis cut, dark, closing up behind
+  g.strokeStyle = 'rgba(30,70,100,.35)'; g.lineWidth = 0.9 * u;
+  g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(sx(p.x), sy(p.y)) : g.moveTo(sx(p.x), sy(p.y)))); g.stroke();
+  g.restore();
+}
+// Skimming: a fan of spray thrown back off the skis, big at speed, dwindling as you slow; near
+// sinking the tips dip under and the water rides up over them.
+function skimSpray(g, u, S, L, head, k) {
+  // k: 1 at full skim, 0 at the point of sinking
+  g.save(); g.rotate(head);
+  if (POND.spray) for (let i = 0; i < 16; i++) {
+    const ph = (S.time * 4 + hash(i * 1.7)) % 1, side = i % 2 ? 1 : -1;
+    const a = side * (0.25 + 0.55 * hash(i + 5)), d = (1.5 + 7 * ph) * (0.4 + 0.6 * k) * L;
+    g.globalAlpha = (1 - ph) * (0.35 + 0.6 * k);
+    g.fillStyle = i % 3 ? '#ffffff' : '#d6ecf6';
+    g.beginPath(); g.arc(Math.sin(a) * d, -3 * L - Math.cos(a) * d * 0.9, (0.25 + 0.3 * hash(i + 2)) * L * (0.6 + 0.6 * k), 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  // the bow: water piling at the tips, higher the slower
+  const dip = 1 - k;
+  g.fillStyle = `rgba(90,150,190,${(0.35 + 0.5 * dip).toFixed(2)})`;
+  g.beginPath(); g.ellipse(0, 3.8 * L, (1.2 + 1.2 * dip) * L, (0.6 + 1.3 * dip) * L, 0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 0.25 * L;
+  g.beginPath(); g.ellipse(0, 3.8 * L, (1.4 + 1.4 * dip) * L, (0.8 + 1.4 * dip) * L, 0, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
+  g.restore();
+}
+// Sunk: water up round the skier, rings spreading, and at first a big splash.
+function inPond(g, u, S, L) {
+  const f = S.fall, e = f ? S.time - f.at : 0;
+  g.fillStyle = 'rgba(70,128,170,.82)';
+  g.beginPath(); g.ellipse(0, 1.2 * L, 3.2 * L, 2 * L, 0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 0.25 * L;
+  g.beginPath(); g.ellipse(0, 1.2 * L, 3.2 * L, 2 * L, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+  for (let i = 0; i < 3; i++) {
+    const q = ((e * 0.8 + i / 3) % 1);
+    g.globalAlpha = 1 - q; g.lineWidth = 0.2 * L;
+    g.beginPath(); g.ellipse(0, 1.2 * L, (3.4 + 5 * q) * L, (2.1 + 3 * q) * L, 0, 0, 7); g.stroke();
+  }
+  g.globalAlpha = 1;
+  if (e < 0.7) {
+    const q = e / 0.7;
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * 6.283 + hash(i) * 0.4, d = (2 + 9 * q) * (0.7 + 0.5 * hash(i * 3 + 1)) * L;
+      g.globalAlpha = 1 - q; g.fillStyle = i % 3 ? '#ffffff' : '#cfe6f2';
+      g.beginPath(); g.arc(Math.cos(a) * d * 1.2, Math.sin(a) * d * 0.7 - 5 * q * (1 - q) * L, (0.35 + 0.35 * hash(i + 7)) * L, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+}
+
+// Skate tracks: each stroke leaves the pushing ski's mark, angled out behind the skier.
+function skateTracks(g, u, S, sx, sy) {
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(150,132,104,.5)'; g.lineWidth = 0.35 * u;
+  g.beginPath();
+  for (const k of S.skates || []) {
+    const x = sx(k.x), y = sy(k.y);
+    g.moveTo(x - k.dir * 0.4 * u, y + 0.6 * u); g.lineTo(x - k.dir * 2.4 * u, y - 3.4 * u);
+  }
+  g.stroke();
+}
+// The skating cue: slowing on a flat, a chevron each side of the skier pulses in turn, left
+// then right, the flick to make.
+function skateCue(g, u, S) {
+  const k = Math.max(0, Math.min(1, (30 - S.speed) / 18));
+  if (k <= 0) return;
+  const ph = (S.time / 0.7) % 1;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const side of [-1, 1]) {
+    const on = side < 0 ? ph < 0.5 : ph >= 0.5, x = side * (8 + (on ? 0.8 * Math.sin(Math.PI * ((ph * 2) % 1)) : 0)) * u;
+    g.globalAlpha = k * (on ? 1 : 0.35);
+    for (const [col, lw] of [['rgba(255,255,255,.9)', 1.5], ['#2f4f78', 0.75]]) {
+      g.strokeStyle = col; g.lineWidth = lw * u;
+      for (const d of [0, 1.7]) {
+        const cx = x + side * d * u;
+        g.beginPath(); g.moveTo(cx - side * 1.2 * u, -2.1 * u); g.lineTo(cx + side * 0.6 * u, 0); g.lineTo(cx - side * 1.2 * u, 2.1 * u); g.stroke();
+      }
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+// Wind on a wall: thin streaks rushing up past the skier, more and longer the faster.
+function windStreaks(g, u, S) {
+  const k = Math.max(0, Math.min(1, (S.speed - 66) / 26)) * WALL.wind;
+  if (k <= 0) return;
+  g.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const ph = (S.time * (1.6 + 0.5 * hash(i + 3)) + hash(i)) % 1;
+    const x = (hash(i * 7 + 1) - 0.5) * 20 * u, y = (1 - ph * 2) * 16 * u, len = (4 + 6 * k) * u * (0.7 + 0.6 * hash(i + 9));
+    g.globalAlpha = k * 0.8 * Math.sin(Math.PI * ph);
+    g.strokeStyle = '#ffffff'; g.lineWidth = (0.28 + 0.16 * hash(i + 5)) * u;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - S.vx / 80 * len * 0.4, y - len); g.stroke();
+  }
+  g.globalAlpha = 1;
 }
 
 const WIDE_ = 100;   // the hill's width in hill units (WIDE in the rules)
@@ -562,6 +927,18 @@ export function drawScene(g, view, S, o) {
     if (r.y1 < top - 2 || r.y0 > bottom + 2) continue;
     E.ridge(g, u, r, sx, sy, view.w);
   }
+  // walls: a run of them back to back is one long pitch
+  const ws = (S.walls || []).slice().sort((p, q) => p.y0 - q.y0), runs = [];
+  for (const q of ws) { const l = runs[runs.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else runs.push({ ...q }); }
+  for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) steepPitch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  // flats: likewise, back to back they are one long one
+  const fs = (S.flats || []).slice().sort((p, q) => p.y0 - q.y0), fr = [];
+  for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else fr.push({ ...q }); }
+  for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) flatStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  const ss = (S.slush || []).slice().sort((p, q) => p.y0 - q.y0), sr = [];
+  for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else sr.push({ ...q }); }
+  for (const r of sr) if (r.y1 > top - 2 && r.y0 < bottom + 4) slushStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  if (S.skates && S.skates.length) skateTracks(g, u, S, sx, sy);
   for (const c of S.creeks || []) {
     if (c.y + c.amp * 2 + 4 < top || c.y - c.amp * 2 - 6 > bottom) continue;
     E.creek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0);
@@ -582,8 +959,15 @@ export function drawScene(g, view, S, o) {
   }
 
   // the tracks of the skis
-  const surfAt = !SURF.marks ? null : (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return null; };
+  const surfAt = !SURF.marks ? null : (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return onSlush(S, y) ? 'deep' : null; };
   N.tracks(g, u, o.trail, o, S.down, sx, sy, surfAt);
+  // ponds over the tracks (the skis leave none on water), with the wake of a skier skimming
+  for (const w of S.ponds || []) {
+    if (w.y1 + 4 < top || w.y0 - 4 > bottom) continue;
+    pondWater(g, u, view.w, sy(w.y0), sy(w.y1), w.y0 + (w.ph || 0), S.time || 0);
+    pondWake(g, u, S, o.trail, sx, sy, w);
+    if (S.pondHelp > 0 && w.y1 > S.y && !w.sunk) pondLane(g, u, S, w, sx, sy);
+  }
 
   // where a fallen skier slid: a broad, shallow groove in the snow, drawn as far as they've got
   if (S.grooves && FALLEN.look !== 'today') {
@@ -729,6 +1113,9 @@ export function drawScene(g, view, S, o) {
       }
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
+      if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
+      if (S.grabAt != null) slushSplat(g, u, S);
+      if (FLATS.cue && FLATS.skate && S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skierStep(S);
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
@@ -752,6 +1139,12 @@ export function drawScene(g, view, S, o) {
         }
         g.globalAlpha = 1;
       }
+      const pw = pondAt(S, o.y);
+      if (pw && S.down > 0 && S.fall && S.fall.what === 'pond') inPond(g, u, S, k * u);
+      else if (pw && S.down === 0 && !(S.air > 0)) {
+        skimSpray(g, u, S, k * u, -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading, Math.max(0, Math.min(1, (S.speed / (S.sinkAt || POND.sink) - 1) / 0.8)));
+      }
+      if (S.down === 0 && onSlush(S, o.y)) inSlush(g, u, S, k * u, -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading);
       if (SURF.sink && S.down === 0 && under(S) === 'deep') {
         // in deep snow the skis are under it: snow over the tips and tails, and a bow wave
         const head = -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading;
@@ -786,6 +1179,27 @@ export function drawScene(g, view, S, o) {
   }
   if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
 
+  // the strip across the top (TOPBAR.strip): how far down, each gate made or missed, the pace
+  const st = o.strip, sh = st ? Math.max(7, 1.8 * u) : 0;
+  if (st) {
+    g.save();
+    g.fillStyle = 'rgba(30,44,58,.28)'; g.fillRect(0, 0, w, sh);
+    g.fillStyle = 'rgba(201,165,91,.85)'; g.fillRect(0, 0, w * st.at, sh);
+    for (const [f, k] of st.gates) {
+      g.fillStyle = k === 1 ? '#6b4e1c' : k === 2 ? RED : 'rgba(255,255,255,.9)';
+      g.fillRect(Math.round(w * f) - (k === 2 ? 1.5 : 1), 0, k === 2 ? 3 : 2, sh);
+    }
+    if (st.pace != null) {
+      // the pace you're racing: a white notch below the strip, pointing up at it
+      const px = w * st.pace;
+      g.fillStyle = '#ffffff'; g.strokeStyle = INK; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(px, sh); g.lineTo(px - 4, sh + 6); g.lineTo(px + 4, sh + 6); g.closePath(); g.fill(); g.stroke();
+    }
+    // you: a dark bead on the strip
+    g.fillStyle = INK; g.beginPath(); g.arc(w * st.at, sh / 2, sh * 0.75, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
+    g.restore();
+  }
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was
   if (o.gap) {
     const v = o.gap.v, even = Math.abs(v) < 0.05, text = (even ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' s';
@@ -793,7 +1207,7 @@ export function drawScene(g, view, S, o) {
     g.globalAlpha = o.gap.fade;
     g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const tw = g.measureText(text).width, ph = Math.max(22, 6 * u), y = Math.max(14, 4 * u) + ph / 2;
+    const tw = g.measureText(text).width, ph = Math.max(22, 6 * u), y = sh + (st && st.pace != null ? 6 : 0) + Math.max(14, 4 * u) + ph / 2;
     g.fillStyle = 'rgba(255,255,255,.9)';
     g.beginPath(); g.roundRect(w / 2 - tw / 2 - ph / 2, y - ph / 2, tw + ph, ph, ph / 2); g.fill();
     g.fillStyle = even ? INK : v < 0 ? GO : RED;
