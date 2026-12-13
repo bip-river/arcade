@@ -688,3 +688,40 @@ test('start and finish cards (element 22): Jack\'s picks; goal chips, where the 
   assert.deepEqual(sp.worst, { from: 4, to: 6, lost: 0.9 });
   assert.equal(splitsOf([0.05, 0.1, 0.12]).worst, null, 'no stretch named when little was lost');
 });
+
+// Element: a graceful skier (2026-12-13). GRACE_V1 is the skier as through 0.55.0.
+test('grace: today by default; my read glides, swings, folds and flows', async () => {
+  const { GRACE, GRACE_V1, GRACE_READ, setGrace } = await import('../js/games/slalomskier.js');
+  assert.deepEqual(GRACE, GRACE_V1);
+  assert.equal(GRACE_V1.flow, 'none');
+  setGrace(GRACE_READ);
+  try {
+    // a carving run: the body's lean never jumps from frame to frame, and crosses the middle
+    const st = skierState(), S = { time: 0, vx: 0, speed: 50, down: 0, air: 0, x: 50, y: 0 };
+    let last = null, most = 0, crossed = 0, tipMove = 0, lastTips = null;
+    for (let t = 0; t <= 4; t += 1 / 60) {
+      S.time = t; S.vx = 30 * Math.sin(2 * Math.PI * t / 1.6); S.x += S.vx / 60; S.y += S.speed / 60;
+      skierStep(S, st);
+      if (last != null) { most = Math.max(most, Math.abs(st.ln - last)); if (Math.sign(st.ln) !== Math.sign(last)) crossed++; }
+      if (lastTips && st.tips) for (let i = 0; i < 2; i++) tipMove = Math.max(tipMove, Math.hypot(st.tips[i][0] - lastTips[i][0], st.tips[i][1] - lastTips[i][1]));
+      last = st.ln; lastTips = st.tips && st.tips.map(p => [...p]);
+    }
+    assert.ok(most < 0.15, `lean moves at most ${most.toFixed(3)} a frame`);
+    assert.ok(crossed >= 4, 'leans one way, then the other');
+    assert.ok(tipMove < 2.2, `pole tips glide (at most ${tipMove.toFixed(2)} units a frame)`);
+    // the scarf streams out behind (uphill) at speed, and droops shorter when slow
+    const end = st.rope[st.rope.length - 1], root = st.rope[0];
+    assert.ok(end[1] < root[1] - 3, 'trails up the hill, behind the skier');
+    const reach = () => Math.hypot(st.rope.at(-1)[0] - st.rope[0][0], st.rope.at(-1)[1] - st.rope[0][1]);
+    const fast = reach();
+    S.speed = 4; S.vx = 0;
+    for (let t = 0; t < 2; t += 1 / 60) { S.time += 1 / 60; S.y += S.speed / 60; skierStep(S, st); }
+    assert.ok(reach() < fast * 0.7, 'droops when slow');
+    // every way draws, up or down, folding or fading
+    const calls = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    for (const flow of ['none', 'scarf', 'tassel', 'ponytail']) for (const tuck of ['fade', 'fold']) for (const down of [false, true]) for (const mix of [0, 0.5, 1]) {
+      setGrace({ ...GRACE_READ, flow, tuck }); st.mix = mix;
+      drawSkier(calls, 5, { vx: 12, speed: 30, down, lift: 0.3, time: S.time, st, fall: down ? { hard: true, dx: 1 } : null, p: 0.3, back: { x: 0, y: -4 } });
+    }
+  } finally { setGrace(GRACE_V1); }
+});
