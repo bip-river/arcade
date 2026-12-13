@@ -30,7 +30,7 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
-  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
+  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', hand: 'stock', pass: 'flip', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', pencil: 'flip', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
@@ -163,6 +163,9 @@ const WAYS = {
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
 export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
+// A game's own Score may take what its game reports its own way (`way(name, o)` on the Score,
+// returning [kind, o], or nothing for the usual way): Ivory hears every domino as a move.
+export const wayFor = (S, name, o = {}) => (S && S.way && S.way(name, o)) || way(name, o);
 
 const step = i => Math.max(0, Math.min(SCALE.length - 1, Math.round(i)));
 export const pitch = i => SCALE[step(i)];
@@ -203,7 +206,8 @@ export const SOUNDS = {
   card: (o, m) => [[0, m.walk('card', 3, 7), 0.42, 2.4, m.side(0.15)]],
   // A card going home: one step up the scale for each rank, ace to king.
   home: o => { const r = step((o.rank || 1) - 1); return [[0, r, 0.48, 2.8, -0.3 + r * 0.05]]; },
-  draw: (o, m) => [[0, m.turn('draw', [0, 1]), 0.26, 2.0, -0.3]],
+  // (Dominoes says who drew: the other side lower and to the left)
+  draw: (o, m) => (o.who == null ? [[0, m.turn('draw', [0, 1]), 0.26, 2.0, -0.3]] : [[0, o.who ? 0 : 4, 0.2, 1.8, o.who ? -0.4 : 0.2]]),
   flip: () => [[0, 5, 0.24, 1.6, 0.25], [0.07, 7, 0.26, 1.8, 0.25]],
   deal: () => [2, 5, 7, 9].map((i, k) => [k * 0.085, i, 0.34, 2.6, -0.3 + k * 0.2]),
   gather: () => [[0, 5, 0.26, 2.0, 0.2], [0.09, 2, 0.28, 2.2, -0.2]],
@@ -253,8 +257,22 @@ export const SOUNDS = {
     return out;
   },
 
-  // Dominoes: a tile played; a double is two notes; the last tile of a hand reaches up.
-  domino: (o, m) => { const a = m.walk('domino', 2, 6); return o.out ? [[0, a, 0.38, 2.4, -0.1], [0.09, step(a + 3), 0.4, 2.8, 0.1]] : o.double ? [[0, a, 0.34, 2.2, -0.12], [0.08, a, 0.3, 2.2, 0.12]] : [[0, a, 0.36, 2.2, m.side(0.15)]]; },
+  // Dominoes (2026-12-13, as in its Score, Ivory): the spots are notes, blank low to six high. A
+  // tile plays the number it joins on, softly, then the number it leaves open; the other side
+  // (o.who 1) a register lower and to the left, so a hand is a conversation. A double is its note
+  // and its octave; the last tile of a hand runs up after it. A pass: two soft notes falling. The
+  // hand's end: a short cadence, rising and warm if you won it, falling if not, hanging if blocked.
+  domino: o => {
+    const base = o.who ? 0 : 4, pan = (o.who ? -0.4 : 0.2) + (o.pan || 0) * 0.15, a = base + (o.a ?? 3), b = base + (o.b ?? 3), gap = 0.2;
+    if (o.double) return [[0, a, 0.34, 2.2, pan], [0.02, a + 5 <= 12 ? a + 5 : a - 5, 0.26, 2.2, pan]];
+    const notes = [[0, a, o.first ? 0.3 : 0.2, o.first ? 2 : 1.4, pan], [gap, b, o.first ? 0.3 : 0.36, 2.2, pan]];
+    if (o.out) notes.push(...[0, 2, 4, 5].map((i, k) => [0.7 + k * 0.08, step(b + i), 0.22 + 0.01 * k, 2.4, pan - 0.1 + 0.1 * k]));
+    return notes;
+  },
+  pass: o => { const base = o.who ? 0 : 4, pan = o.who ? -0.4 : 0.2; return [[0, base + 3, 0.2, 1.4, pan], [0.35, base + 2, 0.16, 1.8, pan]]; },
+  hand: o => (o.blocked ? [[0.5, 3, 0.22, 3, -0.2], [0.62, 6, 0.22, 3, 0], [0.74, 7, 0.22, 3.4, 0.2]]
+    : o.won ? [0, 2, 4, 5, 7, 10].map((i, k) => [0.5 + k * 0.08, i, 0.26 + 0.01 * k, 3.2, -0.3 + k * 0.1])
+      : [[0.5, 7, 0.2, 2.4, 0.1], [0.6, 5, 0.2, 2.4, 0], [0.7, 4, 0.2, 2.6, -0.1], [0.8, 1, 0.2, 3, -0.2]]),
 
   // Pipes: a piece laid; water entering a pipe, quietly; through a crossing the second
   // way, or the pipe that makes the board's length, a brighter note.
@@ -447,6 +465,8 @@ export const CATALOG = [
   ['Mahjong: pair removed', 'match'],
   ['Pipes: piece laid', 'lay'],
   ['Dominoes: tile played', 'domino'],
+  ['Dominoes: a player passes', 'pass'],
+  ['Dominoes: a hand ends', 'hand'],
   ['Pipes: water fills a pipe', 'flow'],
   ['Blocks: shape set down', 'land'],
   ['Blocks: rows cleared', 'rows'],
@@ -866,7 +886,7 @@ function strike_up() {
 // until the next touch, to spare the battery.
 const REST = { think: 60, cards: 30, fast: 10 };
 const KIND = {
-  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', mahjong: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
+  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', mahjong: 'think', dominoes: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
   blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', pinball: 'fast', walls: 'fast',
 };
 export const restFor = id => REST[KIND[id] || 'cards'];
@@ -1433,7 +1453,7 @@ export const sound = {
       if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
     }
     if (band) {
-      try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: o.tapped !== false && nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
+      try { if (ROLE[name]) { const [kind, o] = wayFor(band.S, name, opts || {}); band.player.event(kind, { ...o, tapped: o.tapped !== false && nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
       return;
     }
     const make = SOUNDS[name];
@@ -1452,7 +1472,7 @@ export const sound = {
     const say = (what, o) => {
       if (!band) return this.play(what, o);
       if (!ctx || readLevel() === 'off' || !ROLE[what]) return;
-      try { band.preview.event(...way(what, o || {})); } catch (e) { note(e); }
+      try { band.preview.event(...wayFor(band.S, what, o || {})); } catch (e) { note(e); }
     };
     if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => say('home', { rank, delay: i * (band ? 0.6 : 0.3) }));        // (with a Score on, far enough apart not to count as a run)
     else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => say('chain', { n, delay: i * (band ? 0.6 : 0.3) }));

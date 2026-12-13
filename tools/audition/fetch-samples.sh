@@ -138,3 +138,5 @@ take VCSL gong drum1 "Idiophones/Struck Idiophones/Gong 1/gong_p.wav"
 take VCSL gong drum2 "Idiophones/Struck Idiophones/Gong 1/gong_mf.wav"
 take VCSL marktrees drum1 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowAsc1.wav"
 take VCSL marktrees drum2 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowDesc1.wav"
+# For Ivory, Dominoes' own Score (2026-12-13): an upright piano (Yamaha), played softly
+for n in C1 G1 C2 G2 C3 G3 C4 G4 C5 G5 C6; do take VCSL upright "$n" "Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_${n}_vl2_rr1.wav"; done
