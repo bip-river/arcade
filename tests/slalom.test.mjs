@@ -406,15 +406,15 @@ test('slalom speed: flowOf maps speed into 0..1', () => {
 });
 
 // Element 24: what a run feels like (vibration). One feel a step, the strongest.
-import { feelsOf, VIBE, VIBE_V1 } from '../js/games/slalom.js';
+import { feelsOf, VIBE_READ as VIBE, VIBE_V1 } from '../js/games/slalom.js';
 test('slalom vibration: what each moment of a run is felt as', () => {
-  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 2 }]), ['light']);
-  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 5 }]), ['medium']);
-  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 3, last: true }]), ['success']);
-  assert.deepEqual(feelsOf([{ gate: {}, made: false }]), [], 'a miss is still by default');
-  assert.deepEqual(feelsOf([{ fall: {}, pole: true }, { gate: {}, made: true, streak: 1 }])[0], 'heavy', 'a fall outranks a gate');
-  assert.deepEqual(feelsOf([{ wobble: true }]), [], 'mogul jolts are still unless asked for');
-  assert.deepEqual(feelsOf([{ skate: 1 }]), ['select']);
+  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 2 }], VIBE), ['light']);
+  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 5 }], VIBE), ['medium']);
+  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 3, last: true }], VIBE), ['success']);
+  assert.deepEqual(feelsOf([{ gate: {}, made: false }], VIBE), [], 'a miss is still by default');
+  assert.deepEqual(feelsOf([{ fall: {}, pole: true }, { gate: {}, made: true, streak: 1 }], VIBE)[0], 'heavy', 'a fall outranks a gate');
+  assert.deepEqual(feelsOf([{ wobble: true }], VIBE), [], 'mogul jolts are still unless asked for');
+  assert.deepEqual(feelsOf([{ skate: 1 }], VIBE), ['select']);
   assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 2 }], { ...VIBE, gate: 'row' }), []);
   assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 2 }, { fall: {} }, { finish: true }], VIBE_V1), [], 'V1 feels nothing');
 });
