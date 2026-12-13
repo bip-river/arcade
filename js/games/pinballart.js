@@ -15,7 +15,7 @@
 
 import {
   cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X, SUN_LOOK, TARGET_LOOK,
-  LANES, LANE_POSTS, windowShot, CHIMES, CHIME_POSTS, HOLE, HOLE_EXIT, holeOpen, holeAt,
+  LANES, LANE_POSTS, windowShot, CHIMES, CHIME_POSTS, HOLE, HOLE_EXIT, holeOpen, MOON, moonAt, moonlit, holeAt,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -805,6 +805,35 @@ function planet(g, look, x, y, r, flash, t) {
     for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r0 = r * 1.12, r1 = r * (1.2 + flash * (i % 2 ? 0.2 : 0.38)); g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.stroke(); }
   }
 }
+// The orbiting moon: a small moon on a fine brass arm round its planet (or round the whole
+// orrery), its path dotted faintly. Its gilt face waxes a phase with each moonshot; full, it
+// glows and its light falls on the planets (moonlight).
+function orbitingMoon(g, k, S, t, still) {
+  const M = moonAt(S), H = MOON.host === 'sun' ? SUN : planetAt(S, MOON.host), hair = Math.max(0.8, k / 1100);
+  const x = M.x * k, y = M.y * k, r = M.r * k, hx = H.x * k, hy = H.y * k, lit = moonlit(S), hit = S.moonAt != null ? S.t - S.moonAt : 9;
+  const left = lit ? S.moonUntil - S.t : 0, blink = lit && left < 3 && !still ? (Math.sin(S.t * 12) > 0 ? 1 : 0.4) : 1;
+  g.save();
+  // its path
+  g.setLineDash([hair * 1.2, hair * 3.5]); g.strokeStyle = hexA(INK, 0.3); g.lineWidth = hair;
+  g.beginPath(); g.arc(hx, hy, MOON.orbit * k, 0, 7); g.stroke(); g.setLineDash([]);
+  // moonlight: a pale glow on each planet
+  if (lit) for (let i = 0; i < 3; i++) { const P = planetAt(S, i), px = P.x * k, py = P.y * k, pr = P.r * k, gl = g.createRadialGradient(px, py, pr * 0.9, px, py, pr * 1.8);
+    gl.addColorStop(0, `rgba(240,228,190,${0.55 * blink})`); gl.addColorStop(1, 'rgba(240,228,190,0)'); g.fillStyle = gl; g.beginPath(); g.arc(px, py, pr * 1.8, 0, 7); g.fill(); }
+  // the arm
+  const d = Math.hypot(x - hx, y - hy) || 1, h0 = MOON.host === 'sun' ? 0.03 * k : planetAt(S, MOON.host).r * k * 0.9;
+  g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 0.004 * k; g.beginPath(); g.moveTo(hx + (x - hx) / d * h0, hy + (y - hy) / d * h0); g.lineTo(x - (x - hx) / d * r, y - (y - hy) / d * r); g.stroke();
+  g.strokeStyle = '#e7d3a1'; g.lineWidth = 0.0018 * k; g.stroke();
+  // its glow when full
+  if (lit) { const gl = g.createRadialGradient(x, y, r, x, y, r * 3.2); gl.addColorStop(0, `rgba(246,221,140,${0.6 * blink})`); gl.addColorStop(1, 'rgba(246,221,140,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3.2, 0, 7); g.fill(); }
+  // the face: dark, with its lit part in gold leaf
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#3b2c1c'; g.fill();
+  const ph = lit ? 0.5 : 0.5 * Math.min(1, (S.moonPh || 0) / MOON.phases);
+  if (ph > 0.01) { moonLit(g, x, y, r * 0.98, ph); g.fillStyle = gold(g, x - r, y - r, x + r, y + r); g.fill(); }
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.strokeStyle = INK; g.lineWidth = hair * 1.3; g.stroke();
+  // a moonshot: a gilt ring rings out
+  if (hit < 0.6 && !still) { const e = hit / 0.6; g.globalAlpha = 0.8 * (1 - e); g.strokeStyle = '#c8962a'; g.lineWidth = hair * 2.5; g.beginPath(); g.arc(x, y, r * (1.3 + 2.5 * e), 0, 7); g.stroke(); g.globalAlpha = 1; }
+  g.restore();
+}
 // The planets' brass arms, from the hub out to each globe, with their shadow. Refined, they're
 // drawn after the balls: raised arms the ball runs under.
 function planetArms(g, k, S, lean, align) {
@@ -1442,6 +1471,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
     g.restore();
   }
   if (PLANET_LOOK.arms === 'over') planetArms(g, k, S, lean, S.align === 'on');
+  if (partOn(S, 'moon')) orbitingMoon(g, k, S, t, opts.still);
   if (SUN_LOOK.over) sunHub(g, k, S, t, opts.still);
   // the wire return from the ramp's mouth to the left inlane: two thin rails
   for (const o of [-0.016, 0.016]) rail(g, () => rampPath(g, k, o, RAMP_BACK), k * 0.004);
