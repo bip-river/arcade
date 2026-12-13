@@ -12,7 +12,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -658,7 +658,8 @@ function bermWall(g, u, p) {
   const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
   const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
   let c = walls.get(p);
-  if (!c || c.W !== W || c.H !== H || c.marks !== BERM.marks) {
+  const look = BANKS.look === 'band' ? `band${BANKS.band},${BANKS.lip}` : 'today';
+  if (!c || c.W !== W || c.H !== H || c.marks !== BERM.marks || c.look !== look) {
     const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
     const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
     const Lx = -0.55, Ly = -0.83;                        // the light, from the upper left
@@ -675,7 +676,13 @@ function bermWall(g, u, p) {
         r -= 34 * crease; gg -= 24 * crease; b -= 12 * crease;
         a = Math.min(1, h * 9) * (0.55 + 0.45 * Math.min(1, h * 2.2));
         if (BERM.marks && h > 0.12 && (h * 6) % 1 < 0.07) { r -= 14; gg -= 10; b -= 6; }              // grooming round the curve
-        if (BERM.marks && (Math.abs(h - 0.5) < 0.012 || Math.abs(h - 0.58) < 0.012)) { r -= 40; gg -= 30; b -= 18; a = Math.max(a, 0.8); }   // old ride lines
+        if (look !== 'today') {
+          // the band to ride: packed smooth and grey-blue between two old ride lines; above it a soft overhang
+          const lo = BANKS.band, hi = BANKS.lip || 1;
+          if (h >= lo && h < hi) { r -= 22; gg -= 12; b -= 2; a = Math.max(a, 0.85); }
+          if (BERM.marks && (Math.abs(h - lo) < 0.014 || Math.abs(h - hi) < 0.014)) { r -= 46; gg -= 34; b -= 18; a = Math.max(a, 0.9); }
+          if (h >= hi && out > 0) { r += (255 - r) * 0.6; gg += (255 - gg) * 0.6; b += (255 - b) * 0.6; }
+        } else if (BERM.marks && (Math.abs(h - 0.5) < 0.012 || Math.abs(h - 0.58) < 0.012)) { r -= 40; gg -= 30; b -= 18; a = Math.max(a, 0.8); }   // old ride lines
         if (e > 0.86 && out > p.rx * 0.45) { const q = (e - 0.86) / 0.14; r = r + (255 - r) * q; gg = gg + (255 - gg) * q; b = b + (255 - b) * q; a = Math.max(a, 0.95); }   // the lip
       } else if (out > 0 && e > 1 && e < 1.3) {
         // the back of the lip falls away: shade fading out
@@ -684,7 +691,7 @@ function bermWall(g, u, p) {
       const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(a * 255);
     }
     cg.putImageData(img, 0, 0);
-    walls.set(p, c = { W, H, cv, marks: BERM.marks });
+    walls.set(p, c = { W, H, cv, marks: BERM.marks, look });
   }
   g.drawImage(c.cv, -(p.rx + pad) * u, -(p.ry + pad) * u, (p.rx + pad) * 2 * u, (p.ry + pad) * 2 * u);
 }

@@ -151,6 +151,19 @@ export const BERM_V1 = { place: 'pole', bank: 0, sling: 0, hint: 'straight', loo
 // of the turn, the hint line rides it, a curved wall with grooming and old ride lines.
 export const BERM = { ...BERM_V1, place: 'line', bank: 60, sling: 0.3, hint: 'bank', look: 'wall', marks: true };
 export const setBerm = o => Object.assign(BERM, o);
+// Banks you need, with a band to ride (Jack, 2026-12-13: "banked turns don't really provide much
+// challenge"; measured: late thumbs lost 1.8 s on the gully, the plain course 5 s). gap: the gate
+// after a bank comes this much sooner (1 as before), swing: and this much further back across, so
+// the turn is a hairpin that only the bank's wall can turn you round in time. band: below this
+// height up the wall it does nothing (no push, no carry: you're just turning on flat snow; 0 as
+// before). lip: above this height you ride over the top, lose speed and stumble (0 = never, as
+// before). look: 'today' or 'band' (the band to ride is packed smooth and grey-blue by the skiers
+// before you, between two old ride lines, and the lip above it is a soft overhang; slalomart.js).
+// A gap below 1 makes the hint line fall on the gully; a swing past 1.15 breaks it on course 18.
+export const BANKS_V1 = { gap: 1, swing: 1, band: 0, lip: 0, look: 'today' };
+export const BANKS_READ = { gap: 1, swing: 1.15, band: 0.25, lip: 0.8, look: 'band' };
+export const BANKS = { ...BANKS_V1 };
+export const setBanks = o => Object.assign(BANKS, o);
 // Jumps and landing zones. air: 'fixed' (every flight off a ramp lasts the same, as through
 // 0.50.0, so a slow skier still flies far) or 'speed' (as off a real kicker: the faster you hit
 // it the longer you fly, so the distance grows with speed squared; at full speed as before).
@@ -647,6 +660,12 @@ function addGate(S) {
     x = clamp(G.c + G.side * g.swing * DELAY.across, w / 2 + 6, WIDE - w / 2 - 6);
     y = G.y + (y - G.y) * DELAY.gap;
   } else if (what === 'delay') what = null;
+  if (G.berm && !second && !stacked && !G.alt && (BANKS.gap !== 1 || BANKS.swing !== 1)) {
+    // the gate after a bank: sooner and further back across, a hairpin round the bank
+    x = clamp(G.x + (x - G.x) * BANKS.swing, w / 2 + 6, WIDE - w / 2 - 6);
+    y = G.y + (y - G.y) * BANKS.gap;
+  }
+  G.berm = false;
   if (what === 'wall' && !G.alt) { x = clamp(G.c + G.side * g.swing * WALL.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6); y = G.y + (y - G.y) * WALL.gap; }
   if (what === 'landing' && LANDED.place === 'below' && !G.alt) x = clamp(G.x + (x - G.x) * 0.4, w / 2 + 6, WIDE - w / 2 - 6);
   if (what === 'slush' && !G.alt) x = clamp(G.c + G.side * g.swing * SLUSH.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6);
@@ -740,6 +759,7 @@ function addGate(S) {
     // banked snow round the outside of the turn this gate is on
     const p = BERM.place === 'line' ? { x: gate.x, y: gate.y + 5 } : { x: gate.x + G.side * (gate.w / 2 - 1), y: gate.y + 3 };
     S.patches.push({ kind: 'berm', x: r1(p.x), y: r1(p.y), rx: 12, ry: 17, side: G.side });
+    G.berm = true;
     keep.push([p.x + G.side * 6, p.y, 15]);
   } else if (what === 'crest') {
     const c = at(CRESTS.place), side = gate.x < c.x ? -1 : 1;
@@ -1208,7 +1228,16 @@ export function step(S, dt) {
     if (on === 'berm' && (BERM.bank || BERM.sling)) {
       // up the wall: it turns you back toward the inside, and keeps (or adds) your speed
       const p = S.patches.find(q => q.kind === 'berm' && inPatch(q, S.x, S.y));
-      if (p) { banked = bankAt(p, S.x, S.y); S.vx -= p.side * BERM.bank * banked * dt; }
+      if (p) banked = bankAt(p, S.x, S.y);
+      // over the lip (BANKS.lip): too high, the skis run off the top of the wall
+      if (p && BANKS.lip && banked >= BANKS.lip && !(S.lipAt > S.time - 0.8) && S.vx * p.side > 0) {
+        S.lipAt = S.time; S.speed *= 0.7; S.sling = 0; S.vx *= 0.3;
+        S.stumble = { at: S.time, side: p.side }; S.flow = 0;
+        ev.push({ lip: true, wobble: true });
+      }
+      // below the band (BANKS.band) the wall does nothing for you
+      if (banked < BANKS.band) banked = 0;
+      if (p) S.vx -= p.side * BERM.bank * banked * dt;
     }
     // the speed a bank's wall gave you carries on out of the turn, fading over about a second
     if (BERM.sling) S.sling = Math.max(banked * BERM.sling, (S.sling || 0) * Math.exp(-dt / BERM_CARRY));
@@ -1226,7 +1255,7 @@ export function step(S, dt) {
     const flow = on === 'moguls' && MOGULS.flow ? 1 + MOGULS.flow * Math.min(1, (S.flow || 0) / 5) : 1;
     // on a wall: faster, and a sideways skid sheds more speed
     const steep = onWall(S) ? WALL.steep : 1, scrub = steep > 1 ? WALL.scrub : TUNE.scrub;
-    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1) * (1 + (S.sling || 0));
+    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' && !(BANKS.band && !banked) ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1) * (1 + (S.sling || 0));
     if (onFlat(S) && FLATS.skate) {
       // skating: a quick flick of the thumb, the other way from the last one, pushes you on
       const K = S.sk || (S.sk = { x: S.tx, t: S.time, px: S.tx, dir: 0, last: -9 });
@@ -2443,7 +2472,7 @@ export default class Slalom {
     else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
     else if (patch && patch.kind === 'moguls') say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.';
     else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
-    else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
+    else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = BANKS.band ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Too low does nothing, and over the top slows you.' : 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
     else if (after && after.y - g.y < 22) say = 'Gates stacked straight down. Keep your turns small and quick, close to the middle.';
     else if (g.kind === 'single') say = `Pass the next flag on its ${g.pass < 0 ? 'left' : 'right'}, the side its pennant points to. Stay close to it.`;
     else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
