@@ -44,7 +44,7 @@ const pencil = (x, part, vel) => { const d = dig(x); if (d && x.o.on !== false) 
 // bowed vibraphone like light on glaze, and a rubbed wine glass. Cool and clear. A digit is
 // one plucked string. A group completed runs across the strings and a glass sings over it.
 // A pentatonic in A, a wistful turn to F# minor in the middle third, an E major lift for the last.
-const ZIT = rec('zither', { release: 0.5, level: 1.25, soften: 3000 });
+const ZIT = rec('dantranh', { release: 0.5, level: 1.25, soften: 3000 });
 const VBOW = rec('vibesbow', { attack: 1.3, release: 2.6, level: 0.3, soften: 2600 });
 const GLASS = rec('wineglass', { attack: 0.5, release: 2, level: 0.32, soften: 3400 });
 const CELLO = rec('cellos', { attack: 1, release: 2.4, level: 0.22, soften: 1600 });
@@ -58,7 +58,7 @@ export const BlueGlaze = {
   gain: 1.7, sectionAt: THIRDS, hall: { room: 0.88, damp: 0.45, wet: 0.3 }, most: 10, rest: 60,
   parts: {
     lead: { ...ZIT, len: 3, ring: true, most: 8 }, orn: { ...ZIT, vel: 0.5, len: 0.5 },
-    mute: { ...rec('zither', { release: 0.06, level: 1.25, soften: 1300 }), len: 0.28 },
+    mute: { ...rec('dantranh', { release: 0.06, level: 1.25, soften: 1300 }), len: 0.28 },
     roll: { ...ZIT, vel: 0.9, len: 2, most: 12 }, pencil: { ...ZIT, vel: 0.5, len: 0.3, most: 4 },
     bass: { ...ZIT, vel: 1.2, len: 3, most: 3 },
     bed: { ...VBOW, len: 10, most: 5 }, low: { ...CELLO, len: 8, most: 2 },
@@ -221,8 +221,8 @@ export const StillPoint = {
 // ways), a folk harp for the groups, cellos far below. Warm and wooden, a little old-world.
 // A group completed is a harp glissando in its shape, and the bowed psaltery holds its top note.
 // D major, a homely turn to G in the middle third, back to D, fuller, for the last.
-const PLUCK = rec('psaltery', { release: 0.5, level: 1.3, soften: 3200 });
-const BOW = rec('psalterybow', { attack: 0.7, release: 2.2, level: 0.22, soften: 2800 });
+const PLUCK = rec('pluckpsaltery', { release: 0.5, level: 1.3, soften: 3200 });
+const BOW = rec('bowpsaltery', { attack: 0.7, release: 2.2, level: 0.22, soften: 2800 });
 const FHARP = rec('folkharp', { release: 0.6, level: 1.1, soften: 3200 });
 const DP = [69, 71, 74, 76, 78, 81, 83, 86, 88], GP = [67, 69, 71, 74, 76, 79, 81, 83, 86];
 export const NineStrings = {
@@ -234,7 +234,7 @@ export const NineStrings = {
   gain: 1.7, sectionAt: THIRDS, hall: { room: 0.84, damp: 0.55, wet: 0.24 }, most: 10, rest: 60,
   parts: {
     lead: { ...PLUCK, len: 3, ring: true, most: 8 }, orn: { ...PLUCK, vel: 0.5, len: 0.5 },
-    mute: { ...rec('psaltery', { release: 0.06, level: 1.3, soften: 1500 }), len: 0.26 },
+    mute: { ...rec('pluckpsaltery', { release: 0.06, level: 1.3, soften: 1500 }), len: 0.26 },
     harp: { ...FHARP, len: 2.4, most: 12 }, pencil: { ...PLUCK, vel: 0.45, len: 0.3, most: 4 },
     bass: { ...FHARP, vel: 1.1, len: 3, most: 3 },
     bed: { ...CELLO, len: 10, most: 4 }, bow: { ...BOW, len: 6, most: 3, pan: 0.15 },

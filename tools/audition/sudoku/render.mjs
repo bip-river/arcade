@@ -1,5 +1,5 @@
 // node tools/audition/sudoku/render.mjs OUT blueglaze,stillpoint careful|fast   (ids from sdrafts or SCORES)
-// Needs the draft banks first: SAMPLES=/tmp/arcade-samples tools/audition/fetch-samples.sh && node tools/audio/addbanks.mjs zither psaltery psalterybow vibesbow wineglass (do not commit them; packed at build)
+// Needs the draft banks first: SAMPLES=/tmp/arcade-samples tools/audition/fetch-samples.sh && node tools/audio/addbanks.mjs dantranh pluckpsaltery bowpsaltery vibesbow wineglass (do not commit them; packed at build)
 // Serve the repo on 8080 first. Plays a real puzzle from the bank, solved in the order a
 // person finds the digits (the Hint solver's order), with thinking pauses, quick runs, pencil
 // notes, one clash taken back, a hint and Fill notes, through the app's own Score engine.

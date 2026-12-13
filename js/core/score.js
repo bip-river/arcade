@@ -401,7 +401,9 @@ export class ScorePlayer {
     // A new section is announced: a short lift on the bells, up the new chord.
     const arrive = moved => { if (!moved) return; if (S.arrive) me.arrive(x); else if (S.parts.bells && x.C.high) { const h = x.C.high; [h[0] - 12, h[1] - 12, h[2] - 12, h[0]].forEach((m, j) => x.add('bells', t + 0.05 + j * 0.08, m, 0.2 + j * 0.02)); } };
     // Heard at once: the touch, when the music of the move is still to come.
-    if (this.timed && TOUCHED.has(kind) && o.tapped !== false && t - raw > LATE && !this.ended && !(this.smooth && raw - (this.lastTouch ?? -9) < 0.9 * this.E)) {
+    // (A pencil note in Sudoku is only this quiet touch, unless the Score plays pencil notes itself: `pencil`.)
+    const penned = !!o.pencil && !!S.pencil;
+    if (this.timed && TOUCHED.has(kind) && o.tapped !== false && !penned && t - raw > LATE && !this.ended && !(this.smooth && raw - (this.lastTouch ?? -9) < 0.9 * this.E)) {
       this.lastTouch = raw;        // (not for what the game does by itself: water flowing, cards flying home)
       const C = this.chord, top = (C.high || [C.root + 24])[0];
       let m = top; while (m < 79) m += 12; while (m > 91) m -= 12;
@@ -476,7 +478,7 @@ export class ScorePlayer {
         me.home(x, tone, rank);
         answer('home', tone);
       }
-    } else if (kind === 'flip') me.flip(x, x.C.high[0]);
+    } else if (kind === 'flip') { if (!o.pencil || penned) me.flip(x, x.C.high[0]); }
     else if (kind === 'invalid') me.invalid(x);
     else if (kind === 'undo') {
       this.k = Math.max(0, this.k - 1); this.said.pop();
