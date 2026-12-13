@@ -1,4 +1,4 @@
-// node tools/audition/sudoku/render.mjs OUT blueglaze,stillpoint careful|fast   (ids from sdrafts or SCORES)
+// node tools/audition/sudoku/render.mjs OUT blueglaze,stillpoint careful|fast   (ids from sdrafts or SCORES; app-<id> takes the one in the app)
 // Needs the draft banks first: SAMPLES=/tmp/arcade-samples tools/audition/fetch-samples.sh && node tools/audio/addbanks.mjs dantranh pluckpsaltery bowpsaltery vibesbow wineglass (do not commit them; packed at build)
 // Serve the repo on 8080 first. Plays a real puzzle from the bank, solved in the order a
 // person finds the digits (the Hint solver's order), with thinking pauses, quick runs, pencil
@@ -52,7 +52,7 @@ for (const id of IDS) {
   const seconds = play.at(-1)[0] + 12;
   const res = await page.evaluate(async ({ id, play, seconds, only, win }) => {
     const { scoreRig } = await import('/js/core/scoresound.js'), { DRAFTS } = await import('/tools/audition/sudoku/sdrafts.js?' + Date.now()), rec = await import('/js/core/recordings.js'), { way, SCORES } = await import('/js/core/sound.js');
-    const S0 = DRAFTS[id] || SCORES[id], S = { ...S0, parts: { ...S0.parts } }, rate = 44100;
+    const S0 = id.startsWith('app-') ? SCORES[id.slice(4)] : DRAFTS[id] || SCORES[id], S = { ...S0, parts: { ...S0.parts } }, rate = 44100;
     for (const p of Object.keys(S.parts)) if (only && !only.includes(p)) S.parts[p] = { ...S.parts[p], vel: 0 };
     await rec.load(rec.banksOf(S), new OfflineAudioContext(1, 1, 44100));
     const off = new OfflineAudioContext(2, Math.ceil(rate * seconds), rate), r = scoreRig(off, S, 1); self.WIN = win; { const rl = r.speaker.release; r.speaker.release = (n, at, fade, ...a) => { if (self.WIN && n.part === "bed" && at > self.WIN[0] && at < self.WIN[1]) errs.push("REL bed " + n.t.toFixed(2) + " at " + at.toFixed(2) + " fade " + fade + " " + new Error().stack.split("\n")[2].trim().slice(0, 60)); return rl(n, at, fade, ...a); }; }

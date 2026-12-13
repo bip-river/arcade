@@ -419,9 +419,11 @@ export class ScorePlayer {
       const fig = this.figure(this.k), note = this.tune(this.k++);
       this.said.push(note); if (this.said.length > 4) this.said.shift();
       this.leading = true;
-      try { if (S.lead) me.lead(x, note, HELD, Array.isArray(fig) ? fig : [fig]); else x.add('lead', t, note, 0.42); } finally { this.leading = false; }
+      let sung = note;
+      try { if (S.lead) { const r = me.lead(x, note, HELD, Array.isArray(fig) ? fig : [fig]); if (typeof r === 'number') sung = r; } else x.add('lead', t, note, 0.42); } finally { this.leading = false; }
       // Near the end the tune is crowned: doubled an octave up, softly, on the Score's choice of instrument.
-      if (x.crest && S.crown) { const c = S.crown, m = note + 12 > (c.top ?? 96) ? note : note + 12; x.add(c.part, t + 0.03, m, c.vel ?? 0.16, c.len); }
+      // (A Score whose lead plays a note of its own, a Sudoku digit, returns it, and that is what is doubled.)
+      if (x.crest && S.crown) { const c = S.crown, m = sung + 12 > (c.top ?? 96) ? sung : sung + 12; x.add(c.part, t + 0.03, m, c.vel ?? 0.16, c.len); }
       // A game may ask for one bell over the tune (o.ring, a step: the higher the step, the
       // higher and a little stronger the bell): a run in Golf climbing, a larger tile in 2048.
       // Bells that ring long (a part with `rest`, in seconds: Cathedral's tubular bells) are

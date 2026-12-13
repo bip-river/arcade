@@ -265,7 +265,7 @@ export const SOUNDS = {
     else if (k === 'box') for (let s = 0; s < 3; s++) for (let j = 0; j < 3; j++) out.push([0.14 + s * 0.2 + j * 0.022, 2 + 3 * s + j, 0.17 + 0.02 * s, 1.8, p]);
     return out;
   },
-  pencil: o => (o.d && o.on !== false ? [[0, step(o.d + 3), 0.1, 0.5, (o.pan || 0) * 0.4]] : []),
+  pencil: o => (o.on === false ? [] : [[0, step((o.d || 5) + 3), 0.12, 1, (o.pan || 0) * 0.4]]),
   // Nonograms: a stroke of stitches, a soft plucked note; one that finishes lines adds a
   // note above for each; crossing squares off, barely there.
   stitch: (o, m) => { const a = m.walk('stitch', 2, 7); return [[0, a, 0.3, 1.8, m.side(0.15)], ...Array.from({ length: Math.min(3, o.lines || 0) }, (_, k) => [0.07 * (k + 1), step(a + 2 + 2 * k), 0.3, 2.2, -0.1 + 0.1 * k])]; },

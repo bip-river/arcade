@@ -26,7 +26,7 @@
 // much of the grid is right.
 // Recordings: VCSL dan tranh (mf), bowed vibraphone, wine glasses (slow); VSCO 2 cellos (CC0).
 import { roll, still, pad, THIRDS } from '../core/score.js';
-import { rec, fall } from './shared.js';
+import { rec, fall, at } from './shared.js';
 
 const K = (root, bed, high, ladder, a, b) => ({ root, bed, high, ladder, phrases: [a, b] });
 const dig = x => Math.max(0, Math.min(9, (x.o && x.o.d) || 0));
@@ -62,7 +62,9 @@ export const BlueGlaze = {
   amb: { level: 1, hold: 'bed', notes: 'bed', bars: 2, low: 'low', lowVel: 0.1, arp: null },
   // the four endings every Score shares (endings.js), on this band: A, A, then E
   cast: { keys: [57, 57, 52], chord: [['bed']], bass: [['low', -12]], sing: [['lead']], ring: [['glass']], hold: [['glass', 12, 0.5]], top: 86, rolled: 0.05 },
-  loud: 0.1, gain: 1.7, sectionAt: THIRDS, hall: { room: 0.88, damp: 0.45, wet: 0.3 }, most: 10,
+  // near the end each digit is doubled an octave up, very softly, on the zither
+  crown: { part: 'orn', vel: 0.07, top: 90 },
+  loud: 0.091, gain: 1.7, sectionAt: THIRDS, hall: { room: 0.88, damp: 0.45, wet: 0.3 }, most: 10,
   parts: {
     lead: { ...ZIT, len: 3, ring: true, most: 8 }, orn: { ...ZIT, vel: 0.5, len: 0.5 },
     mute: { ...rec('dantranh', { release: 0.06, level: 1.25, soften: 1300 }), len: 0.28 },
@@ -70,6 +72,8 @@ export const BlueGlaze = {
     bass: { ...ZIT, vel: 1.2, len: 3, most: 3 },
     bed: { ...VBOW, len: 10, most: 5 }, low: { ...CELLO, len: 8, most: 2 },
     glass: { ...GLASS, len: 5, most: 4, pan: 0.15 },
+    // what the engine rings by itself (a new section's lift, a group's bell): the zither, plucked high
+    bells: { ...ZIT, vel: 0.7, len: 2, most: 8 },
   },
   // ladder: what each digit plays, 1 first
   sections: [
@@ -97,9 +101,13 @@ export const BlueGlaze = {
   lead(x, note) {
     const m = pick(this, x, note);
     if (x.o && x.o.clash) { x.add('mute', x.t, m, 0.26, 0.28); return; }
-    x.add('lead', x.t, m, 0.3, 3);
+    // a little stronger as the grid fills: the puzzle's own crescendo
+    x.add('lead', x.t, m, 0.27 + 0.04 * x.sec, 3);
     this.groups(x);
+    return m;
   },
+  // after a quick run of digits, once it is over: the glass, softly, on the chord
+  answer(x, kind) { if (x.rush && kind === 'place') at(x, 1, w => x.add('glass', w, cap(x.C.high[0] + 12, 88), 0.06, 3)); },
   groups(x) {
     const kinds = (x.o && x.o.kinds) || [];
     if (!kinds.length) return;
