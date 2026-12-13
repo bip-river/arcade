@@ -261,7 +261,7 @@ export class ScorePlayer {
   // fade when the player is inactive, "perhaps 10-15 seconds"; core/sound.js decides how
   // long): what is sounding fades over a few seconds and nothing more is scheduled until
   // `rest` is false again.
-  // A Score may shape it with `amb`: { level (all of it louder or softer), hold, notes, holdVel, low, lowVel, arp, arpNotes,
+  // A Score may shape it with `amb`: { level (all of it louder or softer), hold, notes, holdVel, bars, low, lowVel, arp, arpNotes,
   // arpDown, arpVel }: the part that holds the chord and which of the chord's notes, the part
   // for the low note, and the part and notes of the pulse. null for a part leaves it out.
   ambient(until, { rest = false } = {}) {
@@ -310,9 +310,11 @@ export class ScorePlayer {
         if (own) { for (const m of mine) if (m.t + m.len > t0 + 1.5) this.out.release(m, t0 + 1.5, 1.5); this.ambChord = null; }
         else if (this.ambChord !== C || t0 >= this.ambUntil - 0.5 * len) {
           for (const m of mine) if (m.t + m.len > t0 + 1.2) this.out.release(m, t0 + 1.2, 1.2);
-          const many = [2, 2, 3, 3, 4, 4][s];
-          chord.slice(0, many).forEach(m => add(hold, t0, m, (A.holdVel ?? 0.2) * (1 + 0.04 * s), 4 * len + 1.5));
-          this.ambChord = C; this.ambUntil = t0 + 4 * len;
+          // (`bars`: how many bars the held chord lasts before it is played again; fewer for an
+          // instrument whose recorded notes are shorter than four bars, so the bed never runs out)
+          const many = [2, 2, 3, 3, 4, 4][s], bars = A.bars ?? 4;
+          chord.slice(0, many).forEach(m => add(hold, t0, m, (A.holdVel ?? 0.2) * (1 + 0.04 * s), bars * len + 1.5));
+          this.ambChord = C; this.ambUntil = t0 + bars * len;
         }
       }
       // a low note on the first beat: every other bar, then every bar
@@ -476,7 +478,11 @@ export class ScorePlayer {
       }
     } else if (kind === 'flip') me.flip(x, x.C.high[0]);
     else if (kind === 'invalid') me.invalid(x);
-    else if (kind === 'undo') { this.k = Math.max(0, this.k - 1); this.said.pop(); x.add('lead', t, this.tune(this.k + 1), 0.15, 0.5); x.add('lead', t + 0.09, this.tune(this.k), 0.24); }
+    else if (kind === 'undo') {
+      this.k = Math.max(0, this.k - 1); this.said.pop();
+      // A Score may say what taking a move back sounds like (Sudoku's own: the digit taken out, damped).
+      if (S.undo) me.undo(x); else { x.add('lead', t, this.tune(this.k + 1), 0.15, 0.5); x.add('lead', t + 0.09, this.tune(this.k), 0.24); }
+    }
     else if (kind === 'win' || kind === 'over') {
       // An ending. If play goes on after it (an undo), so does the music.
       const which = o.ending ?? nextEnding(S.id + kind, this.rnd), shared = which > 0 && this.endings && S.cast ? this.endings[kind][which - 1] : null;
