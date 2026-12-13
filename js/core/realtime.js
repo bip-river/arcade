@@ -154,14 +154,16 @@ export function tapToGo(parent, onGo) {
   node.hidden = true;
   node.setAttribute('role', 'button');
   const title = document.createElement('b'), line = document.createElement('span'), tap = document.createElement('i');
+  const more = document.createElement('div');   // a game's own extra (a picture, goals), or nothing
+  more.className = 'rt-more'; more.hidden = true;
   tap.textContent = 'Tap to go';
-  node.append(title, line, tap);
+  node.append(title, line, more, tap);
   node.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); onGo(); });
   parent.append(node);
   return {
     node,
     get shown() { return !node.hidden; },
-    show(head, text = '') { title.textContent = head; line.textContent = text; line.hidden = !text; node.hidden = false; },
+    show(head, text = '', extra = null) { title.textContent = head; line.textContent = text; line.hidden = !text; more.replaceChildren(...(extra ? [extra] : [])); more.hidden = !extra; node.hidden = false; },
     hide() { node.hidden = true; },
   };
 }

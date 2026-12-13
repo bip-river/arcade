@@ -426,7 +426,7 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
   const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
   try {
     EXTRA.on = true;
-    M.BRIDGE.on = false; M.CAMBER.on = false;
+    M.BRIDGE.on = false; M.CAMBER.on = false; M.WALL.on = false; M.FLATS.on = false; M.SLUSH.on = false; M.POND.on = false;
     assert.equal(lastCourse(), 25); assert.deepEqual(allRuns().slice(4), ['Backcountry', 'Spring']);
     assert.equal(runOf(25), 4); assert.deepEqual(coursesOf(4), [25]);
     const blue = { 'slalom-c7': 1, 'slalom-c8': 1, 'slalom-c9': 1, 'slalom-c10': 1, 'slalom-c11': 1, 'slalom-c12': 1 };
@@ -443,7 +443,7 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
     }
     assert.ok(openFeatures(400).includes('delay'));
     let seen = false; for (let d = 1; d <= 28 && !seen; d++) seen = newDaily(20270100 + d).feat.includes('delay'); assert.ok(seen, 'Today\'s course can bring delay gates');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); M.BRIDGE.on = true; M.CAMBER.on = true; }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); M.BRIDGE.on = true; M.CAMBER.on = true; M.WALL.on = true; M.FLATS.on = true; M.SLUSH.on = true; M.POND.on = true; }
 });
 
 test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; on, course 26 is in Backcountry, clean on the hint line at every setting, a miss is a fall out onto the far bank', async () => {
@@ -454,7 +454,7 @@ test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; 
   try {
     EXTRA.on = true;
     assert.deepEqual({ ...BRIDGE }, { ...BRIDGE_V1, on: true }, 'Jack\'s picks');
-    BRIDGE.on = false; M.CAMBER.on = false;
+    BRIDGE.on = false; M.CAMBER.on = false; M.WALL.on = false; M.FLATS.on = false; M.SLUSH.on = false; M.POND.on = false;
     assert.deepEqual(coursesOf(4), [25]); assert.ok(!openFeatures(400).includes('bridge'));
     BRIDGE.on = true;
     assert.deepEqual(coursesOf(4), [25, 26]); assert.equal(lastCourse(), 26); assert.ok(openFeatures(400).includes('bridge'));
@@ -474,7 +474,7 @@ test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; 
     assert.ok(fell, 'off the bridge is a fall');
     for (let i = 0; i < 60 * 3 && S.down > 0; i++) step(S, 1 / 60);
     assert.ok(S.y > creekY(c, S.x) + c.h, 'up on the far bank');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1, { on: true }); M.CAMBER.on = true; Object.assign(COURSE, saved); }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1, { on: true }); M.CAMBER.on = true; M.WALL.on = true; M.FLATS.on = true; M.SLUSH.on = true; M.POND.on = true; Object.assign(COURSE, saved); }
 });
 
 test('off-camber turns (course 27): Jack\'s picks (on); off keeps it out; on, course 27 is in Backcountry, clean on the hint line at every setting, and the tilt slides the skier out', async () => {
@@ -503,4 +503,188 @@ test('off-camber turns (course 27): Jack\'s picks (on); off keeps it out; on, co
     for (let i = 0; i < 12; i++) step(S, 1 / 60);
     assert.ok((S.x - x0) * p.side > 1, 'slid out toward the low side');
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(CAMBER, CAMBER_V1, { on: true }); Object.assign(COURSE, saved); }
+});
+
+test('the wall (course 28): Jack\'s picks (on, round 2 as built); off keeps it out; on, course 28 is in Backcountry, clean on the hint line at every setting, and faster on the pitch', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, WALL, WALL_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures, onWall } = M;
+  const ski = S => { let top = 0, flat = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); if (onWall(S)) top = Math.max(top, S.speed); else flat = Math.max(flat, S.speed); } return Object.assign(S, { top, flat }); };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.deepEqual({ ...WALL }, { ...WALL_V1, on: true }, 'Jack\'s picks');
+    WALL.on = false;
+    assert.ok(!coursesOf(4).includes(28)); assert.ok(!openFeatures(400).includes('wall'));
+    WALL.on = true; const base = {};
+    assert.ok(coursesOf(4).includes(28)); assert.ok(openFeatures(400).includes('wall'));
+    for (const steep of [1, 1.35, 1.6]) for (const scrub of [0.5, 0.8]) for (const swing of [1, 1.4]) for (const width of [0.9, 1]) for (const shape of ['even', 'build']) {
+      Object.assign(WALL, WALL_V1, { on: true, steep, scrub, swing, width }); COURSE.shape = shape;
+      const S = ski(newCourse(28));
+      assert.ok(!S.falls && !S.missed, `course 28 clean (steep ${steep}, scrub ${scrub}, swing ${swing}, width ${width}, ${shape})`);
+      assert.ok(S.walls.length >= 8 || S.walls.length === 0, 'walls on course 28');
+      if (steep === 1) base[shape + swing + scrub + width] = S.top; else assert.ok(S.top > base[shape + swing + scrub + width] * 1.05, 'faster on the wall');
+    }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(WALL, WALL_V1, { on: true }); Object.assign(COURSE, saved); }
+});
+
+test('flats (course 29): Jack\'s picks (on, round 2 as built); off keeps it out; on, course 29 is in Spring, clean on the hint line at every setting, and you finish only by skating', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, FLATS, FLATS_V1, COURSE, newCourse, follow, steer, step, total, coursesOf, openFeatures, onFlat } = M;
+  const ski = (S, f = follow) => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, f(S)); step(S, 1 / 60); } return S; };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.deepEqual({ ...FLATS }, { ...FLATS_V1, on: true }, 'Jack\'s picks');
+    FLATS.on = false;
+    assert.ok(!coursesOf(5).includes(29)); assert.ok(!openFeatures(400).includes('flat'));
+    FLATS.on = true;
+    assert.ok(coursesOf(5).includes(29)); assert.ok(openFeatures(400).includes('flat'));
+    for (const bleed of [4, 6, 8]) for (const line of [0.2, 0.5]) for (const kick of [6, 8]) for (const shape of ['even', 'build']) {
+      Object.assign(FLATS, FLATS_V1, { on: true, bleed, line, kick }); COURSE.shape = shape;
+      const S = ski(newCourse(29));
+      assert.ok(!S.falls && !S.missed, `course 29 clean (bleed ${bleed}, line ${line}, kick ${kick}, ${shape})`);
+      assert.ok(S.flats.length >= 6, 'flats on course 29');
+    }
+    Object.assign(FLATS, FLATS_V1, { on: true }); COURSE.shape = saved.shape;
+    const skated = total(ski(newCourse(29)));
+    const glide = S => { FLATS.skate = false; const v = follow(S); FLATS.skate = true; return v; };
+    assert.ok(skated < 40, 'skating, the line finishes in good time');
+    const S = newCourse(29); let slowest = 99;
+    for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, glide(S)); step(S, 1 / 60); if (onFlat(S)) slowest = Math.min(slowest, S.speed); }
+    assert.ok(!S.ended && slowest === 0, 'without skating a flat stops you: no finish');
+    assert.ok((S.skates || []).length <= 3, 'steering alone hardly ever skates by accident');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(FLATS, FLATS_V1, { on: true }); Object.assign(COURSE, saved); }
+});
+
+test('slush (course 30): Jack\'s picks (on, round 2 as built); off keeps it out; on, course 30 is in Spring, clean on the hint line without a grab, and a yanking thumb gets grabbed', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, SLUSH, SLUSH_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures } = M;
+  const ski = (S, f = follow) => { let grabs = 0; for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, f(S)); for (const e of step(S, 1 / 60)) if (e.grab) grabs++; } return Object.assign(S, { grabs }); };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.deepEqual({ ...SLUSH }, { ...SLUSH_V1, on: true }, 'Jack\'s picks');
+    SLUSH.on = false;
+    assert.ok(!coursesOf(5).includes(30)); assert.ok(!openFeatures(400).includes('slush'));
+    SLUSH.on = true;
+    assert.ok(coursesOf(5).includes(30)); assert.ok(openFeatures(400).includes('slush'));
+    for (const grab of [40, 44, 50]) for (const swing of [1, 1.1]) for (const shape of ['even', 'build']) {
+      Object.assign(SLUSH, SLUSH_V1, { on: true, grab, swing }); COURSE.shape = shape;
+      const S = ski(newCourse(30));
+      assert.ok(!S.falls && !S.missed && !S.grabs, `course 30 clean, no grab (grab ${grab}, swing ${swing}, ${shape})`);
+      assert.ok(S.slush.length >= 6, 'slush on course 30');
+    }
+    Object.assign(SLUSH, SLUSH_V1, { on: true }); COURSE.shape = saved.shape;
+    // the way the game teaches: a late thumb that, on the water, just holds still
+    for (const lag of [0.2, 0.3]) {
+      let t = null, held = null;
+      M.POND_AIM.on = false;
+      const still = S => { const f = follow(S); if (t == null) t = S.x; if (M.onPond(S) && !S.down) { if (held == null) held = t; t = held; } else { held = null; t += (f - t) / 60 / lag; } return t; };
+      const S = ski(newCourse(31), S => { const v = still(S); return v; });
+      M.POND_AIM.on = true;
+      assert.ok(!S.sinks && !S.missed, `a still thumb on the water skims every pond and makes every gate (lag ${lag})`);
+    }
+    // a thumb that drifts late, then yanks back onto the line when it's 3 off
+    let tx = null, cool = 0;
+    const yank = S => { const f = follow(S); if (tx == null) tx = S.x; tx += (f - tx) / 60 / 0.3; if (Math.abs(f - tx) > 3 && S.time > cool) { tx = f; cool = S.time + 0.6; } return tx; };
+    assert.ok(ski(newCourse(30), yank).grabs >= 3, 'yanking gets grabbed');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(SLUSH, SLUSH_V1, { on: true }); Object.assign(COURSE, saved); }
+});
+
+test('slush: getting up after a fall, it leaves you alone for a moment (no fall again at once)', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, SLUSH, SLUSH_V1, newCourse, follow, steer, step } = M;
+  try {
+    EXTRA.on = true; SLUSH.on = true;
+    let falls = 0, quick = 0;
+    for (const lag of [0.3, 0.4]) for (const off of [3, 5]) {
+      const S = newCourse(30); let tx = S.x, cool = 0, upAt = -9;
+      for (let i = 0; i < 60 * 120 && !S.ended; i++) {
+        const f = follow(S); tx += (f - tx) * Math.min(1, 1 / 60 / lag);
+        if (Math.abs(f - tx) > off && S.time > cool) { tx = f; cool = S.time + 0.6; }
+        steer(S, tx);
+        for (const e of step(S, 1 / 60)) { if (e.up) { tx = S.x; upAt = S.time; } if (e.fall) { falls++; if (S.time - upAt < 2) quick++; } }
+      }
+    }
+    assert.ok(falls >= 4, 'a yanking thumb does fall in slush');
+    assert.equal(quick, 0, 'never down again within 2 s of getting up');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(SLUSH, SLUSH_V1, { on: true }); }
+});
+
+test('pond skim (course 31): Jack\'s picks (on, as built); off keeps it out; on, course 31 is in Spring, clean on the hint line at every setting, a turning thumb sinks and wades out to the far bank', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, POND, POND_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures } = M;
+  const ski = (S, f = follow) => { const out = []; let sinks = 0, w = null; for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, f(S)); for (const e of step(S, 1 / 60)) { if (e.sink) { sinks++; w = e.fall; } if (e.up && w) { out.push(S.y >= w.y1); w = null; } } } return Object.assign(S, { sinks, out }); };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.deepEqual({ ...POND }, { ...POND_V1, on: true, line: 0.25 }, 'Jack\'s picks');
+    POND.on = false;
+    assert.ok(!coursesOf(5).includes(31)); assert.ok(!openFeatures(400).includes('pond'));
+    POND.on = true;
+    assert.ok(coursesOf(5).includes(31)); assert.ok(openFeatures(400).includes('pond'));
+    for (const len of [0.5, 0.55, 0.6]) for (const edge of [0.3, 0.4, 0.5]) for (const line of [0.25]) for (const shape of ['even', 'build']) {
+      Object.assign(POND, POND_V1, { on: true, len, edge, line }); COURSE.shape = shape;
+      const S = ski(newCourse(31));
+      assert.ok(!S.falls && !S.missed && !S.sinks, `course 31 clean, no sinking (len ${len}, edge ${edge}, line ${line}, ${shape})`);
+      assert.ok(S.ponds.length >= 6 && S.ponds.some(w => w.finale), 'ponds on course 31, and one before the finish');
+    }
+    Object.assign(POND, POND_V1, { on: true, finale: false });
+    assert.ok(!newCourse(31).ponds.some(w => w.finale), 'finale off: no pond in the runout');
+    Object.assign(POND, POND_V1, { on: true, line: 0.25 }); COURSE.shape = saved.shape;
+    // a thumb that drifts late, then yanks back onto the line when it's 3 off
+    let tx = null, cool = 0;
+    const yank = S => { const f = follow(S); if (tx == null) tx = S.x; tx += (f - tx) / 60 / 0.3; if (Math.abs(f - tx) > 3 && S.time > cool) { tx = f; cool = S.time + 0.6; } return tx; };
+    M.POND_AIM.on = false;   // (the thumb steers for the gate, not the hint's line)
+    POND.line = 0.5;         // (gates further across, so it has to turn on the water)
+    const S = ski(newCourse(31), yank);
+    assert.ok(S.sinks >= 2, 'turning on the water sinks you');
+    assert.ok(S.out.length && S.out.every(Boolean), 'and you get up on the far bank');
+    assert.ok(S.pondHelp != null && S.sunk === S.sinks, 'after a sink, the lane of floats shows the way across');
+  } finally { M.POND_AIM.on = true; Object.assign(EXTRA, EXTRA_V1); Object.assign(POND, POND_V1, { on: true, line: 0.25 }); Object.assign(COURSE, saved); }
+});
+
+test('top bar (element 21): Jack\'s picks (goal, flash, strip with pace, dots); the old bar still works; goal names the next medal, a miss flashes +3 s, seconds clock, dots for chances, the strip', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { TOPBAR, TOPBAR_V1, topItems, stripOf, newCourse, newRun, step, steer, follow, medalTime, fmtRun } = M;
+  try {
+    assert.deepEqual({ ...TOPBAR }, { ...TOPBAR_V1, items: 'goal', flash: true, strip: true, pace: true, chances: 'dots' }, 'Jack\'s picks');
+    Object.assign(TOPBAR, TOPBAR_V1);
+    const S = newCourse(1);
+    for (let i = 0; i < 60 * 3; i++) { steer(S, follow(S)); step(S, 1 / 60); }
+    const today = topItems(S, {});
+    assert.deepEqual(today.map(i => i[0]), ['Gate', 'Missed', 'Time']);
+    assert.equal(today[2][1], fmtRun(Math.floor(M.total(S) * 10) / 10).slice(0, -1));
+    Object.assign(TOPBAR, { items: 'goal', flash: true, clock: 'seconds' });
+    const goal = topItems(S, { medal: 1 });
+    assert.deepEqual(goal.map(i => i[0]), ['Gate', 'Time', 'Silver']);
+    assert.equal(goal[2][1], fmtRun(medalTime(S, 2)).slice(0, -1));
+    assert.match(goal[1][1], /^\d:\d\d$/, 'whole seconds while running');
+    assert.equal(topItems(S, { medal: M.topMedal() - 1 })[2][0], M.MEDALS[M.topMedal()], 'the last medal still to win');
+    assert.equal(topItems(S, { medal: M.topMedal(), bestTime: 21.37 })[2][1], '0:21.3');
+    assert.equal(topItems(S, {}, S.time - 0.5)[1][1], `+${M.PENALTY} s`, 'a miss shows as +3 s for a moment');
+    assert.notEqual(topItems(S, {}, S.time - 2)[1][1], `+${M.PENALTY} s`);
+    Object.assign(TOPBAR, { chances: 'dots' });
+    const O = newRun('open', 0, 3);
+    assert.equal(topItems(O, {}, null, 12)[1][1], '\u25cf\u25cf\u25cf');
+    assert.equal(stripOf(S), null, 'no strip unless picked');
+    Object.assign(TOPBAR, { strip: true, pace: true });
+    const st = stripOf(S, S.y + 5);
+    assert.ok(st.at > 0 && st.at < 1 && st.gates.length === S.gates.length && st.pace > st.at);
+  } finally { Object.assign(TOPBAR, TOPBAR_V1, { items: 'goal', flash: true, strip: true, pace: true, chances: 'dots' }); }
+});
+
+test('start and finish cards (element 22): Jack\'s picks; goal chips, where the new thing is, splits', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { CARDS, CARDS_V1, goalChips, thingY, splitsOf, newCourse, medalTime, fmtRun } = M;
+  assert.deepEqual({ ...CARDS }, { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: true }, 'Jack\'s picks');
+  const S = newCourse(13);
+  const c = goalChips(S, { allGates: true, medal: 2 });
+  assert.deepEqual(c.slice(0, 3).map(q => q.done), [true, false, false]);
+  assert.equal(c[2].text, 'Gold ' + fmtRun(medalTime(S, 3)).slice(0, -1));
+  for (const n of [13, 20, 26, 29, 31]) { const T = newCourse(n), y = thingY(T); assert.ok(y > 20 && y < T.finish, `course ${n}: its new thing is on the course (${y})`); }
+  const sp = splitsOf([0.1, 0.3, null, 0.2, 0.9, 1.2, 1.1]);
+  assert.deepEqual(sp.d, [0.1, 0.2, null, -0.1, 0.7, 0.3, -0.1]);
+  assert.deepEqual(sp.worst, { from: 4, to: 6, lost: 0.9 });
+  assert.equal(splitsOf([0.05, 0.1, 0.12]).worst, null, 'no stretch named when little was lost');
 });
