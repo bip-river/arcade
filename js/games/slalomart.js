@@ -8,7 +8,7 @@ import * as N from './slalomsnow.js';
 export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 import * as F from './slalomfun.js';
-export { FUN, FUN_V1, FUN_PICK, FUN_IDS, setFun, funReset } from './slalomfun.js';
+export { FUN, FUN_V1, FUN_PICK, FUN_ONE, FUN_IDS, setFun, funReset, zoomOf } from './slalomfun.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
 import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt } from './slalom.js';
@@ -361,7 +361,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   if (shade.width !== Math.round(w * dpr) || shade.height !== Math.round(h * dpr)) { shade.width = Math.round(w * dpr); shade.height = Math.round(h * dpr); }
   const d = shade.getContext('2d');
   d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, shade.width, shade.height);
-  d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  d.setTransform(ZT.a, 0, 0, ZT.a, ZT.e, ZT.f);
   const sky = d.createLinearGradient(0, 0, 0, h);
   const c = (a, b) => a.map((v, i) => i < 3 ? Math.round(mix(v, b[i])) : mix(v, b[i]).toFixed(3)).join(',');
   const moon = LIGHT.moon ? 0.8 : 1, dk = a => Math.min(0.96, a * LIGHT.dark * (k > 0 ? moon + (1 - moon) * (1 - k) : 1));
@@ -404,13 +404,18 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
 // steps of the rules), trail: where it has been, line: the hint line or null, ghost: where
 // the kept best run is now ({ x, y, lean, tail, show }) or null, gap: the last gate's gap to
 // the ghost ({ v: seconds, fade }) or null.
+let ZT = { a: 1, e: 0, f: 0 };       // the scene's transform (the close-up), for the light's own layer
 export function drawScene(g, view, S, o) {
   const { w, h, dpr, unit: u } = view;
   const top = o.y - (h * SKIER_AT) / u;             // the distance down the hill at the top of the screen
   const sy = y => (y - top) * u, sx = x => x * u;
   const bottom = top + h / u;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  P.setDpr(dpr);
+  // the comedy's close-up: the hill drawn bigger round the skier, who stays where they are on screen
+  if (F.FUN.on) F.funStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 5 && t.kind !== 'tower').map(t => [t, t.kind === 'log' ? Math.abs(t.y - S.y) - 1 - 1.6 : Math.hypot(t.x - S.x, t.y - S.y) - hitRadius(t) - 1.6]));
+  const Z = F.FUN.on ? F.zoomOf(S) : 1, zx = sx(o.x), zy = sy(o.y);
+  ZT = { a: dpr * Z, e: dpr * zx * (1 - Z), f: dpr * zy * (1 - Z) };
+  g.setTransform(ZT.a, 0, 0, ZT.a, ZT.e, ZT.f);
+  P.setDpr(dpr * Z);
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4), under(S));
 
   // the snow itself: its surface, the light on it, and the marks on it
@@ -573,7 +578,6 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(o.x), sy(o.y));
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skierStep(S);
-      if (F.FUN.on) F.funStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 5 && t.kind !== 'tower').map(t => [t, t.kind === 'log' ? Math.abs(t.y - S.y) - 1 - 1.6 : Math.hypot(t.x - S.x, t.y - S.y) - hitRadius(t) - 1.6]));
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
       g.save();
       drawSkier(g, u * 1.4, {
@@ -617,6 +621,7 @@ export function drawScene(g, view, S, o) {
   if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
 
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was
+  if (ZT.a !== dpr) { g.setTransform(dpr, 0, 0, dpr, 0, 0); P.setDpr(dpr); }
   if (o.gap) {
     const v = o.gap.v, even = Math.abs(v) < 0.05, text = (even ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' s';
     g.save();

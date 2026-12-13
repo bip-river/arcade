@@ -6,6 +6,7 @@
 //   w       which gags are on and how often, by id: 0 off, 0.4 rare, 1 normal, 2 often
 //   big     the bigger gags (BIG) come this much as often as the small ones
 //   hat     'helmet' (as before) or 'varies' (a different hat each run; a bobble hat's pom bounces)
+//   zoom    how far the camera leans in on a gag that needs it (1 none)
 //   force   the next fall / wobble / near miss uses this gag if it can (the options page)
 // Variety: a gag is picked by weight from those that fit (what was hit, how fast), never the
 // same one twice running, from a hash of the run's seed and time, so a replay picks the same.
@@ -22,11 +23,13 @@
 
 import * as P from './slalompaper.js';
 
-export const FUN_V1 = { on: false, w: {}, big: 0.35, hat: 'helmet', force: null };
+export const FUN_V1 = { on: false, w: {}, big: 0.35, hat: 'helmet', force: null, zoom: 1 };
 const ALL = ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '1h', '1i', '1j', '1k', '2a', '2b', '2c', '2d', '3a', '3b', '3c', '3d', '4a', '4b', '4c', '4d', '4e', '6a', '6b', '6c', '6d', '6e', '9a', '9b'];
 // My picks for Jack to try: everything on at normal except words.
 // Jack (2026-12-12): no captions, no judges.
-export const FUN_PICK = { on: true, big: 0.35, hat: 'varies', force: null, w: Object.fromEntries(ALL.map(id => [id, id[0] === '9' ? 0 : 1])) };
+export const FUN_PICK = { on: true, big: 0.35, hat: 'varies', force: null, zoom: 1, w: Object.fromEntries(ALL.map(id => [id, id[0] === '9' ? 0 : 1])) };
+// Round 2 (Jack chose "one gag done right first", 2026-12-12): the face-plant alone, every fall, with the close-up.
+export const FUN_ONE = { on: true, big: 1, hat: 'helmet', force: null, zoom: 2.2, w: { '1b': 1 } };
 export const FUN = { ...FUN_V1, w: {} };
 export const setFun = o => Object.assign(FUN, o);
 export const FUN_IDS = ALL;
@@ -288,21 +291,7 @@ export function fallen(g, u, info, kit) {
     head(-1.5);
   };
   switch (gag) {
-    case '1b': {   // face-plant: head in the snow, legs up and kicking, then up shaking it off
-      if (up) { stand({ shake: true }); return true; }
-      g.rotate(-side * 0.25);
-      blob(0, 0, 1.6, 1.9, k.jacket, 'base', 0.4);
-      blob(0, 2.2, 1.5, 1.0, '#ffffff', 'accent', 0.2);                // the head is in there
-      const kk = sliding ? 0 : Math.sin(info.time * 18);
-      for (const sd of [-1, 1]) {
-        const lift = 1.6 + 0.5 * kk * sd;
-        g.save(); g.translate(sd * 0.9 * u, -1.6 * u); g.scale(1 + lift * 0.12, 1 + lift * 0.12);
-        strip(0, 0, sd * 0.3, -1.8, 0.8, shade(k.jacket, 0.45));
-        strip(sd * 0.3 - 0.2, -3.6, sd * 0.3 + 0.2, -0.6, 0.7, INK);        // skis, nearly end-on
-        g.restore();
-      }
-      return true;
-    }
+    case '1b': return facePlant(g, u, info, kit, { e, sliding, p, up, back });
     case '1c': {   // timber: a stiff topple downhill, lie flat a moment, then spring up
       if (up) { const s = 1 + 0.25 * Math.sin(q * Math.PI * 3) * (1 - q); g.scale(1 / s, s); stand(); return true; }
       const t = Math.min(1, e / 0.45), tip = t * t;
@@ -391,6 +380,130 @@ export function fallen(g, u, info, kit) {
     }
   }
   return false;
+}
+
+// The face-plant, made to read at phone size (Jack, 2026-12-12: "darn near impossible to tell
+// what is going on"). Seen from above, height is only shown by shadows and by things nearer the
+// eye drawing bigger, so everything off the snow casts a shadow down and to the right, and white
+// snow gets a grey edge so it shows on white. Beats: pitch forward, head into the snow with a
+// burst, plow on face down with the legs swinging up, kick in the air, pop the head out with a
+// face full of snow, stand, shake it off. All inside the time the fall already takes.
+const RIM = 'rgba(110,132,160,.75)', SHD = 'rgba(96,120,150,.32)';
+function facePlant(g, u, info, kit, { e, sliding, p, up, back }) {
+  const { strip, blob, shade, k, INK, POLE } = kit, f = info.fall, T = info.time;
+  const snow = (x, y, rx, ry, h = 0.4) => {
+    P.layer(g, u, () => g.ellipse(x * u, y * u, rx * u, ry * u, 0, 0, 7), 'accent', '#ffffff', h);
+    g.strokeStyle = RIM; g.lineWidth = Math.max(1, 0.14 * u); g.beginPath(); g.ellipse(x * u, y * u, rx * u, ry * u, 0, 0, 7); g.stroke();
+  };
+  const shadow = (x0, y0, x1, y1, w, h0, h1) => {
+    // a ski or leg in the air: its shadow on the snow, off to the lower right by its height
+    g.strokeStyle = SHD; g.lineWidth = w * u; g.lineCap = 'round';
+    g.beginPath(); g.moveTo((x0 + h0 * 0.6) * u, (y0 + h0 * 0.45) * u); g.lineTo((x1 + h1 * 0.6) * u, (y1 + h1 * 0.45) * u); g.stroke();
+  };
+  const PITCH = 0.16;
+  const at = { x: (back ? back.x : 0), y: (back ? back.y : 0) + 3.2 };   // where the head went in
+  // the burst of snow where the head went in: chunks fly up and out, fall back, settle
+  const burst = (t0, n, spd, cx, cy) => {
+    const a = T - t0; if (a < 0 || a > 0.9) return;
+    for (let i = 0; i < n; i++) {
+      const ang = hash(i * 31 + 7) * Math.PI * 2, v = spd * (0.5 + hash(i * 13 + 3)), up0 = 5 + 5 * hash(i * 7 + 1);
+      const r = 0.35 + 0.45 * hash(i * 5 + 2), x = cx + Math.cos(ang) * v * a, y = cy + Math.sin(ang) * v * a * 0.8, h = Math.max(0, up0 * a - 14 * a * a);
+      const fade = Math.max(0, 1 - Math.max(0, a - 0.5) / 0.4);
+      g.globalAlpha = fade * 0.9; g.fillStyle = SHD; g.beginPath(); g.arc((x + h * 0.6) * u, (y + h * 0.45) * u, r * u, 0, 7); g.fill();
+      g.globalAlpha = fade; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x * u, (y - h * 0.5) * u, r * (1 + h * 0.08) * u, 0, 7); g.fill();
+      g.strokeStyle = RIM; g.lineWidth = Math.max(0.8, 0.1 * u); g.stroke();
+    }
+    g.globalAlpha = 1;
+  };
+  if (!up && e < PITCH) {
+    // pitching forward: skis catch, the body flings down the hill, arms out in front
+    const q = e / PITCH, s2 = q * q;
+    for (const x of [-1.1, 1.1]) { strip(x, -3.3, x, 3.9, 0.7, INK); blob(x, 4.1, 0.36, 0.42, INK, 'base', 0.5); }
+    g.save(); g.translate(0, s2 * 2.6 * u); g.scale(1, 1 + s2 * 0.5);
+    for (const sd of [-1, 1]) strip(sd * 1.6, 0.8, sd * (1.4 + s2), 2.8 + s2 * 1.6, 0.6, k.jacket);
+    blob(0, 0.4, 2.15, 1.25, k.jacket, 'base', 0.6 + s2);
+    blob(0, 0.7 + s2 * 1.2, 0.95, 0.95, k.helmet, 'accent', 0.4 + s2);
+    g.restore();
+    return true;
+  }
+  if (!up && p < 0.42) {
+    // face down, head in the snow; the legs swing up and kick, skis scissoring in the air
+    const legs = p < 0.3 ? Math.min(1, (e - PITCH) / 0.3) : Math.max(0, 1 - (p - 0.3) / 0.12);
+    const kick = sliding ? 0 : Math.sin(T * 17);
+    // the furrow behind and the bow wave of snow in front of the head while plowing on
+    if (sliding) { const k2 = 1 - Math.min(1, (e - PITCH) / Math.max(0.1, f.t - PITCH)); snow(0, 4.4, 2.2 + 0.8 * k2, 1.0 + 0.5 * k2, 0.3); }
+    blob(0, -0.6, 1.4, 1.0, shade(k.jacket, 0.7), 'base', 0.3);
+    blob(0, 0.9, 1.9, 1.6, k.jacket, 'base', 0.4);
+    for (const sd of [-1, 1]) { strip(sd * 1.5, 1.6, sd * 2.6, 3.4, 0.6, k.jacket); blob(sd * 2.7, 3.6, 0.45, 0.45, shade(k.jacket, 0.55)); }
+    snow(0, 3.0, 1.5, 1.2, 0.5);                                           // the head is in there
+    const poles = [[-1, -0.8], [1, 0.6]];
+    for (const [sd, a] of poles) strip(sd * 2.4, 2.0, sd * 2.4 + Math.cos(a) * 3, 2.0 - Math.sin(a) * 3, 0.26, POLE);
+    // the legs: hinged at the hips, swinging up toward the eye; nearer things draw bigger
+    for (const sd of [-1, 1]) {
+      const ang = legs * 1.3 + kick * 0.18 * sd * legs, L = 2.6, hx = sd * 0.7, hy = -1.2;
+      const fx = hx + sd * 0.25 * legs, fy = hy - L * Math.cos(ang), fh = L * Math.sin(ang);
+      const sc = 1 + fh * 0.07;
+      shadow(hx, hy, fx, fy, 0.75, 0, fh);
+      // the ski, crosswise under the boot, swinging (scissors) as the legs kick
+      const sa = Math.PI / 2 + sd * (0.35 + kick * 0.45 * legs), half = 3.6;
+      const s0x = fx - Math.cos(sa) * half * 0.35, s0y = fy - Math.sin(sa) * half, s1x = fx + Math.cos(sa) * half * 0.35, s1y = fy + Math.sin(sa) * half;
+      shadow(s0x, s0y, s1x, s1y, 0.7, fh, fh);
+      g.save(); g.translate(fx * u, fy * u); g.scale(sc, sc); g.translate(-fx * u, -fy * u);
+      strip(hx, hy, fx, fy, 0.75, shade(k.jacket, 0.45));
+      strip(s0x, s0y, s1x, s1y, 0.75, INK);
+      blob(s1x, s1y, 0.38, 0.42, INK, 'base', 0.5);
+      g.restore();
+    }
+    burst(f.at + PITCH, 16, 9, at.x, at.y);
+    if (p >= 0.3) {
+      // the head pops out, face full of snow
+      const q = (p - 0.3) / 0.12, pop = Math.sin(q * Math.PI) * 0.35;
+      g.save(); g.translate(0, 3.0 * u); g.scale(1 + pop, 1 + pop);
+      blob(0, -0.2, 0.95, 0.95, k.helmet, 'accent', 0.6 + pop * 3);
+      snow(0, 0.35, 0.85, 0.6, 0.5);
+      g.restore();
+      burst(f.at + f.t + 0.3 * 1.1, 8, 6, 0, 3.0);
+    }
+    return true;
+  }
+  // up again: a face and helmet full of snow, then a shake like a wet dog that flings it off
+  const q = Math.max(0, (p - 0.42) / 0.58), shaking = q > 0.08 && q < 0.6, sh = shaking ? Math.sin(q * 70) * 0.32 * (1 - q) : 0;
+  const st = Math.sin(q * Math.PI * 6) * 0.35;
+  for (const [x, d] of [[-1.1, st], [1.1, -st]]) { strip(x, -3.3 + d, x, 3.9 + d, 0.7, INK); blob(x, 4.1 + d, 0.36, 0.42, INK, 'base', 0.5); }
+  for (const sd of [-1, 1]) strip(sd * 1.9, 1.3, sd * 2.8, 3.0, 0.28, POLE);
+  g.save(); g.rotate(sh);
+  blob(0, -0.2, 1.4, 1.1, shade(k.jacket, 0.7), 'base', 0.4);
+  blob(0, 0.4, 2.15, 1.25, k.jacket, 'base', 0.6);
+  blob(-1.9, 1.3, 0.45, 0.45, shade(k.jacket, 0.55)); blob(1.9, 1.3, 0.45, 0.45, shade(k.jacket, 0.55));
+  blob(0, 0.7, 0.95, 0.95, k.helmet, 'accent', 0.4);
+  hat(g, u, { hat: info.act.hat, t: T }, kit, 0.7);
+  const left = q < 0.08 ? 1 : shaking ? 1 - (q - 0.08) / 0.52 : 0;
+  if (left > 0.02) { snow(0, 0.5, 1.15 * left + 0.2, 0.95 * left + 0.15, 0.5); }
+  g.restore();
+  // the snow flung off by the shake
+  if (q > 0.08 && q < 0.85) {
+    const a = (q - 0.08) * 1.1 * 0.58 / 0.58;
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + hash(i) * 0.4, d = 1.4 + a * (6 + 4 * hash(i + 5)), r = 0.3 + 0.3 * hash(i + 9), h = Math.max(0, 2.5 * a * 4 - 10 * a * a * 4);
+      g.globalAlpha = Math.max(0, 1 - a * 1.4);
+      g.fillStyle = SHD; g.beginPath(); g.arc((Math.cos(ang) * d + h * 0.6) * u, (0.6 + Math.sin(ang) * d + h * 0.45) * u, r * u, 0, 7); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(Math.cos(ang) * d * u, (0.6 + Math.sin(ang) * d - h * 0.4) * u, r * u, 0, 7); g.fill();
+      g.strokeStyle = RIM; g.lineWidth = Math.max(0.8, 0.1 * u); g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  return true;
+}
+
+// The camera leans in on a gag that needs it (ZOOMED), then back out before you're up and
+// steering again: 1 = no zoom. Drawing only; the rules don't know.
+const ZOOMED = new Set(['1b']);
+export function zoomOf(S) {
+  if (!FUN.on || !(FUN.zoom > 1) || !S.fall || !(S.down > 0)) return 1;
+  const gag = gagOf(S.fall);
+  if (!gag || !ZOOMED.has(gag)) return 1;
+  const e = S.time - S.fall.at, k = Math.min(1, e / 0.25) * Math.min(1, S.down / 0.45), s = k * k * (3 - 2 * k);
+  return 1 + (FUN.zoom - 1) * s;
 }
 
 // --- life on the hill: placed off to the sides, per run from its seed; never in the way ---
