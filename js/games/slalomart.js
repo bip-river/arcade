@@ -12,7 +12,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -790,6 +790,40 @@ function landGouge(g, u, l) {
   g.restore();
 }
 
+// Skid marks on ice: each slide leaves a pale smear the width of the skis, broader the harder it
+// slid, with the scratches of the two edges down it.
+function iceSmears(g, u, list, sx, sy, top, bottom) {
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  // a broad band through each run of scrapes, then the scratch lines of the two edges in it
+  for (const pass of [0, 1]) {
+    let prev = null;
+    for (const q of list) {
+      const near = prev && Math.hypot(q.x - prev.x, q.y - prev.y) < 2.2;
+      if (q.y < top - 4 || q.y > bottom + 4) { prev = null; continue; }
+      if (near) {
+        const k = (q.k + prev.k) / 2;
+        if (pass === 0) { g.strokeStyle = `rgba(255,255,255,${0.22 + 0.3 * k})`; g.lineWidth = (1 + 1.6 * k) * u; g.beginPath(); g.moveTo(sx(prev.x), sy(prev.y)); g.lineTo(sx(q.x), sy(q.y)); g.stroke(); }
+        else { g.strokeStyle = 'rgba(120,150,180,.35)'; g.lineWidth = 0.14 * u; for (const o of [-0.7, 0.7]) { g.beginPath(); g.moveTo(sx(prev.x + o), sy(prev.y)); g.lineTo(sx(q.x + o), sy(q.y)); g.stroke(); } }
+      }
+      prev = q;
+    }
+  }
+  g.restore();
+}
+
+// Ice chips flung off the edges while the skis slide: white flecks thrown out the way of the
+// slide, more and further the harder it slides.
+function iceSpray(g, u, S) {
+  const s = Math.sign(S.slip), k = Math.min(1, Math.abs(S.slip) / 10), t = S.time || 0;
+  g.save(); g.fillStyle = 'rgba(255,255,255,.9)'; g.strokeStyle = 'rgba(120,150,180,.45)'; g.lineWidth = 0.12 * u;
+  for (let i = 0; i < 4 + 6 * k; i++) {
+    const a = (t * 7 + i * 0.37) % 1, h = hash(i * 3.1 + Math.floor(t * 7 + i * 0.37));
+    const x = s * (1.4 + a * (1.5 + 2.5 * k) * (0.6 + h)) * u, y = (1.4 + a * 2 * h) * u, r = (0.35 - 0.2 * a) * u;
+    g.globalAlpha = 1 - a; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+  }
+  g.restore();
+}
+
 // A ramp as a built kicker: a packed face rising to a curved lip marked in blue dye, packed
 // walls down its sides, grooming lines up the face, and the shadow thrown below the lip
 // (longer than a flat ramp's: the lip stands up off the slope).
@@ -996,6 +1030,9 @@ export function drawScene(g, view, S, o) {
   // the tracks of the skis
   const surfAt = !SURF.marks ? null : (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return onSlush(S, y) ? 'deep' : null; };
   N.tracks(g, u, o.trail, o, S.down, sx, sy, surfAt);
+  // where the skis slid sideways on ice (ICE.look 'glare'): a broad scraped smear, white on the
+  // grey-blue, across the way the skier was going
+  if (ICE.look === 'glare' && S.scrapes) iceSmears(g, u, S.scrapes, sx, sy, top, bottom);
   // ponds over the tracks (the skis leave none on water), with the wake of a skier skimming
   for (const w of S.ponds || []) {
     if (w.y1 + 4 < top || w.y0 - 4 > bottom) continue;
@@ -1150,6 +1187,7 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(o.x), sy(o.y));
       if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
       if (S.grabAt != null) slushSplat(g, u, S);
+      if (ICE.look === 'glare' && S.down === 0 && Math.abs(S.slip || 0) > 1.5 && under(S) === 'ice') iceSpray(g, u, S);
       if (FLATS.cue && FLATS.skate && S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       const motion = skierStep(S, motionOf(S));

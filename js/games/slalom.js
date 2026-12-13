@@ -206,7 +206,7 @@ export const ICE_READ = { grip: 1, drift: 0.15, hold: 0.4, scrape: 0, skid: 0, s
 export const ICE = { ...ICE_V1 };
 export const setIce = o => Object.assign(ICE, o);
 // how the hint line skis slippery ice: looking further ahead, and steering against the slide
-export const ICE_AIM = { look: 0.3, counter: 1 };
+export const ICE_AIM = { look: 0.16, counter: 1 };
 const iceAt = (S, y) => (S.patches || []).some(p => p.kind === 'ice' && Math.abs(p.y - y) < p.ry && inPatch(p, S.x, y));
 export const setJumps = o => Object.assign(JUMPS, o);
 // Forks. clear: 'some' (as through 0.50.0: the straight way, the way to the wide side and the
@@ -1157,7 +1157,8 @@ export function step(S, dt) {
     if (S.slip) {
       S.slip *= Math.exp(-dt / (on === 'ice' ? ICE.hold : 0.08));
       if (on === 'ice' && ICE.scrape) S.speed *= 1 - Math.min(0.5, Math.abs(S.slip) * ICE.scrape * dt);
-      if (Math.abs(S.slip) > 1.5 && on === 'ice') (S.scrapes || (S.scrapes = [])).push({ x: r1(S.x), y: r1(S.y), s: Math.sign(S.slip), k: Math.min(1, Math.abs(S.slip) / 12) });
+      const sc = S.scrapes || (S.scrapes = []), lq = sc[sc.length - 1];
+      if (Math.abs(S.slip) > 1.5 && on === 'ice' && !(lq && Math.hypot(lq.x - S.x, lq.y - S.y) < 0.8)) sc.push({ x: r1(S.x), y: r1(S.y), s: Math.sign(S.slip), k: Math.min(1, Math.abs(S.slip) / 12) });
       if (Math.abs(S.slip) < 0.05) S.slip = 0;
     }
     // how hard the skis are edging: how fast the sideways speed changes, smoothed (for ponds)
@@ -1530,7 +1531,7 @@ export function follow(S) {
   // in slush, look further ahead and lean less: smooth, round turns
   const sl = !!(S.slush && S.slush.length) && onSlush(S, S.y + S.speed * 0.6);
   // on slippery ice, start each turn early (ICE_AIM.look)
-  const icy = (ICE.drift > 0 || ICE.skid > 0) && (under(S) === 'ice' || iceAt(S, S.y + S.speed * 0.4));
+  const icy = (ICE.drift > 0 || ICE.skid > 0) && under(S) === 'ice';
   const ahead = S.y + S.speed * (sl ? SLUSH_AIM.look : icy ? ICE_AIM.look : 0.16);
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
   let on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
