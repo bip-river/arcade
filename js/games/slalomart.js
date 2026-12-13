@@ -8,6 +8,7 @@ import * as N from './slalomsnow.js';
 export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 import * as F from './slalomfun.js';
+export { VIEW, setView } from './slalomtilt.js';
 export { FUN, FUN_V1, FUN_PICK, FUN_ONE, FUN_IDS, setFun, funReset, zoomOf } from './slalomfun.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';

@@ -12,6 +12,7 @@
 
 import * as P from './slalompaper.js';
 import * as F from './slalomfun.js';
+import { VIEW, drawTilted } from './slalomtilt.js';
 
 const INK = '#1c1917', NAVY = '#213a5c', POLE = '#675d4f', SHADE = 'rgba(126,150,172,.42)';
 export const SKIER_V1 = { style: 'today', jacket: '#a52a21', helmet: '#c9a55b', size: 1, heading: 0.9, counter: 0, plant: false, lean: 0 };
@@ -65,6 +66,7 @@ const PLANT = 0.32;               // seconds a pole stays in the snow
 export function drawSkier(g, u, info) {
   const k = SKIER, lift = info.lift || 0, rise = info.rise || 1;   // rise: how high a lift of 1 is (1 as through 0.50.0)
   u *= k.size;
+  if (VIEW.skier === 'tilt') { drawTilted(g, u, info, k); return; }   // three-quarter view (slalomtilt.js)
   const head = -Math.atan2(info.vx, Math.max(20, info.speed)) * k.heading;
   // its shadow: down and to the right as through 0.50.0, or (shade) cast away from the light
   // there is ({ a, k, alpha } as for trees; none by dark, where the skier's own lamp is the light)
