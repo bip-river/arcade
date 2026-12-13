@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newCourse, newRun, newDaily, step, steer, follow, line, total, passed, chancesLeft, progress, valid, fmtRun, gatesIn, featuresOf,
   under, par, medal, medalTime, dayOf, FEATURES, COURSES, PENALTY, CHANCES, WIDE } from '../js/games/slalom.js';
-import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1, SCORE as SCORE_SET, SCORE_V1 as SCORE_SET_V1 } from '../js/games/slalom.js';
+import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1, SCORE as SCORE_SET, SCORE_V1 as SCORE_SET_V1, EXTRA as EXTRA_SET, EXTRA_V1 as EXTRA_SET_V1 } from '../js/games/slalom.js';
 // These tests were written for the course layouts before element 19 (order, length, shape,
 // Today's course), so they run on those; the courses test checks Jack's picks themselves.
 const COURSE_PICKED = { ...COURSE_SET };
@@ -12,6 +12,9 @@ Object.assign(COURSE_SET, COURSE_SET_V1);
 // and scoring as before element 20 (the scoring test checks Jack's picks)
 const SCORE_PICKED = { ...SCORE_SET };
 Object.assign(SCORE_SET, SCORE_SET_V1);
+// and without the side areas (their test checks Jack's picks)
+const EXTRA_PICKED = { ...EXTRA_SET };
+Object.assign(EXTRA_SET, EXTRA_SET_V1);
 
 const DT = 1 / 60;
 // Skis a run the way the hint line goes. Stops after `limit` seconds.

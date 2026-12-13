@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SKIER, SKIER_PICK, SKIER_V1, setSkier, skierStep, skierState, drawSkier } from '../js/games/slalomskier.js';
 import { STEER, STEERED, TUNE, TUNED } from '../js/games/slalom.js';
-import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1, SCORE as SCORE_SET, SCORE_V1 as SCORE_SET_V1 } from '../js/games/slalom.js';
+import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1, SCORE as SCORE_SET, SCORE_V1 as SCORE_SET_V1, EXTRA as EXTRA_SET, EXTRA_V1 as EXTRA_SET_V1 } from '../js/games/slalom.js';
 // These tests were written for the course layouts before element 19 (order, length, shape,
 // Today's course), so they run on those; the courses test checks Jack's picks themselves.
 const COURSE_PICKED = { ...COURSE_SET };
@@ -11,6 +11,9 @@ Object.assign(COURSE_SET, COURSE_SET_V1);
 // and scoring as before element 20 (the scoring test checks Jack's picks)
 const SCORE_PICKED = { ...SCORE_SET };
 Object.assign(SCORE_SET, SCORE_SET_V1);
+// and without the side areas (their test checks Jack's picks)
+const EXTRA_PICKED = { ...EXTRA_SET };
+Object.assign(EXTRA_SET, EXTRA_SET_V1);
 
 test('the skier and steering are as Jack picked', () => {
   assert.deepEqual(SKIER, SKIER_PICK);
@@ -415,10 +418,11 @@ test('scoring: Jack\'s picks (Diamond at the line\'s time, next goal, retry, cha
   } finally { Object.assign(SCORE, SCORE_V1); Object.assign(COURSE, saved); }
 });
 
-test('side areas and delay gates: hidden until Jack picks; course 25 is clean on the hint line, its delay gates far across', async () => {
+test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\'s course too); course 25 is clean on the hint line, its delay gates far across', async () => {
   const M = await import('../js/games/slalom.js');
   const { EXTRA, EXTRA_V1, DELAY, newCourse, follow, steer, step, lastCourse, runOf, runOpen, coursesOf, allRuns, openFeatures, newDaily } = M;
-  assert.deepEqual(EXTRA, EXTRA_V1); assert.equal(lastCourse(), 24); assert.equal(allRuns().length, 4);
+  assert.deepEqual(EXTRA_PICKED, { ...EXTRA_V1, on: true });
+  assert.equal(lastCourse(), 24, 'without the areas: 24 courses'); assert.equal(allRuns().length, 4);
   const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
   try {
     EXTRA.on = true;
