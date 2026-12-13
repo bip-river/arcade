@@ -3,11 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SKIER, SKIER_PICK, SKIER_V1, setSkier, skierStep, skierState, drawSkier } from '../js/games/slalomskier.js';
 import { STEER, STEERED, TUNE, TUNED } from '../js/games/slalom.js';
-import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1 } from '../js/games/slalom.js';
+import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1, SCORE as SCORE_SET, SCORE_V1 as SCORE_SET_V1 } from '../js/games/slalom.js';
 // These tests were written for the course layouts before element 19 (order, length, shape,
 // Today's course), so they run on those; the courses test checks Jack's picks themselves.
 const COURSE_PICKED = { ...COURSE_SET };
 Object.assign(COURSE_SET, COURSE_SET_V1);
+// and scoring as before element 20 (the scoring test checks Jack's picks)
+const SCORE_PICKED = { ...SCORE_SET };
+Object.assign(SCORE_SET, SCORE_SET_V1);
 
 test('the skier and steering are as Jack picked', () => {
   assert.deepEqual(SKIER, SKIER_PICK);
@@ -378,11 +381,11 @@ test('courses: Jack\'s picks (climb, even, build, by weekday); every order, leng
   } finally { Object.assign(COURSE, COURSE_V1); }
 });
 
-test('scoring: settings as today until Jack picks; every course challenge can be done, the medal past gold is the line\'s own time', async () => {
+test('scoring: Jack\'s picks (Diamond at the line\'s time, next goal, retry, challenges, goal sets, gentle start); every course challenge can be done, the medal past gold is the line\'s own time', async () => {
   const M = await import('../js/games/slalom.js');
   const { SCORE, SCORE_V1, newCourse, follow, steer, step, total, medal, medalTime, topMedal, challengeOf, challengeDone, nextGoal, openGoals, openGoalMet, COURSE } = M;
-  assert.deepEqual(SCORE, SCORE_V1);
-  assert.equal(topMedal(), 3);
+  assert.deepEqual(SCORE_PICKED, { ...SCORE_V1, past: 0, next: true, retry: true, challenge: true, goals: true, gentle: true });
+  assert.equal(topMedal(), 3, 'before element 20: gold is the top');
   const ski = (S, aim = follow) => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, aim(S)); step(S, 1 / 60); } return S; };
   // a line that keeps out of deep snow: the challenge on deep-snow courses asks for one
   const inP = (p, x, y) => Math.abs(y - p.y) <= p.ry;

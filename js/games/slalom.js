@@ -1179,7 +1179,8 @@ export function follow(S) {
 //   time all three are done. gentle: the first two courses give medals more easily, and the
 //   hint line shows itself on your first run.
 export const SCORE_V1 = { past: null, next: false, retry: false, challenge: false, goals: false, gentle: false };
-export const SCORE = { ...SCORE_V1 };
+// Jack's picks (2026-12-12): all on, Diamond at the line's own time; retry still asks on the Open hill
+export const SCORE = { ...SCORE_V1, past: 0, next: true, retry: true, challenge: true, goals: true, gentle: true };
 // What a run did, for challenges and goals: counted as it goes (tally below).
 function tally(S, ev, dt) {
   const T = S.tally || (S.tally = { touch: 0, wobble: 0, hard: 0, land: 0, zone: 0, hop: 0, edge: 0, stumble: 0, deep: 0, berms: [], forks: 0, narrow: 0, jumps: 0 });
@@ -1444,12 +1445,12 @@ export default class Slalom {
 
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
-      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal.\n` +
-      'Goals: Each course has three: make every gate, don’t fall, and win gold.\n' +
+      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the hint line’s own time earns Diamond.\n` +
+      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
-      `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make.\n\n` +
+      `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
   }
 
@@ -1542,13 +1543,17 @@ export default class Slalom {
   // What the banner says before a run: the course, and what is new on it.
   intro() {
     const S = this.S, s = statsOf(S.mode, S.course);
-    if (S.mode === 'open') return `${CHANCES} chances.${s.bestScore == null ? '' : ` Best ${fmtNum(s.bestScore)} gates.`}`;
+    if (S.mode === 'open') {
+      if (SCORE.goals) return `${CHANCES} chances. Goals: ${openGoals(s.goalLevel || 0).map(g => g.text + ((s.goalDone || []).includes(g.id) ? ' ✓' : '')).join('; ')}.`;
+      return `${CHANCES} chances.${s.bestScore == null ? '' : ` Best ${fmtNum(s.bestScore)} gates.`}`;
+    }
     const best = s.bestTime == null ? '' : ` Best ${fmtRun(s.bestTime)}.`;
     const feat = S.feat || [];
     if (S.mode === 'daily') return `${dateOf(S.day)}. ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}`;
     const sig = SIGS[sigOf(S.course)];
-    if (s.bestTime == null) return `New: ${sig.name}. ${sig.how}`;
-    return `${S.gates.length} gates. ${sig.name}.${best}`;
+    const ch = challengeOf(S), chal = ch ? ` Challenge: ${ch.text.toLowerCase()}${s.challenge ? ' ✓' : ''}.` : '';
+    if (s.bestTime == null) return `New: ${sig.name}. ${sig.how}${chal}`;
+    return `${S.gates.length} gates. ${sig.name}.${best}${chal}`;
   }
 
   showBanner() {
