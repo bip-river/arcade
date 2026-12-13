@@ -166,6 +166,8 @@ export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], 
 
 const step = i => Math.max(0, Math.min(SCALE.length - 1, Math.round(i)));
 export const pitch = i => SCALE[step(i)];
+// Mahjong: the step of the scale a tile sounds on (its number up the scale; an honor tile low)
+const tileStep = k => (k < 27 ? 2 + (k % 9) : k < 31 ? 0 : k < 34 ? 3 : 11);
 
 // ---------- what each sound plays ----------
 
@@ -210,7 +212,7 @@ export const SOUNDS = {
   // A step back down.
   // Sudoku tells which digit an undo takes out: its own note, then the step below, softly.
   undo: o => (o && o.d ? [[0, o.d + 1, 0.2, 1.2, (o.pan || 0) * 0.4], [0.08, o.d, 0.2, 1.6, (o.pan || 0) * 0.4]] : [[0, 4, 0.24, 1.6, 0.2], [0.08, 3, 0.24, 1.8, 0.2]]),
-  select: () => [[0, 5, 0.24, 1.4, 0]],
+  select: o => (o.kind == null ? [[0, 5, 0.24, 1.4, 0]] : [[0, tileStep(o.kind), 0.2, 1.6, (o.pan || 0) * 0.4]]),
   pair: () => [[0, 5, 0.36, 2.2, -0.15], [0.09, 8, 0.38, 2.4, 0.15]],
   single: () => [[0, 7, 0.42, 2.4, 0]],
   // A run of plays without turning the stock: each one a step higher.
@@ -239,7 +241,17 @@ export const SOUNDS = {
   merge: o => (o.values || []).slice(0, 4).map((n, k) => [k * 0.05, step(Math.log2(n)), 0.36, 2.4, -0.15 + k * 0.1]),
 
   // Mahjong: a pair taken, two notes a little apart; the pair that clears a layer reaches higher.
-  match: (o, m) => { const a = m.walk('match', 2, 6), up = o.layer ? 5 : 3; return [[0, a, 0.36, 2.2, -0.15], [0.09, step(a + up), 0.38, 2.4, 0.15]]; },
+  // Mahjong (2026-12-13, as in its Score, Pavilion): the first tile picked asks with its own note,
+  // softly (select); its mate answers on the same note, fuller, with the note an octave under it.
+  // The 1 to 9 of a suit climb the scale, winds and dragons are low open fifths, flowers and
+  // seasons ring high. The pair that clears a layer adds a note reaching up. Heard from where it is.
+  match: (o, m) => {
+    if (o.kind == null) { const a = m.walk('match', 2, 6), up = o.layer ? 5 : 3; return [[0, a, 0.36, 2.2, -0.15], [0.09, step(a + up), 0.38, 2.4, 0.15]]; }
+    const s = tileStep(o.kind), p = (o.pan || 0) * 0.4, out = [[0, s, 0.34, 2.4, p], [0.1, s >= 5 ? s - 5 : s + 3, 0.2, 2.2, p]];
+    if (o.kind >= 34) out.push([0.2, 12, 0.24, 2.4, p + 0.1]);
+    if (o.layer) out.push([0.25, step(s + 3), 0.3, 2.6, p]);
+    return out;
+  },
 
   // Dominoes: a tile played; a double is two notes; the last tile of a hand reaches up.
   domino: (o, m) => { const a = m.walk('domino', 2, 6); return o.out ? [[0, a, 0.38, 2.4, -0.1], [0.09, step(a + 3), 0.4, 2.8, 0.1]] : o.double ? [[0, a, 0.34, 2.2, -0.12], [0.08, a, 0.3, 2.2, 0.12]] : [[0, a, 0.36, 2.2, m.side(0.15)]]; },
@@ -854,7 +866,7 @@ function strike_up() {
 // until the next touch, to spare the battery.
 const REST = { think: 60, cards: 30, fast: 10 };
 const KIND = {
-  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
+  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', mahjong: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
   blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', pinball: 'fast', walls: 'fast',
 };
 export const restFor = id => REST[KIND[id] || 'cards'];

@@ -169,8 +169,8 @@ test('every catalog entry plays its own sound: no two games share a name by acci
 });
 
 test('the music keeps playing a minute in thinking games, half a minute in card games, ten seconds in fast ones', () => {
-  for (const g of ['chess', 'go', 'checkers', 'backgammon', 'freecell', 'mines']) assert.equal(restFor(g), 60, g);   // Mines: Jack, 2026-12-13
-  for (const g of ['klondike', 'pyramid', 'mahjong']) assert.equal(restFor(g), 30, g);
+  for (const g of ['chess', 'go', 'checkers', 'backgammon', 'freecell', 'mines', 'mahjong']) assert.equal(restFor(g), 60, g);   // Mines, Mahjong: Jack, 2026-12-13
+  for (const g of ['klondike', 'pyramid']) assert.equal(restFor(g), 30, g);
   for (const g of ['blocks', 'slalom', 'pinball', 'labyrinth']) assert.equal(restFor(g), 10, g);
 });
 
