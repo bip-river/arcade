@@ -384,7 +384,7 @@ export class ScorePlayer {
       this.held = [];
     }
     const self = this, me = this.me;
-    const x = { t, G: this.G, moves: this.moves, homes: this.homes, p: this.far, stage: this.stage, crest: this.far >= 0.85, rush: this.rush, wrapped: false,
+    const x = { t, o, G: this.G, moves: this.moves, homes: this.homes, p: this.far, stage: this.stage, crest: this.far >= 0.85, rush: this.rush, wrapped: false,
       add: (part, when, pitch, vel, dur) => self.add(now, t, part, when, pitch, vel, dur), room: () => true,
       // the band steps back for a moment under what the player plays (its own beat keeps going)
       duck: (depth, hold, at = t) => self.out.duck?.(at, depth, hold),
@@ -393,6 +393,8 @@ export class ScorePlayer {
       // the next bar line after this move (a waltz's low note falls there), and the length of an eighth note
       down: self.timed ? () => self.down(t + 0.5 * self.E) : null, E: self.E, per: self.per,
       get C() { return self.chord; }, get c() { return self.c; }, get sec() { return self.sec; } };
+    // Where on the screen the move was (o.pan, -1 left to 1 right): a Score with `spread` sounds its notes from there, a little.
+    this.panNext = typeof o.pan === 'number' && S.spread ? Math.max(-1, Math.min(1, o.pan)) * S.spread : undefined;
     const answer = (...a) => { if (S.answer) { this.answering = true; try { me.answer(x, ...a); } finally { this.answering = false; } } };
     // A new section is announced: a short lift on the bells, up the new chord.
     const arrive = moved => { if (!moved) return; if (S.arrive) me.arrive(x); else if (S.parts.bells && x.C.high) { const h = x.C.high; [h[0] - 12, h[1] - 12, h[2] - 12, h[0]].forEach((m, j) => x.add('bells', t + 0.05 + j * 0.08, m, 0.2 + j * 0.02)); } };
@@ -451,6 +453,9 @@ export class ScorePlayer {
         const part = S.parts.bells ? 'bells' : 'lead', notes = this.mine.slice(-24), at = x.grid ? x.grid(t) : t + 0.1, gap = Math.max(0.09, (this.E || 0.3) / 2);
         notes.forEach((m, i) => { let p = m; while (p > 96) p -= 12; while (p < 60) p += 12; x.add(part, at + i * gap, p, Math.min(0.3, 0.18 + 0.004 * i)); });
         this.mine = [];
+      } else if (o.peal > 1 && S.peal) {
+        // A Score may write its own peal (Mines' own Score: an area opening rolls across it).
+        me.peal(x, Math.min(8, Math.round(o.peal)));
       } else if (o.peal > 1 && S.parts.bells) {
         // Many things at once (a wide area opening in Mines): that many bells, climbing.
         // (long-ringing bells, a part with `rest`: half as many, twice as far apart)
@@ -494,5 +499,6 @@ export class ScorePlayer {
       } finally { this.closing = false; }
       this.ended = true; this.hushUntil = t + 7;
     }
+    this.panNext = undefined;
   }
 }
