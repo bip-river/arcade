@@ -297,13 +297,16 @@ setLanes();
 // the plunger's lit landing is a window, while the windows are on the table
 export const windowShot = S => LANES.skill === 'window' && partOn(S, 'lanes');
 export const laneOf = x => { const i = Math.floor((x - LANES.x0) / LANES.w); return i >= 0 && i < LANES.n && Math.abs(x - (LANES.x0 + (i + 0.5) * LANES.w)) < LANES.w / 2 - LANES.post ? i : -1; };
-// The chime posts (round 2 of the playfield items, 2026-12-13): three stand-up targets that
-// stay standing. A post struck firmly from the front rings its note, lights, and lights the
+// The chime posts (round 2 of the playfield items, 2026-12-13): three stand-up targets. A lit
+// post sinks flush until the chord (Jack's pick: standing posts blocked 15-20% of the planet
+// and sun shots). A post struck firmly from the front rings its note, lights, and lights the
 // dark goal star nearest it on the chart. All three lit ring a chord, go dark, and pay the set.
 // place: where they stand; hit: what one post lights ('near' the star nearest, 'none');
 // set: what a full set gives ('sun' lights the sun, 'kick' relights the kickback, 'save' ten
-// seconds of ball save, 'points' only points); speed: how hard a hit must be.
-export const CHIMES = { place: 'wide', hit: 'near', set: 'sun', speed: 0.25, len: 0.05, post: 0.006, save: 10 };
+// seconds of ball save, 'points' only points); lit: what a lit post does ('stand' stays up,
+// 'sink' drops flush into the table until the chord, so the way to the orrery opens as you
+// ring them); speed: how hard a hit must be.
+export const CHIMES = { place: 'wide', hit: 'near', set: 'sun', lit: 'sink', speed: 0.25, len: 0.05, post: 0.006, save: 10 };
 // Each post: centre, and the way its face looks (toward the flipper it is shot from).
 export const CHIMES_PLACE = {
   spread: [{ x: 0.305, y: 1.075, to: [0.56, 1.74] }, { x: 0.47, y: 0.935, to: [0.46, 1.74] }, { x: 0.645, y: 1.075, to: [0.36, 1.74] }],
@@ -1297,6 +1300,7 @@ function collide(S, b, e, g, f, out) {
   }
   if (partOn(S, 'chimes')) CHIME_POSTS.forEach((Q, i) => {
     const rad = R + CHIMES.post;
+    if (CHIMES.lit === 'sink' && S.chimes && S.chimes[i]) return;
     if (Math.abs(b.x - Q.x) > 0.06 || Math.abs(b.y - Q.y) > 0.06) return;
     const c = contact(b, Q.x1, Q.y1, Q.x2, Q.y2, rad);
     if (!c) return;

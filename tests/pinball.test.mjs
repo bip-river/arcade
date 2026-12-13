@@ -1238,3 +1238,12 @@ test('the chime posts arrive at chart 4, and stars stay clear of them', () => {
   atPost(S, 0, 1.2); assert.ok(!run(S, 8).some(e => e.type === 'chime'));
   for (const Q of P.CHIME_POSTS) assert.ok(P.blocked(Q.x, Q.y));
 });
+test('a lit chime post sinks: the ball passes over it until the chord', () => {
+  const S = P.newGame(41, 6); S.parts = ['chimes'];
+  S.chimes = [true, false, false];
+  atPost(S, 0, 1.2);
+  const ev = run(S, 10);
+  assert.ok(!ev.some(e => e.type === 'chime'), 'no ring from a sunk post');
+  const Q = P.CHIME_POSTS[0], b = S.balls[0];
+  assert.ok((b.x - Q.x) * Q.nx + (b.y - Q.y) * Q.ny < 0, 'went on past it');
+});

@@ -66,7 +66,7 @@ export const BACKDROP = { scatter: 'aurora', band: 'band', spiral: 'spiral', clu
 export const PARTS = [
   { id: 'moons', at: 2, name: 'The moon targets', teach: 'Knock down all three moons to relight the kickback.', spot: [0.79, 1.07, 0.1], path: [[0.6, 1.62], [0.68, 1.4], [0.765, 1.08], [0.66, 1.2]] },
   { id: 'lanes', at: 3, name: 'The three windows', teach: 'Roll through a dark window to light it. Light all three for a bonus and a star. Flip to move the lit windows.', spot: [0.47, 0.18, 0.12], path: [[0.6, 1.62], [0.62, 0.9], [0.55, 0.4], [0.47, 0.08], [0.43, 0.18], [0.45, 0.32]] },
-  { id: 'chimes', at: 4, name: 'The chime posts', teach: 'Hit a chime post to ring it and light the star nearest it. Ring all three to light the sun.', spot: [0.47, 1.0, 0.2], path: [[0.6, 1.62], [0.5, 1.3], [0.47, 0.96]] },
+  { id: 'chimes', at: 4, name: 'The chime posts', teach: 'Hit a chime post to ring it and light the star nearest it. A rung post sinks out of the way. Ring all three to light the sun.', spot: [0.47, 1.0, 0.2], path: [[0.6, 1.62], [0.5, 1.3], [0.47, 0.96]] },
   { id: 'spinner', at: 5, name: 'The spinner', teach: 'Shoot up the left lane to set it turning. Every half turn scores.', spot: [0.075, 0.5, 0.08], path: [[0.32, 1.62], [0.16, 1.2], [0.077, 0.85], [0.077, 0.4]] },
   { id: 'lock', at: 6, name: 'Ball lock and multiball', teach: 'Ride the ramp to hold a ball in the cradle. Hold two, ride it once more: three balls at once.', spot: [0.83, 1.46, 0.09], path: 'ramp' },
   { id: 'mult', at: 7, name: 'The multiplier', teach: 'Each loop of the orbit raises every score a step, up to ×5, for 30 seconds.', spot: [0.077, 0.62, 0.09], path: [[0.3, 1.62], [0.077, 0.9], [0.077, 0.4], [0.2, 0.13], [0.5, 0.06], [0.72, 0.13]] },

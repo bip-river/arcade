@@ -1514,12 +1514,18 @@ function chimePosts(g, k, S, t, still) {
     else { g.globalAlpha = 0.55; engravedStar(g, lx, ly, lr * 0.6, 8); g.strokeStyle = INK; g.lineWidth = hair; g.stroke(); g.globalAlpha = 1; }
     // the post behind the plate, and the plate: a brass bar across the face, round at the ends
     const bx = (Q.x - Q.nx * 0.012) * k, by = (Q.y - Q.ny * 0.012) * k;
-    g.beginPath(); g.arc(bx, by, 0.008 * k, 0, 7); g.fillStyle = INK; g.fill();
+    if (!(CHIMES.lit === 'sink' && L[i] && !flash)) { g.beginPath(); g.arc(bx, by, 0.008 * k, 0, 7); g.fillStyle = INK; g.fill(); }
     const pw = (CHIMES.post * 2 + 0.006) * k, x1 = Q.x1 * k, y1 = Q.y1 * k, x2 = Q.x2 * k, y2 = Q.y2 * k;
     g.lineCap = 'round';
+    // a lit post that has sunk: flush with the table, a gold slot the ball rolls over
+    if (CHIMES.lit === 'sink' && L[i] && !flash) {
+      g.strokeStyle = 'rgba(42,29,18,.35)'; g.lineWidth = pw * 0.7 + hair * 1.4; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.strokeStyle = '#e8c766'; g.lineWidth = pw * 0.55; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    } else {
     g.strokeStyle = INK; g.lineWidth = pw + hair * 1.8; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     g.strokeStyle = lit ? '#f1d27a' : gold(g, x1, y1, x2, y2); g.lineWidth = pw; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     g.strokeStyle = 'rgba(255,246,214,.65)'; g.lineWidth = pw * 0.28; g.beginPath(); g.moveTo(x1 + Q.nx * pw * 0.2, y1 + Q.ny * pw * 0.2); g.lineTo(x2 + Q.nx * pw * 0.2, y2 + Q.ny * pw * 0.2); g.stroke();
+    }
     // the ring of a struck post: arcs of ink spreading out from its face
     const e = At[i] != null && !still ? (S.t - At[i]) / 0.7 : 1;
     if (e < 1) {
