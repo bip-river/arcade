@@ -17,7 +17,7 @@ export const SUGGESTED = {
   spider: 'parlour',
   mines: 'walnut',
   2048: 'neon',
-  mahjong: 'veranda',
+  mahjong: 'pavilion',
   pipes: 'gardenatdusk',
   blocks: 'stack',
   labyrinth: 'pastorale',

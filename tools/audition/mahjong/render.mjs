@@ -1,4 +1,4 @@
-// node tools/audition/mahjong/render.mjs OUT pavilion,moongate careful|stuck|fast   (env STATS=1; ids from jdrafts or SCORES)
+// node tools/audition/mahjong/render.mjs OUT pavilion,moongate careful|stuck|fast   (env STATS=1; ids from jdrafts, or app:<id> for the app's own Score)
 // Serve the repo on 8080 first. Renders a made-up Mahjong game (84 tiles, 42 pairs) through the app's own engine.
 import { launch, phone, BASE } from '../../browser/lib.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -36,7 +36,7 @@ for (const id of IDS) {
   const seconds = play.at(-1)[0] + (TAKE === 'stuck' ? 9 : 12);
   const res = await page.evaluate(async ({ id, play, seconds, only }) => {
     const { scoreRig } = await import('/js/core/scoresound.js'), { DRAFTS } = await import('/tools/audition/mahjong/jdrafts.js?' + Date.now()), rec = await import('/js/core/recordings.js'), { way, SCORES } = await import('/js/core/sound.js');
-    const S0 = DRAFTS[id] || SCORES[id], S = { ...S0, parts: { ...S0.parts } }, rate = 44100;
+    const S0 = id.startsWith('app:') ? SCORES[id.slice(4)] : DRAFTS[id] || SCORES[id], S = { ...S0, parts: { ...S0.parts } }, rate = 44100;
     for (const p of Object.keys(S.parts)) if (only && !only.includes(p)) S.parts[p] = { ...S.parts[p], vel: 0 };
     await rec.load(rec.banksOf(S), new OfflineAudioContext(1, 1, 44100));
     const off = new OfflineAudioContext(2, Math.ceil(rate * seconds), rate), r = scoreRig(off, S, 1);
@@ -59,7 +59,7 @@ for (const id of IDS) {
   const data = Buffer.from(res.b64, 'base64'), head = Buffer.alloc(44);
   head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22);
   head.writeUInt32LE(44100, 24); head.writeUInt32LE(44100 * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
-  const name = `${OUT}/${id}-${TAKE}${process.env.TAG || ''}.wav`;
+  const name = `${OUT}/${id.replace(':', '-')}-${TAKE}${process.env.TAG || ''}.wav`;
   writeFileSync(name, Buffer.concat([head, data]));
   console.log(name, seconds.toFixed(1) + ' s', 'peak', res.peak.toFixed(2), 'rms', res.rms.toFixed(4), res.errs.join(' | '), process.env.STATS ? JSON.stringify(res.counts) : '');
 }

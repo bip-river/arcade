@@ -39,7 +39,7 @@ const honor = (x, part, vel) => { const k = kindOf(x), r = x.C.root + (k >= 31 ?
 // a layer cleared. Every note of the Score is one of the zither's five, so whatever overlaps is in
 // tune. Serene and intimate, a little wistful in the middle (G# minor), opening out at the end.
 const DT = rec('dantranh', { release: 0.5, level: 1, soften: 3200 });
-const PSAL = rec('psaltery', { attack: 0.8, release: 2, level: 0.45, soften: 2600 });
+const PSAL = rec('bowpsaltery', { attack: 0.8, release: 2, level: 0.45, soften: 2600 });
 const CELLO = rec('cellos', { attack: 1, release: 2.4, level: 0.16, soften: 1600 });
 export const Pavilion = {
   id: 'pavilion', game: 'mahjong', pitchBy: 'tile', bpm: 72, spread: 0.5,

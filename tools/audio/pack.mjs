@@ -24,7 +24,7 @@ import { SCORES } from '../../js/scores/index.js';
 import { RECORDED } from '../../js/core/recordings.js';
 import { LEADS, dress } from '../../js/core/sound.js';
 
-export const PACK = 6;
+export const PACK = 7;
 const out = process.argv[2] || fileURLToPath(new URL('../../audio', import.meta.url)), rate = process.argv[3] || '72';
 
 // Long made-up games: every section, every chord, every kind of move, both endings.
