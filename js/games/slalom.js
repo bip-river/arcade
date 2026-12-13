@@ -1052,6 +1052,27 @@ export function line(S, count = 4) {
   return out;
 }
 
+// The hint. path: 'gates' (as through 0.50.0: a curve through a point at each gate; it
+// doesn't show riding a bank, the trough line between gates, a ridge's middle or the way a
+// skier actually rounds a turn) or 'skied' (the way the line below really skis from where you
+// are, worked out when you press Hint, so the line and the medal times are the same line).
+// reach: how many gates it shows. look: 'dots' (brass dashes, as today), 'beads' (a bead every
+// fifth of a second, so they bunch where the line is slow and spread where it's fast) or
+// 'band' (a soft wide brass band).
+export const HINT_V1 = { path: 'gates', reach: 4, look: 'dots' };
+export const HINT = { ...HINT_V1 };
+export const setHint = o => Object.assign(HINT, o);
+// The way follow() skis from here through the next `count` gates: { x, y, t } every 0.05 s.
+export function skied(S, count = HINT.reach) {
+  const T = structuredClone(S), goal = T.next + count, pts = [{ x: T.x, y: T.y, t: T.time }];
+  for (let i = 0; i < 60 * 15 && !T.ended && T.next < goal; i++) {
+    steer(T, follow(T)); step(T, 1 / 60);
+    if (i % 3 === 2) pts.push({ x: T.x, y: T.y, t: T.time });
+  }
+  if (T.next >= goal || T.ended) for (let i = 0; i < 12 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); if (i % 3 === 2) pts.push({ x: T.x, y: T.y, t: T.time }); }
+  return pts;
+}
+
 // Where a skier following that line would point the thumb now: along the straight way
 // from the last gate to the next, which is the way that is always clear and that any
 // ramp sits on. Used to set each course's medal times and by the tests, to show that
@@ -1582,7 +1603,7 @@ export default class Slalom {
       x, y, trail: this.trail,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
       gap: this.gap && !S.ended && S.time - this.gap.at < GAP_FOR ? { v: this.gap.v, fade: clamp((GAP_FOR - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
-      line: !S.ended && passed(S) < this.lineTo ? line(S, Math.max(1, this.lineTo - passed(S))) : null,
+      line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
   }
 
@@ -1593,7 +1614,8 @@ export default class Slalom {
   showHint() {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
-    this.lineTo = passed(S) + 4;
+    this.lineTo = passed(S) + HINT.reach;
+    this.hintPath = HINT.path === 'skied' ? skied(S) : null;
     sound.play('select');
     const g = S.gates[S.next], after = S.gates[S.next + 1];
     const between = o => o.y > S.y && g && o.y < g.y;

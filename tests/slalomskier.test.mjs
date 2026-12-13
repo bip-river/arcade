@@ -313,3 +313,25 @@ test('ghost: Jack\'s pick (next medal); a medal-pace ghost skis the hint line an
     assert.ok(paceGhost(S, 1).x.length > paceGhost(S, 3).x.length, 'bronze pace is slower than gold');
   }
 });
+
+test('hint: settings as today until Jack picks; the skied path is the line the medals come from', async () => {
+  const { HINT, HINT_V1, skied, newCourse, follow, steer, step, line, passed } = await import('../js/games/slalom.js');
+  assert.deepEqual(HINT, HINT_V1);
+  for (const c of [1, 13, 17, 22, 24]) {
+    const S = newCourse(c), DT = 1 / 60;
+    for (let i = 0; i < 90; i++) { steer(S, follow(S)); step(S, DT); }
+    const before = { x: S.x, y: S.y, t: S.time, made: S.made };
+    const P = skied(S, 4);
+    assert.deepEqual({ x: S.x, y: S.y, t: S.time, made: S.made }, before, 'working it out leaves the run alone');
+    assert.ok(P.length > 20 && P.every((p, i) => !i || (p.y >= P[i - 1].y && p.t > P[i - 1].t)));
+    // ski the line itself and compare
+    let k = 0, off = 0;
+    for (let i = 0; i < 60 * 30 && k < P.length; i++) {
+      steer(S, follow(S)); step(S, DT);
+      while (k < P.length && P[k].t <= S.time + 1e-6) { if (Math.abs(P[k].t - S.time) < 1e-6) off = Math.max(off, Math.hypot(P[k].x - S.x, P[k].y - S.y)); k++; }
+    }
+    assert.ok(off < 0.1, `course ${c}: skied path is the followed line (off ${off.toFixed(3)})`);
+    assert.ok(!S.fall, `course ${c}: no falls on it`);
+    assert.ok(line(S, 4).length > 1 && passed(S) >= 4);
+  }
+});

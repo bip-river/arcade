@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -569,8 +569,30 @@ export function drawScene(g, view, S, o) {
   // the hint line
   if (o.line && o.line.length > 1) {
     g.save();
-    g.strokeStyle = BRASS; g.lineWidth = 0.9 * u; g.setLineDash([1.6 * u, 2.2 * u]); g.lineCap = 'round';
-    g.beginPath(); curve(g, o.line.map(p => ({ x: sx(p.x), y: sy(p.y) }))); g.stroke();
+    const pts = o.line.map(p => ({ x: sx(p.x), y: sy(p.y) }));
+    if (HINT.look === 'beads' && o.line[1].t != null) {
+      // a bead every 0.08 s along the way, on a thin thread: bunched where the line slows,
+      // spread where it runs (at full speed about five units apart)
+      const L = o.line, gap = 0.08; let next = Math.ceil(L[0].t / gap) * gap + gap;
+      g.strokeStyle = 'rgba(201,165,91,.5)'; g.lineWidth = 0.35 * u; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); curve(g, pts); g.stroke();
+      g.fillStyle = BRASS; g.strokeStyle = 'rgba(92,70,30,.45)'; g.lineWidth = 0.22 * u;
+      for (let i = 1; i < L.length; i++) {
+        while (next <= L[i].t) {
+          const f = (next - L[i - 1].t) / ((L[i].t - L[i - 1].t) || 1), x = L[i - 1].x + (L[i].x - L[i - 1].x) * f, y = L[i - 1].y + (L[i].y - L[i - 1].y) * f;
+          g.beginPath(); g.arc(sx(x), sy(y), 0.8 * u, 0, 7); g.fill(); g.stroke();
+          next += gap;
+        }
+      }
+    } else if (HINT.look === 'band') {
+      g.strokeStyle = 'rgba(201,165,91,.32)'; g.lineWidth = 3.2 * u; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); curve(g, pts); g.stroke();
+      g.strokeStyle = 'rgba(201,165,91,.8)'; g.lineWidth = 0.35 * u;
+      g.beginPath(); curve(g, pts); g.stroke();
+    } else {
+      g.strokeStyle = BRASS; g.lineWidth = 0.9 * u; g.setLineDash([1.6 * u, 2.2 * u]); g.lineCap = 'round';
+      g.beginPath(); curve(g, pts); g.stroke();
+    }
     g.restore();
   }
 
