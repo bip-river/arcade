@@ -1060,7 +1060,8 @@ export function line(S, count = 4) {
 // fifth of a second, so they bunch where the line is slow and spread where it's fast) or
 // 'band' (a soft wide brass band).
 export const HINT_V1 = { path: 'gates', reach: 4, look: 'dots' };
-export const HINT = { ...HINT_V1 };
+// Jack's picks (2026-12-12): the line as it's really skied, as beads that bunch where it slows
+export const HINT = { ...HINT_V1, path: 'skied', look: 'beads' };
 export const setHint = o => Object.assign(HINT, o);
 // The way follow() skis from here through the next `count` gates: { x, y, t } every 0.05 s.
 export function skied(S, count = HINT.reach) {
@@ -1280,7 +1281,7 @@ export default class Slalom {
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
       'Today’s course: One more course, new every day.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make.\n\n` +
-      'Anything that interrupts a run holds it until you tap. Hint draws a good line through the next gates. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
+      'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
   }
 
   start() {

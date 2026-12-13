@@ -314,9 +314,9 @@ test('ghost: Jack\'s pick (next medal); a medal-pace ghost skis the hint line an
   }
 });
 
-test('hint: settings as today until Jack picks; the skied path is the line the medals come from', async () => {
+test('hint: Jack\'s picks (skied line, beads, 4 gates); the skied path is the line the medals come from', async () => {
   const { HINT, HINT_V1, skied, newCourse, follow, steer, step, line, passed } = await import('../js/games/slalom.js');
-  assert.deepEqual(HINT, HINT_V1);
+  assert.deepEqual(HINT, { ...HINT_V1, path: 'skied', look: 'beads' });
   for (const c of [1, 13, 17, 22, 24]) {
     const S = newCourse(c), DT = 1 / 60;
     for (let i = 0; i < 90; i++) { steer(S, follow(S)); step(S, DT); }
