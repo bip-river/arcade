@@ -15,7 +15,7 @@
 
 import {
   cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X, SUN_LOOK, TARGET_LOOK,
-  LANES, LANE_POSTS, windowShot,
+  LANES, LANE_POSTS, windowShot, CHIMES, CHIME_POSTS,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -1420,6 +1420,7 @@ export function drawParts(g, k, S, fx, opts = {}) {
   tablePath(g, k); g.clip();
   if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night, S, opts.still)); }
   if (partOn(S, 'lanes')) laneWindows(g, k, S, t, opts.still);
+  if (partOn(S, 'chimes')) chimePosts(g, k, S, t, opts.still);
   orrery(g, k, S, fx, lean, t, opts.still);
   if (ORBIT_LOOK.path !== 'none') orbitMarks(g, k, S, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
@@ -1493,6 +1494,42 @@ function laneWindows(g, k, S, t, still) {
     g.strokeStyle = gold(g, x - pw, a, x + pw, b); g.lineWidth = pw; g.beginPath(); g.moveTo(x, a); g.lineTo(x, b); g.stroke();
     g.strokeStyle = 'rgba(255,246,214,.6)'; g.lineWidth = pw * 0.3; g.beginPath(); g.moveTo(x - pw * 0.15, a + pw * 0.2); g.lineTo(x - pw * 0.15, b - pw * 0.2); g.stroke();
   }
+  g.restore();
+}
+
+// The chime posts: three brass plates on posts, each with a lamp set in the table in front of
+// it (toward the flipper it is shot from). Dark, a hollow engraved star; lit, gold. A struck
+// post rings: rings of ink spread from its face a moment. A full set flashes all three.
+function chimePosts(g, k, S, t, still) {
+  const hair = Math.max(0.8, k / 1100), L = S.chimes || [], At = S.chimeAt || [];
+  const set = S.chimesAt != null && S.t - S.chimesAt < 1.2 ? 1 - (S.t - S.chimesAt) / 1.2 : 0;
+  g.save();
+  CHIME_POSTS.forEach((Q, i) => {
+    const flash = set > 0 && !still ? (Math.sin(set * 18) > 0 ? 1 : 0.4) : 0, lit = !!L[i] || flash > 0;
+    const lx = (Q.x + Q.nx * 0.045) * k, ly = (Q.y + Q.ny * 0.045) * k, lr = 0.013 * k;
+    // the lamp in front
+    if (lit) { const gl = g.createRadialGradient(lx, ly, lr * 0.4, lx, ly, lr * 2.4); gl.addColorStop(0, `rgba(246,221,140,${flash ? 0.7 : 0.45})`); gl.addColorStop(1, 'rgba(246,221,140,0)'); g.fillStyle = gl; g.beginPath(); g.arc(lx, ly, lr * 2.4, 0, 7); g.fill(); }
+    g.beginPath(); g.arc(lx, ly, lr, 0, 7); g.fillStyle = '#efe3c4'; g.fill(); g.strokeStyle = INK; g.lineWidth = hair * 1.1; g.stroke();
+    if (lit) goldStar(g, lx, ly, lr * 0.72, 8, hair);
+    else { g.globalAlpha = 0.55; engravedStar(g, lx, ly, lr * 0.6, 8); g.strokeStyle = INK; g.lineWidth = hair; g.stroke(); g.globalAlpha = 1; }
+    // the post behind the plate, and the plate: a brass bar across the face, round at the ends
+    const bx = (Q.x - Q.nx * 0.012) * k, by = (Q.y - Q.ny * 0.012) * k;
+    g.beginPath(); g.arc(bx, by, 0.008 * k, 0, 7); g.fillStyle = INK; g.fill();
+    const pw = (CHIMES.post * 2 + 0.006) * k, x1 = Q.x1 * k, y1 = Q.y1 * k, x2 = Q.x2 * k, y2 = Q.y2 * k;
+    g.lineCap = 'round';
+    g.strokeStyle = INK; g.lineWidth = pw + hair * 1.8; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    g.strokeStyle = lit ? '#f1d27a' : gold(g, x1, y1, x2, y2); g.lineWidth = pw; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    g.strokeStyle = 'rgba(255,246,214,.65)'; g.lineWidth = pw * 0.28; g.beginPath(); g.moveTo(x1 + Q.nx * pw * 0.2, y1 + Q.ny * pw * 0.2); g.lineTo(x2 + Q.nx * pw * 0.2, y2 + Q.ny * pw * 0.2); g.stroke();
+    // the ring of a struck post: arcs of ink spreading out from its face
+    const e = At[i] != null && !still ? (S.t - At[i]) / 0.7 : 1;
+    if (e < 1) {
+      const a0 = Math.atan2(Q.ny, Q.nx), cx = Q.x * k, cy = Q.y * k;
+      for (let j = 0; j < 3; j++) { const ee = e - j * 0.15; if (ee <= 0 || ee >= 1) continue;
+        g.globalAlpha = 0.6 * (1 - ee); g.strokeStyle = j ? INK : '#c8962a'; g.lineWidth = hair * (2 - j * 0.5);
+        g.beginPath(); g.arc(cx, cy, (0.03 + ee * 0.05) * k, a0 - 0.9, a0 + 0.9); g.stroke(); }
+      g.globalAlpha = 1;
+    }
+  });
   g.restore();
 }
 

@@ -78,7 +78,7 @@ export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
 export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
 // Everything scored goes through here, so the multiplier counts for all of it.
 function pay(S, base) { const p = Math.round(base * multOf(S)); S.score += p; return p; }
-export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250, lane: 100, lanes: 1000 };
+export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250, lane: 100, lanes: 1000, chime: 150, chimes: 1500 };
 // The orbit and its spinner (refined 2026-12-11; first build in the _V1 consts).
 //   spinner  'plate' a gilt plate off the wall above the lane | 'blade' a blade on a wire between
 //            two brackets, inside the lane, flickering edge-on as it turns
@@ -297,6 +297,30 @@ setLanes();
 // the plunger's lit landing is a window, while the windows are on the table
 export const windowShot = S => LANES.skill === 'window' && partOn(S, 'lanes');
 export const laneOf = x => { const i = Math.floor((x - LANES.x0) / LANES.w); return i >= 0 && i < LANES.n && Math.abs(x - (LANES.x0 + (i + 0.5) * LANES.w)) < LANES.w / 2 - LANES.post ? i : -1; };
+// The chime posts (round 2 of the playfield items, 2026-12-13): three stand-up targets that
+// stay standing. A post struck firmly from the front rings its note, lights, and lights the
+// dark goal star nearest it on the chart. All three lit ring a chord, go dark, and pay the set.
+// place: where they stand; hit: what one post lights ('near' the star nearest, 'none');
+// set: what a full set gives ('sun' lights the sun, 'kick' relights the kickback, 'save' ten
+// seconds of ball save, 'points' only points); speed: how hard a hit must be.
+export const CHIMES = { place: 'wide', hit: 'near', set: 'sun', speed: 0.25, len: 0.05, post: 0.006, save: 10 };
+// Each post: centre, and the way its face looks (toward the flipper it is shot from).
+export const CHIMES_PLACE = {
+  spread: [{ x: 0.305, y: 1.075, to: [0.56, 1.74] }, { x: 0.47, y: 0.935, to: [0.46, 1.74] }, { x: 0.645, y: 1.075, to: [0.36, 1.74] }],
+  arc: [{ x: 0.385, y: 0.93, to: [0.52, 1.74] }, { x: 0.47, y: 0.955, to: [0.46, 1.74] }, { x: 0.555, y: 0.93, to: [0.40, 1.74] }],
+  wide: [{ x: 0.355, y: 0.975, to: [0.56, 1.74] }, { x: 0.47, y: 0.945, to: [0.46, 1.74] }, { x: 0.6, y: 0.975, to: [0.36, 1.74] }],
+  right: [{ x: 0.752, y: 0.64, to: [0.3, 1.74] }, { x: 0.752, y: 0.72, to: [0.3, 1.74] }, { x: 0.752, y: 0.80, to: [0.3, 1.74] }],
+};
+export const CHIME_POSTS = [];
+export function setChimes(o = {}) {
+  Object.assign(CHIMES, o);
+  CHIME_POSTS.length = 0;
+  for (const q of CHIMES_PLACE[CHIMES.place]) {
+    const dx = q.to[0] - q.x, dy = q.to[1] - q.y, L = Math.hypot(dx, dy), nx = dx / L, ny = dy / L, h = CHIMES.len / 2;
+    CHIME_POSTS.push({ x: q.x, y: q.y, nx, ny, x1: q.x - ny * h, y1: q.y + nx * h, x2: q.x + ny * h, y2: q.y - nx * h });
+  }
+}
+setChimes();
 export const FLIPPERS = [
   { x: 0.29, y: 1.735, rest: 0.58, up: -0.54 },
   { x: 0.625, y: 1.735, rest: Math.PI - 0.58, up: Math.PI + 0.54 },
@@ -390,6 +414,7 @@ export function blocked(x, y) {
   if (Math.abs(x - ORBIT_X) < 0.03 && y > 0.53 && y < 1.06) return true;
   if (x > LANE - 0.04) return true;
   if (x > LANES.x0 - 0.03 && x < LANES.x1 + 0.03 && y > LANES.y1 - 0.03 && y < LANES.y2 + 0.015) return true;   // the top lanes
+  if (CHIME_POSTS.some(Q => Math.hypot(x - Q.x, y - Q.y) < 0.045)) return true;   // the chime posts
   if (SLINGS.some(t => inTri(x, y, t, 0.03))) return true;            // under a slingshot
   return false;
 }
@@ -664,9 +689,9 @@ export function newGame(seed = 1, windowN = 1) {
     balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5, kick: true,   // the kickback: lit at the start of a game, then earned
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
-    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0, lanes: 0 },
+    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0, lanes: 0, chime: 0, chimes: 0 },
     spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, calm: { until: 0, was: null, shower: false, hurry: false }, chain: { n: 0, t: -99, best: 0 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: newMissions(0), align: 'off', alignUntil: 0, starlight: 0, tally: { stars: 0, figs: 0, missions: 0, lanes: 0 },
-    lanes: [], keyWas: [false, false],
+    lanes: [], keyWas: [false, false], chimes: [], chimeReady: [0, 0, 0],
   };
   newBall(S);
   return S;
@@ -1088,6 +1113,35 @@ function laneStar(S, C) {
   const any = [...goal].find(i => S.lit[i] == null);
   return any == null ? null : any;
 }
+// A chime post struck: it rings and lights, and lights the dark goal star nearest it; the
+// third lit post rings the chord and pays the set.
+function chimeHit(S, i, b, out) {
+  const L = S.chimes || (S.chimes = []), Q = CHIME_POSTS[i], C = chartOf(S.win);
+  S.hits.chime = (S.hits.chime || 0) + 1;
+  (S.chimeAt || (S.chimeAt = []))[i] = S.t;
+  charge(b, COLORS.lane);
+  const was = !!L[i]; L[i] = true;
+  const n = L.filter(Boolean).length;
+  out.push({ type: 'chime', i, lit: !was, n, x: Q.x, y: Q.y, pts: pay(S, POINTS.chime) });
+  mission(S, 'chime', i, out);
+  if (CHIMES.hit === 'near') { const j = nearStar(S, C, Q.x, Q.y); if (j != null) { lightOne(S, C, j, COLORS.lane, out); out.push({ type: 'chimestar', i, star: j }); } }
+  if (n >= CHIME_POSTS.length) {
+    S.chimes = []; S.chimesAt = S.t; S.hits.chimes = (S.hits.chimes || 0) + 1;
+    const set = { type: 'chimes', got: CHIMES.set, pts: pay(S, POINTS.chimes) };
+    if (CHIMES.set === 'sun') { const M = S.ms; if (!M.sun && !M.on && S.align === 'off') { M.sun = true; out.push({ type: 'sunlit', by: 'chimes' }); } else set.got = 'points'; }
+    else if (CHIMES.set === 'kick') { if (!S.kick) { S.kick = true; out.push({ type: 'kicklit', by: 'chimes' }); } else set.got = 'points'; }
+    else if (CHIMES.set === 'save') { S.saveUntil = Math.max(S.saveUntil, S.t + CHIMES.save); }
+    out.push(set);
+  }
+  charted(S, C, out);
+}
+// The dark goal star nearest a spot on the table.
+function nearStar(S, C, x, y) {
+  const [cx, cy] = toChart(S, C, x, y), goal = C.goalStars || C.panes.map((_, k) => k);
+  let best = null, bd = 1e9;
+  for (const k of goal) { if (S.lit[k] != null) continue; const p = C.panes[k], d = Math.hypot(p.x - cx, p.y - cy); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
 // A flipper pressed (not held) shifts the lit windows one place: left flipper left, right
 // flipper right, round the end.
 function laneChange(S, keys, out) {
@@ -1241,6 +1295,19 @@ function collide(S, b, e, g, f, out) {
     b.x = c.qx + c.nx * (R + LANES.post); b.y = c.qy + c.ny * (R + LANES.post);
     bounce(b, c.nx, c.ny, e);
   }
+  if (partOn(S, 'chimes')) CHIME_POSTS.forEach((Q, i) => {
+    const rad = R + CHIMES.post;
+    if (Math.abs(b.x - Q.x) > 0.06 || Math.abs(b.y - Q.y) > 0.06) return;
+    const c = contact(b, Q.x1, Q.y1, Q.x2, Q.y2, rad);
+    if (!c) return;
+    b.x = c.qx + c.nx * rad; b.y = c.qy + c.ny * rad;
+    const vn = bounce(b, c.nx, c.ny, e);
+    if (S.tilt || vn > -CHIMES.speed || c.nx * Q.nx + c.ny * Q.ny < 0.5) return;
+    const ready = S.chimeReady || (S.chimeReady = [0, 0, 0]);
+    if (S.t < ready[i]) return;
+    ready[i] = S.t + 0.25;
+    chimeHit(S, i, b, out);
+  });
   if (partOn(S, 'moons')) TARGETS.forEach((T, i) => {
     if (!S.targets[i]) return;
     const c = contact(b, T.x, T.y1, T.x, T.y2, R);
@@ -1620,4 +1687,4 @@ export function autoKeys(S) {
 }
 
 // For the tests only.
-export const _inner = { windowLand, lightLane, laneRoll, laneChange, laneStar, wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
+export const _inner = { chimeHit, nearStar, windowLand, lightLane, laneRoll, laneChange, laneStar, wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };

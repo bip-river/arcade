@@ -419,7 +419,8 @@ test('join the dots: a figure lights only in order', () => {
 });
 
 test('the nova lights the stars around it', () => {
-  const S = P.newGame(34, chartWith('nova')), C = P.chartOf(S.win);
+  let n = chartWith('nova'); while (!P.chartOf(n).panes.some(q => q.nova)) n = chartWith('nova', n + 1);   // a chart with no star free of figures has no nova
+  const S = P.newGame(34, n), C = P.chartOf(S.win);
   const i = C.panes.findIndex(q => q.nova);
   onStar(S, i);
   const ev = P.tick(S, 0.0001);
@@ -838,13 +839,13 @@ test('seals: on the robot, both feats are reachable', () => {
 });
 
 // ---------- table parts, one at a time ----------
-test('parts arrive one a chart from chart 2, the whole table by chart 13; the first leg starts plain', async () => {
+test('parts arrive one a chart from chart 2, the whole table by chart 14; the first leg starts plain', async () => {
   const K = await import('../js/games/pinballsky.js'), G = await import('../js/games/pinballprogress.js');
   assert.deepEqual(K.partsAt(1), []);
   assert.deepEqual(K.PARTS.map(p => p.at), Array.from({ length: K.PARTS.length }, (_, i) => i + 2), 'one part a chart');
-  assert.equal(K.partsAt(13).length, K.PARTS.length);
-  for (let n = 2; n <= 13; n++) assert.ok(G.partOf(n), `chart ${n} brings a part`);
-  assert.equal(G.partOf(1), null); assert.equal(G.partOf(14), null);
+  assert.equal(K.partsAt(14).length, K.PARTS.length);
+  for (let n = 2; n <= 14; n++) assert.ok(G.partOf(n), `chart ${n} brings a part`);
+  assert.equal(G.partOf(1), null); assert.equal(G.partOf(15), null);
   assert.equal(G.partOf(K.tonightN(new Date(2026, 11, 10))), null, 'no show-me on Tonight’s sky');
   // a chart whose planets need a part has it, even before the voyage brings it
   const tn = [0, 1, 2, 3].map(d => K.tonightN(new Date(2026, 11, 10 + d))).find(n => P.missionsOf({ win: n }).some(m => m.kind === 'bank'));
@@ -1194,4 +1195,46 @@ test('the moon targets as refined: a hard hit drops one and notes when, the bank
   assert.ok(ev.some(e => e.type === 'bank') && Math.abs(S.bankAt - S.t - P.TARGET_FEEL.reset) < 0.05);
   assert.deepEqual(P.TARGET_FEEL_V1, { hit: 0.25, reset: 3 });
   assert.deepEqual(Object.keys(P.TARGET_LOOK_V1).sort(), Object.keys(P.TARGET_LOOK).sort());
+});
+
+// The chime posts (round 2 of the playfield items).
+const atPost = (S, i, speed, from = 1) => {
+  const Q = P.CHIME_POSTS[i], d = P.R + P.CHIMES.post + 0.02;
+  S.wait = false; S.saveUntil = 1e9;
+  Object.assign(S.balls[0], { x: Q.x + Q.nx * d * from, y: Q.y + Q.ny * d * from, vx: -Q.nx * speed * from, vy: -Q.ny * speed * from, on: 'table', charge: 0 });
+};
+test('a chime post struck from the front rings, lights, and lights the star nearest it', () => {
+  const S = P.newGame(41, 6); S.parts = ['chimes'];
+  atPost(S, 0, 1.2);
+  const ev = run(S, 6);
+  const c = ev.find(e => e.type === 'chime');
+  assert.ok(c && c.i === 0 && c.lit, 'rang');
+  assert.ok(S.chimes[0]);
+  assert.ok(ev.some(e => e.type === 'chimestar'), 'a star lit');
+  // a soft touch doesn't ring; nor does a ball from behind
+  const T = P.newGame(41, 6); T.parts = ['chimes'];
+  atPost(T, 1, 0.1); assert.ok(!run(T, 8).some(e => e.type === 'chime'), 'soft');
+  const U = P.newGame(41, 6); U.parts = ['chimes'];
+  atPost(U, 1, 1.2, -1); assert.ok(!run(U, 8).some(e => e.type === 'chime'), 'from behind');
+});
+test('all three chime posts ring a chord: they go dark and light the sun', () => {
+  const S = P.newGame(41, 6); S.parts = ['chimes'];
+  S.ms.sun = false; S.ms.relight = 99;
+  S.chimes = [true, false, true];
+  atPost(S, 1, 1.2);
+  const ev = run(S, 6);
+  const set = ev.find(e => e.type === 'chimes');
+  assert.ok(set && set.got === 'sun');
+  assert.ok(ev.some(e => e.type === 'sunlit' && e.by === 'chimes'));
+  assert.ok(S.ms.sun); assert.deepEqual(S.chimes, []);
+  // with the sun already lit, the chord pays points only
+  const T = P.newGame(41, 6); T.parts = ['chimes']; T.chimes = [true, true, false];
+  atPost(T, 2, 1.2);
+  assert.equal(run(T, 6).find(e => e.type === 'chimes').got, 'points');
+});
+test('the chime posts arrive at chart 4, and stars stay clear of them', () => {
+  assert.ok(!Sk.partsAt(3).includes('chimes')); assert.ok(Sk.partsAt(4).includes('chimes'));
+  const S = P.newGame(41, 6); S.parts = ['moons'];
+  atPost(S, 0, 1.2); assert.ok(!run(S, 8).some(e => e.type === 'chime'));
+  for (const Q of P.CHIME_POSTS) assert.ok(P.blocked(Q.x, Q.y));
 });
