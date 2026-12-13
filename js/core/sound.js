@@ -35,7 +35,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', hole: 'home', holeout: 'flip', twinkle: 'flip', constellation: 'home', chart: 'home',
-  plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid' };
+  plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid',
+  stride: 'flip', key: 'home', door: 'home', locked: 'invalid', lever: 'flip', stairs: 'home' };
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -59,6 +60,10 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             Turning a shape is a soft ornament
 //   Labyrinth each new square of the way is the tune, so the music moves only as the marble
 //             gets farther; a wall is a soft ornament; the cup is a peal
+//   Escape    not a conductor game (Jack, 2026-12-13): a footstep is an ornament, not the tune
+//             (its own Score, Lantern, walks it up and down the chord); a key and a door opening
+//             are bells (Lantern's own figures); a switch is an ornament that says whether the
+//             gates are now switched; the stairs are a peal, a note to a stair
 //   Cat & Mouse  every step of the mouse is the tune; pushing three or more blocks adds a bell;
 //             each cat caught is a landmark, climbing with each one
 //   Sudoku    every digit placed is the tune; one that completes a row, column or box adds
@@ -92,6 +97,12 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             cleared is a peal
 const WAYS = {
   chime: o => ['place', { ...o, ring: o.row || 0, keep: true }],
+  // Escape (footsteps come from walking, not a touch: no touch sound before them)
+  stride: o => ['flip', { ...o, stride: true, tapped: false }],
+  key: o => ['home', { ...o, rank: 1 }],
+  door: o => ['home', { ...o, door: true, rank: 4 }],
+  lever: o => ['flip', { ...o, lever: o.open ? 1 : 0 }],
+  stairs: o => ['home', { ...o, peal: 8 }],
   encore: o => ['home', { ...o, replay: true, peal: 8 }],
   extra: o => ['home', { ...o, rank: 5 }],
   stitch: o => ['place', o.lines ? { ...o, ring: Math.min(4, o.lines) } : o],
@@ -246,6 +257,16 @@ export const SOUNDS = {
   rows: o => [4, 6, 7, 9, 11].slice(0, Math.min(5, (o.n || 1) + 1)).map((i, k) => [k * 0.06, i, 0.36, 2.4, -0.2 + k * 0.1]),
   level: () => [5, 7, 9, 12].map((i, k) => [k * 0.09, i, 0.38, 3, -0.15 + k * 0.1]),
   turn: () => [[0, 8, 0.12, 1, 0]],
+  // Escape (2026-12-13, as in its Score, Lantern): a footstep walks up and down the scale, softly,
+  // heard from where the walker is; a key is two notes rising, higher for each key in hand; a door
+  // opening rolls up; a door without its key is two soft low notes; a switch sweeps up when the
+  // gates are switched and down when they go back; the stairs climb, a note to a stair.
+  stride: (o, m) => [[0, m.turn('stride', [2, 3, 4, 5, 6, 5, 4, 3]), 0.13, 1.2, (o.pan || 0) * 0.4]],
+  key: o => { const k = Math.max(0, Math.min(3, (o.n || 1) - 1)), p = (o.pan || 0) * 0.4; return [[0, 5 + k, 0.3, 2, p], [0.13, 8 + k, 0.32, 2.4, p]]; },
+  door: o => [2, 4, 5, 7, 9].map((i, k) => [k * 0.06, i, 0.24 + 0.01 * k, 2.2, (o.pan || 0) * 0.4 - 0.1 + k * 0.05]),
+  locked: () => [[0, 1, 0.26, 1.2, 0], [0.16, 0, 0.26, 1.4, 0]],
+  lever: o => (o.open ? [3, 4, 5, 6] : [6, 5, 4, 3]).map((i, k) => [k * 0.05, i, 0.22, 1.4, (o.pan || 0) * 0.4]),
+  stairs: () => [0, 1, 2, 3, 4, 5, 6, 7].map((i, k) => [k * 0.1, i, 0.24 + 0.012 * k, k === 7 ? 3 : 1.6, -0.2 + k * 0.05]),
   // Labyrinth: each new square of the way is a step of the tune; a wall is a low soft
   // note, louder for a harder knock; a hole is two notes falling.
   roll: (o, m) => [[0, m.walk('roll', 2, 8), 0.3, 1.8, m.side(0.15)]],
@@ -395,6 +416,12 @@ export const CATALOG = [
   ['Blocks: rows cleared', 'rows'],
   ['Blocks: new level', 'level'],
   ['Blocks: shape turned', 'turn'],
+  ['Escape: footstep', 'stride'],
+  ['Escape: key picked up', 'key'],
+  ['Escape: door opens', 'door'],
+  ['Escape: door without its key', 'locked'],
+  ['Escape: switch', 'lever'],
+  ['Escape: the stairs', 'stairs'],
   ['Labyrinth: farther along the way', 'roll'],
   ['Labyrinth: marble meets a wall', 'knock'],
   ['Labyrinth: marble drops into a hole', 'drop'],
@@ -794,13 +821,14 @@ function strike_up() {
 // on for MENU_IDLE seconds after the last touch. How long in a game depends on the kind of
 // game (Jack, 2026-12-10, "4a"): a thinking game gives a minute to think, cards and tiles
 // half a minute, fast and tilt games ten seconds. A Score that sets a longer time of its
-// own (`rest`, Golden Koi's beat that plays on) keeps it. Nothing plays while the app is in
+// own (`rest`, Golden Koi's beat that plays on) keeps it. Escape, though a tilt game, waits half a
+// minute (Jack, 2026-12-13): a room is a puzzle to stand and think in. Nothing plays while the app is in
 // the background or the sound is off, and once it has faded the audio is paused altogether
 // until the next touch, to spare the battery.
 const REST = { think: 60, cards: 30, fast: 10 };
 const KIND = {
   chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
-  blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', escape: 'fast', pinball: 'fast', walls: 'fast',
+  blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', pinball: 'fast', walls: 'fast',
 };
 export const restFor = id => REST[KIND[id] || 'cards'];
 const MENU_IDLE = 180, AHEAD = 0.9, RING_OUT = 8;
@@ -1366,7 +1394,7 @@ export const sound = {
       if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
     }
     if (band) {
-      try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
+      try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: o.tapped !== false && nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
       return;
     }
     const make = SOUNDS[name];
