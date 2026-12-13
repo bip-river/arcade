@@ -18,9 +18,48 @@
     var(--d) var(--d) 0 #b8944d,
     calc(var(--d) + 1px) calc(var(--d) + 2px) 3px #00000059;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
-  transition: opacity .18s ease-out, filter .12s;
+  transition: opacity .18s ease-out, filter .12s, translate .2s ease-out;
 }
 .mj-face { position: absolute; inset: 0; pointer-events: none; }
+/* Shade laid over a tile's face: each layer a little darker than the one above it
+   (--zs is 0 on top, 1 at the bottom), and a blocked tile deeper still (--dim). A tile
+   that comes free brightens as the shade lifts. */
+.mj-tile::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: #2b2416;
+  opacity: calc(var(--zs, 0) * var(--shade, 0));
+  transition: opacity .28s ease-out;
+}
+/* Shade that waits for a pause fades in slowly. */
+.mj-board[data-when=idle] .mj-tile::after { transition-duration: 1.2s; }
+.mj-board:is([data-mark=dim], [data-mark=both]) .mj-tile.blocked::after {
+  opacity: calc(var(--zs, 0) * var(--shade, 0) + var(--dim, 0));
+}
+/* When blocked tiles are shaded, every free tile is full bright, whatever its layer. */
+.mj-board[data-mark=dim] .mj-tile.free::after { opacity: 0; }
+/* Covered only: a tile held in at both sides looks just like a free one. */
+.mj-board[data-which=covered]:is([data-mark=dim], [data-mark=both]) .mj-tile.blocked:not(.covered)::after { opacity: 0; }
+/* Lit: a free tile is brighter, with a fine light rim, and stands a hair higher. */
+.mj-board:is([data-mark=lift], [data-mark=both]) .mj-tile.free {
+  background: linear-gradient(to bottom, #fffdf6, #fbf5e3 60%);
+  translate: calc(var(--d) * -.35) calc(var(--d) * -.35);
+  box-shadow:
+    inset 0 0 0 1.5px #ffffff, inset 0 0 0 2.5px #00000026,
+    calc(var(--d) * .5) calc(var(--d) * .5) 0 var(--ivory-lo),
+    var(--d) var(--d) 0 #b8944d,
+    calc(var(--d) * 1.35) calc(var(--d) * 1.35) 0 #8f6f35,
+    calc(var(--d) * 1.35 + 1px) calc(var(--d) * 1.35 + 3px) 4px #00000066;
+}
+.mj-board:is([data-mark=lift], [data-mark=both]) .mj-tile.free::after { opacity: 0; }
+.mj-board[data-mark=lift] .mj-tile.free.sel, .mj-board[data-mark=both] .mj-tile.free.sel,
+.mj-board[data-mark=lift] .mj-tile.free.hint, .mj-board[data-mark=both] .mj-tile.free.hint { translate: none; }
+/* A free tile whose match is free too: a thin brass line round its face. */
+.mj-tile.mate:not(.sel) .mj-face { box-shadow: inset 0 0 0 calc(var(--w) * .035) #c9a55bcc; border-radius: inherit; }
+.mj-tile.mate .mj-face { border-radius: calc(var(--w) * .11); }
+/* The tiles holding a blocked tile in, outlined for a moment when it is tapped. */
+.mj-tile.holds .mj-face { box-shadow: inset 0 0 0 calc(var(--w) * .07) #c0392b, inset 0 0 0 calc(var(--w) * .07 + 1px) #fff6; border-radius: calc(var(--w) * .11); animation: mj-hold 1.1s ease-out; }
+.mj-tile.holds::after { opacity: 0; }
+@keyframes mj-hold { 0%, 60% { opacity: 1; } 100% { opacity: .2; } }
 .mj-face svg { display: block; width: 100%; height: 100%; font-family: var(--serif); }
 .mj-tile.gone { opacity: 0; pointer-events: none; }
 /* The tile picked up: lit in brass. A hint rings its pair the same way, and pulses. */
@@ -39,5 +78,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mj-tile { transition: none; }
-  .mj-tile.hint, .mj-tile.shake { animation: none; }
+  .mj-tile.hint, .mj-tile.shake, .mj-tile.holds .mj-face { animation: none; }
+  .mj-tile::after { transition: none; }
 }

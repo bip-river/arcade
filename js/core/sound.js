@@ -936,7 +936,8 @@ function build() {
 // ---- the pond (Klondike): notes for touching the water (Jack's picks, 2026-12-09) ----
 // After the first version sounded "way too gamey and aggressive", Jack chose by ear on the
 // "Gentler pond sounds" page: no water noises at all; a note on every tap and a run of
-// notes along a swipe; the whirlpool silent; a real frog; the music never steps back.
+// notes along a swipe, and on through a whirlpool (which adds no water sound of its own);
+// a real frog; the music never steps back.
 //   - The notes come from whatever is playing. With a Score: its chord now, landing on its
 //     next eighth note, at most two to an eighth. With a single instrument (no chords, no
 //     beat): the five-note scale, at once. With the sound Off: nothing.
@@ -955,7 +956,12 @@ export const WATER_DEFAULT = 70;
 const WATER_CAP = 6, POND_VOICE = 'kalimba';
 const MID = 74, OCTAVES = 3;              // D5, and the span top to bottom
 const SPAN = [Math.round(MID - 6 * OCTAVES), Math.round(MID + 6 * OCTAVES)];
-let water = null, wbus = null, pondRig = null, wNotes = [], wSlots = new Map(), wSwipe = { i: -1, at: 0 };
+let water = null, wbus = null, pondRig = null, wNotes = [], wSlots = new Map(), wSwipe = { i: -1, at: 0 }, wSwell = 1;
+// The whirlpool's swell (Jack, 2026-12-12: "a swell as I add loops"): the finger's notes grow
+// louder with every loop stirred after the whirlpool
+// forms, from as loud as a swipe to about 1.8 times that after four more loops; back to a
+// swipe's when the finger lifts.
+const SWELL_LOOPS = 4, SWELL_TOP = 1.8;
 function readWater() { if (water == null) { const v = Number(store.get('opt:water', WATER_DEFAULT)); water = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : WATER_DEFAULT; } return water; }
 const waterGain = () => readWater() / WATER_DEFAULT;
 const wet = () => !!ctx && readLevel() !== 'off' && !gone() && readWater() > 0;
@@ -1061,12 +1067,21 @@ const pondWater = {
     if (!wet()) return;
     wTouch();
     const T = wTones(), i = Math.round((1 - y) * (T.length - 1)), now = nowS();
-    if (speed > 120 && (i !== wSwipe.i || now - wSwipe.at > 0.25)) { wSwipe = { i, at: now }; wNote(1 - y, Math.min(0.9, 0.2 + speed / 1600), x); }
+    // (never closer than the cap allows: a fast swipe or a whirlpool otherwise reached the
+    // six-a-second cap within a second, and every note after it was only the faint shimmer)
+    if (speed > 120 && now - wSwipe.at >= 1.2 / WATER_CAP && (i !== wSwipe.i || now - wSwipe.at > 0.25)) { wSwipe = { i, at: now }; wNote(1 - y, Math.min(0.9 * wSwell, (0.2 + speed / 1600) * wSwell), x); }
   },
-  swipeEnd() { wSwipe = { i: -1, at: 0 }; },
-  // The whirlpool is silent (Jack's pick): the music carries it.
-  whirl() { if (wet()) wTouch(); },
-  whirlEnd() {},
+  swipeEnd() { wSwipe = { i: -1, at: 0 }; wSwell = 1; },
+  // The whirlpool adds no sound of its own (Jack's pick); the finger's run of notes goes on
+  // through it (swipe) and swells with every loop (`loops`: how many turns in all, 1.5 when
+  // it forms). Returns the swell, for checks.
+  whirl(loops = 1.5) {
+    const u = Math.max(0, Math.min(1, (loops - 1.5) / SWELL_LOOPS));
+    wSwell = 1 + (SWELL_TOP - 1) * u * u * (3 - 2 * u);
+    if (wet()) wTouch();
+    return wSwell;
+  },
+  whirlEnd() { wSwell = 1; },
   // A koi touched: a note an octave down, by its nature. Bold: the lowest; curious: a
   // middle one; greedy: two quick ones; shy: a high, soft one.
   koi(nature, x = 0.5) {

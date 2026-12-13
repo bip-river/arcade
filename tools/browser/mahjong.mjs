@@ -18,6 +18,18 @@ for (const id of ['tower', 'steps', 'gate', 'castle']) {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/mahjong-${id}.png` });
 }
+// free tiles bright, blocked ones shaded; tapping a blocked tile outlines what holds it
+const marks = await page.evaluate(() => {
+  const g = window.arcade.game;
+  const tiles = [...document.querySelectorAll('.mj-tile:not(.gone)')];
+  const blocked = tiles.filter(t => t.classList.contains('blocked'));
+  const covered = blocked.filter(t => t.classList.contains('covered')), held = blocked.find(t => !t.classList.contains('covered'));
+  g.tap(+covered[0].dataset.i);
+  return { mark: g.boardEl.dataset.mark, which: g.boardEl.dataset.which, free: tiles.filter(t => t.classList.contains('free')).length, blocked: blocked.length, holds: document.querySelectorAll('.mj-tile.holds').length,
+    shade: getComputedStyle(covered[0], '::after').opacity, sideShade: held ? getComputedStyle(held, '::after').opacity : '0' };
+});
+// only tiles with a tile on top are shaded; a tile held in at the sides looks free
+ok(marks.mark === 'dim' && marks.which === 'covered' && marks.free > 0 && marks.holds > 0 && +marks.shade > 0.3 && +marks.sideShade === 0, 'marking: ' + JSON.stringify(marks));
 // tap a blocked tile, a free one, then its match
 await page.click('.tool >> text=Hint');
 await page.waitForTimeout(400);
