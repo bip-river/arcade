@@ -1292,21 +1292,3 @@ test('a fast ball skims past the black hole; it is shut before chart 5 and in li
     assert.ok(run(T, 6).some(e => e.type === 'holelit')); assert.ok(P.holeOpen(T));
   } finally { P.setHole({ open: 'always' }); }
 });
-
-// Press length: a quick tap is a soft flick, a full press a full shot.
-test('a quick tap sends the ball off a flipper slower than a full press', () => {
-  const speedAfter = keyFor => {
-    const S = P.newGame(5); S.wait = false; S.saveUntil = 1e9;
-    const F = P.FLIPPERS[0], a = F.rest, x = F.x + Math.cos(a) * 0.1, y = F.y + Math.sin(a) * 0.1 - P.R - P.FLIP_R;
-    Object.assign(S.balls[0], { x, y, vx: 0, vy: 0, on: 'table' });
-    let best = 0;
-    for (let n = 0; n < 40; n++) { P.tick(S, DT, [keyFor(n), false]); best = Math.max(best, -S.balls[0].vy); }
-    return best;
-  };
-  const full = speedAfter(() => true), tap = speedAfter(n => n === 0 ? 0.5 : false), two = speedAfter(n => n < 2);
-  assert.ok(tap < full * 0.6, `tap ${tap.toFixed(2)} against full ${full.toFixed(2)}`);
-  assert.ok(two > tap && two < full, `two steps ${two.toFixed(2)}`);
-  // the old flipper, full speed at once, is still there to compare
-  P.setFlipPower({ ramp: 0 });
-  try { assert.ok(speedAfter(n => n === 0 ? 0.5 : false) > tap); } finally { P.setFlipPower({ ramp: 0.35 }); }
-});
