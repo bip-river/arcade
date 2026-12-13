@@ -35,7 +35,7 @@ export const FITS = {
     hidden: ['island', 'tavern', 'alpine', 'rainyday', 'starfield', 'pizzicato', 'fizz', 'cafe', 'ballroom'],
   },
   mahjong: {
-    keep: ['veranda', 'gardenatdusk', 'stillwater', 'invention', 'clockwork'],
+    keep: ['pavilion', 'gardenatdusk', 'stillwater', 'invention', 'clockwork'],
     hidden: ['barndance', 'alpine', 'island', 'cafe', 'pizzicato', 'fizz', 'ballroom'],
   },
   pipes: {

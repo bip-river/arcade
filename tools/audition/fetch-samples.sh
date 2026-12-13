@@ -129,5 +129,14 @@ takematch VCSL pluckpsaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/P
 takematch VCSL bowpsaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow" "_LongBow_"
 takematch VCSL vibesbow "Idiophones/Struck Idiophones/Vibraphone/Bowed" "_rr1_Main"
 takematch VCSL wineglass "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow" "_Main"
+# For Pavilion, Mahjong's own Score (2026-12-13): it shares the dan tranh and both psalteries above, and
+# adds the zither's slow glissando up, a Nepalese hand bell and a gong (soft and medium). Mark trees were
+# for a round 1 draft only.
+git -C VCSL ls-tree -r --name-only HEAD -- "Chordophones/Zithers/Dan Tranh" | grep -E 'Gliss_Up_Slw_mf_1' | { k=1; while read -r p; do take VCSL dangliss drum$k "$p"; k=$((k+1)); done; }
+take VCSL handbells drum1 "Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav"
+take VCSL gong drum1 "Idiophones/Struck Idiophones/Gong 1/gong_p.wav"
+take VCSL gong drum2 "Idiophones/Struck Idiophones/Gong 1/gong_mf.wav"
+take VCSL marktrees drum1 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowAsc1.wav"
+take VCSL marktrees drum2 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowDesc1.wav"
 # For Ivory, Dominoes' own Score (2026-12-13): an upright piano (Yamaha), played softly
 for n in C1 G1 C2 G2 C3 G3 C4 G4 C5 G5 C6; do take VCSL upright "$n" "Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_${n}_vl2_rr1.wav"; done
