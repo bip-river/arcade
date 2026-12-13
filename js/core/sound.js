@@ -36,7 +36,11 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', hole: 'home', holeout: 'flip', moonshot: 'place', fullmoon: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid',
-  stride: 'flip', key: 'home', door: 'home', locked: 'invalid', lever: 'flip', stairs: 'home' };
+  stride: 'flip', key: 'home', door: 'home', locked: 'invalid', lever: 'flip', stairs: 'home',
+  grow: 'place', set: 'flip', fence: 'home', crack: 'invalid', cleared: 'home', board: 'stock', bounce: 'flip' };
+// Heard only in a Score: with a single instrument these make no sound (Walls' balls, Jack 2026-12-13),
+// though they still count as play, so the music doesn't rest while they happen.
+export const SCORE_ONLY = new Set(['bounce']);
 
 
 // Each game has its own way into the music, beyond the plain roles above:
@@ -92,11 +96,22 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             the ramp rings higher each time up; the orbit and a skill shot are a landmark;
 //             a constellation drawn in is a peal, and a finished chart a long one; the
 //             launch moves the harmony
+//   Walls     not a conductor game (Jack, 2026-12-13): a wall is the tune, held while it grows
+//             (`secs`, how long each end will take); an end that sets is an ornament; a part
+//             fenced off is a bell, or a peal with a bell for about every four parts in a
+//             hundred; a broken end is a refused move; a board cleared is a long peal, and the
+//             next board moves the harmony. A ball off a wall is an ornament, not a touch
+//             (Rose Window gives each ball its own note), heard only in a Score
 //   Chimes    every bar broken is the tune, and its row rings a bell above it: the higher the
 //             row, the higher the bell. The ball off the paddle is a soft ornament; a wall
 //             cleared is a peal
 const WAYS = {
   chime: o => ['place', { ...o, ring: o.row || 0, keep: true }],
+  // Walls
+  bounce: o => ['flip', { ...o, bounce: true, tapped: false }],
+  crack: o => ['invalid', { ...o, tapped: false }],
+  fence: o => ['home', o.n >= 4 ? { ...o, peal: Math.max(2, Math.min(7, Math.round(o.n / 4) + 1)) } : { ...o, rank: 1 + (o.n || 1) }],
+  cleared: o => ['home', { ...o, cleared: true, peal: 8 }],
   // Escape (footsteps come from walking, not a touch: no touch sound before them)
   stride: o => ['flip', { ...o, stride: true, tapped: false }],
   key: o => ['home', { ...o, rank: 1 }],
@@ -269,6 +284,21 @@ export const SOUNDS = {
   locked: () => [[0, 1, 0.26, 1.2, 0], [0.16, 0, 0.26, 1.4, 0]],
   lever: o => (o.open ? [3, 4, 5, 6] : [6, 5, 4, 3]).map((i, k) => [k * 0.05, i, 0.22, 1.4, (o.pan || 0) * 0.4]),
   stairs: () => [0, 1, 2, 3, 4, 5, 6, 7].map((i, k) => [k * 0.1, i, 0.24 + 0.012 * k, k === 7 ? 3 : 1.6, -0.2 + k * 0.05]),
+  // Walls (2026-12-13, as in its Score, Rose Window): a wall is a held note, as long as the wall
+  // takes to grow, and a second a fifth up joins as it nears the far side; an end that sets is a
+  // high soft note; a part fenced off climbs, a note for about every four parts in a hundred; a
+  // broken end lets the wall's note go (LETS_GO) with one soft low note; a board cleared climbs
+  // the chord; the next board is two notes. The balls are silent with a single instrument.
+  grow: (o, m) => {
+    const s = o.secs || [0.8, 0.8], far = Math.max(...s), near = Math.min(...s), a = m.walk('grow', 3, 7), p = (o.pan || 0) * 0.4;
+    const len = v => Math.max(1, Math.min(6, v));
+    return [[0, a, 0.3, len(far + 0.6), p], ...(far > 0.45 ? [[Math.min(2, Math.max(0.25, Math.min(near, far * 0.55))), step(a + 4), 0.22, len(far * 0.6 + 0.5), p]] : [])];
+  },
+  set: o => [[0, 9, 0.18, 1.4, (o.pan || 0) * 0.4]],
+  fence: o => { const k = (o.n || 1) >= 4 ? Math.max(2, Math.min(7, Math.round(o.n / 4) + 1)) : 1, p = (o.pan || 0) * 0.4; return Array.from({ length: k }, (_, j) => [j * 0.1, step(4 + j), 0.24 + 0.01 * j, j === k - 1 ? 2.6 : 2, p]); },
+  crack: o => [[0, 0, 0.22, 2, (o.pan || 0) * 0.4]],
+  cleared: () => [4, 6, 7, 9, 11, 12].map((i, k) => [k * 0.12, i, 0.26 + 0.01 * k, k === 5 ? 3 : 2.2, -0.2 + k * 0.08]),
+  board: () => [[0, 2, 0.22, 2.4, -0.1], [0.12, 6, 0.2, 2.4, 0.1]],
   // Labyrinth: each new square of the way is a step of the tune; a wall is a low soft
   // note, louder for a harder knock; a hole is two notes falling.
   roll: (o, m) => [[0, m.walk('roll', 2, 8), 0.3, 1.8, m.side(0.15)]],
@@ -427,6 +457,12 @@ export const CATALOG = [
   ['Escape: door without its key', 'locked'],
   ['Escape: switch', 'lever'],
   ['Escape: the stairs', 'stairs'],
+  ['Walls: a wall grows', 'grow'],
+  ['Walls: an end reaches the side', 'set'],
+  ['Walls: a part fenced off, more for a larger part', 'fence'],
+  ['Walls: a ball breaks the wall', 'crack'],
+  ['Walls: board cleared', 'cleared'],
+  ['Walls: the next board', 'board'],
   ['Labyrinth: farther along the way', 'roll'],
   ['Labyrinth: marble meets a wall', 'knock'],
   ['Labyrinth: marble drops into a hole', 'drop'],
@@ -652,13 +688,22 @@ function strike(r, t, i, vel, dur, pan) {
     tone.node.connect(gate);
   }
   gate.connect(r.input);
-  r.voices.push({ t, end: tone.end, gate });
+  const v = { t, end: tone.end, gate };
+  r.voices.push(v);
+  return v;
 }
 
 function playNotes(r, notes, t0) {
   const I = INSTRUMENTS[r.id];
-  for (const [at, i, vel, dur, pan] of notes) strike(r, t0 + at, i, vel * I.vel, dur * I.len, pan);
+  return notes.map(([at, i, vel, dur, pan]) => strike(r, t0 + at, i, vel * I.vel, dur * I.len, pan)).filter(Boolean);
 }
+// With a single instrument, notes one sound holds that another lets go of: Walls' wall note,
+// held while the wall grows, lets go when an end breaks (quickly) or when the wall is
+// finished (gently).
+const LETS_GO = { crack: () => 0.05, set: o => (o.both ? 0.25 : 0), fence: o => (o.both ? 0.25 : 0) };
+const HOLDERS = { grow: 1 };
+let holding = null;
+function letGo(t, tau) { if (!holding) return; for (const v of holding) if (v.end > t) { v.gate.gain.setTargetAtTime(0, Math.max(t, v.t), tau); v.end = Math.max(t, v.t) + tau * 5; } holding = null; }
 
 let ctx = null;        // the live AudioContext, made on the first touch
 let live = null;       // the rig notes are played through
@@ -835,9 +880,12 @@ function strike_up() {
 const REST = { think: 60, cards: 30, fast: 10 };
 const KIND = {
   chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
-  blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', pinball: 'fast', walls: 'fast',
+  blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', pinball: 'fast',
 };
-export const restFor = id => REST[KIND[id] || 'cards'];
+// Walls (Jack, 2026-12-13): never while the balls are moving (each bounce counts as play), and
+// 40 s once they stop (paused, or between boards), whichever Score is on.
+const OWN_REST = { walls: 40 };
+export const restFor = id => OWN_REST[id] ?? REST[KIND[id] || 'cards'];
 const MENU_IDLE = 180, AHEAD = 0.9, RING_OUT = 8;
 let touched = 0, played = 0, ticker = null;
 
@@ -1409,7 +1457,11 @@ export const sound = {
     try {
       const o = opts || {};
       const r = liveRig();
-      if (r) playNotes(r, make(o, memory), ctx.currentTime + 0.004 + (o.delay || 0));
+      if (!r) return;
+      const t0 = ctx.currentTime + 0.004 + (o.delay || 0), tau = LETS_GO[name] ? LETS_GO[name](o) : 0;
+      if (tau) letGo(t0, tau);
+      const struck = playNotes(r, make(o, memory), t0);
+      if (HOLDERS[name]) holding = struck;
     } catch (e) { note(e); /* a missed sound is not worth stopping the game for */ }
   },
 

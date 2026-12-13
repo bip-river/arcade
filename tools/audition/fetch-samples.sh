@@ -122,3 +122,13 @@ take VCSL slitdrum drum1 "Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_
 
 take VCSL woodblock drum1 "Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr1.wav"
 
+
+# For Walls' own Score, Rose Window (2026-12-13): rubbed wine glasses, a bell tree, mark trees.
+# (Mahjong's and Sudoku's drafts take the same wine glasses and mark trees under the same names.)
+G="Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow"
+take VCSL wineglass 'D#4' "$G/glass1_D#4_Slow_1_Main.wav"; take VCSL wineglass 'F#4' "$G/glass2_F#4_Slow_1_Main.wav"
+take VCSL wineglass 'A#4' "$G/glass3_A#4_Slow_1_Main.wav"; take VCSL wineglass D5 "$G/glass4_D5_Slow_2_Main.wav"
+B="Idiophones/Struck Idiophones/Bell Tree/Individual"
+git -C VCSL ls-tree -r --name-only HEAD -- "$B" | while read -r p; do n=$(basename "$p" | sed -E 's/BellTree_Hit_([A-G]#?[0-9])_.*/\1/'); take VCSL belltree "$n" "$p"; done
+take VCSL marktrees drum1 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowAsc1.wav"
+take VCSL marktrees drum2 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowDesc1.wav"

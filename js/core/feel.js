@@ -45,7 +45,7 @@ export const FEEL = {
   bubbles: { ...ENDS, shoot: tap('light'), pop: app('medium'), clear: app('success') },
   chimes: { ...ENDS, chime: app('light'), paddle: app('soft'), miss: app('heavy'), encore: app('success'), extra: app('medium') },
   slalom: { ...ENDS, gate: app('light'), ramp: app('medium'), spill: app('heavy') },
-  walls: { ...ENDS, lay: app('light'), clear: app('success') },
+  walls: { ...ENDS, set: app('light'), fence: app('medium'), crack: app('warning'), cleared: app('success') },
   powder: { ...ENDS, carve: app('soft'), close: app('rigid'), milepost: app('medium') },
   marblerun: { ...ENDS, stud: app('select'), bump: app('rigid'), ring: app('medium'), clear: app('success') },
   escape: { ...ENDS, key: app('light'), door: app('medium'), lever: app('soft'), locked: app('warning'), stairs: app('success') },

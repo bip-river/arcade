@@ -84,6 +84,7 @@ const FILES = [
   'js/scores/anthem.js',
   'js/scores/walnut.js',
   'js/scores/lantern.js',
+  'js/scores/rosewindow.js',
   'audio/manifest.json',
   'js/core/marble.js',
   'js/core/instruments.js',
