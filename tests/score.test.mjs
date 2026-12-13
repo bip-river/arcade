@@ -129,7 +129,7 @@ const fresh = (S, far = 0.5) => { const book = notebook(), player = new ScorePla
 const run = (book, player, kinds, gap) => { for (const k of kinds) { pass(book, player, gap); player.event(k, { rank: 3 }); } };
 
 test('the eleven Scores are here, each with what the sound menu, the lead swap and the endings need', () => {
-  assert.deepEqual(Object.keys(SCORES), ['parlour', 'stillwater', 'workshop', 'snowfall', 'gardenatdusk', 'pond', 'overture', 'nocturne', 'pizzicato', 'alpine', 'pastorale', 'ballroom', 'processional', 'musicbox', 'cathedral', 'invention', 'clockwork', 'fizz', 'barndance', 'harbour', 'silentpicture', 'tavern', 'frontporch', 'courtyard', 'mesa', 'island', 'sunday', 'veranda', 'noir', 'rainyday', 'bluehour', 'cafe', 'cabinet', 'neon', 'countdown', 'starfield', 'stack', 'anthem', 'walnut', 'lantern', 'blueglaze', 'pavilion']);
+  assert.deepEqual(Object.keys(SCORES), ['parlour', 'stillwater', 'workshop', 'snowfall', 'gardenatdusk', 'pond', 'overture', 'nocturne', 'pizzicato', 'alpine', 'pastorale', 'ballroom', 'processional', 'musicbox', 'cathedral', 'invention', 'clockwork', 'fizz', 'barndance', 'harbour', 'silentpicture', 'tavern', 'frontporch', 'courtyard', 'mesa', 'island', 'sunday', 'veranda', 'noir', 'rainyday', 'bluehour', 'cafe', 'cabinet', 'neon', 'countdown', 'starfield', 'stack', 'anthem', 'walnut', 'lantern', 'blueglaze', 'pavilion', 'ivory', 'rosewindow']);
   for (const [id, S] of Object.entries(SCORES)) {
     assert.equal(S.id, id);
     assert.ok(S.name && S.collection && S.players && S.leadName, `${id}: a name is missing`);
@@ -161,10 +161,12 @@ test('every recording a Score can ask for is in audio/, and nothing in audio/ is
   for (const S of Object.values(SCORES)) for (const b of banksOf(S)) { used.add(b); assert.ok(MANIFEST.banks[b], `${S.name} needs "${b}"`); }
   assert.deepEqual([...used].sort(), Object.keys(MANIFEST.banks).sort());
   let notes = 0;
-  for (const list of Object.values(MANIFEST.banks)) for (const n of list) {
+  // (a struck bank, played by number, has no pitch to speak of: mark trees measure about 8 kHz)
+  const struck = new Set(Object.values(SCORES).flatMap(S => Object.values(S.parts)).filter(P => P.voice === 'hit').map(P => P.opt.bank));
+  for (const [b, list] of Object.entries(MANIFEST.banks)) for (const n of list) {
     notes++;
     assert.ok(existsSync(new URL('../audio/' + n.file, import.meta.url)), n.file + ' is missing');
-    assert.ok(n.hz > 20 && n.hz < 5000 && n.gain > 0 && n.seconds > 0.3 && n.seconds <= 12.01, JSON.stringify(n));
+    assert.ok(n.hz > 20 && (n.hz < 5000 || struck.has(b)) && n.gain > 0 && n.seconds > 0.3 && n.seconds <= 12.01, JSON.stringify(n));
   }
   assert.ok(notes > 100);
   assert.deepEqual(banksOf(SCORES.cabinet), []); assert.deepEqual(banksOf(SCORES.neon), []);

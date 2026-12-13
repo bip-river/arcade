@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walls sound and music, round 1</title>
+<meta name="claude:search" content="An options page for the sound and music of Walls, a stained-glass game where you swipe to build walls between bouncing balls. Play a board live and hear three draft Scores (glass, a psaltery dance, calm strings), tune them with sliders, listen to recorded runs, and send picks back.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--night:#141a26;--lead:#3d3c3f;--edge:#15120f;--gold:#f3c552;--ruby:#a3262a;--cobalt:#1f4f9c;--bg:light-dark(#f4f1ea,#0f1218);--card:light-dark(#fffdf8,#191d26);--ink:light-dark(#1d1a17,#ece6da);--mute:light-dark(#62594d,#a9a193);--line:light-dark(#e1d9ca,#2c313c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px;font-weight:800}
+h2{font-size:24px;line-height:1.15;margin:0 0 10px}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 10px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.hero{background:radial-gradient(120% 90% at 50% 0%,#24304a,#10141e);color:#efe9da;padding:22px 0 26px}
+.hero p{color:#d9d1c0;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:14px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.frame{position:relative;margin:0 auto;width:min(100%,430px);aspect-ratio:22/30;border-radius:10px;background:var(--edge);box-shadow:0 0 0 2px #6b5a3a,0 18px 34px -14px #000;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%;border-radius:10px;cursor:crosshair}
+.banner{position:absolute;inset:auto 8% 38% 8%;background:#0d1018e6;color:#efe9da;border:1px solid #f3c55288;border-radius:12px;padding:14px;text-align:center;pointer-events:none}
+.banner b{display:block;font-size:20px}.banner[hidden]{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:12px 0 0}
+button,select{font:inherit;min-height:44px;border-radius:10px;border:1px solid #0003;padding:0 14px;background:#efe9da;color:#1d1a17;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.on{background:var(--gold);font-weight:700}
+.stat{color:#efe9da;font-weight:600;font-variant-numeric:tabular-nums}
+.scores{display:grid;gap:8px}
+.sc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;text-align:left;background:#ffffff12;color:#efe9da;border:1px solid #efe9da44;border-radius:12px;padding:10px 14px;min-height:56px}
+.sc b{font-size:17px}.sc small{grid-column:2;color:#cfc6b4;font-size:14px}
+.sc.on{background:#efe9da;color:#1d1a17;border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}.sc.on small{color:#5a5145}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid currentColor}.sc.on .dot{background:var(--cobalt);border-color:var(--cobalt)}
+.rec{display:inline-block;background:var(--gold);color:#1d1a17;font-size:13px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.tune{background:#00000033;border-radius:12px;padding:12px 14px;margin-top:12px}
+.tune label{display:grid;grid-template-columns:10em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:15px;color:#efe9da;min-height:40px}
+.tune output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--gold);height:32px}
+.tune .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;color:#efe9da;font-size:15px}
+.tune .row button{min-height:38px;padding:0 10px;font-size:14px}
+.status{min-height:1.5em;text-align:center;color:#efe9da;font-size:15px;margin-top:6px}
+.legend{font-size:14px;color:#cfc6b4;text-align:center;margin-top:6px}
+section{padding:28px 0;border-bottom:1px solid var(--line)}
+.dirs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card .who{color:var(--mute);font-size:14px;margin-bottom:8px}
+.card ul{margin:6px 0 10px;padding-left:20px}.card li{margin:2px 0}
+audio{width:100%;height:40px;margin:2px 0 6px}
+.clip{font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{min-height:38px;border-radius:19px;padding:0 12px;font-size:14px;background:transparent;color:var(--ink);border:1px solid var(--line)}
+.chip.on{background:var(--cobalt);color:#fff;border-color:var(--cobalt)}
+textarea{width:100%;font:16px/1.4 inherit;font-family:inherit;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;min-height:44px}
+.q{margin:0 0 22px}.q p.why{color:var(--mute);font-size:15px}
+.opts{display:grid;gap:6px;margin:8px 0}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:10px 12px;min-height:48px}
+.opt.on{border-color:var(--cobalt);box-shadow:0 0 0 2px var(--cobalt)}
+.opt .dot{margin-top:4px}.opt.on .dot{background:var(--cobalt)}
+.send{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;z-index:2}
+.send .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.send button{background:var(--cobalt);color:#fff;font-weight:700}
+.send button:disabled{opacity:.5;cursor:default}
+#sstatus{color:var(--mute);font-size:15px}
+table.fx{border-collapse:collapse;width:100%;font-size:15px}
+table.fx td,table.fx th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+table.fx th{color:var(--mute);font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+<div class="wrap">
+<h1>Walls: a Score of its own</h1>
+<p>Three drafts, each also the game's sound effects. Pick one on the right, then swipe across or up and down on the window to build walls, as in the game. Change what you hear with the sliders while you play.</p>
+<div class="grid">
+<div>
+<div class="frame" id="frame"><canvas id="cv" width="440" height="600" aria-label="Walls board: swipe to build a wall"></canvas><div class="banner" id="banner"></div></div>
+<div class="bar">
+<button id="new">New game</button>
+<button id="pause">Pause</button>
+<select id="start" aria-label="Start on board"><option value="1">Start on board 1</option><option value="3">Start on board 3</option><option value="5">Start on board 5</option></select>
+<span class="stat" id="info"></span>
+</div>
+<p class="legend">Swipe to grow a wall both ways from your finger. Fence off 75% to clear the board. A ball that hits a growing end costs a life.</p>
+<div class="bar"><button id="hearwin">Hear a new-best ending</button><button id="hearover">Hear the last-life ending</button></div>
+<div class="status" id="status">Tap or swipe the window to start the sound.</div>
+</div>
+<div>
+<div class="scores" id="scores"></div>
+<div class="tune" id="tune"></div>
+</div>
+</div>
+</div>
+</header>
+
+<main class="wrap">
+<section>
+<h2>The three drafts</h2>
+<p>What they share: a wall is the move, so it starts a held note that lasts while the wall grows (the danger moment), and each end that sets answers it. A part fenced off grows a figure as big as the part. A broken end is a soft low note, not a noise. Clearing a board is the window finished. A lost run comes to rest quietly, a finished window rather than a failure. The recordings are made-up runs played by a bot on the real Walls rules, through the app's own engine.</p>
+<div class="dirs" id="dirs"></div>
+</section>
+
+<section>
+<h2>Sound effects, by draft</h2>
+<p>What each moment plays. Today Walls plays the old shared sounds: a select note on a swipe, nothing while a wall grows, silent bounces.</p>
+<div style="overflow-x:auto"><table class="fx" id="fx"></table></div>
+</section>
+
+<section>
+<h2>Questions</h2>
+<div id="qs"></div>
+<div class="q"><h3>Anything else</h3><textarea id="anything" rows="3" placeholder="Optional"></textarea></div>
+</section>
+</main>
+
+<div class="send"><div class="wrap">
+<button id="sendbtn" disabled>Send to Claude</button>
+<button id="copybtn">Copy picks</button>
+<span id="sstatus"></span>
+</div></div>
+
+<script type="module">
+import { scoreRig } from './js/core/scoresound.js';
+import * as REC from './js/core/recordings.js';
+import { DRAFTS } from './tools/audition/walls/wdrafts.js';
+import { Starfield } from './js/scores/arcade.js';
+import * as W from './js/games/wallsrules.js';
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- the drafts ----------
+const DIRS = [
+  { id: 'rosewindow', name: 'Rose Window', rec: true, players: 'wine glasses, bowed vibraphone, bell tree, glockenspiel', mood: 'Light through glass: awe and calm, with a thread of tension while a wall grows.',
+    lines: ['A wall is a rubbed wine glass that sounds while it grows. A second glass, a fifth up, joins as it nears the far side, so the danger is a widening interval.', 'Each part fenced off pours light in (a wind-chime shimmer and the bell tree climbing), and its color stays: every pane adds a note to the window’s chord, so the board fills with sound as it fills with glass.', 'The balls glint: each its own soft glockenspiel note of the chord, at most one an eighth note. More balls, fuller chord.', 'E major with a Lydian brightness. Board 1 is open fifths; by board 3 the chords are full and radiant.'],
+    groups: [['Wine glass (walls)', ['lead', 'fifth']], ['Window chord', ['window', 'bass']], ['Bell tree', ['bells', 'orn']], ['Glockenspiel (balls)', ['glint']], ['Wind chimes', ['shimmer']]] },
+  { id: 'leadlight', name: 'Leadlight', players: 'psaltery, alto recorder, folk harp, frame drum, cellos', mood: 'A small chapel’s leaded window, a dance in three: grounded, playful, steady.',
+    lines: ['The balls pluck the psaltery, each its own note of the mode, so the board plays a lilting pattern that thickens as balls are added.', 'A wall is a recorder holding a note while it grows, with plucked steps climbing under it toward the far side. An end landing is a plucked fifth.', 'A part fenced off is a folk-harp sweep; a board cleared is a dance cadence with the frame drum.', 'A soft frame drum keeps the bar from board 2 on, so timing feels steady. D Dorian, turning bright (D Mixolydian, G) as the run goes on.'],
+    groups: [['Recorder (walls)', ['lead']], ['Plucked climb', ['climb']], ['Psaltery (balls)', ['ball']], ['Psaltery (landings)', ['pluck']], ['Folk harp', ['harp']], ['Cellos', ['drone', 'bass']], ['Frame drum', ['drum']]] },
+  { id: 'vespers', name: 'Vespers', players: 'violins, violas, cellos, harp', mood: 'Calm under pressure: a slow chorale that stays calm however busy the board gets.',
+    lines: ['The balls make no sound.', 'A wall is violins holding one note and swelling while it grows, violas a third under as it nears the far side. An end that sets is one harp note.', 'A part fenced off moves the chorale on one chord, with a harp arpeggio: the harmony only goes forward as you build.', 'A broken end: the strings step back for a breath and a low cello note marks it. G major, slow (63 beats a minute).'],
+    groups: [['Violins (walls)', ['lead']], ['Violas', ['viola']], ['Chorale', ['bed']], ['Cellos', ['bass']], ['Harp', ['harp']]] },
+  { id: 'starfield', name: 'Today: Starfield', players: 'synthesizers', mood: 'For comparison: Walls’ suggested Score now, with Walls’ sounds as they are today.', lines: [], groups: [], old: true },
+];
+const SCORE = { ...DRAFTS, starfield: Starfield };
+const BASE = {};
+for (const d of DIRS) { const S = SCORE[d.id]; BASE[d.id] = { parts: Object.fromEntries(Object.entries(S.parts).map(([k, P]) => [k, P.vel ?? 1])), spread: S.spread ?? 0, bpm: S.bpm || 108 }; }
+const TUNE = {};
+for (const d of DIRS) TUNE[d.id] = { vol: 100, spread: Math.round((BASE[d.id].spread || 0) * 100), bpm: BASE[d.id].bpm, groups: Object.fromEntries(d.groups.map(([n]) => [n, 100])) };
+let rest = 40, cur = 'rosewindow', bounceVol = 100;
+
+function apply(id) {
+  const S = SCORE[id], T = TUNE[id], B = BASE[id], d = DIRS.find(x => x.id === id);
+  for (const k of Object.keys(S.parts)) S.parts[k] = { ...S.parts[k], vel: B.parts[k] };
+  for (const [name, parts] of d.groups) for (const p of parts) if (S.parts[p]) S.parts[p] = { ...S.parts[p], vel: B.parts[p] * T.groups[name] / 100 };
+  for (const p of ['glint', 'ball']) if (S.parts[p]) S.parts[p] = { ...S.parts[p], vel: S.parts[p].vel * bounceVol / 100 };
+  S.spread = T.spread / 100;
+  if (rig && curRig === id) rig.out.gain.setTargetAtTime(S.gain * T.vol / 100, ac.currentTime, 0.05);
+}
+
+// ---------- sound ----------
+let ac = null, rig = null, curRig = '', rigBpm = 0, last = 0, loading = null;
+async function sound() {
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state !== 'running') { try { await ac.resume(); } catch {} }
+  if (cur === 'none') return null;
+  if (curRig === cur && rig && rigBpm === TUNE[cur].bpm) return rig;
+  if (loading) return loading;
+  const id = cur, S = SCORE[id];
+  loading = (async () => {
+    $('status').textContent = 'Loading ' + DIRS.find(d => d.id === id).name + '…';
+    try { await REC.load(REC.banksOf(S), ac, (a, b) => { $('status').textContent = 'Loading instruments ' + a + ' of ' + b; }); } catch (e) { $('status').textContent = 'Some recordings did not load.'; }
+    if (rig) rig.hush();
+    S.bpm = TUNE[id].bpm;
+    apply(id);
+    rig = scoreRig(ac, S, TUNE[id].vol / 100); curRig = id; rigBpm = TUNE[id].bpm;
+    $('status').textContent = 'Playing ' + DIRS.find(d => d.id === id).name + '.';
+    loading = null;
+    return rig;
+  })();
+  return loading;
+}
+// what the game reports, as the drafts hear it; Starfield hears what Walls reports today
+const WAY = {
+  deal: o => ['deal', o], grow: o => ['place', o], set: o => ['flip', o], bounce: o => ['flip', { ...o, bounce: true, tapped: false }],
+  fence: o => (o.n >= 4 ? ['home', { ...o, peal: Math.max(2, Math.min(7, Math.round(o.n / 4) + 1)) }] : ['home', { ...o, rank: 1 + o.n }]),
+  crack: o => ['invalid', o], cleared: o => ['home', { ...o, cleared: true, peal: 8 }], board: o => ['stock', o], over: o => ['over', o], win: o => ['win', o],
+};
+const OLD = { deal: o => ['deal', o], grow: () => ['flip', {}], set: () => ['place', {}], bounce: () => null, fence: o => ['home', { peal: Math.max(2, Math.min(8, Math.round(o.n / 5))) }], crack: () => ['invalid', {}], cleared: () => ['home', { peal: 8 }], board: () => null, over: o => ['over', o], win: o => ['win', o] };
+async function ev(name, o = {}) {
+  if (cur === 'none') return;
+  const r = await sound(); if (!r) return;
+  const old = DIRS.find(d => d.id === cur).old;
+  // the balls moving count as play in the drafts (today's Walls counts only swipes)
+  if (!(old && name === 'bounce')) last = ac.currentTime;
+  if (name === 'bounce' && bounceVol === 0) return;
+  if (S) r.player.progress(W.progress(S));
+  const w = (old ? OLD : WAY)[name](o);
+  if (w) r.player.event(...w);
+}
+setInterval(() => { if (rig && ac && ac.state === 'running') rig.player.ambient(ac.currentTime + 0.9, { rest: rest < 121 && ac.currentTime - last > rest }); }, 250);
+
+// ---------- the game (the real Walls rules) ----------
+const cv = $('cv'), g = cv.getContext('2d'), GLASS = ['#a3262a', '#1f4f9c', '#d9a02b', '#2b7d55', '#6b3a8c', '#c7682a'];
+let S = null, panes = [], leads = [], cracks = [], held = 'go', ptr = null, lastBounce = -9, best = 0, raf = 0, prev = 0, acc = 0, ends = null;
+const roomOf = (c, r, dir, k) => { const dc = dir === 'h' ? (k ? 1 : -1) : 0, dr = dir === 'v' ? (k ? 1 : -1) : 0; let n = 0; while (!W.solidAt(S, c + dc * (n + 1), r + dr * (n + 1))) n++; return n; };
+const panOf = c => Math.max(-1, Math.min(1, (c + 0.5) / W.COLS * 2 - 1));
+function newGame() {
+  S = W.newGame((Math.random() * 2147483646) | 0);
+  const from = +$('start').value; while (S.board < from) { S.cleared++; W.newBoard(S); }
+  panes = []; leads = []; cracks = []; held = 'go'; ends = null;
+  banner(`Board ${S.board}`, `Fence off 75%. ${S.balls.length} balls, ${S.lives} lives. Swipe to start.`);
+  if (ac) ev('deal');
+  info(); draw();
+}
+function nextBoard() { W.newBoard(S); panes = []; leads = []; cracks = []; held = 'go'; ends = null; banner(`Board ${S.board}`, `${S.balls.length} balls, ${S.lives} lives. Swipe to start.`); ev('board', { n: S.board, balls: S.balls.length }); info(); draw(); }
+function banner(a, b) { const el = $('banner'); if (!a) { el.hidden = true; return; } el.hidden = false; el.innerHTML = `<b>${esc(a)}</b>${esc(b || '')}`; }
+function info() { $('info').textContent = S ? `Board ${S.board} · ${Math.round(W.fencedPart(S) * 100)}% · Lives ${Math.max(0, S.lives)}` : ''; }
+function go() { if (held === 'go' || held === 'pause') { held = ''; banner(); prev = performance.now(); acc = 0; loop(); } }
+function loop() {
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(now => {
+    if (held) return;
+    acc += Math.min(0.1, (now - prev) / 1000); prev = now;
+    let t = performance.now() / 1000;
+    while (acc >= W.DT && !held) { acc -= W.DT; step(t); }
+    draw(); info();
+    if (!held) loop();
+  });
+}
+function step(t) {
+  for (const e of W.tick(S)) {
+    if (e.bounce != null) { if (t - lastBounce >= 0.12) { lastBounce = t; ev('bounce', { ball: e.bounce, pan: panOf(e.x), y: e.y / W.ROWS }); } }
+    else if (e.broke != null) { if (ends) ends.done++; cracks.push({ t, rect: e.rect }); ev('crack', { pan: panOf(e.rect[0]), lives: S.lives }); }
+    else if (e.built != null) {
+      if (ends) ends.done++;
+      leads.push([...e.rect, e.dir]);
+      const both = !S.wall || (ends && ends.done >= 2), n = Math.round(e.fenced / (W.COLS * W.ROWS) * 100), pan = panOf((e.rect[0] + e.rect[2]) / 2);
+      if (e.fenced) { panes.push(...W.cutPanes(e.cells)); ev('fence', { n: Math.max(1, n), pan, both }); } else ev('set', { end: e.built, pan, both });
+    } else if (e.cleared != null) { ev('cleared', { board: e.cleared }); held = 'done'; banner(`Board ${S.board} cleared!`, 'Swipe or tap for the next board.'); }
+    else if (e.lost) { held = 'over'; const sc = S.score; const nb = best > 0 && sc > best; best = Math.max(best, sc); ev(nb ? 'win' : 'over', {}); banner(nb ? 'New best!' : 'Game over', `Board ${S.board}, score ${sc}. Tap New game.`); }
+  }
+}
+function draw() {
+  const s = cv.width / W.COLS;
+  g.fillStyle = '#141a26'; g.fillRect(0, 0, cv.width, cv.height);
+  // faint grid of the clear glass
+  g.fillStyle = '#18202f'; for (let r = 0; r < W.ROWS; r++) for (let c = (r % 2); c < W.COLS; c += 2) g.fillRect(c * s, r * s, s, s);
+  for (const [c, r, w, h, k] of panes) { g.fillStyle = '#15120f'; g.fillRect(c * s, r * s, w * s, h * s); g.fillStyle = GLASS[k]; g.fillRect(c * s + 1.5, r * s + 1.5, w * s - 3, h * s - 3); }
+  g.fillStyle = '#3d3c3f';
+  for (const [x0, y0, x1, y1] of leads) g.fillRect(x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s);
+  if (S && S.wall) for (let k = 0; k < 2; k++) if (S.wall.ends[k].state === 'grow') { const [x0, y0, x1, y1] = W.endRect(S.wall, k); g.fillStyle = '#efe9da'; g.fillRect(x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s); }
+  const now = performance.now() / 1000;
+  cracks = cracks.filter(c => now - c.t < 0.8);
+  for (const c of cracks) { const [x0, y0, x1, y1] = c.rect; g.strokeStyle = `rgba(243,197,82,${1 - (now - c.t) / 0.8})`; g.lineWidth = 2; g.strokeRect(x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s); }
+  if (S) for (const b of S.balls) { const x = b.x * s, y = b.y * s, rr = W.R * s; const gr = g.createRadialGradient(x - rr * 0.3, y - rr * 0.3, rr * 0.1, x, y, rr); gr.addColorStop(0, '#fffdf6'); gr.addColorStop(1, '#bfb6a3'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); }
+}
+function cellAt(e) { const b = cv.getBoundingClientRect(); return [Math.floor((e.clientX - b.left) / b.width * W.COLS), Math.floor((e.clientY - b.top) / b.height * W.ROWS)]; }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {} ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, cell: cellAt(e) }; if (!ac) sound().then(() => ev('deal')); });
+cv.addEventListener('pointermove', e => {
+  const p = ptr; if (!p || p.id !== e.pointerId || !S) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y, b = cv.getBoundingClientRect();
+  if (Math.hypot(dx, dy) < Math.max(10, b.width / W.COLS * 0.6)) return;
+  ptr = null;
+  if (held === 'over') return;
+  if (held === 'done') { nextBoard(); return; }
+  if (held) go();
+  const dir = Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v', [c, r] = p.cell;
+  if (W.startWall(S, c, r, dir)) { ends = { done: 0 }; ev('grow', { secs: [0, 1].map(k => roomOf(c, r, dir, k) / W.GROW), pan: panOf(c), dir }); }
+});
+cv.addEventListener('pointerup', e => { const p = ptr; ptr = null; if (!p || !S) return; if (held === 'done') nextBoard(); else if (held === 'go' || held === 'pause') go(); });
+$('new').onclick = () => newGame();
+$('start').onchange = () => newGame();
+$('pause').onclick = () => { if (!held) { held = 'pause'; banner('Paused', 'Tap the window to carry on.'); } };
+$('hearwin').onclick = async () => { await sound(); if (S) S.ended = true; held = 'over'; ev('win'); banner('New best!', 'Tap New game.'); };
+$('hearover').onclick = async () => { await sound(); if (S) S.ended = true; held = 'over'; ev('over'); banner('Game over', 'Tap New game.'); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && !held) { held = 'pause'; banner('Paused', 'Tap the window to carry on.'); } });
+
+// ---------- choosing and tuning ----------
+function renderScores() {
+  $('scores').innerHTML = DIRS.map(d => `<button class="sc${d.id === cur ? ' on' : ''}" data-id="${d.id}"><span class="dot"></span><span><b>${esc(d.name)}</b>${d.rec ? '<span class="rec">My pick</span>' : ''}</span><small>${esc(d.players)}</small></button>`).join('') + `<button class="sc${cur === 'none' ? ' on' : ''}" data-id="none"><span class="dot"></span><span><b>Silent</b></span><small>No sound, to compare</small></button>`;
+}
+$('scores').addEventListener('click', e => { const b = e.target.closest('.sc'); if (!b) return; cur = b.dataset.id; renderScores(); renderTune();
+  if (cur === 'none') { if (rig) rig.hush(); rig = null; curRig = ''; $('status').textContent = 'Silent.'; } else sound().then(() => ev('deal')); });
+function renderTune() {
+  if (cur === 'none') { $('tune').innerHTML = '<p style="color:#efe9da;margin:0">No sound. Pick a draft to hear it.</p>'; return; }
+  const d = DIRS.find(x => x.id === cur), T = TUNE[cur];
+  let h = `<label>Music volume<input type="range" min="0" max="200" step="5" value="${T.vol}" data-k="vol"><output>${T.vol}%</output></label>`;
+  for (const [name] of d.groups) h += `<label>${esc(name)}<input type="range" min="0" max="200" step="5" value="${T.groups[name]}" data-g="${esc(name)}"><output>${T.groups[name]}%</output></label>`;
+  if (!d.old) {
+    h += `<label>Ball sounds<input type="range" min="0" max="200" step="5" value="${bounceVol}" data-k="bounce"><output>${bounceVol ? bounceVol + '%' : 'off'}</output></label>`;
+    h += `<label>Left-right spread<input type="range" min="0" max="100" step="5" value="${T.spread}" data-k="spread"><output>${T.spread}%</output></label>`;
+    h += `<label>Tempo<input type="range" min="50" max="130" step="1" value="${T.bpm}" data-k="bpm"><output>${T.bpm}</output></label>`;
+  }
+  h += `<label>Rest after<input type="range" min="10" max="125" step="5" value="${rest}" data-k="rest"><output>${rest > 120 ? 'never' : rest + ' s'}</output></label>`;
+  h += `<p class="legend" style="text-align:left">Rest: how long the music keeps going with no swipe. Ball sounds count as play in the drafts, so it rests only when the balls stop (paused, or between boards).</p>`;
+  $('tune').innerHTML = h;
+}
+$('tune').addEventListener('input', e => {
+  const r = e.target; if (r.type !== 'range') return; const v = +r.value, T = TUNE[cur];
+  if (r.dataset.k === 'rest') { rest = v; r.nextElementSibling.textContent = v > 120 ? 'never' : v + ' s'; save(); return; }
+  if (r.dataset.k === 'bounce') { bounceVol = v; r.nextElementSibling.textContent = v ? v + '%' : 'off'; apply(cur); save(); return; }
+  if (r.dataset.k === 'bpm') { T.bpm = v; r.nextElementSibling.textContent = v; save(); return; }
+  if (r.dataset.k) T[r.dataset.k] = v; else T.groups[r.dataset.g] = v;
+  r.nextElementSibling.textContent = v + '%';
+  apply(cur); save();
+});
+
+// ---------- the drafts, with recordings ----------
+const FEEL = ['calm', 'focused', 'tense', 'exciting', 'beautiful', 'luminous', 'playful', 'grounded', 'busy', 'dull', 'distracting', 'thin', 'too loud'];
+const VERDICTS = ['Build this', 'Like parts', 'Not for Walls'];
+const answers = { dirs: {}, qs: {} };
+for (const d of DIRS) answers.dirs[d.id] = { verdict: '', feel: [], note: '' };
+const TAKES = [['run', 'Boards 1 to 3, all cleared (about 80 s)'], ['lost', 'Boards 4 and 5, the run lost on 5'], ['fast', 'Played fast, boards 2 and 3']];
+function renderDirs() {
+  $('dirs').innerHTML = DIRS.map(d => { const A = answers.dirs[d.id]; return `<div class="card" data-d="${d.id}">
+    <h3>${esc(d.name)}${d.rec ? '<span class="rec">My pick</span>' : ''}</h3><div class="who">${esc(d.players)}. ${esc(d.mood)}</div>
+    ${d.lines.length ? '<ul>' + d.lines.map(l => `<li>${esc(l)}</li>`).join('') + '</ul>' : ''}
+    ${TAKES.map(([k, label]) => `<div class="clip">${label}</div><audio controls preload="none" src="clips/${d.id}-${k}.mp3"></audio>`).join('')}
+    <div class="chips">${VERDICTS.map(v => `<button class="chip${A.verdict === v ? ' on' : ''}" data-v="${v}">${v}</button>`).join('')}</div>
+    <div class="chips">${FEEL.map(f => `<button class="chip${A.feel.includes(f) ? ' on' : ''}" data-f="${f}">${f}</button>`).join('')}</div>
+    <textarea data-n rows="2" placeholder="Notes on ${esc(d.name)}">${esc(A.note)}</textarea></div>`; }).join('');
+}
+$('dirs').addEventListener('click', e => { const card = e.target.closest('.card'); if (!card) return; const A = answers.dirs[card.dataset.d], b = e.target.closest('.chip'); if (!b) return;
+  if (b.dataset.v) A.verdict = A.verdict === b.dataset.v ? '' : b.dataset.v; else { const f = b.dataset.f; A.feel = A.feel.includes(f) ? A.feel.filter(x => x !== f) : [...A.feel, f]; }
+  renderDirs(); save(); });
+$('dirs').addEventListener('input', e => { if (e.target.matches('[data-n]')) { answers.dirs[e.target.closest('.card').dataset.d].note = e.target.value; save(); } });
+
+const FX = [
+  ['A swipe (wall starts)', 'Glass note held while it grows; a second glass joins near the far side', 'Recorder note held, plucked steps climbing under it', 'Violins swell on one note; violas join near the far side'],
+  ['An end sets', 'A touch of the bell tree', 'A plucked fifth lands', 'One harp note'],
+  ['A part fenced off', 'Wind-chime shimmer, bell tree climbing (more notes for a bigger part); the window chord gains a note', 'A folk-harp sweep, longer for a bigger part', 'The chorale moves on a chord, with a harp arpeggio'],
+  ['A broken end (a life)', 'The glass lets go; a low bowed note a step under the chord', 'A soft frame-drum touch and a low pluck', 'Strings step back for a breath; a low cello note'],
+  ['Board cleared', 'Long shimmer, bell tree up the chord twice, the full window chord', 'Dance cadence: harp, psaltery, frame drum', 'A cadence with the whole section'],
+  ['A ball bounces', 'Its own soft glockenspiel note (one an eighth note at most)', 'Its own psaltery pluck (one an eighth note at most)', 'Silent'],
+  ['Next board', 'The window chord starts again with two notes', 'Harp up the new chord', 'A cello note under the new chord'],
+  ['Last life gone', 'The glass comes down and rests, the chord held under it', 'Plucks fall and rest on a harp fifth', 'Violins fall slowly; one harp note'],
+];
+$('fx').innerHTML = '<tr><th>Moment</th><th>Rose Window</th><th>Leadlight</th><th>Vespers</th></tr>' + FX.map(r => '<tr>' + r.map((c, i) => i ? `<td>${esc(c)}</td>` : `<th scope="row">${esc(c)}</th>`).join('') + '</tr>').join('');
+
+const QS = [
+  { id: 'build', q: 'Which draft should I build into Walls?', why: 'You can pick one and borrow from another in the note.', opts: [['rosewindow', 'Rose Window (glass)', true], ['leadlight', 'Leadlight (psaltery dance)'], ['vespers', 'Vespers (calm strings)'], ['mix', 'A mix (say which parts in the note)'], ['again', 'None yet: try three new drafts']] },
+  { id: 'balls', q: 'Should the balls make sound?', why: 'They bounce all the time, so they are the busiest sound in the game. Try the Ball sounds slider while you play.', opts: [['own', 'Yes, each ball its own soft note of the chord, at most one an eighth note (Rose Window, Leadlight)', true], ['later', 'Only from board 3 on, when there are more balls'], ['silent', 'No, silent (Vespers, and Walls today)']] },
+  { id: 'wall', q: 'What should a growing wall sound like?', why: 'It is the moment of danger: the drafts make it a held note that lasts until the wall sets.', opts: [['held', 'A held note, with a second joining as it nears the far side (Rose Window, Vespers)', true], ['climb', 'A climbing figure that runs toward the far side (Leadlight)'], ['both', 'Both: held note and climb'], ['short', 'Just a short note on the swipe, then the landing']] },
+  { id: 'crack', q: 'What should a broken end (a lost life) sound like?', why: 'The app uses notes, not noises (except the dice in Liar’s Dice).', opts: [['low', 'The wall’s note lets go, one soft low note (the drafts)', true], ['breath', 'The music steps back for a breath, then a low note (Vespers)'], ['noise', 'A soft real sound of glass cracking (a noise)']] },
+  { id: 'rest', q: 'When should the music rest?', why: 'Today Walls rests the music after 10 s without a swipe, even though the balls keep moving.', opts: [['moving', 'Never while the balls are moving; rest 40 s after they stop (paused, between boards)', true], ['ten', '10 s after the last swipe, as now'], ['slider', 'What I set on the slider']] },
+  { id: 'tempo', q: 'Should the tempo change across a run?', why: 'Try the Tempo slider. A steady tempo stays calm; rising tempo adds urgency.', opts: [['same', 'Same tempo all run', true], ['rise', 'A little faster each board'], ['last', 'Faster only on the last life']] },
+  { id: 'last', q: 'Should the music change on the last life?', why: 'Not in the drafts yet; I would add it to the one you pick.', opts: [['none', 'No change'], ['thin', 'Thin out a little (fewer notes in the chord), so it feels exposed', true], ['pulse', 'A soft heartbeat-slow pulse under it']] },
+  { id: 'nosc', q: 'With no Score chosen (a single instrument), should Walls’ effects change too?', why: 'Same ideas on the player’s instrument: a rising pair on the swipe, a note when an end sets, an arpeggio sized by the part fenced, a soft falling pair for a broken end.', opts: [['same', 'Yes, the same ideas, balls silent', true], ['balls', 'Yes, and the balls too'], ['keep', 'No, leave them as they are']] },
+  { id: 'list', q: 'Where should Starfield go once Walls has its own Score?', why: 'Walls’ own Score would be its suggested Score and locked to Walls, as with Mines and Walnut.', opts: [['more', 'Move Starfield to Walls’ More list', true], ['keep', 'Keep it as a keeper'], ['hide', 'Hide it in Walls']] },
+];
+function renderQs() {
+  $('qs').innerHTML = QS.map(Q => { const A = answers.qs[Q.id] || { pick: '', note: '' }; return `<div class="q" data-q="${Q.id}"><h3>${esc(Q.q)}</h3><p class="why">${esc(Q.why)}</p>
+    <div class="opts">${Q.opts.map(([v, l, r]) => `<button class="opt${A.pick === v ? ' on' : ''}" data-o="${v}"><span class="dot"></span><span>${esc(l)}${r ? '<span class="rec">My pick</span>' : ''}</span></button>`).join('')}</div>
+    <textarea data-qn rows="1" placeholder="Note (optional)">${esc(A.note)}</textarea></div>`; }).join('');
+}
+$('qs').addEventListener('click', e => { const b = e.target.closest('.opt'); if (!b) return; const id = b.closest('.q').dataset.q, A = answers.qs[id] || (answers.qs[id] = { pick: '', note: '' }); A.pick = A.pick === b.dataset.o ? '' : b.dataset.o; renderQs(); save(); });
+$('qs').addEventListener('input', e => { if (!e.target.matches('[data-qn]')) return; const id = e.target.closest('.q').dataset.q, A = answers.qs[id] || (answers.qs[id] = { pick: '', note: '' }); A.note = e.target.value; save(); });
+$('anything').addEventListener('input', save);
+
+function save() { try { localStorage.setItem('walls-sound-r1', JSON.stringify({ answers, TUNE, rest, bounceVol, anything: $('anything').value })); } catch {} }
+try { const s = JSON.parse(localStorage.getItem('walls-sound-r1') || 'null'); if (s) { Object.assign(answers.dirs, s.answers?.dirs || {}); Object.assign(answers.qs, s.answers?.qs || {}); for (const k of Object.keys(TUNE)) if (s.TUNE?.[k]) Object.assign(TUNE[k], s.TUNE[k]); if (s.rest) rest = s.rest; if (s.bounceVol != null) bounceVol = s.bounceVol; $('anything').value = s.anything || ''; } } catch {}
+
+function message() {
+  const L = ['Walls sound round 1 picks'];
+  for (const d of DIRS) { const A = answers.dirs[d.id]; if (A.verdict || A.feel.length || A.note) L.push(`${d.name}: ${A.verdict || '-'}${A.feel.length ? '; heard: ' + A.feel.join(', ') : ''}${A.note ? '; note: ' + A.note : ''}`); }
+  for (const Q of QS) { const A = answers.qs[Q.id]; if (A && (A.pick || A.note)) L.push(`${Q.id}: ${A.pick ? Q.opts.find(o => o[0] === A.pick)[1] : '-'}${A.note ? ' (' + A.note + ')' : ''}`); }
+  for (const d of DIRS) { const T = TUNE[d.id], B0 = BASE[d.id]; const ch = []; if (T.vol !== 100) ch.push('volume ' + T.vol + '%'); for (const [n, v] of Object.entries(T.groups)) if (v !== 100) ch.push(n + ' ' + v + '%'); if (!d.old && T.spread !== Math.round(B0.spread * 100)) ch.push('spread ' + T.spread + '%'); if (!d.old && T.bpm !== B0.bpm) ch.push('tempo ' + T.bpm); if (ch.length) L.push(`${d.name} tweaks: ${ch.join(', ')}`); }
+  if (bounceVol !== 100) L.push('Ball sounds slider: ' + (bounceVol ? bounceVol + '%' : 'off'));
+  if (rest !== 40) L.push('Rest slider: ' + (rest > 120 ? 'never' : rest + ' s'));
+  const any = $('anything').value.trim(); if (any) L.push('Else: ' + any);
+  return L.join('\n');
+}
+function parts(t) { const out = []; let c = ''; for (const line of t.split('\n')) { if ((c + '\n' + line).length > 3600) { out.push(c); c = line; } else c = c ? c + '\n' + line : line; } if (c) out.push(c); return out; }
+let api = null, can = '';
+$('copybtn').onclick = async () => { try { await navigator.clipboard.writeText(message()); $('sstatus').textContent = 'Copied. Paste it in the thread.'; } catch { $('sstatus').textContent = 'Copying didn’t work here.'; } };
+$('sendbtn').onclick = async () => { try { const anchor = await api.anchorFor($('qs')), ps = parts(message()); for (let i = 0; i < ps.length; i++) await api.sendToClaude({ anchor, text: (ps.length > 1 ? '(part ' + (i + 1) + ' of ' + ps.length + ') ' : '') + ps[i] }); $('sstatus').textContent = 'Sent. Claude will pick it up in the thread.'; } catch { $('sstatus').textContent = 'Sending didn’t work. Use Copy picks and paste them in the thread.'; } };
+(async () => { try { api = window.claude && window.claude.use ? await window.claude.use('comments') : null; if (api) can = await api.canSendToClaude(); } catch { api = null; } if (api && can === 'available') $('sendbtn').disabled = false; else $('sstatus').textContent = 'Sending isn’t available here. Use Copy picks and paste them in the thread.'; })();
+
+renderScores(); renderTune(); renderDirs(); renderQs(); newGame();
+}
+</script>
+</body>
+</html>
