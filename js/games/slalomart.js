@@ -12,7 +12,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -755,11 +755,18 @@ function zone(g, u, z) {
 
 // A landing zone as a real one is marked: blue dye lines across the landing slope where it
 // starts and ends, the sweet spot between in red, small pennants at the ends of the red line.
-function zoneLines(g, u, z) {
+function zoneLines(g, u, z, flash = 0) {
   const w = z.rx * 1.15 * u;
-  g.fillStyle = 'rgba(70,110,170,.07)'; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u);
+  // LANDED.flash: gold once landed in (bright for a moment), faded once missed
+  const got = LANDED.flash ? z.got : undefined;
+  g.save();
+  if (got === false) g.globalAlpha *= 0.35;
+  if (got === true) {
+    g.fillStyle = `rgba(222,178,72,${0.22 + 0.4 * flash})`; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u);
+  } else { g.fillStyle = 'rgba(70,110,170,.07)'; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u); }
   g.lineCap = 'round';
-  for (const [y, c, lw] of [[-z.ry, 'rgba(40,90,170,.55)', 0.45], [z.ry, 'rgba(40,90,170,.55)', 0.45], [0, 'rgba(165,42,33,.6)', 0.55]]) {
+  const blue = got === true ? 'rgba(176,128,30,.85)' : 'rgba(40,90,170,.55)', mid = got === true ? 'rgba(176,128,30,.95)' : 'rgba(165,42,33,.6)';
+  for (const [y, c, lw] of [[-z.ry, blue, 0.45], [z.ry, blue, 0.45], [0, mid, 0.55]]) {
     g.strokeStyle = c; g.lineWidth = lw * u; g.setLineDash([2.2 * u, 0.9 * u]);
     g.beginPath(); g.moveTo(-w, y * u); g.quadraticCurveTo(0, (y + 0.6) * u, w, y * u); g.stroke();
   }
@@ -767,8 +774,20 @@ function zoneLines(g, u, z) {
   for (const side of [-1, 1]) {
     const x = side * (w + 0.8 * u);
     g.strokeStyle = '#675d4f'; g.lineWidth = 0.22 * u; g.beginPath(); g.moveTo(x, 0.3 * u); g.lineTo(x, -3 * u); g.stroke();
-    P.layer(g, u, () => { g.moveTo(x, -3 * u); g.lineTo(x - side * 2 * u, -2.4 * u); g.lineTo(x, -1.8 * u); g.closePath(); }, 'accent', RED, 0.2);
+    P.layer(g, u, () => { g.moveTo(x, -3 * u); g.lineTo(x - side * 2 * u, -2.4 * u); g.lineTo(x, -1.8 * u); g.closePath(); }, 'accent', got === true ? '#d9a63a' : RED, 0.2);
   }
+  g.restore();
+}
+// A landing that missed its zone (LANDED.marks): the skis slapping down hard, two short gouges
+// and a scuff of thrown snow, short of the zone or past it.
+function landGouge(g, u, l) {
+  g.save();
+  g.strokeStyle = 'rgba(96,112,130,.55)'; g.lineCap = 'round'; g.lineWidth = 0.55 * u;
+  for (const x of [-0.9, 0.9]) { g.beginPath(); g.moveTo(x * u, -1.6 * u); g.lineTo(x * u, 1.4 * u); g.stroke(); }
+  g.fillStyle = 'rgba(120,138,156,.28)';
+  g.beginPath(); g.ellipse(0, 1.8 * u, 3.2 * u, 1.3 * u, 0, 0, 7); g.fill();
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4; g.beginPath(); g.arc(Math.cos(a) * 3.4 * u, 1.8 * u + Math.sin(a) * 1.6 * u, 0.32 * u, 0, 7); g.fill(); }
+  g.restore();
 }
 
 // A ramp as a built kicker: a packed face rising to a curved lip marked in blue dye, packed
@@ -947,9 +966,22 @@ export function drawScene(g, view, S, o) {
     E.creek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0);
   }
   for (const r of S.ramps || []) {
-    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); (JUMPS.zone === 'lines' ? zoneLines : zone)(g, u, r.zone); g.restore(); }
+    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) {
+      const l = LANDED.flash && (S.landings || []).find(q => q.z === r.zone && q.how === 'in'), fl = l ? Math.max(0, 1 - (S.time - l.at) / 0.7) : 0;
+      g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); (JUMPS.zone === 'lines' ? zoneLines : zone)(g, u, r.zone, fl); g.restore();
+    }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
     g.save(); g.translate(sx(r.x), sy(r.y)); if (JUMPS.ramp === 'kicker') kicker(g, u, r); else P.ramp(g, u, r.half, r.used); g.restore();
+  }
+
+  if (LANDED.marks) for (const l of S.landings || []) if (l.how !== 'in' && l.y > top - 4 && l.y < bottom + 4) { g.save(); g.translate(sx(l.x), sy(l.y)); landGouge(g, u, l); g.restore(); }
+  if (LANDED.spot && S.air > 0 && S.flight && S.flight.zone && S.down === 0) {
+    // where you'll come down: the skier carries straight on through the air
+    const z = S.flight.zone, lx = o.x + S.vx * S.air, ly = o.y + S.speed * S.air, inz = ((lx - z.x) / z.rx) ** 2 + ((ly - z.y) / z.ry) ** 2 <= 1;
+    g.save(); g.translate(sx(lx), sy(ly));
+    g.strokeStyle = inz ? 'rgba(206,150,40,.95)' : 'rgba(60,76,96,.6)'; g.lineWidth = 0.45 * u; g.setLineDash([1.2 * u, 0.7 * u]);
+    g.beginPath(); g.ellipse(0, 0, 2.6 * u, 1.6 * u, 0, 0, 7); g.stroke(); g.setLineDash([]);
+    g.restore();
   }
 
   // the shadows of trees and rocks, and the hollow round each one's foot
@@ -1192,6 +1224,12 @@ export function drawScene(g, view, S, o) {
       g.fillStyle = k === 1 ? '#6b4e1c' : k === 2 ? RED : 'rgba(255,255,255,.9)';
       g.fillRect(Math.round(w * f) - (k === 2 ? 1.5 : 1), 0, k === 2 ? 3 : 2, sh);
     }
+    for (const [f, k] of st.zones || []) {
+      // each landing zone: a diamond under the strip, gold landed in, red missed
+      const zx = w * f, d = Math.max(3.5, sh * 0.55);
+      g.fillStyle = k === 1 ? '#d9a63a' : k === 2 ? RED : 'rgba(255,255,255,.85)'; g.strokeStyle = INK; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(zx, sh + 1); g.lineTo(zx + d, sh + 1 + d); g.lineTo(zx, sh + 1 + 2 * d); g.lineTo(zx - d, sh + 1 + d); g.closePath(); g.fill(); g.stroke();
+    }
     if (st.pace != null) {
       // the pace you're racing: a white notch below the strip, pointing up at it
       const px = w * st.pace;
@@ -1201,6 +1239,29 @@ export function drawScene(g, view, S, o) {
     // you: a dark bead on the strip
     g.fillStyle = INK; g.beginPath(); g.arc(w * st.at, sh / 2, sh * 0.75, 0, 7); g.fill();
     g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
+    g.restore();
+  }
+  // a landing's chip (LANDED.chip): "−0.3 s" in gold where you touched down in the zone, "Short"
+  // or "Long" where you missed it, rising a little and fading; and a gold ring bursting out
+  for (const l of LANDED.chip || LANDED.flash ? S.landings || [] : []) {
+    const a = S.time - l.at;
+    if (a < 0 || a > 1.5) continue;
+    const x = sx(l.x), y = sy(l.y);
+    if (LANDED.flash && l.how === 'in' && a < 0.5) {
+      g.save(); g.globalAlpha = 1 - a / 0.5; g.strokeStyle = '#d9a63a'; g.lineWidth = Math.max(2, 0.7 * u);
+      g.beginPath(); g.ellipse(x, y, (3 + a * 22) * u, (2 + a * 13) * u, 0, 0, 7); g.stroke(); g.restore();
+    }
+    if (!LANDED.chip) continue;
+    const text = l.how === 'in' ? `−${BONUS} s` : l.how === 'short' ? 'Short' : 'Long';
+    g.save();
+    g.globalAlpha = Math.min(1, (1.5 - a) / 0.3);
+    g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(text).width, ph = Math.max(22, 6 * u), cy = y - (7 + a * 4) * u;
+    g.fillStyle = l.how === 'in' ? '#d9a63a' : 'rgba(255,255,255,.92)';
+    g.beginPath(); g.roundRect(x - tw / 2 - ph / 2, cy - ph / 2, tw + ph, ph, ph / 2); g.fill();
+    g.fillStyle = l.how === 'in' ? '#ffffff' : RED;
+    g.fillText(text, x, cy + 0.5);
     g.restore();
   }
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was

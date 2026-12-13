@@ -168,6 +168,16 @@ export const setBerm = o => Object.assign(BERM, o);
 export const JUMPS_V1 = { air: 'fixed', knuckle: 0, runin: 14, rise: 1, land: 'none', zone: 'oval', ramp: 'today', aim: 'thumb' };
 // Jack's picks (2026-12-12), and aim 'drift' after he found steering off a landing went the wrong way
 export const JUMPS = { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift' };
+// How a long jump's landing shows (Jack, 2026-12-13: "successful or unsuccessful landing within
+// zone is not clear"). flash: the zone's dye lines flash gold when you land in it, and stay gold
+// (a zone missed stays grey). chip: a "−0.3 s" chip pops up where you touched down in the zone,
+// "Short" or "Long" where you missed it. marks: a miss leaves a hard landing's gouge in the snow.
+// spot: in the air, a ring on the snow where you'll come down, gold if that's in the zone.
+// strip: each zone on the top strip, gold when landed in, red when missed.
+export const LANDED_V1 = { flash: false, chip: false, marks: false, spot: false, strip: false };
+export const LANDED_READ = { flash: true, chip: true, marks: true, spot: false, strip: false };
+export const LANDED = { ...LANDED_V1 };
+export const setLanded = o => Object.assign(LANDED, o);
 export const setJumps = o => Object.assign(JUMPS, o);
 // Forks. clear: 'some' (as through 0.50.0: the straight way, the way to the wide side and the
 // way on from it are kept clear of trees, but not wide side to wide side, nor the middle way of
@@ -1070,7 +1080,12 @@ export function step(S, dt) {
       }
       S.flight = null;
       S.landAt = S.time;
-      ev.push({ land: true, zone: inZone, hard });
+      if (z) {
+        // where and how it came down, for the drawing (LANDED)
+        z.got = inZone;
+        (S.landings || (S.landings = [])).push({ x: r1(S.x), y: r1(S.y), at: S.time, how: inZone ? 'in' : S.y < z.y ? 'short' : 'long', z });
+      }
+      ev.push({ land: true, zone: inZone, hard, ...(z ? { how: inZone ? 'in' : S.y < z.y ? 'short' : 'long' } : {}) });
     }
   } else {
     // Just up after a fall: for a moment (GRACE), unless the player steers first, keep to the
@@ -1678,7 +1693,10 @@ export function topItems(S, s = {}, missAt = null, best = 0) {
 // state, and where the pace ghost is (a distance down the hill), or null.
 export function stripOf(S, paceY = null) {
   if (!TOPBAR.strip || !timed(S) || !(S.finish > 0)) return null;
-  return { at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: TOPBAR.pace && paceY != null ? clamp(paceY / S.finish, 0, 1) : null };
+  return {
+    at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: TOPBAR.pace && paceY != null ? clamp(paceY / S.finish, 0, 1) : null,
+    zones: LANDED.strip ? (S.ramps || []).filter(r => r.zone).map(r => [r.zone.y / S.finish, r.zone.got === true ? 1 : r.zone.got === false ? 2 : 0]) : null,
+  };
 }
 
 // ---------- start and finish cards (element 22; defaults as today until Jack picks) ----------
