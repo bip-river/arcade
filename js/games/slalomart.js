@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -305,6 +305,37 @@ function flatStretch(g, u, w, y0, y1, n) {
   const roll = g.createLinearGradient(0, y1 - 1.5 * u, 0, y1 + 2 * u);
   roll.addColorStop(0, 'rgba(255,255,255,0)'); roll.addColorStop(0.45, 'rgba(255,255,255,.75)'); roll.addColorStop(1, 'rgba(170,190,212,0)');
   g.fillStyle = roll; g.fillRect(0, y1 - 1.5 * u, w, 3.5 * u);
+}
+
+// Skate tracks: each stroke leaves the pushing ski's mark, angled out behind the skier.
+function skateTracks(g, u, S, sx, sy) {
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(150,132,104,.5)'; g.lineWidth = 0.35 * u;
+  g.beginPath();
+  for (const k of S.skates || []) {
+    const x = sx(k.x), y = sy(k.y);
+    g.moveTo(x - k.dir * 0.4 * u, y + 0.6 * u); g.lineTo(x - k.dir * 2.4 * u, y - 3.4 * u);
+  }
+  g.stroke();
+}
+// The skating cue: slowing on a flat, a chevron each side of the skier pulses in turn, left
+// then right, the flick to make.
+function skateCue(g, u, S) {
+  const k = Math.max(0, Math.min(1, (30 - S.speed) / 18));
+  if (k <= 0) return;
+  const ph = (S.time / 0.7) % 1;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const side of [-1, 1]) {
+    const on = side < 0 ? ph < 0.5 : ph >= 0.5, x = side * (8 + (on ? 0.8 * Math.sin(Math.PI * ((ph * 2) % 1)) : 0)) * u;
+    g.globalAlpha = k * (on ? 1 : 0.35);
+    for (const [col, lw] of [['rgba(255,255,255,.9)', 1.5], ['#2f4f78', 0.75]]) {
+      g.strokeStyle = col; g.lineWidth = lw * u;
+      for (const d of [0, 1.7]) {
+        const cx = x + side * d * u;
+        g.beginPath(); g.moveTo(cx - side * 1.2 * u, -2.1 * u); g.lineTo(cx + side * 0.6 * u, 0); g.lineTo(cx - side * 1.2 * u, 2.1 * u); g.stroke();
+      }
+    }
+  }
+  g.globalAlpha = 1;
 }
 
 // Wind on a wall: thin streaks rushing up past the skier, more and longer the faster.
@@ -698,6 +729,7 @@ export function drawScene(g, view, S, o) {
   const fs = (S.flats || []).slice().sort((p, q) => p.y0 - q.y0), fr = [];
   for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else fr.push({ ...q }); }
   for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) flatStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  if (S.skates && S.skates.length) skateTracks(g, u, S, sx, sy);
   for (const c of S.creeks || []) {
     if (c.y + c.amp * 2 + 4 < top || c.y - c.amp * 2 - 6 > bottom) continue;
     E.creek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0);
@@ -866,6 +898,7 @@ export function drawScene(g, view, S, o) {
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
       if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
+      if (FLATS.cue && FLATS.skate && S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skierStep(S);
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;

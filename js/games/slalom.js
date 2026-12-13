@@ -265,7 +265,7 @@ export const FEATURES = {
   ridge: { name: 'ridges', how: 'A raised lane with drops on both sides, narrowing as it goes. Crumbling snow warns you near the edge. Leave the lane and you fall.' },
   delay: { name: 'delay gates', how: 'Some gates sit far across the hill. Start the turn early and make one big round arc.' },
   wall: { name: 'the wall', how: 'A steep drop: you speed up fast and its gates sit far across. Start each turn early and make it round.' },
-  flat: { name: 'flats', how: 'A nearly level stretch where your speed bleeds away. Its gates sit nearly in a line: hold your thumb still and run straight, because every turn costs speed you won\u2019t get back until the slope steepens.' },
+  flat: { name: 'flats', how: 'A nearly level stretch: you slow down until you stop. Skate across it: flick your thumb a little one way, then the other, again and again. Each flick pushes you on.' },
   camber: { name: 'off-camber turns', how: 'The slope tilts away from the turn, so your skis slide out toward the outside. Come in high, start the turn early, and steer against the slide.' },
   bridge: { name: 'snow bridges', how: 'A creek crosses the hill. Cross it on a snow bridge: the narrow one is on the line, a wider one is off to the side. Miss and you drop into the creek.' },
 };
@@ -412,7 +412,11 @@ export const onWall = (S, y = S.y) => (S.walls || []).some(w => y >= w.y0 && y <
 // skate: on a flat, a quick flick of the thumb to one side and then the other skates: each
 // flick (flick units of thumb in under 0.22 s, the other way from the last, at most one every
 // 0.3 s) adds kick to your speed, up to cap of the hill's speed. The hint line skates too.
-export const FLATS_V1 = { on: false, slow: 0.5, bleed: 10, scrub: 0.6, line: 0.35, look: 'level', skate: true, kick: 7, cap: 0.9, flick: 3.5 };
+// (Round 1 kept half your speed, so gliding finished fine; Jack: skating must be needed to
+// finish at all.) So now slow 0: a flat stops you dead. bleed: steady friction, per second;
+// drag: more slowing the faster you go (share of speed per second). cue: when you're slowing
+// on a flat, arrows either side of the skier pulse left, right, to show the skating flick.
+export const FLATS_V1 = { on: false, slow: 0, bleed: 6, drag: 0.15, scrub: 0.6, line: 0.35, look: 'level', skate: true, kick: 7, cap: 0.85, flick: 3.5, cue: true };
 export const FLATS = { ...FLATS_V1 };
 export const setFlats = o => Object.assign(FLATS, o);
 export const onFlat = (S, y = S.y) => (S.flats || []).some(w => y >= w.y0 && y < w.y1);
@@ -440,8 +444,8 @@ const CLIMB = { 13: 17, 14: 14, 15: 16, 16: 13, 17: 15, 18: 18, 19: 23, 20: 19, 
 // Gates per course for 'even' length: about 25 s on Green, 27 on Blue and Black, 29 on
 // Double black, 3 s more on each run's last course (worked out by skiing the hint line).
 export const LENGTH_EVEN = {
-  today: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 24, 14: 43, 15: 26, 16: 25, 17: 27, 18: 31, 19: 30, 20: 21, 21: 32, 22: 27, 23: 19, 24: 33, 25: 21, 26: 22, 27: 23, 28: 24, 29: 20 },
-  climb: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 26, 14: 43, 15: 24, 16: 24, 17: 27, 18: 31, 19: 18, 20: 32, 21: 20, 22: 31, 23: 26, 24: 33, 25: 21, 26: 22, 27: 23, 28: 24, 29: 20 },
+  today: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 24, 14: 43, 15: 26, 16: 25, 17: 27, 18: 31, 19: 30, 20: 21, 21: 32, 22: 27, 23: 19, 24: 33, 25: 21, 26: 22, 27: 23, 28: 24, 29: 19 },
+  climb: { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 26, 14: 43, 15: 24, 16: 24, 17: 27, 18: 31, 19: 18, 20: 32, 21: 20, 22: 31, 23: 26, 24: 33, 25: 21, 26: 22, 27: 23, 28: 24, 29: 19 },
 };
 export const sourceOf = course => (COURSE.order === 'climb' && CLIMB[course]) || course;
 function specOf(course) {
@@ -1067,12 +1071,15 @@ export function step(S, dt) {
       if (Math.abs(d) >= FLATS.flick && dir !== K.dir && S.time - K.last >= 0.3) {
         K.dir = dir; K.last = S.time; K.x = S.tx; K.t = S.time;
         if (S.speed < FLATS.cap * g.speed) { S.speed = Math.min(FLATS.cap * g.speed, S.speed + FLATS.kick); ev.push({ skate: dir }); }
+        (S.skates || (S.skates = [])).push({ x: r1(S.x), y: r1(S.y), dir, t: S.time });   // the track the pushing ski leaves
       }
     } else if (S.sk) S.sk = null;
     if (onFlat(S)) {
       // on a flat: you keep less speed, turning costs more, and it bleeds away slowly
       const ftop = FLATS.slow * g.speed * (1 - FLATS.scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : 1);
-      S.speed += clamp(ftop - S.speed, -FLATS.bleed * (1 + 2 * Math.abs(S.vx) / TUNE.maxv) * dt, TUNE.push * 0.3 * dt);
+      // friction (bleed, steady) and the air (drag, more the faster), more again turning
+      if (S.speed > ftop) S.speed = Math.max(ftop, S.speed - (FLATS.bleed + (FLATS.drag || 0) * S.speed) * (1 + 2 * Math.abs(S.vx) / TUNE.maxv) * dt);
+      else S.speed = Math.min(ftop, S.speed + TUNE.push * 0.3 * dt);
     } else S.speed += clamp(top - S.speed, -TUNE.brake * dt, TUNE.push * steep * dt);
   }
   if (!flying && S.patches) {
@@ -1225,6 +1232,7 @@ export function step(S, dt) {
     while (S.ridges && S.ridges.length && S.ridges[0].y1 < S.y - 90) S.ridges.shift();
     while (S.walls && S.walls.length && S.walls[0].y1 < S.y - 90) S.walls.shift();
     while (S.flats && S.flats.length && S.flats[0].y1 < S.y - 90) S.flats.shift();
+    while (S.skates && S.skates.length && S.skates[0].y < S.y - 90) S.skates.shift();
     while (S.creeks && S.creeks.length && S.creeks[0].y < S.y - 90) S.creeks.shift();
   }
   return ev;
@@ -1651,7 +1659,7 @@ export default class Slalom {
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
       'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep drop: you speed up fast and its gates sit far across, so start each turn early.' : '') + '\n' +
-      (FLATS.on ? 'Spring: Opens when Blue is finished too. Flats are nearly level: your speed bleeds away and its gates sit nearly in a line, so hold your thumb still and run straight.\n' : '') +
+      (FLATS.on ? 'Spring: Opens when Blue is finished too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' : '') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
@@ -2015,7 +2023,7 @@ export default class Slalom {
     let say;
     if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
     else if (g.delay) say = 'The next gate is far across the hill. Start your turn early and make one big round arc.';
-    else if (onFlat(S, g.y - 1)) say = 'A flat: your speed bleeds away here. The gates sit nearly in a line, so hold still and run straight; every turn costs speed.';
+    else if (onFlat(S, g.y - 1)) say = 'A flat: it stops you. Skate: flick your thumb a little one way, then the other, about three times a second.';
     else if (onWall(S, g.y - 1)) say = 'The wall: a steep drop. You speed up fast and the gates sit far across, so start each turn early and make it round.';
     else if ((S.patches || []).some(p => p.kind === 'camber' && Math.abs(p.y - g.y) < 14)) say = 'An off-camber turn: the slope tilts away and your skis slide out. Come in high and turn early.';
     else if ((S.creeks || []).some(c => !c.used && c.y > S.y && c.y < g.y)) say = 'A creek: cross on a snow bridge. The narrow one is on the line; the wide one is safer but longer. Ski straight across it.';
