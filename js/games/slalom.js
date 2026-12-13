@@ -1157,7 +1157,7 @@ const GAP_FOR = 1.4;               // seconds a gate's gap stays on screen
 // gold pace until you've won gold, then your best). smooth: a curve through the kept places
 // rather than straight lines (measured: it moves the ghost under half a unit; not offered).
 export const GHOSTS_V1 = { target: 'best', smooth: false };
-export const GHOSTS = { ...GHOSTS_V1 };
+export const GHOSTS = { ...GHOSTS_V1, target: 'next' };   // Jack's pick, 2026-12-12
 export const setGhosts = o => Object.assign(GHOSTS, o);
 // The gold pace as a ghost: the hint line's run, its clock stretched to the gold time.
 const paces = new Map();
@@ -1259,7 +1259,7 @@ export default class Slalom {
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
       'Today’s course: One more course, new every day.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make.\n\n` +
-      'Anything that interrupts a run holds it until you tap. Hint draws a good line through the next gates. Your best run on a course shows as a soft blue light when it’s near you, and each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
+      'Anything that interrupts a run holds it until you tap. Hint draws a good line through the next gates. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
   }
 
   start() {
@@ -1676,7 +1676,7 @@ export default class Slalom {
     return [
       { label: 'Courses', hint: nameOf(this.mode, this.course), onTap: () => this.pickRun() },
       { label: 'New run', onTap: () => this.askNew() },
-      { label: 'Ghost of your best run', hint: this.ghostOn ? 'On' : 'Off', onTap: () => { this.ghostOn = !this.ghostOn; store.set('opt:slalom:ghost', this.ghostOn); this.draw(0); } },
+      { label: 'Ghost', hint: this.ghostOn ? 'On' : 'Off', onTap: () => { this.ghostOn = !this.ghostOn; store.set('opt:slalom:ghost', this.ghostOn); this.draw(0); } },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('slalom', 'Slalom', this.rules, { penalty: PENALTY, chances: CHANCES }) },
       { label: 'Strategy', hint: guideHint('slalom'), onTap: () => this.shell.guide('slalom') },

@@ -299,9 +299,9 @@ test('ridges: Jack\'s picks; a crumbling edge and lanes that narrow keep every c
   } finally { Object.assign(RIDGES, mine); }
 });
 
-test('ghost: defaults as today; a medal-pace ghost skis the hint line and finishes on that medal time', async () => {
+test('ghost: Jack\'s pick (next medal); a medal-pace ghost skis the hint line and finishes on that medal time', async () => {
   const { GHOSTS, GHOSTS_V1, paceGhost, ghostPlace, medalTime, newCourse, GHOST_STEP } = await import('../js/games/slalom.js');
-  assert.deepEqual(GHOSTS, GHOSTS_V1);
+  assert.deepEqual(GHOSTS, { ...GHOSTS_V1, target: 'next' });
   for (const c of [1, 13, 20, 23]) {
     const S = newCourse(c);
     for (const m of [1, 2, 3]) {

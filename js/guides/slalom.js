@@ -72,7 +72,7 @@ export const guide = {
     { head: 'Straight at a long jump.', text: 'How far you fly depends on your speed at the ramp. Don’t turn just before it, and you land in the zone.' },
     { head: 'Point before the edge.', text: 'Off a cornice you fly wherever you cross it, and you can’t steer in the air. Aim at the next gate before you reach it.' },
     { head: 'On a ridge, steer gently.', text: 'Off the edge is a fall. Small moves keep you in the middle of the lane.' },
-    { head: 'Race your ghost.', text: 'The blue light is your best run. A red number at a gate means it got there first: that stretch is where your time is.' },
+    { head: 'Race your ghost.', text: 'The blue light skis the next medal’s pace, then your best run once you have gold. A red number at a gate means it got there first: that stretch is where your time is.' },
     ] },
   ]),
   fine: 'The 24 courses are the same every time, so a best time is a fair measure. Medal times are set from a clean run along the line Hint draws: gold is within a second of it. Today’s course changes at midnight. Hint draws a good line through the next four gates. It doesn’t steer, and a run with it counts the same as one without.',
