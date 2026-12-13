@@ -327,7 +327,7 @@ export const CHIMES_PLACE = {
 // seconds) before it drops; tug: extra pull on a slow ball (0 = the same pull for every speed);
 // idle: the way out when no flipper is held ('left' hurls it round the orbit, 'soft' a gentle
 // roll to the left flipper, 'pick' either strong way at random).
-export const HOLE = { place: 'right', open: 'always', ways: 'flip', reach: 0.085, pull: 1.6, vcap: 0.8, r: 0.024, hold: 2.0, spiral: 1.1, turns: 2, grab: 0.055, tug: 2, idle: 'left', stars: 3, horizon: 0.14, cool: 1.2 };
+export const HOLE = { place: 'right', open: 'always', ways: 'flip', reach: 0.085, pull: 1.6, vcap: 0.75, r: 0.024, hold: 2.0, spiral: 1.1, turns: 2, grab: 0.055, tug: 2, idle: 'left', stars: 3, horizon: 0.14, cool: 1.2 };
 export const HOLE_PLACE = {
   right: { x: 0.63, y: 1.2, exit: { soft: [-0.75, 0.66, 0.55], left: [-0.971, -0.238, 4.6], right: [0.423, -0.906, 2.4] }, to: { left: 'orbit', right: 'windows' } },
   low: { x: 0.47, y: 1.235, exit: { soft: [-0.6, 0.4, 0.55], left: [-0.932, -0.362, 4.6], right: [0.866, -0.5, 2.4] }, to: { left: 'orbit', right: 'moons' } },
