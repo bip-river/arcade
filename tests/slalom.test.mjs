@@ -421,8 +421,9 @@ test('slalom vibration: what each moment of a run is felt as (Jack\'s picks are 
 });
 
 test('landings: each long jump records where and how it came down (in, short, long, wide)', async () => {
-  const { LANDED, LANDED_V1 } = await import('../js/games/slalom.js');
-  assert.deepEqual(LANDED, { ...LANDED_V1, place: 'below' });
+  const { LANDED, LANDED_READ, ICE, ICE_READ } = await import('../js/games/slalom.js');
+  assert.deepEqual(LANDED, LANDED_READ);
+  assert.deepEqual(ICE, ICE_READ, 'ice: Jack\'s picks');
   const withZones = Array.from({ length: COURSES }, (_, i) => i + 1).filter(n => newCourse(n).ramps.some(r => r.zone));
   assert.ok(withZones.length >= 2);
   for (const n of withZones) {

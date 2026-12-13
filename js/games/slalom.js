@@ -193,9 +193,9 @@ export const JUMPS = { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise
 // swings less, as on a real kicker line; slower lands short, sideways lands wide).
 // size: how big the zones are (1 as through 0.56.0; smaller asks for a straighter, faster takeoff).
 export const LANDED_V1 = { flash: false, chip: false, marks: false, spot: false, strip: false, place: 'line', size: 1 };
-export const LANDED_READ = { flash: true, chip: true, marks: true, spot: false, strip: false, place: 'below', size: 1 };
-// place 'below' is built in (Jack chose it on the card, 2026-12-13); the rest wait for his picks
-export const LANDED = { ...LANDED_V1, place: 'below' };
+export const LANDED_READ = { flash: true, chip: true, marks: true, spot: false, strip: false, place: 'below', size: 0.8 };
+// Jack's picks (2026-12-13): zones below the ramps (card), a fifth smaller, flash, chip and marks
+export const LANDED = { ...LANDED_READ };
 export const setLanded = o => Object.assign(LANDED, o);
 // how a landing went against its zone: in, short, long, or wide (more off to the side than
 // along: only with zones straight below the ramp, where wide is its own mistake)
@@ -216,7 +216,7 @@ const landHow = (z, S, inZone) => inZone ? 'in'
 // Start turns early and gently and they hold. (0 = never, as before.)
 export const ICE_V1 = { grip: 1, drift: 0, hold: 0.5, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 0.55, look: 'today' };
 export const ICE_READ = { grip: 1, drift: 0.15, hold: 0.4, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 1.4, look: 'glare' };
-export const ICE = { ...ICE_V1 };
+export const ICE = { ...ICE_READ };   // Jack's picks, 2026-12-13
 export const setIce = o => Object.assign(ICE, o);
 // how the hint line skis slippery ice: looking further ahead, and steering against the slide
 export const ICE_AIM = { look: 0.16, counter: 1 };
@@ -307,7 +307,7 @@ export const heightAt = (S, x, y) => bumpAt(x, y) * buildAt(S, x, y);
 export const FEATURES = {
   single: { name: 'single flags', how: 'Pass each one on the side its pennant points to.' },
   deep: { name: 'deep snow', how: 'It slows you down. Go around it when you can.' },
-  ice: { name: 'ice', how: 'It’s fast, but you can hardly turn on it. Line up before you reach it.' },
+  ice: { name: 'ice', how: 'It’s fast, and your skis slide wide after every turn. Start each turn early.' },
   tight: { name: 'tight pairs', how: 'Two narrow gates close together. Set up for both at once.' },
   jump: { name: 'jumps', how: 'Hit the ramp to clear the log. You can’t steer in the air.' },
   moguls: { name: 'moguls', how: 'Bumps lift you, so you can only steer in the dips between them. Turn early.' },
@@ -339,7 +339,7 @@ export const SIGS = {
   narrowing: { name: 'Narrowing', how: 'Each gate is a little narrower than the last.' },
   single: { name: 'Single flags', how: FEATURES.single.how },
   deep: { name: 'Deep snow', how: FEATURES.deep.how },
-  lake: { name: 'Frozen lake', how: 'One long crossing of ice, with gates on it. Line up before you reach it.' },
+  lake: { name: 'Frozen lake', how: 'One long crossing of ice, with gates on it. Your skis slide wide, so turn early.' },
   tight: { name: 'Tight pairs', how: FEATURES.tight.how },
   jump: { name: 'Jumps', how: FEATURES.jump.how },
   dawn: { name: 'At dawn', how: 'Everything from Green and Blue, in the first light.' },
@@ -2465,7 +2465,7 @@ export default class Slalom {
     else if ((S.ridges || []).some(r => r.y1 > S.y && r.y0 < g.y)) say = 'A ridge: keep to the middle of the raised lane, and steer gently. Off the edge is a fall.';
     else if (g.alt2) say = 'A three-way fork. The narrow middle way is quickest; the wider ones are safer.';
     else if (S.obs.some(o => o.kind === 'tower' && between(o))) say = 'Swing wide round the lift tower, then cut back for the gate.';
-    else if (patch && patch.kind === 'ice') say = 'Get on your line before the ice. You can hardly turn on it, but it’s fast.';
+    else if (patch && patch.kind === 'ice') say = 'On the ice your skis slide wide after each turn. Start each turn early and steer back against the slide.';
     else if (patch && patch.kind === 'deep') say = 'The straight way clips deep snow. Going around it is longer but quicker.';
     else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.';
     else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`;
