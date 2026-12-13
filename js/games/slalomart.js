@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -427,14 +427,19 @@ function pondWater(g, u, w, y0, y1, n, t) {
   g.beginPath(); for (let x = -u; x <= w + 2 * u; x += u) g[x < 0 ? 'moveTo' : 'lineTo'](x, edge(x, y1, 3, -1) - 0.5 * u); g.stroke();
   g.restore();
 }
-// Help after a sink: a lane of floats across the pond on the straight line from the gate above to
-// the gate below (or straight down to the finish), so it's plain where to set your skis.
+// Help after a sink: a lane of floats across the pond on the hint line's way over it (the thumb
+// held still from the water's edge), so it's plain where to set your skis. Worked out once a pond,
+// from before you reach it.
+const LANES = new WeakMap();
 function pondLane(g, u, S, w, sx, sy) {
-  let a = null, b = null;
-  for (const q of S.gates) { if (q.y <= w.y0) a = q; else if (q.y >= w.y1 && !b) b = q; }
-  if (!a) return;
-  const bx = b ? b.x : a.x, by = b ? b.y : w.y1 + 10;
-  const xAt = y => a.x + (bx - a.x) * (y - a.y) / (by - a.y || 1);
+  let path = LANES.get(w);
+  if (!path) {
+    if (S.y > w.y0 - 2 || S.down > 0) return;
+    path = skied(S, 6).filter(p => p.y >= w.y0 - 3 && p.y <= w.y1 + 3);
+    if (path.length < 2) return;
+    LANES.set(w, path);
+  }
+  const xAt = y => { let i = 1; while (i < path.length - 1 && path[i].y < y) i++; const p = path[i - 1], q = path[i]; return p.x + (q.x - p.x) * Math.max(0, Math.min(1, (y - p.y) / ((q.y - p.y) || 1))); };
   const t = S.time || 0;
   for (const side of [-1, 1]) for (let y = w.y0 + 1.5; y < w.y1 - 0.5; y += 3.2) {
     const x = sx(xAt(y) + side * 2.6), py = sy(y) + Math.sin(t * 2.4 + y) * 0.15 * u;

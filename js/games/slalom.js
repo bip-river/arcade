@@ -266,7 +266,7 @@ export const FEATURES = {
   ridge: { name: 'ridges', how: 'A raised lane with drops on both sides, narrowing as it goes. Crumbling snow warns you near the edge. Leave the lane and you fall.' },
   delay: { name: 'delay gates', how: 'Some gates sit far across the hill. Start the turn early and make one big round arc.' },
   wall: { name: 'the wall', how: 'A steep drop: you speed up fast and its gates sit far across. Start each turn early and make it round.' },
-  pond: { name: 'meltwater ponds', how: 'Spring meltwater pools across the hill. Come in fast and straight and you skim across. Turn on the water, or come in slow, and you sink and wade out.' },
+  pond: { name: 'meltwater ponds', how: 'Spring meltwater pools across the hill. Set your line before the water, then hold your thumb still and you skim across. Turn on the water, or come in slow, and you sink and wade out.' },
   slush: { name: 'slush', how: 'Soft wet spring snow. It slows you, and a sharp, jerky turn makes it grab your skis: you lurch and lose speed, or fall. Turn early, smooth and round.' },
   flat: { name: 'flats', how: 'A nearly level stretch: you slow down until you stop. Skate across it: flick your thumb a little one way, then the other, again and again. Each flick pushes you on.' },
   camber: { name: 'off-camber turns', how: 'The slope tilts away from the turn, so your skis slide out toward the outside. Come in high, start the turn early, and steer against the slide.' },
@@ -458,9 +458,9 @@ export const onSlush = (S, y = S.y) => (S.slush || []).some(w => y >= w.y0 && y 
 // the game says what to do and shows the hint line), until you've skimmed help ponds clean
 // (Jack, 2026-12-13: tricky is fine, but someone who struggles must see what's needed).
 export const POND_V1 = { on: false, len: 0.55, drag: 30, edge: 0.4, sink: 28, wade: 1.2, line: 0.5, finale: true, look: 'melt', spray: true, help: 2 };
-export const POND = { ...POND_V1, on: true };   // Jack's picks (2026-12-13): as built, finale pond, challenge never sink, on the Open hill and Today's course; help after a sink
+export const POND = { ...POND_V1, on: true, line: 0.25 };   // Jack's picks (2026-12-13): as built, finale pond, challenge never sink, on the Open hill and Today's course; help after a sink; then (card) a still thumb is taught and the gate past a pond sits half as far across
 export const setPond = o => Object.assign(POND, o);
-export const POND_AIM = { on: true };
+export const POND_AIM = { on: true };   // the hint line holds the thumb still on the water
 const POND_REF = 65;   // the hint line holds a straight line across a pond
 export const pondAt = (S, y = S.y) => (S.ponds || []).find(w => y >= w.y0 && y < w.y1) || null;
 export const onPond = (S, y = S.y) => !!pondAt(S, y);
@@ -1493,10 +1493,12 @@ export function follow(S) {
   // on a flat, skate: flick the thumb one way and then the other, about three times a second
   if (FLATS.skate && onFlat(S, ahead) && onFlat(S) && S.down === 0) aim += (Math.floor(S.time / 0.32) % 2 ? 1 : -1) * (FLATS.flick * 0.55 + 0.2);
   if (S.slush && S.slush.length) { S.fa = aim; S.faT = S.time; }
-  // on a pond, hold a straight line for the next gate: just the sideways speed that gets there
-  if (POND_AIM.on && S.down === 0 && onPond(S) && g.y > S.y) {
-    const vreq = (to.x - S.x) / Math.max(0.05, (g.y - S.y) / Math.max(10, S.speed));
-    aim = S.x + clamp(vreq, -TUNE.maxv, TUNE.maxv) / TUNE.follow;
+  // on a pond, hold the thumb still from the moment you reach the water (Jack, 2026-12-13: an
+  // angled line needs the thumb to slide at just the right speed, and any hitch is a turn)
+  const pw = POND_AIM.on && S.down === 0 ? pondAt(S) : null;
+  if (pw) {
+    if (S.pondAimFor !== pw.y0) { S.pondAimFor = pw.y0; S.pondAim = aim; }
+    aim = S.pondAim;
   }
   return aim;
 }
@@ -1793,7 +1795,7 @@ export default class Slalom {
       'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep drop: you speed up fast and its gates sit far across, so start each turn early.' : '') + '\n' +
       (FLATS.on ? 'Spring: Opens when Blue is finished too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' : '') +
       (SLUSH.on ? 'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' : '') +
-      (POND.on ? 'Ponds are meltwater across the hill. Turn before the water, then hold a straight line: you skim across. Turn on the water, or come in slow, and you sink.\n' : '') +
+      (POND.on ? 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n' : '') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
@@ -1978,7 +1980,7 @@ export default class Slalom {
       if (e.flow) sound.play('milepost');
       if (e.sink && e.first && POND.help) {
         // the first time you sink: what to do, and the line to do it on
-        this.shell.toast('Too slow, so you sank. Finish your turn before the water, then go straight across: turning on the water slows you.');
+        this.shell.toast('Too slow, so you sank. Finish your turn before the water, then hold your thumb still until you’re across.');
         this.showHint(true);
       }
       if (e.finish || e.out) this.end();
@@ -2162,7 +2164,7 @@ export default class Slalom {
     let say;
     if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
     else if (g.delay) say = 'The next gate is far across the hill. Start your turn early and make one big round arc.';
-    else if ((S.ponds || []).some(w => w.y0 > S.y - 2 && w.y0 < g.y)) say = 'A pond: finish your turn before the water, then hold a straight line across. Turning on the water slows you, and too slow, you sink.';
+    else if ((S.ponds || []).some(w => w.y0 > S.y - 2 && w.y0 < g.y)) say = 'A pond: finish your turn before the water, then hold your thumb still until you’re across. Turning on the water slows you, and too slow, you sink.';
     else if (onSlush(S, g.y - 1)) say = 'Slush: heavy wet snow. Steer smoothly: a sudden yank of your thumb makes it grab your skis. Start the turn early and keep it round.';
     else if (onFlat(S, g.y - 1)) say = 'A flat: it stops you. Skate: flick your thumb a little one way, then the other, about three times a second.';
     else if (onWall(S, g.y - 1)) say = 'The wall: a steep drop. You speed up fast and the gates sit far across, so start each turn early and make it round.';

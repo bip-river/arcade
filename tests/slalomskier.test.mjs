@@ -575,6 +575,15 @@ test('slush (course 30): Jack\'s picks (on, round 2 as built); off keeps it out;
       assert.ok(S.slush.length >= 6, 'slush on course 30');
     }
     Object.assign(SLUSH, SLUSH_V1, { on: true }); COURSE.shape = saved.shape;
+    // the way the game teaches: a late thumb that, on the water, just holds still
+    for (const lag of [0.2, 0.3]) {
+      let t = null, held = null;
+      M.POND_AIM.on = false;
+      const still = S => { const f = follow(S); if (t == null) t = S.x; if (M.onPond(S) && !S.down) { if (held == null) held = t; t = held; } else { held = null; t += (f - t) / 60 / lag; } return t; };
+      const S = ski(newCourse(31), S => { const v = still(S); return v; });
+      M.POND_AIM.on = true;
+      assert.ok(!S.sinks && !S.missed, `a still thumb on the water skims every pond and makes every gate (lag ${lag})`);
+    }
     // a thumb that drifts late, then yanks back onto the line when it's 3 off
     let tx = null, cool = 0;
     const yank = S => { const f = follow(S); if (tx == null) tx = S.x; tx += (f - tx) / 60 / 0.3; if (Math.abs(f - tx) > 3 && S.time > cool) { tx = f; cool = S.time + 0.6; } return tx; };
@@ -609,27 +618,28 @@ test('pond skim (course 31): Jack\'s picks (on, as built); off keeps it out; on,
   const saved = { ...COURSE };
   try {
     EXTRA.on = true;
-    assert.deepEqual({ ...POND }, { ...POND_V1, on: true }, 'Jack\'s picks');
+    assert.deepEqual({ ...POND }, { ...POND_V1, on: true, line: 0.25 }, 'Jack\'s picks');
     POND.on = false;
     assert.ok(!coursesOf(5).includes(31)); assert.ok(!openFeatures(400).includes('pond'));
     POND.on = true;
     assert.ok(coursesOf(5).includes(31)); assert.ok(openFeatures(400).includes('pond'));
-    for (const len of [0.5, 0.55, 0.6]) for (const edge of [0.3, 0.4, 0.5]) for (const shape of ['even', 'build']) {
-      Object.assign(POND, POND_V1, { on: true, len, edge }); COURSE.shape = shape;
+    for (const len of [0.5, 0.55, 0.6]) for (const edge of [0.3, 0.4, 0.5]) for (const line of [0.25]) for (const shape of ['even', 'build']) {
+      Object.assign(POND, POND_V1, { on: true, len, edge, line }); COURSE.shape = shape;
       const S = ski(newCourse(31));
-      assert.ok(!S.falls && !S.missed && !S.sinks, `course 31 clean, no sinking (len ${len}, edge ${edge}, ${shape})`);
+      assert.ok(!S.falls && !S.missed && !S.sinks, `course 31 clean, no sinking (len ${len}, edge ${edge}, line ${line}, ${shape})`);
       assert.ok(S.ponds.length >= 6 && S.ponds.some(w => w.finale), 'ponds on course 31, and one before the finish');
     }
     Object.assign(POND, POND_V1, { on: true, finale: false });
     assert.ok(!newCourse(31).ponds.some(w => w.finale), 'finale off: no pond in the runout');
-    Object.assign(POND, POND_V1, { on: true }); COURSE.shape = saved.shape;
+    Object.assign(POND, POND_V1, { on: true, line: 0.25 }); COURSE.shape = saved.shape;
     // a thumb that drifts late, then yanks back onto the line when it's 3 off
     let tx = null, cool = 0;
     const yank = S => { const f = follow(S); if (tx == null) tx = S.x; tx += (f - tx) / 60 / 0.3; if (Math.abs(f - tx) > 3 && S.time > cool) { tx = f; cool = S.time + 0.6; } return tx; };
-    M.POND_AIM.on = false;   // (the thumb steers for the gate, not the hint's straight line)
+    M.POND_AIM.on = false;   // (the thumb steers for the gate, not the hint's line)
+    POND.line = 0.5;         // (gates further across, so it has to turn on the water)
     const S = ski(newCourse(31), yank);
     assert.ok(S.sinks >= 2, 'turning on the water sinks you');
     assert.ok(S.out.length && S.out.every(Boolean), 'and you get up on the far bank');
     assert.ok(S.pondHelp != null && S.sunk === S.sinks, 'after a sink, the lane of floats shows the way across');
-  } finally { M.POND_AIM.on = true; Object.assign(EXTRA, EXTRA_V1); Object.assign(POND, POND_V1, { on: true }); Object.assign(COURSE, saved); }
+  } finally { M.POND_AIM.on = true; Object.assign(EXTRA, EXTRA_V1); Object.assign(POND, POND_V1, { on: true, line: 0.25 }); Object.assign(COURSE, saved); }
 });
