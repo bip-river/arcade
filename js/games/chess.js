@@ -94,6 +94,21 @@ export function losses(pos) {
 
 // How far along the game is, for the music: pieces traded off, or moves played.
 export const progress = pos => clamp(Math.max((78 - losses(pos).left) / 60, pos.moveCount() / 120), 0, 1);
+// What the music is told of a move (its own Score hears every piece): who moved (side 0 White,
+// 1 Black; who 'you', 'cpu' or 'friend'), the piece, how far up the board it landed and came from
+// (0 its own back rank, 7 the far one), its file (pan, -1 left to 1 right as White sees it), the
+// pieces left on the board (their worth), and what was taken, check, castling and a crowned pawn.
+export const rankFor = (sq, side) => (side ? 7 - (sq >> 4) : sq >> 4);
+export const panOf = sq => Math.round(((sq & 7) / 7 * 2 - 1) * 100) / 100;
+export function heard(pos, m, who) {
+  const side = pos.turn, f = from(m), t = to(m), k = kind(m), piece = pos.b[f] & 7;
+  const capSq = k === EP ? t + (side ? 16 : -16) : pos.b[t] ? t : -1, taken = capSq >= 0 ? pos.b[capSq] & 7 : 0;
+  const o = { side, who, piece, rank: rankFor(t, side), from: rankFor(f, side), pan: panOf(t) };
+  if (taken) { o.taken = taken; o.takenRank = rankFor(capSq, side ^ 1); }
+  if (k === CASTLE_K || k === CASTLE_Q) o.castle = k === CASTLE_K ? 'king' : 'queen';
+  if (promo(m)) o.promo = promo(m);
+  return o;
+}
 
 const DEFAULTS = { side: 'white', view: 'table' };     // Jack, 2026-12-07: wood pieces, face to face
 const OPTIONS = [
@@ -405,7 +420,7 @@ export default class Chess {
   select(sq) {
     this.sel = sq;
     this.targets = sq < 0 ? [] : this.state.moves.filter(m => from(m) === sq);
-    if (sq >= 0) { sound.play('select'); this.setHint(null, true); }
+    if (sq >= 0) { const side = this.pos.b[sq] >> 3; sound.play('select', { side, who: this.whoIs(side), piece: this.pos.b[sq] & 7, rank: rankFor(sq, side), pan: panOf(sq) }); this.setHint(null, true); }
     this.paintMarks();
   }
 
@@ -436,11 +451,15 @@ export default class Chess {
 
   // ----- moves -----
 
+  // Who plays a side, for the music: 'you', 'cpu' or 'friend'.
+  whoIs(side) { return this.setup && this.setup.mode === 'computer' ? (side === this.human ? 'you' : 'cpu') : 'friend'; }
+
   play(m, dropped = false) {
     const pos = this.pos, us = pos.turn, f = from(m), t = to(m), k = kind(m);
     if (this.dead || this.over || !this.state.moves.includes(m)) return;
     const capSq = k === EP ? t + (us ? 16 : -16) : pos.b[t] ? t : -1;
     const taken = capSq >= 0 ? pos.b[capSq] & 7 : 0;
+    const said = heard(pos, m, this.whoIs(us));
     pos.make(m);
 
     const gone = capSq >= 0 ? this.pieces.get(capSq) : null;
@@ -462,7 +481,7 @@ export default class Chess {
     this.state = outcome(pos);
     // In a Score: every move carries the tune; a capture adds a bell, higher for a bigger
     // piece; castling moves the harmony; check and promotion are landmarks.
-    sound.play('chess', { taken, check: this.state.check, castle: k === CASTLE_K || k === CASTLE_Q, promo: !!promo(m) });
+    sound.play('chess', { ...said, taken, left: losses(pos).left, check: this.state.check, castle: k === CASTLE_K || k === CASTLE_Q ? said.castle : false, promo: promo(m) || 0 });
     sound.progress(progress(pos));
     this.turns.set(pos.turn);
 
@@ -543,7 +562,7 @@ export default class Chess {
     clearTimeout(this.flipTimer);
     const steps = this.setup.mode === 'computer' && this.pos.turn === this.human ? 2 : 1;
     for (let i = 0; i < steps; i++) this.pos.unmake();
-    sound.play('undo');
+    sound.play('undo', { side: this.pos.turn, who: this.whoIs(this.pos.turn) });
     this.turns = new Turns(this.seats, { first: this.pos.turn });
     this.sel = -1; this.targets = []; this.hinted = null;
     this.pick.hidden = true;
@@ -565,7 +584,7 @@ export default class Chess {
     if (this.dead || this.over || !h || this.pos.moveCount() !== count) return;
     this.select(-1);
     this.setHint(h.move);
-    sound.play('select');
+    sound.play('select', { hint: true });
     this.shell.toast(hintWords(this.pos, h));
   }
 
@@ -600,7 +619,7 @@ export default class Chess {
     const end = result(this.seats, winner);
     const rec = record('chess', this.setup, end.result);
     const vsComputer = this.setup.mode === 'computer';
-    sound.play(end.result === 'lost' && vsComputer ? 'over' : winner == null ? 'over' : 'win', { delay: 0.35 });
+    sound.play(end.result === 'lost' && vsComputer ? 'over' : winner == null ? 'over' : 'win', { delay: 0.35, winner, draw: winner == null, who: vsComputer ? (winner === this.human ? 'you' : 'cpu') : 'friend' });
     const side = SIDES[loser != null ? loser : this.pos.turn];
     const s = rec.stats;
     setTimeout(() => {

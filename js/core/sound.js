@@ -163,6 +163,9 @@ const WAYS = {
 };
 // What a game's report becomes in a Score: [the part it plays, its options].
 export const way = (name, o = {}) => (WAYS[name] ? WAYS[name](o) : [ROLE[name], o]);
+// A game's own Score may take what its game reports its own way (`way(name, o)` on the Score,
+// returning [kind, o], or nothing for the usual way): Ivory hears every domino as a move.
+export const wayFor = (S, name, o = {}) => (S && S.way && S.way(name, o)) || way(name, o);
 
 const step = i => Math.max(0, Math.min(SCALE.length - 1, Math.round(i)));
 export const pitch = i => SCALE[step(i)];
@@ -1421,7 +1424,7 @@ export const sound = {
       if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
     }
     if (band) {
-      try { if (ROLE[name]) { const [kind, o] = way(name, opts || {}); band.player.event(kind, { ...o, tapped: o.tapped !== false && nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
+      try { if (ROLE[name]) { const [kind, o] = wayFor(band.S, name, opts || {}); band.player.event(kind, { ...o, tapped: o.tapped !== false && nowS() - touched < 0.25 && !(o.delay > 0.05) }); } } catch (e) { note(e); }
       return;
     }
     const make = SOUNDS[name];
@@ -1440,7 +1443,7 @@ export const sound = {
     const say = (what, o) => {
       if (!band) return this.play(what, o);
       if (!ctx || readLevel() === 'off' || !ROLE[what]) return;
-      try { band.preview.event(...way(what, o || {})); } catch (e) { note(e); }
+      try { band.preview.event(...wayFor(band.S, what, o || {})); } catch (e) { note(e); }
     };
     if (kind === 'ranks') [1, 4, 7, 10, 13].forEach((rank, i) => say('home', { rank, delay: i * (band ? 0.6 : 0.3) }));        // (with a Score on, far enough apart not to count as a run)
     else if (kind === 'run') [1, 2, 3, 4, 5].forEach((n, i) => say('chain', { n, delay: i * (band ? 0.6 : 0.3) }));

@@ -129,3 +129,9 @@ takematch VCSL pluckpsaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/P
 takematch VCSL bowpsaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow" "_LongBow_"
 takematch VCSL vibesbow "Idiophones/Struck Idiophones/Vibraphone/Bowed" "_rr1_Main"
 takematch VCSL wineglass "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow" "_Main"
+
+# For Chess's own Score drafts (2026-12-13): a harpsichord (English, lute stop), a bassoon, and a French horn
+# with two high notes (bank "courthorn"). Drafts add them with tools/audio/addbanks.mjs; packed at build if chosen.
+for n in C1 D2 F#2 A#2 D3 F#3 A#3 D4 F#4 A#4 C5 D5; do take VCSL harpsichord "$n" "Chordophones/Zithers/Harpsichord, English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_${n}_rr1.wav"; done
+for n in A#0 C#1 F1 A1 C2 G2 C3 G#3 C4; do take VSCO-2-CE bassoon "$n" "Woodwinds/Bassoon/sus/PSBassoon_${n}_v1_1.wav"; done
+for n in G1 A#1 D2 F2 A2 C3 D4 F4; do take VSCO-2-CE courthorn "$n" "Brass/F Horn/sus/MOHorn_sus_${n}_v1_1.wav"; done
