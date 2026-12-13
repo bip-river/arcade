@@ -103,7 +103,7 @@ export const FITS = {
     hidden: ['invention', 'veranda', 'rainyday', 'starfield', 'island', 'alpine', 'cafe', 'pizzicato', 'ballroom', 'fizz'],
   },
   dominoes: {
-    keep: ['island', 'frontporch', 'invention', 'workshop', 'courtyard', 'veranda'],
+    keep: ['ivory', 'frontporch', 'invention', 'workshop', 'courtyard', 'veranda'],
     hidden: ['barndance', 'alpine', 'cabinet', 'stack', 'pizzicato', 'ballroom', 'fizz'],
   },
   checkers: {

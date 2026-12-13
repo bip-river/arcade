@@ -34,7 +34,7 @@ export const SUGGESTED = {
   powder: 'snowfall',
   marblerun: 'clockwork',
   escape: 'countdown',
-  dominoes: 'island',
+  dominoes: 'ivory',
   checkers: 'frontporch',
   reversi: 'stillwater',
   liarsdice: 'tavern',

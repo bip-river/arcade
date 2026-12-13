@@ -12,7 +12,7 @@
 
 const VERSION = '0.51.0';
 const CACHE = 'arcade-' + VERSION;
-const AUDIO = 'arcade.audio.6';
+const AUDIO = 'arcade.audio.7';
 const WAIT_MS = 2500;
 
 const FILES = [
@@ -83,6 +83,7 @@ const FILES = [
   'js/scores/arcade.js',
   'js/scores/anthem.js',
   'js/scores/walnut.js',
+  'js/scores/ivory.js',
   'audio/manifest.json',
   'js/core/marble.js',
   'js/core/instruments.js',

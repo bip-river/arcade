@@ -122,3 +122,5 @@ take VCSL slitdrum drum1 "Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_
 
 take VCSL woodblock drum1 "Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr1.wav"
 
+# For Ivory, Dominoes' own Score (2026-12-13): an upright piano (Yamaha), played softly
+for n in C1 G1 C2 G2 C3 G3 C4 G4 C5 G5 C6; do take VCSL upright "$n" "Chordophones/Zithers/Upright Piano, Yamaha/Sustains/Upright1_Sus_${n}_vl2_rr1.wav"; done

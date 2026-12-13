@@ -19,16 +19,16 @@ await page.goto(BASE);
 for (const id of IDS) {
   const seconds = play.at(-1)[0] + 10;
   const res = await page.evaluate(async ({ id, play, seconds, only }) => {
-    const { scoreRig } = await import('/js/core/scoresound.js'), { DRAFTS } = await import('/tools/audition/dominoes/ddrafts.js?' + Date.now()), rec = await import('/js/core/recordings.js'), { way, SCORES } = await import('/js/core/sound.js');
-    const S0 = DRAFTS[id] || SCORES[id], S = { ...S0, parts: { ...S0.parts } }, rate = 44100, draft = !!DRAFTS[id];
+    const { scoreRig } = await import('/js/core/scoresound.js'), { DRAFTS } = await import('/tools/audition/dominoes/ddrafts.js?' + Date.now()), rec = await import('/js/core/recordings.js'), { wayFor, SCORES } = await import('/js/core/sound.js');
+    // 'app:ivory' is the Score as built into the app; a bare id a round 1 draft where there is one
+    const app = id.startsWith('app:'), key = id.replace('app:', ''), S0 = (!app && DRAFTS[key]) || SCORES[key], S = { ...S0, parts: { ...S0.parts } }, rate = 44100, draft = !app && !!DRAFTS[key];
     for (const p of Object.keys(S.parts)) if (only && !only.includes(p)) S.parts[p] = { ...S.parts[p], vel: 0 };
     await rec.load(rec.banksOf(S), new OfflineAudioContext(1, 1, 44100));
     const off = new OfflineAudioContext(2, Math.ceil(rate * seconds), rate), r = scoreRig(off, S, 1);
     const counts = {}; const st = r.speaker.start; r.speaker.start = n => { if (n.vel > 0) counts[n.part] = (counts[n.part] || 0) + 1; return st(n); };
-    // the drafts' own reading of what the game reports; today's Score hears what the app sends now
+    // the drafts' own reading of what the game reports; a Score in the app hears it as the app sends it
     const ROLE = { deal: 'deal', domino: 'place', draw: 'stock', pass: 'flip', hand: 'home', win: 'win', over: 'over' };
-    const OLD = { pass: 'select', hand: 'gather' };
-    const ev = (name, o) => draft ? [ROLE[name], { ...o, ending: name === 'win' || name === 'over' ? 0 : undefined }] : way(OLD[name] || name, name === 'domino' ? { double: o.double, out: o.out } : o);
+    const ev = (name, o) => draft ? [ROLE[name], { ...o, ending: name === 'win' || name === 'over' ? 0 : undefined }] : wayFor(S0, name, name === 'win' || name === 'over' ? { ...o, ending: 0 } : o);
     const q = 128 / rate, at = t => Math.ceil(t / q - 1e-6) * q, IDLE = 30;
     let touched = 0, i = 0; const frames = new Set(), errs = [];
     for (let t = 0.25; t < seconds - 0.1; t += 0.25) frames.add(Math.round(at(t) / q));
@@ -47,7 +47,7 @@ for (const id of IDS) {
   const data = Buffer.from(res.b64, 'base64'), head = Buffer.alloc(44);
   head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22);
   head.writeUInt32LE(44100, 24); head.writeUInt32LE(44100 * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
-  const name = `${OUT}/${id}-${TAKE}${process.env.TAG || ''}.wav`;
+  const name = `${OUT}/${id.replace(':', '-')}-${TAKE}${process.env.TAG || ''}.wav`;
   writeFileSync(name, Buffer.concat([head, data]));
   console.log(name, seconds.toFixed(1) + ' s', 'peak', res.peak.toFixed(2), 'rms', res.rms.toFixed(4), res.errs.join(' | '), process.env.STATS ? JSON.stringify(res.counts) : '');
 }
