@@ -601,3 +601,33 @@ test('slush: getting up after a fall, it leaves you alone for a moment (no fall 
     assert.equal(quick, 0, 'never down again within 2 s of getting up');
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(SLUSH, SLUSH_V1, { on: true }); }
 });
+
+test('pond skim (course 31): off by default until Jack picks; on, course 31 is in Spring, clean on the hint line at every setting, a turning thumb sinks and wades out to the far bank', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, POND, POND_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures } = M;
+  const ski = (S, f = follow) => { const out = []; let sinks = 0, w = null; for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, f(S)); for (const e of step(S, 1 / 60)) { if (e.sink) { sinks++; w = e.fall; } if (e.up && w) { out.push(S.y >= w.y1); w = null; } } } return Object.assign(S, { sinks, out }); };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.deepEqual({ ...POND }, { ...POND_V1 }, 'off until Jack picks');
+    assert.ok(!coursesOf(5).includes(31)); assert.ok(!openFeatures(400).includes('pond'));
+    POND.on = true;
+    assert.ok(coursesOf(5).includes(31)); assert.ok(openFeatures(400).includes('pond'));
+    for (const len of [0.5, 0.55, 0.6]) for (const edge of [0.3, 0.4, 0.5]) for (const shape of ['even', 'build']) {
+      Object.assign(POND, POND_V1, { on: true, len, edge }); COURSE.shape = shape;
+      const S = ski(newCourse(31));
+      assert.ok(!S.falls && !S.missed && !S.sinks, `course 31 clean, no sinking (len ${len}, edge ${edge}, ${shape})`);
+      assert.ok(S.ponds.length >= 6 && S.ponds.some(w => w.finale), 'ponds on course 31, and one before the finish');
+    }
+    Object.assign(POND, POND_V1, { on: true, finale: false });
+    assert.ok(!newCourse(31).ponds.some(w => w.finale), 'finale off: no pond in the runout');
+    Object.assign(POND, POND_V1, { on: true }); COURSE.shape = saved.shape;
+    // a thumb that drifts late, then yanks back onto the line when it's 3 off
+    let tx = null, cool = 0;
+    const yank = S => { const f = follow(S); if (tx == null) tx = S.x; tx += (f - tx) / 60 / 0.3; if (Math.abs(f - tx) > 3 && S.time > cool) { tx = f; cool = S.time + 0.6; } return tx; };
+    M.POND_AIM.on = false;   // (the thumb steers for the gate, not the hint's straight line)
+    const S = ski(newCourse(31), yank);
+    assert.ok(S.sinks >= 2, 'turning on the water sinks you');
+    assert.ok(S.out.length && S.out.every(Boolean), 'and you get up on the far bank');
+  } finally { M.POND_AIM.on = true; Object.assign(EXTRA, EXTRA_V1); Object.assign(POND, POND_V1); Object.assign(COURSE, saved); }
+});
