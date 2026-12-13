@@ -195,6 +195,14 @@ export const setChute = o => Object.assign(CHUTE, o);
 export const CORNICE_V1 = { air: 'fixed', size: 1, notch: false, below: 'none' };
 export const CORNICE = { ...CORNICE_V1, air: 'speed', size: 1.3, below: 'powder' };   // Jack's picks, 2026-12-12
 export const setCornice = o => Object.assign(CORNICE, o);
+// Blind crests, how they ski (the look is CREST in slalomcrest.js). light: over the top the
+// skis go light and barely turn, by how fast you go (0 = as through 0.50.0: no effect).
+// hop: at speed you leave the snow off the top, in seconds of air at full speed (0 = never).
+// place: how far from the last gate to the next the top is (0.4 = as today; later = less time
+// once you see the gate). hazard: a rock just over the top on the side away from the arrow.
+export const CRESTS_V1 = { light: 0, hop: 0, place: 0.4, hazard: false };
+export const CRESTS = { ...CRESTS_V1 };
+export const setCrests = o => Object.assign(CRESTS, o);
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
 export function bankAt(p, x, y) {
@@ -489,8 +497,14 @@ function addGate(S) {
     S.patches.push({ kind: 'berm', x: r1(p.x), y: r1(p.y), rx: 12, ry: 17, side: G.side });
     keep.push([p.x + G.side * 6, p.y, 15]);
   } else if (what === 'crest') {
-    const c = at(0.4);
-    S.crests.push({ x: r1(c.x), y: r1(c.y), side: gate.x < c.x ? -1 : 1, ...(S.sig === 'rollers' ? { far: 1 } : {}) });
+    const c = at(CRESTS.place), side = gate.x < c.x ? -1 : 1;
+    S.crests.push({ x: r1(c.x), y: r1(c.y), side, ...(S.sig === 'rollers' ? { far: 1 } : {}) });
+    if (CRESTS.hazard) {
+      // just over the top, on the far side from the arrow: clear of the straight way by a skier and more
+      const y = c.y + 5 + 3 * hash01(c.y), lx = G.x + (gate.x - G.x) * (y - G.y) / (gate.y - G.y);
+      const x = clamp(Math.min(lx, c.x) * (side > 0 ? 1 : 0) + Math.max(lx, c.x) * (side < 0 ? 1 : 0) - side * (2.4 + SKIER + 2.5), 4, WIDE - 4);
+      S.obs.push({ x: r1(x), y: r1(y), r: 2.4, kind: 'rock', crest: true });
+    }
   } else if (what === 'fork' && FORKS.clear === 'all') {
     // An island of trees between each two neighboring ways, bending with the ways into them
     // (from the last gate), each tree only where every way from every opening of the last gate
@@ -789,7 +803,10 @@ export function step(S, dt) {
     const want = clamp((S.tx - S.x) * TUNE.follow, -TUNE.maxv, TUNE.maxv);
     const d = on === 'moguls' ? dip(S) : 1;
     S.bump = on === 'moguls' ? 1 - d : 0;
-    const carve = TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
+    // over a crest's top the skis go light: little grip, more the faster you go
+    const onTop = CRESTS.light && (S.crests || []).find(c => S.y > c.y - 1.5 && S.y < c.y + 4);
+    const light = onTop ? 1 - CRESTS.light * Math.min(1, S.speed / g.speed) : 1;
+    const carve = light * TUNE.carve * (on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
     S.vx += clamp(want - S.vx, -carve, carve);
     if (on === 'moguls' && (MOGULS.push || MOGULS.jolt || MOGULS.wobble)) {
       // the mound's own slope: its side pushes you off sideways, its face slows you
@@ -862,6 +879,18 @@ export function step(S, dt) {
       // under the cloth: which way each flag's cloth hangs, from its pole into the gate
       const near = polesAt(gate, S.x, TUNE.flap).find(p => (S.x - p.x) * (gate.kind === 'single' ? gate.pass : p.i % 2 ? -1 : 1) > 0);
       if (near) gate.flap = { i: near.i, at: S.time };
+    }
+  }
+  if (!flying && CRESTS.hop && S.crests) {
+    // off the top at speed: a short flight
+    for (const c of S.crests) {
+      if (c.hopped || c.y <= y0 || c.y > S.y) continue;
+      c.hopped = true;
+      const k = (S.speed / g.speed - 0.75) / 0.25;
+      if (k <= 0) continue;
+      S.air = CRESTS.hop * Math.min(1.3, k);
+      S.flight = { air: S.air, zone: null };
+      ev.push({ jump: c, crest: true });
     }
   }
   if (!flying && S.cornices) {
