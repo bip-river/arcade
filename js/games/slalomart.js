@@ -162,6 +162,38 @@ function patch(g, u, p, n) {
   }
 }
 
+// An off-camber tilt: the snow falls away to one side (p.side). Paper layers stepping down
+// toward the low side, each a shade deeper, lines that follow the tilt, and loose snow that
+// has slid down it.
+function camber(g, u, p, n) {
+  const rx = p.rx * u, ry = p.ry * u, sd = p.side;
+  // the shade of the tilt: soft-edged, deepest toward the low side, fading into the slope
+  g.save(); g.scale(1, ry / rx);
+  const sh = g.createRadialGradient(sd * rx * 0.45, 0, 0, sd * rx * 0.2, 0, rx * 1.05);
+  sh.addColorStop(0, 'rgba(120,148,178,.62)'); sh.addColorStop(0.55, 'rgba(152,176,200,.4)'); sh.addColorStop(1, 'rgba(200,216,230,0)');
+  g.fillStyle = sh; g.beginPath(); g.arc(0, 0, rx * 1.05, 0, 7); g.fill();
+  g.restore();
+  // steps down: thin paper edges that run down the hill, bending toward the low side, each
+  // a shade deeper, fading out at their ends
+  for (let k = 0; k < 3; k++) {
+    const x0 = sd * rx * (-0.3 + k * 0.34), bend = sd * rx * 0.16, len = ry * (0.95 - Math.abs(k - 1) * 0.15);
+    const fade = (c, a) => { const gr = g.createLinearGradient(0, -len, 0, len); gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(0.5, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`); return gr; };
+    g.lineCap = 'round';
+    g.strokeStyle = fade(`${104 - k * 14},${130 - k * 14},${158 - k * 12}`, 0.7 + k * 0.1); g.lineWidth = (0.34 + k * 0.08) * u;
+    g.beginPath(); g.moveTo(x0 - bend, -len); g.quadraticCurveTo(x0 + bend, 0, x0 - bend, len); g.stroke();
+    g.strokeStyle = fade('255,255,255', 1); g.lineWidth = 0.22 * u;
+    const o = -sd * 0.4 * u;
+    g.beginPath(); g.moveTo(x0 - bend + o, -len); g.quadraticCurveTo(x0 + bend + o, 0, x0 - bend + o, len); g.stroke();
+  }
+  // snow that has slid down the tilt: short streaks, each ending in a small clump
+  for (let k = 0; k < 8; k++) {
+    const a = hash(n + k * 2.1) * 6.283, d = Math.sqrt(hash(n + k + 0.6)) * 0.75, x = Math.cos(a) * rx * d, y = Math.sin(a) * ry * d, len = (1.6 + hash(n + k + 0.3) * 1.6) * u;
+    g.strokeStyle = 'rgba(130,156,182,.4)'; g.lineWidth = 0.16 * u;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * len, y + len * 0.35); g.stroke();
+    g.fillStyle = 'rgba(253,253,250,.95)'; g.beginPath(); g.ellipse(x + sd * len, y + len * 0.35, 0.45 * u, 0.3 * u, 0, 0, 7); g.fill();
+  }
+}
+
 const WIDE_ = 100;   // the hill's width in hill units (WIDE in the rules)
 // A smooth line through points given in screen pixels.
 function curve(g, p) {
@@ -523,7 +555,7 @@ export function drawScene(g, view, S, o) {
     // a drift cut by a roll-in's packed track: drawn either side of it
     if (p.cut) { g.beginPath(); g.rect(-1e4, -1e4, sx(p.cut[0]) + 1e4, 2e4); g.rect(sx(p.cut[1]), -1e4, 2e4, 2e4); g.clip(); }
     g.translate(sx(p.x), sy(p.y));
-    if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'berm') (BERM.look === 'wall' ? bermWall : berm)(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
+    if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'camber') camber(g, u, p, p.x * 7 + p.y); else if (p.kind === 'berm') (BERM.look === 'wall' ? bermWall : berm)(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
     g.restore();
   }
   for (const r of S.ridges || []) {

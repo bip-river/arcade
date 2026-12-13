@@ -476,3 +476,30 @@ test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; 
     assert.ok(S.y > creekY(c, S.x) + c.h, 'up on the far bank');
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1, { on: true }); Object.assign(COURSE, saved); }
 });
+
+test('off-camber turns (course 27): off until Jack picks; when on, course 27 is in Backcountry, clean on the hint line at every setting, and the tilt slides the skier out', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, CAMBER, CAMBER_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures } = M;
+  const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.equal(CAMBER.on, false, 'off until picked');
+    assert.ok(!coursesOf(4).includes(27)); assert.ok(!openFeatures(400).includes('camber'));
+    CAMBER.on = true;
+    assert.ok(coursesOf(4).includes(27)); assert.ok(openFeatures(400).includes('camber'));
+    for (const slip of [0, 30, 50]) for (const grip of [0.6, 1]) for (const size of [0.8, 1.3]) for (const width of [0.65, 1]) for (const shape of ['even', 'build']) {
+      Object.assign(CAMBER, CAMBER_V1, { on: true, slip, grip, size, width }); COURSE.shape = shape;
+      const S = ski(newCourse(27));
+      assert.ok(!S.falls && !S.missed, `course 27 clean (slip ${slip}, grip ${grip}, size ${size}, width ${width}, ${shape})`);
+      assert.ok(S.patches.filter(p => p.kind === 'camber').length >= 8, 'tilts on course 27');
+    }
+    // holding still on a tilt: the skis slide out, toward its low side
+    Object.assign(CAMBER, CAMBER_V1, { on: true });
+    const S = newCourse(27), p = S.patches.find(q => q.kind === 'camber');
+    Object.assign(S, { x: p.x, y: p.y - 2, tx: p.x, vx: 0, next: S.gates.findIndex(g => g.y > p.y) });
+    S.speed = 30; const x0 = S.x;
+    for (let i = 0; i < 12; i++) step(S, 1 / 60);
+    assert.ok((S.x - x0) * p.side > 1, 'slid out toward the low side');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(CAMBER, CAMBER_V1); Object.assign(COURSE, saved); }
+});
