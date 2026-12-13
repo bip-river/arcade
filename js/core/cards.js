@@ -335,8 +335,8 @@ export class CardTable {
     if (this.game.hintDrawn) this.game.hintDrawn(h);
   }
 
-  shake(pile, index) {
-    sound.play('invalid');
+  shake(pile, index, heard) {
+    sound.play('invalid', heard);
     const cards = this.game.state.piles[pile] || [];
     for (let i = Math.max(0, index); i < cards.length; i++) {
       const c = this.cards.get(cards[i] >> 1);

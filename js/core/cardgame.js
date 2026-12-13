@@ -213,7 +213,7 @@ export class CardGame {
     store.del('save:' + this.id);
     this.refresh();
     const order = this.winOrder();
-    sound.play('win', { delay: 0.3 });
+    sound.play('win', { delay: 0.3, ...(this.endHeard ? this.endHeard() : {}) });
     if (order.length) this.fx = this.celebrate(order);
     const S0 = S;
     setTimeout(() => {
@@ -254,7 +254,7 @@ export class CardGame {
     store.del('save:' + this.id);
     this.table.hint(null);
     this.refresh();
-    sound.play('over');
+    sound.play('over', this.endHeard ? this.endHeard() : undefined);
     this.shell.dialog({
       title,
       rows,

@@ -48,6 +48,16 @@ export function plays(v, onto, wrap) {
 
 export const left = P => T.reduce((n, t) => n + P[t].length, 0);
 
+// What a card played says to the music (core/sound.js 'chain'): the run so far (n), the card's
+// rank and the rank it was played on (from), where its column is (pan, -1 left to 1 right), how
+// many columns are now clear if this card cleared one (cleared), the cards left in the columns and
+// in the stock.
+export function heard(S, col, was) {
+  const P = S.piles, i = T.indexOf(col), v = P.waste[P.waste.length - 1];
+  return { n: S.run || 1, rank: rankOf(v), from: was == null ? 0 : rankOf(was), pan: +((i - 3) / 3).toFixed(2),
+    cleared: P[col].length ? 0 : T.filter(t => !P[t].length).length, left: left(P), stock: P.stock.length };
+}
+
 export function hasPlay(S) {
   const P = S.piles, w = P.waste[P.waste.length - 1];
   return T.some(t => P[t].length && plays(P[t][P[t].length - 1], w, S.wrap));
@@ -162,11 +172,14 @@ export default class Golf extends CardGame {
   drop(from) {
     this.begin();
     const S = this.state, P = S.piles;
+    const was = P.waste[P.waste.length - 1];
     P.waste.push(P[from].pop());
     this.lastMoved = cardCode(P.waste[P.waste.length - 1]);
-    // Each card played without turning the stock is a step higher up the scale.
+    // Each card played without turning the stock is a step higher up the scale. What the music
+    // hears (a Score of Golf's own sings the card itself): the run so far, the card's rank and
+    // the one it was played on, where its column is, and a column cleared (how many are clear).
     S.run = (S.run || 0) + 1;
-    sound.play('chain', { n: S.run });
+    sound.play('chain', heard(S, from, was));
     this.commit();
   }
 
@@ -178,17 +191,20 @@ export default class Golf extends CardGame {
       P.waste.push(faceUp(P.stock.pop()));
       this.lastMoved = 'stock';
       this.state.run = 0;
-      sound.play('draw');
+      sound.play('draw', { rank: rankOf(P.waste[P.waste.length - 1]), stock: P.stock.length, pan: -0.15 });
       this.commit();
       return;
     }
     if (pile[0] !== 't' || i < 0) return;
     const last = P[pile].length - 1;
     if (this.canDrop(pile, last, 'waste')) this.drop(pile);
-    else this.table.shake(pile, last);
+    else this.table.shake(pile, last, { rank: rankOf(P[pile][last]), pan: +((T.indexOf(pile) - 3) / 3).toFixed(2) });
   }
 
   isWon() { return left(this.state.piles) === 0; }
+
+  // What the music hears when the game is lost or won: the cards left in the columns, and in the stock.
+  endHeard() { const P = this.state.piles; return { left: left(P), stock: P.stock.length }; }
 
   finalScore() { return -this.state.piles.stock.length; }
   scoreOrder() { return { lowerIsBetter: true }; }
