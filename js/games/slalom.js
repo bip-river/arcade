@@ -1032,6 +1032,11 @@ export function step(S, dt) {
       }
     }
   }
+  tally(S, ev, dt);
+  for (const e of ev) {
+    if ((e.fall || (e.gate && !e.made)) && S.firstSlip == null) S.firstSlip = S.made;
+    if (e.pole && S.firstTouch == null) S.firstTouch = S.made;
+  }
   if (timed(S)) {
     if (S.y >= S.finish) { S.ended = true; ev.push({ finish: true }); }
   } else {
@@ -1166,6 +1171,99 @@ export function follow(S) {
   return on + (on - S.x) * 0.6;            // lean past it a little, to make up for the skier's lag
 }
 
+// ---------- scoring (element 20; defaults as today until Jack picks) ----------
+// past: seconds over the hint line's own time that earn a fourth medal, Diamond, once you
+//   have gold (null = no such medal). next: the finish card names your nearest next goal.
+// retry: one tap starts a course over (no question asked). challenge: each course gets a
+//   fourth goal of its own. goals: three goals at a time on the Open hill, a new set each
+//   time all three are done. gentle: the first two courses give medals more easily, and the
+//   hint line shows itself on your first run.
+export const SCORE_V1 = { past: null, next: false, retry: false, challenge: false, goals: false, gentle: false };
+export const SCORE = { ...SCORE_V1 };
+// What a run did, for challenges and goals: counted as it goes (tally below).
+function tally(S, ev, dt) {
+  const T = S.tally || (S.tally = { touch: 0, wobble: 0, hard: 0, land: 0, zone: 0, hop: 0, edge: 0, stumble: 0, deep: 0, berms: [], forks: 0, narrow: 0, jumps: 0 });
+  for (const e of ev) {
+    if (e.pole) T.touch++;
+    if (e.wobble) T.wobble++;
+    if (e.stumble) T.stumble++;
+    if (e.edge) T.edge++;
+    if (e.jump) { T.jumps++; if (e.crest) T.hop++; }
+    if (e.land) { T.land++; if (e.zone) T.zone++; if (e.hard) T.hard++; }
+    if (e.gate && e.made && e.gate.alt) {
+      const ways = [e.gate, e.gate.alt, e.gate.alt2].filter(Boolean), nar = ways.reduce((a, b) => (b.w < a.w ? b : a));
+      T.forks++; if (Math.abs(S.x - nar.x) <= nar.w / 2) T.narrow++;
+    }
+  }
+  if (!(S.air > 0) && !S.down) {
+    const on = under(S);
+    if (on === 'deep') T.deep += dt;
+    if (on === 'berm') { const p = S.patches.find(q => q.kind === 'berm' && inPatch(q, S.x, S.y)); if (p && !T.berms.includes(p.y)) T.berms.push(p.y); }
+  }
+}
+// Each course's own challenge: what it asks, and whether a finished run did it.
+const count = (S, k) => (S[k] || []).length;
+const zones = S => (S.ramps || []).filter(r => r.zone).length;
+const berms = S => (S.patches || []).filter(p => p.kind === 'berm').length;
+const NO_TOUCH = { text: 'Touch no flag', ok: (S, T) => !T.touch };
+export const CHALLENGES = {
+  open: { text: 'No gate missed, no flag touched', ok: (S, T) => !S.missed && !T.touch },
+  birch: NO_TOUCH,
+  rhythm: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
+  lift: NO_TOUCH,
+  giant: { text: 'Touch no flag, no falls', ok: (S, T) => !T.touch && !S.falls },
+  narrowing: NO_TOUCH,
+  single: { text: 'Every flag passed on its side', ok: (S, T) => !S.missed },
+  deep: { text: 'Under half a second in deep snow', ok: (S, T) => T.deep < 0.5 },
+  lake: NO_TOUCH,
+  tight: NO_TOUCH,
+  jump: { text: 'No hard landings', ok: (S, T) => !T.hard && !S.falls },
+  dawn: { text: 'Under half a second in deep snow', ok: (S, T) => T.deep < 0.5 },
+  field: { text: 'No wobble on the bumps', ok: (S, T) => !T.wobble },
+  alley: NO_TOUCH,
+  fork3: { text: 'Take every narrow way', ok: (S, T) => T.forks > 0 && T.narrow === T.forks },
+  rollers: { text: 'Fly off every crest', ok: (S, T) => T.hop >= count(S, 'crests') },
+  gully: { text: 'Ride every bank', ok: (S, T) => T.berms.length >= berms(S) },
+  cornice: { text: 'Ride every bank', ok: (S, T) => T.berms.length >= berms(S) },
+  narrows: { text: 'Brush no tree', ok: (S, T) => !T.stumble && !S.falls },
+  kickers: { text: 'Land in every zone', ok: (S, T) => T.zone >= zones(S) },
+  lamp: NO_TOUCH,
+  ridge: { text: 'Touch the crumbling edge 3 times at most', ok: (S, T) => T.edge <= 3 && !S.falls },
+  superg: { text: 'Land in every zone', ok: (S, T) => T.zone >= zones(S) },
+  summit: { text: 'Every gate, no falls, no flag touched', ok: (S, T) => !S.missed && !S.falls && !T.touch },
+};
+export const challengeOf = S => (SCORE.challenge && S.mode === 'course' ? CHALLENGES[S.sig] || null : null);
+export const challengeDone = S => { const c = challengeOf(S); return !!(c && S.ended && c.ok(S, S.tally || {})); };
+// The nearest next goal after a run, in one line (SCORE.next).
+export function nextGoal(S, s) {
+  if (!SCORE.next || !timed(S)) return '';
+  const t = total(S), have = s.medal || 0, top = topMedal();
+  if (S.missed) return `Next: every gate. You missed ${S.missed} (+${S.missed * PENALTY} s).`;
+  if (S.falls && !s.noFalls) return 'Next: a run with no falls.';
+  if (have < top) {
+    const m = have + 1, gap = Math.round((t - medalTime(S, m)) * 10) / 10;
+    if (gap > 0 && gap <= 3) return `Next: ${MEDALS[m].toLowerCase()}, ${gap.toFixed(1)} s faster.`;
+  }
+  const c = challengeOf(S);
+  if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Next: ${c.text.toLowerCase()}.`;
+  if (have < top) return `Next: ${MEDALS[have + 1].toLowerCase()} at ${fmtRun(medalTime(S, have + 1))}.`;
+  return 'Everything here is done. Beat your best.';
+}
+// Open hill goals (SCORE.goals): three at a time, each a little harder at each level.
+const OPEN_GOALS = [
+  { id: 'gates', text: L => `Pass ${15 + 10 * L} gates in one run`, ok: (S, T, L) => S.made >= 15 + 10 * L },
+  { id: 'row', text: L => `${8 + 4 * L} gates in a row`, ok: (S, T, L) => S.bestStreak >= 8 + 4 * L },
+  { id: 'clean', text: L => `${10 + 5 * L} gates before your first miss or fall`, ok: (S, T, L) => (S.firstSlip == null ? S.made : S.firstSlip) >= 10 + 5 * L },
+  { id: 'touch', text: L => `${10 + 5 * L} gates without touching a flag`, ok: (S, T, L) => (S.firstTouch == null ? S.made : S.firstTouch) >= 10 + 5 * L },
+  { id: 'jumps', text: L => `Fly ${1 + L} times in one run`, ok: (S, T, L) => T.jumps >= 1 + L, from: 3 },
+  { id: 'banks', text: L => `Ride ${1 + L} banks in one run`, ok: (S, T, L) => T.berms.length >= 1 + L, from: 2 },
+];
+export function openGoals(level) {
+  const pool = OPEN_GOALS.filter(g => !(g.from > level));
+  return [0, 1, 2].map(i => pool[(level + i) % pool.length]).map(g => ({ id: g.id, text: g.text(level) }));
+}
+export const openGoalMet = (S, id, level) => { const g = OPEN_GOALS.find(q => q.id === id); return !!g && g.ok(S, S.tally || { berms: [] }, level); };
+
 // The time the line above takes on a course: the yardstick for its medals.
 const pars = new Map();
 export function par(S) {
@@ -1177,11 +1275,18 @@ export function par(S) {
   }
   return pars.get(key);
 }
-export const MEDALS = ['', 'Bronze', 'Silver', 'Gold'];
+export const MEDALS = ['', 'Bronze', 'Silver', 'Gold', 'Diamond'];
 const MARGIN = [0, 8, 3.5, 1];             // seconds over par that still earn bronze, silver, gold
-const marginOf = (S, m) => (m === 3 && S.mode === 'course' && specOf(S.course).gold != null ? specOf(S.course).gold : MARGIN[m]);
+// Gentle start (SCORE.gentle): the first two courses give their medals more easily.
+const GENTLE = [0, 14, 7, 2.5];
+const marginOf = (S, m) => {
+  if (m === 4) return SCORE.past;                                    // the medal past gold: the line's own time
+  if (SCORE.gentle && S.mode === 'course' && S.course <= 2) return GENTLE[m];
+  return m === 3 && S.mode === 'course' && specOf(S.course).gold != null ? specOf(S.course).gold : MARGIN[m];
+};
+export const topMedal = () => (SCORE.past != null ? 4 : 3);
 export const medalTime = (S, m) => Math.round((par(S) + marginOf(S, m)) * 100) / 100;
-export const medal = (S, time) => (time == null ? 0 : [3, 2, 1].find(m => time <= medalTime(S, m)) || 0);
+export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal()).find(m => time <= medalTime(S, m)) || 0);
 
 // How far along the run is, for the music: down the course, or toward forty gates.
 export const progress = S => clamp(timed(S) ? S.y / S.finish : S.made / 40, 0, 1);
@@ -1205,7 +1310,7 @@ export const keyOf = (mode, course) => (mode === 'course' ? courseKey(course) : 
 const nameOf = (mode, course) => (mode === 'course' ? 'Course ' + course : mode === 'daily' ? 'Today’s course' : 'Open hill');
 const cap = t => t[0].toUpperCase() + t.slice(1);
 // "Every gate ✓  No falls ✓  Gold –"
-const goalLine = s => goalsMet(s).map((m, i) => GOALS[i] + (m ? ' ✓' : ' –')).join('  ');
+const goalLine = s => goalsMet(s).map((m, i) => (GOALS[i] || 'Challenge') + (m ? ' ✓' : ' –')).join('  ');
 const listOf = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 const dateOf = day => new Date(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 // Today's statistics for the course of the day: yesterday's best is not today's.
@@ -1217,7 +1322,7 @@ const statsOf = (mode, course) => (mode === 'daily' ? dailyStats() : stats.get(k
 // A course's three goals (Jack's picks, 2026-12-11): every gate, no falls, gold. A clean run
 // from before there were goals counts for the first two.
 export const GOALS = ['Every gate', 'No falls', 'Gold'];
-export const goalsMet = s => [!!(s.allGates || s.clean), !!(s.noFalls || s.clean), (s.medal || 0) >= 3];
+export const goalsMet = s => [!!(s.allGates || s.clean), !!(s.noFalls || s.clean), (s.medal || 0) >= 3, ...(SCORE.challenge ? [!!s.challenge] : [])];
 // A run is open when every course of the run before has been finished, or when one of its
 // own courses already has been (so no one loses a course they have skied).
 export function runOpen(r, get = n => stats.get(courseKey(n)), was = n => (courseKey(n) === 'slalom-c' + n ? {} : stats.get('slalom-c' + n))) {
@@ -1350,7 +1455,7 @@ export default class Slalom {
 
   start() {
     this.shell.tools([
-      { id: 'new', label: 'New', onTap: () => this.askNew() },
+      { id: 'new', label: SCORE.retry ? 'Retry' : 'New', onTap: () => (SCORE.retry && timed(this.S) ? this.newRun() : this.askNew()) },
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
       { id: 'runs', label: 'Courses', onTap: () => this.pickRun() },
     ]);
@@ -1410,13 +1515,15 @@ export default class Slalom {
       // racing a medal's pace until you've won it here, then your best
       const won = statsOf(S.mode, S.course).medal || 0;
       if (GHOSTS.target === 'gold' && won < 3) this.ghost = paceGhost(S, 3);
-      if (GHOSTS.target === 'next' && won < 3) this.ghost = paceGhost(S, won + 1);
+      if (GHOSTS.target === 'next' && won < topMedal()) this.ghost = paceGhost(S, won + 1);
     }
     this.fit();
     this.refresh();
     this.draw(0);
     this.showBanner();
     sound.progress(progress(S));
+    // a gentle start: on your first run of the first two courses the hint line shows itself
+    if (SCORE.gentle && S.mode === 'course' && S.course <= 2 && !(statsOf(S.mode, S.course).played > 0)) this.showHint(true);
   }
 
   askNew() {
@@ -1558,7 +1665,7 @@ export default class Slalom {
         const have = rec.stats.medal || 0;
         this.shell.dialog({
           title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,
-          text: [rec.medal ? `${MEDALS[rec.medal]} medal!` : '', opened ? `The ${opened} run is open!` : ''].filter(Boolean).join(' '),
+          text: [rec.medal ? `${MEDALS[rec.medal]} medal!` : '', rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} run is open!` : '', nextGoal(S, rec.stats)].filter(Boolean).join(' '),
           center: true,
           rows: [
             ['Time', fmtRun(total(S))],
@@ -1567,7 +1674,8 @@ export default class Slalom {
             ...(S.bonus ? [['Landings', `−${S.bonus} s`]] : []),
             ['Best time', fmtRun(rec.stats.bestTime)],
             ['Medal', have ? MEDALS[have] : 'None yet'],
-            ...(have < 3 ? [[`For ${MEDALS[have + 1].toLowerCase()}`, fmtRun(medalTime(S, have + 1))]] : []),
+            ...(have < topMedal() ? [[`For ${MEDALS[have + 1].toLowerCase()}`, fmtRun(medalTime(S, have + 1))]] : []),
+            ...(challengeOf(S) ? [['Challenge', challengeOf(S).text + (rec.stats.challenge ? ' ✓' : ' –')]] : []),
             ...(S.mode === 'course' ? [['Goals', goalLine(rec.stats)]] : []),
           ],
           actions: [
@@ -1579,10 +1687,12 @@ export default class Slalom {
       } else {
         this.shell.dialog({
           title: rec.best ? 'New best!' : 'Run over',
+          text: rec.level ? `New goals! Level ${rec.level + 1}.` : '',
           rows: [
             ['Gates made', fmtNum(S.made)],
             ['Most in a row', fmtNum(S.bestStreak)],
             ['Best', `${fmtNum(rec.stats.bestScore || 0)} gates`],
+            ...(rec.goals || []).map(g => [g.done ? 'Done' : 'Goal', g.text + (g.done ? ' ✓' : '')]),
           ],
           actions: [{ label: 'Close' }, { label: 'Again', primary: true, onTap: () => this.newRun() }],
         });
@@ -1599,9 +1709,10 @@ export default class Slalom {
     S.recorded = true;
     s.played++;
     s.gates = (s.gates || 0) + S.made;
-    let best = false, earned = 0;
+    let best = false, earned = 0, challenge = false, goals = null, level = 0;
     if (timed(S) && S.ended) {
       s.won++;
+      if (challengeDone(S) && !s.challenge) { s.challenge = true; challenge = true; }
       if (!S.missed && !S.falls) s.clean = (s.clean || 0) + 1;
       if (!S.missed) s.allGates = true;
       if (!S.falls) s.noFalls = true;
@@ -1625,9 +1736,15 @@ export default class Slalom {
     } else if (S.mode === 'open') {
       s.bestStreak = Math.max(s.bestStreak || 0, S.bestStreak);
       if (S.made > 0 && stats.better(S.made, s.bestScore, false)) { s.bestScore = S.made; best = S.ended; }
+      if (SCORE.goals) {
+        // three goals at a time; done ones stay done; all three bring the next level
+        const L = s.goalLevel || 0, done = new Set(s.goalDone || []);
+        goals = openGoals(L).map(g => { if (openGoalMet(S, g.id, L)) done.add(g.id); return { ...g, done: done.has(g.id) }; });
+        if (goals.every(g => g.done)) { s.goalLevel = L + 1; s.goalDone = []; level = L + 1; } else s.goalDone = [...done];
+      }
     }
     stats.put(key, s);
-    return { best, medal: earned, stats: s };
+    return { best, medal: earned, stats: s, challenge, goals, level };
   }
 
   // ----- drawing -----
@@ -1676,11 +1793,12 @@ export default class Slalom {
 
   // Draws the line through the next four gates, and says what matters most about the
   // way to the next one.
-  showHint() {
+  showHint(quiet = false) {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     this.lineTo = passed(S) + HINT.reach;
     this.hintPath = HINT.path === 'skied' ? skied(S) : null;
+    if (quiet) return;                 // the line only (a first run's gentle start)
     sound.play('select');
     const g = S.gates[S.next], after = S.gates[S.next + 1];
     const between = o => o.y > S.y && g && o.y < g.y;
@@ -1739,7 +1857,7 @@ export default class Slalom {
     const hintFor = n => {
       const s = stats.get(courseKey(n));
       const met = goalsMet(s).filter(Boolean).length;
-      if (s.bestTime != null) return fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '') + ` · ${met} of 3 goals`;
+      if (s.bestTime != null) return fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '') + ` · ${met} of ${goalsMet(s).length} goals`;
       return SIGS[sigOf(n)].name;
     };
     return Array.from({ length: 6 }, (_, i) => r * 6 + i + 1).map(n => ({ label: 'Course ' + n, hint: hintFor(n), checked: this.mode === 'course' && this.course === n, onTap: () => this.setRun('course', n) }));

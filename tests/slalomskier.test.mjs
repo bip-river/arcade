@@ -377,3 +377,37 @@ test('courses: Jack\'s picks (climb, even, build, by weekday); every order, leng
     assert.ok(!M.runOpen(2, n => ({}), n => ({})));
   } finally { Object.assign(COURSE, COURSE_V1); }
 });
+
+test('scoring: settings as today until Jack picks; every course challenge can be done, the medal past gold is the line\'s own time', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { SCORE, SCORE_V1, newCourse, follow, steer, step, total, medal, medalTime, topMedal, challengeOf, challengeDone, nextGoal, openGoals, openGoalMet, COURSE } = M;
+  assert.deepEqual(SCORE, SCORE_V1);
+  assert.equal(topMedal(), 3);
+  const ski = (S, aim = follow) => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, aim(S)); step(S, 1 / 60); } return S; };
+  // a line that keeps out of deep snow: the challenge on deep-snow courses asks for one
+  const inP = (p, x, y) => Math.abs(y - p.y) <= p.ry;
+  const avoid = S => { let tx = follow(S); for (const ah of [3, 6, 9, 12]) for (const p of S.patches.filter(q => q.kind === 'deep')) { const y = S.y + ah; if (!inP(p, tx, y)) continue; const h = p.rx * Math.sqrt(Math.max(0, 1 - ((y - p.y) / p.ry) ** 2)) + 3; if (Math.abs(tx - p.x) < h) tx = tx < p.x ? p.x - h : p.x + h; } return tx; };
+  const saved = { ...COURSE };
+  try {
+    Object.assign(SCORE, { past: 0, next: true, retry: true, challenge: true, goals: true, gentle: true });
+    Object.assign(COURSE, { order: 'climb', length: 'even', shape: 'build', daily: 'week' });
+    for (let n = 1; n <= 24; n++) {
+      const S = ski(newCourse(n)), c = challengeOf(S);
+      assert.ok(c && c.text, `course ${n} has a challenge`);
+      // by the hint line, a line round deep snow, or one of a dozen late, wandering thumbs
+      const late = (tau, amp, sd) => { const T = newCourse(n); let tx = T.x; for (let i = 0; i < 60 * 300 && !T.ended; i++) { tx += (follow(T) + amp * Math.sin(T.time * 2 * Math.PI / 1.3 + sd * 1.7) - tx) * Math.min(1, (1 / 60) / tau); steer(T, tx); for (const e of step(T, 1 / 60)) if (e.up) tx = T.x; } return T; };
+      const people = () => [[0.18, 0], [0.18, 1.5], [0.24, 0], [0.24, 1.5], [0.3, 0], [0.3, 1.5]].some(([t, a]) => [1, 2].some(sd => challengeDone(late(t, a, sd))));
+      assert.ok(challengeDone(S) || challengeDone(ski(newCourse(n), avoid)) || people(), `course ${n}: "${c.text}" can be done`);
+      assert.equal(medal(S, total(S)), 4, `course ${n}: the hint line's own time earns the medal past gold`);
+      assert.ok(medalTime(S, 4) < medalTime(S, 3));
+    }
+    const S = ski(newCourse(1));
+    assert.ok(Math.abs(medalTime(S, 1) - medalTime(S, 3) - 11.5) < 0.01, 'a gentle start on course 1');
+    assert.match(nextGoal(S, { medal: 3, noFalls: true }), /Next: diamond|Everything/);
+    S.missed = 2; assert.match(nextGoal(S, {}), /every gate/);
+    const g0 = openGoals(0); assert.equal(g0.length, 3); assert.equal(new Set(g0.map(g => g.id)).size, 3);
+    assert.notDeepEqual(openGoals(1).map(g => g.text), g0.map(g => g.text), 'the next set is new');
+    const O = M.newRun('open', 0, 12345); ski(O, follow);
+    assert.ok(g0.some(g => openGoalMet(O, g.id, 0)), 'the hint line meets a first-level goal on the open hill');
+  } finally { Object.assign(SCORE, SCORE_V1); Object.assign(COURSE, saved); }
+});
