@@ -207,10 +207,11 @@ test('banked turns: Jack\'s picks; placed on the line they are ridden, faster, a
   Object.assign(BERM, mine);
 });
 
-test('forks and chutes: as before by default; with every way clear and the wide way outside, every way is clean and the narrow way is quickest', async () => {
+test('forks and chutes: Jack\'s picks; with every way clear and the wide way outside, every way is clean and the narrow way is quickest', async () => {
   const { FORKS, FORKS_V1, CHUTE, CHUTE_V1, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
-  assert.deepEqual(FORKS, FORKS_V1); assert.deepEqual(CHUTE, CHUTE_V1);
-  Object.assign(FORKS, { clear: 'all', order: 'out', split: 'grove', signs: true }); Object.assign(CHUTE, { look: 'woods', floor: true });
+  assert.deepEqual(FORKS, { ...FORKS_V1, clear: 'all', order: 'out', split: 'grove', signs: true, narrow: 0.85, ice: true });
+  assert.deepEqual(CHUTE, { ...CHUTE_V1, look: 'woods', floor: true });
+  const mine = [{ ...FORKS }, { ...CHUTE }];
   const ride = (c, way) => {
     const S = newCourse(c); let last = { x: 50, y: 0 }, k = 0, pick = null;
     for (let i = 0; i < 60 * 300 && !S.ended; i++) {
@@ -227,5 +228,5 @@ test('forks and chutes: as before by default; with every way clear and the wide 
   assert.ok(ride(15, 'narrow').t < ride(15, 'alt').t, 'the narrow way is quicker than the wide');
   for (let c = 1; c <= COURSES; c++) { const S = newCourse(c); for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
   assert.ok(newCourse(19).obs.some(o => o.lane === 2), 'a chute has a second row behind');
-  Object.assign(FORKS, FORKS_V1); Object.assign(CHUTE, CHUTE_V1);
+  Object.assign(FORKS, mine[0]); Object.assign(CHUTE, mine[1]);
 });

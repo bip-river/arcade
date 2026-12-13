@@ -156,15 +156,17 @@ export const setBerm = o => Object.assign(BERM, o);
 // the wide (drawn in slalomart.js). order: 'any' (as before: the wide way goes on whichever side
 // fits, usually the inside of the turn, which makes it the short cut) or 'out' (narrow, middle,
 // wide from the middle of the hill outward: the narrow way is the short one).
-export const FORKS_V1 = { clear: 'some', split: 'two', signs: false, order: 'any' };
-export const FORKS = { ...FORKS_V1 };
+export const FORKS_V1 = { clear: 'some', split: 'two', signs: false, order: 'any', narrow: 1, ice: false };
+// Jack's picks (2026-12-12): every way clear, the wide way outside, a grove, signs. He found the
+// narrow way "too easy": narrower (85%) and its approach packed to ice (my answer, his to tune).
+export const FORKS = { ...FORKS_V1, clear: 'all', order: 'out', split: 'grove', signs: true, narrow: 0.85, ice: true };
 export const setForks = o => Object.assign(FORKS, o);
 // Tree chutes. look: 'rows' (one tree each side every 6.5, in line, as before) or 'woods' (the
 // inside row stands back a little, unevenly, never closer than before, with a second row of
 // trees and birches behind it, so it's a lane through a wood). floor: the lane's own packed snow
 // and old tracks drawn down it (slalomart.js).
 export const CHUTE_V1 = { look: 'rows', floor: false };
-export const CHUTE = { ...CHUTE_V1 };
+export const CHUTE = { ...CHUTE_V1, look: 'woods', floor: true };   // Jack's picks, 2026-12-12
 export const setChute = o => Object.assign(CHUTE, o);
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
@@ -244,7 +246,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 13: 2, 17: 2, 18: 2, 21: 2, 23: 2, 24: 2 };   // 17-24: banks moved onto the line
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 13: 2, 15: 2, 17: 2, 18: 3, 19: 2, 21: 2, 23: 2, 24: 3 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -392,7 +394,7 @@ function addGate(S) {
   if (what === 'fork') {
     // The narrow side is on the straight way; the wide side is past a stand of trees. On
     // three-way forks the narrow side is narrower, with a middle one past trees on the other side.
-    const three = S.sig === 'fork3', nw = w * (three ? 0.5 : 0.6), aw = w * 1.15, mw = w * 0.8;
+    const three = S.sig === 'fork3', nw = w * (three ? 0.5 : 0.6) * FORKS.narrow, aw = w * 1.15, mw = w * 0.8;
     const fits = (cx, cw) => cx - cw / 2 > 6 && cx + cw / 2 < WIDE - 6;
     if (FORKS.order === 'out') {
       // narrow nearest the middle of the hill, then the middle way, then the wide way furthest
@@ -518,6 +520,12 @@ function addGate(S) {
         if (ox > 2 && ox < WIDE - 2) S.obs.push(hash01(n + 9) < 0.3 ? { x: r1(ox), y: r1(yy + 3.2), r: 1.6, kind: 'birch', lane: 2 } : { x: r1(ox), y: r1(yy + 3.2), r: 3.2, kind: 'tree', lane: 2 });
       }
     }
+  }
+  if (what === 'fork' && FORKS.ice) {
+    // the narrow way's approach, packed to ice by everyone taking it: fast, but you can hardly
+    // turn on it, so line up before you reach it
+    const p = at(0.72);
+    S.patches.push({ kind: 'ice', x: r1(p.x), y: r1(p.y), rx: 5.5, ry: 10 });
   }
   if (S.sig === 'field' && G.n === 3) {
     // one long field of moguls, wall to wall, over the middle of the course
