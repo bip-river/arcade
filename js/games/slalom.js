@@ -1640,6 +1640,43 @@ export function valid(S) {
 }
 
 // 0:31.42
+// ---------- the top bar (element 21; defaults as today until Jack picks) ----------
+// items: 'today' (Gate, Missed, Time) or 'goal' (Gate, Time, and the next medal you haven't won
+// on this course with its time, as "Gold 0:24.5"; your best once you've won them all). A miss
+// adds its seconds to the Time either way. flash: for a moment after a miss, the Time reads
+// "+3 s", so the jump in the clock is explained. clock: 'tenths' (today) or 'seconds' while
+// running (calmer at the edge of your eye; the finish shows hundredths). strip: a thin strip
+// across the top of the slope: how far down you are, each gate made (brass) or missed (red),
+// and, with pace, a notch where the medal pace you're racing is now. chances (Open hill):
+// 'number' or 'dots' (filled for each left).
+export const TOPBAR_V1 = { items: 'today', flash: false, clock: 'tenths', strip: false, pace: false, chances: 'number' };
+export const TOPBAR = { ...TOPBAR_V1 };
+export const setTopbar = o => Object.assign(TOPBAR, o);
+export const FLASH_FOR = 1.2;      // seconds a miss shows as "+3 s" in the Time
+// The top bar's items for a run: [label, value] pairs. s: the course's stats; missAt: when the
+// last gate was missed (on the run's clock); best: the Open hill's best score.
+export function topItems(S, s = {}, missAt = null, best = 0) {
+  const T = TOPBAR;
+  if (!timed(S)) {
+    const left = chancesLeft(S);
+    return [['Gates', fmtNum(S.made)], ['Chances', T.chances === 'dots' ? '\u25cf'.repeat(left) + '\u25cb'.repeat(Math.max(0, CHANCES - left)) : left], ['Best', fmtNum(Math.max(S.made, best || 0))]];
+  }
+  const gate = ['Gate', `${Math.min(passed(S) + (S.ended ? 0 : 1), S.gates.length)} of ${S.gates.length}`];
+  const t = total(S);
+  let time = T.clock === 'seconds' && !S.ended ? fmtRun(Math.floor(t)).slice(0, -3) : fmtRun(Math.floor(t * 10) / 10).slice(0, -1);
+  if (T.flash && missAt != null && !S.ended && S.time - missAt < FLASH_FOR) time = `+${PENALTY} s`;
+  if (T.items !== 'goal') return [gate, ['Missed', S.missed], ['Time', time]];
+  const have = (s && s.medal) || 0;
+  const goal = have < topMedal() ? [MEDALS[have + 1], fmtRun(medalTime(S, have + 1)).slice(0, -1)] : ['Best', s && s.bestTime != null ? fmtRun(s.bestTime).slice(0, -1) : '\u2013'];
+  return [gate, ['Time', time], goal];
+}
+// The strip across the top of the slope (TOPBAR.strip): progress down the course, each gate's
+// state, and where the pace ghost is (a distance down the hill), or null.
+export function stripOf(S, paceY = null) {
+  if (!TOPBAR.strip || !timed(S) || !(S.finish > 0)) return null;
+  return { at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: TOPBAR.pace && paceY != null ? clamp(paceY / S.finish, 0, 1) : null };
+}
+
 export function fmtRun(t) {
   if (t == null) return '–';
   const c = Math.round(t * 100), m = Math.floor(c / 6000), s = Math.floor(c / 100) % 60, h = c % 100;
@@ -1857,6 +1894,7 @@ export default class Slalom {
     this.prev = { x: S.x, y: S.y };
     this.ghost = null;
     this.gap = null;               // the last gate's gap to the ghost, while it shows
+    this.missAt = null;            // when the last gate was missed (the top bar flashes "+3 s")
     if (timed(S)) {
       const kept = store.get(ghostKey(S));
       if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
@@ -1962,6 +2000,7 @@ export default class Slalom {
       if (e.gate) {
         // In a Score: a gate made is the tune, every fifth in a row adds a bell, and a
         // course's last gate is a landmark. A miss is the soft "not that".
+        if (!e.made) this.missAt = S.time;
         if (e.made) sound.play('gate', { streak: e.streak, last: e.last, side: e.gate.x < WIDE / 2 ? -1 : 1 });
         else sound.play('invalid');
         sound.progress(progress(S));
@@ -1990,8 +2029,7 @@ export default class Slalom {
 
   status() {
     const S = this.S;
-    if (timed(S)) return [['Gate', `${Math.min(passed(S) + (S.ended ? 0 : 1), S.gates.length)} of ${S.gates.length}`], ['Missed', S.missed], ['Time', fmtRun(Math.floor(total(S) * 10) / 10).slice(0, -1)]];
-    return [['Gates', fmtNum(S.made)], ['Chances', chancesLeft(S)], ['Best', fmtNum(Math.max(S.made, stats.get('slalom-open').bestScore || 0))]];
+    return topItems(S, timed(S) ? statsOf(S.mode, S.course) : {}, this.missAt, timed(S) ? 0 : stats.get('slalom-open').bestScore || 0);
   }
 
   refresh() {
@@ -2143,6 +2181,7 @@ export default class Slalom {
       x, y, trail: this.trail,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
       gap: this.gap && !S.ended && S.time - this.gap.at < GAP_FOR ? { v: this.gap.v, fade: clamp((GAP_FOR - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
+      strip: stripOf(S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
   }

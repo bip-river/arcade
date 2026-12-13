@@ -1179,6 +1179,27 @@ export function drawScene(g, view, S, o) {
   }
   if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
 
+  // the strip across the top (TOPBAR.strip): how far down, each gate made or missed, the pace
+  const st = o.strip, sh = st ? Math.max(7, 1.8 * u) : 0;
+  if (st) {
+    g.save();
+    g.fillStyle = 'rgba(30,44,58,.28)'; g.fillRect(0, 0, w, sh);
+    g.fillStyle = 'rgba(201,165,91,.85)'; g.fillRect(0, 0, w * st.at, sh);
+    for (const [f, k] of st.gates) {
+      g.fillStyle = k === 1 ? '#6b4e1c' : k === 2 ? RED : 'rgba(255,255,255,.9)';
+      g.fillRect(Math.round(w * f) - (k === 2 ? 1.5 : 1), 0, k === 2 ? 3 : 2, sh);
+    }
+    if (st.pace != null) {
+      // the pace you're racing: a white notch below the strip, pointing up at it
+      const px = w * st.pace;
+      g.fillStyle = '#ffffff'; g.strokeStyle = INK; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(px, sh); g.lineTo(px - 4, sh + 6); g.lineTo(px + 4, sh + 6); g.closePath(); g.fill(); g.stroke();
+    }
+    // you: a dark bead on the strip
+    g.fillStyle = INK; g.beginPath(); g.arc(w * st.at, sh / 2, sh * 0.75, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
+    g.restore();
+  }
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was
   if (o.gap) {
     const v = o.gap.v, even = Math.abs(v) < 0.05, text = (even ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' s';
@@ -1186,7 +1207,7 @@ export function drawScene(g, view, S, o) {
     g.globalAlpha = o.gap.fade;
     g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const tw = g.measureText(text).width, ph = Math.max(22, 6 * u), y = Math.max(14, 4 * u) + ph / 2;
+    const tw = g.measureText(text).width, ph = Math.max(22, 6 * u), y = sh + (st && st.pace != null ? 6 : 0) + Math.max(14, 4 * u) + ph / 2;
     g.fillStyle = 'rgba(255,255,255,.9)';
     g.beginPath(); g.roundRect(w / 2 - tw / 2 - ph / 2, y - ph / 2, tw + ph, ph, ph / 2); g.fill();
     g.fillStyle = even ? INK : v < 0 ? GO : RED;

@@ -643,3 +643,32 @@ test('pond skim (course 31): Jack\'s picks (on, as built); off keeps it out; on,
     assert.ok(S.pondHelp != null && S.sunk === S.sinks, 'after a sink, the lane of floats shows the way across');
   } finally { M.POND_AIM.on = true; Object.assign(EXTRA, EXTRA_V1); Object.assign(POND, POND_V1, { on: true, line: 0.25 }); Object.assign(COURSE, saved); }
 });
+
+test('top bar (element 21): today by default; goal names the next medal, a miss flashes +3 s, seconds clock, dots for chances, the strip', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { TOPBAR, TOPBAR_V1, topItems, stripOf, newCourse, newRun, step, steer, follow, medalTime, fmtRun } = M;
+  try {
+    assert.deepEqual({ ...TOPBAR }, { ...TOPBAR_V1 }, 'as today until Jack picks');
+    const S = newCourse(1);
+    for (let i = 0; i < 60 * 3; i++) { steer(S, follow(S)); step(S, 1 / 60); }
+    const today = topItems(S, {});
+    assert.deepEqual(today.map(i => i[0]), ['Gate', 'Missed', 'Time']);
+    assert.equal(today[2][1], fmtRun(Math.floor(M.total(S) * 10) / 10).slice(0, -1));
+    Object.assign(TOPBAR, { items: 'goal', flash: true, clock: 'seconds' });
+    const goal = topItems(S, { medal: 1 });
+    assert.deepEqual(goal.map(i => i[0]), ['Gate', 'Time', 'Silver']);
+    assert.equal(goal[2][1], fmtRun(medalTime(S, 2)).slice(0, -1));
+    assert.match(goal[1][1], /^\d:\d\d$/, 'whole seconds while running');
+    assert.equal(topItems(S, { medal: M.topMedal() - 1 })[2][0], M.MEDALS[M.topMedal()], 'the last medal still to win');
+    assert.equal(topItems(S, { medal: M.topMedal(), bestTime: 21.37 })[2][1], '0:21.3');
+    assert.equal(topItems(S, {}, S.time - 0.5)[1][1], `+${M.PENALTY} s`, 'a miss shows as +3 s for a moment');
+    assert.notEqual(topItems(S, {}, S.time - 2)[1][1], `+${M.PENALTY} s`);
+    Object.assign(TOPBAR, { chances: 'dots' });
+    const O = newRun('open', 0, 3);
+    assert.equal(topItems(O, {}, null, 12)[1][1], '\u25cf\u25cf\u25cf');
+    assert.equal(stripOf(S), null, 'no strip unless picked');
+    Object.assign(TOPBAR, { strip: true, pace: true });
+    const st = stripOf(S, S.y + 5);
+    assert.ok(st.at > 0 && st.at < 1 && st.gates.length === S.gates.length && st.pace > st.at);
+  } finally { Object.assign(TOPBAR, TOPBAR_V1); }
+});
