@@ -365,6 +365,7 @@ function specOf(course) {
 }
 // Anything above that changes a course's layout, so stats and ghosts of the old layout
 // are kept apart from the new (Jack, 2026-12-12: losing bests never matters).
+export const courseSpec = n => ({ ...specOf(n) });
 const layoutTag = course => (course > 12 && COURSE.order !== 'today' ? 'o' : '') + (COURSE.length !== 'today' ? 'l' : '') + (COURSE.shape !== 'even' && (SPECS[course].feat || []).length ? 's' : '');
 export const gatesIn = course => specOf(course).gates;
 export const featuresOf = course => specOf(course).feat;
