@@ -201,7 +201,7 @@ export const setCornice = o => Object.assign(CORNICE, o);
 // place: how far from the last gate to the next the top is (0.4 = as today; later = less time
 // once you see the gate). hazard: a rock just over the top on the side away from the arrow.
 export const CRESTS_V1 = { light: 0, hop: 0, place: 0.4, hazard: false };
-export const CRESTS = { ...CRESTS_V1 };
+export const CRESTS = { ...CRESTS_V1, light: 0.6, hop: 0.25, hazard: true };   // Jack's picks, 2026-12-12
 export const setCrests = o => Object.assign(CRESTS, o);
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
@@ -245,7 +245,7 @@ export const FEATURES = {
   moguls: { name: 'moguls', how: 'Bumps lift you, so you can only steer in the dips between them. Turn early.' },
   flush: { name: 'hairpins', how: 'Two to four gates stacked almost straight down. Make quick, small turns.' },
   fork: { name: 'forks', how: 'Trees split a gate in two. The narrow side is the short way; the wide side is easier but longer.' },
-  crest: { name: 'blind crests', how: 'You can’t see over a crest until you’re on it. The arrow on top points to the next gate.' },
+  crest: { name: 'blind crests', how: 'You can’t see over a crest until you’re on it. The sign on top points to the next gate. Go that way: a rock may wait on the other side.' },
   berm: { name: 'banked turns', how: 'Ride high on the banked snow round the turn and you come out faster.' },
   chute: { name: 'tree chutes', how: 'A narrow lane through the trees. Stay in the middle.' },
   landing: { name: 'landing zones', how: 'Long jumps. Keep your speed up to the ramp and land in the marked zone for 0.3 seconds off.' },
@@ -281,7 +281,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 17: 2, 18: 4, 19: 2, 20: 2, 21: 2, 23: 3, 24: 5 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 16: 2, 17: 2, 18: 5, 19: 2, 20: 2, 21: 3, 23: 4, 24: 6 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -1543,7 +1543,7 @@ export default class Slalom {
     else if (patch && patch.kind === 'ice') say = 'Get on your line before the ice. You can hardly turn on it, but it’s fast.';
     else if (patch && patch.kind === 'deep') say = 'The straight way clips deep snow. Going around it is longer but quicker.';
     else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.';
-    else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top.`;
+    else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`;
     else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
     else if (patch && patch.kind === 'moguls') say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.';
     else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;

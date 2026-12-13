@@ -271,16 +271,16 @@ test('cornices: Jack\'s picks; with flights by speed, a bigger drop, powder unde
   } finally { Object.assign(CORNICE, mine); }
 });
 
-test('crests: defaults as today; light skis, a hop and a rock away from the arrow keep every course clean on the hint line, and going straight over costs', async () => {
+test('crests: Jack\'s picks; light skis, a hop and a rock away from the arrow keep every course clean on the hint line, and going straight over costs', async () => {
   const { CRESTS, CRESTS_V1, newCourse, step, steer, follow, COURSES } = await import('../js/games/slalom.js');
   const { hideOf } = await import('../js/games/slalomcrest.js');
-  assert.deepEqual(CRESTS, CRESTS_V1);
-  Object.assign(CRESTS, { light: 0.6, hop: 0.25, place: 0.4, hazard: true });
+  const mine = { ...CRESTS };
+  assert.deepEqual(mine, { ...CRESTS_V1, light: 0.6, hop: 0.25, hazard: true });
   try {
     for (let c = 1; c <= COURSES; c++) { const S = newCourse(c); for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
     const blind = way => { const S = newCourse(16); for (let i = 0; i < 60 * 300 && !S.ended; i++) { const g = S.gates[S.next], cr = g && S.crests.find(k => k.y > S.y - 2 && k.y < g.y && hideOf(k, S.y) > 0.5); steer(S, cr ? (way === 'arrow' ? cr.x + cr.side * 5 : S.x) : follow(S)); step(S, 1 / 60); } return S; };
     const a = blind('arrow'), s = blind('straight');
     assert.equal(a.falls + a.missed, 0, 'following the arrow blind is clean');
     assert.ok(s.falls > 0, 'straight over the top meets a rock');
-  } finally { Object.assign(CRESTS, CRESTS_V1); }
+  } finally { Object.assign(CRESTS, mine); }
 });
