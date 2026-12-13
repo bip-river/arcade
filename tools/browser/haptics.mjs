@@ -1,4 +1,4 @@
-// "Vibrate on taps" in the running app at iPhone size. Chrome cannot tick, so this checks
+// "Vibration" (was "Vibrate on taps") in the running app at iPhone size. Chrome cannot tick, so this checks
 // the plumbing that js/core/haptics.js sets up for an iPhone: one click reaches the hidden
 // switch for a tap that sets a piece down, and none for any other tap, a swipe, the other
 // side's move, or with the setting off. What it cannot check is the feel: that needs a
@@ -130,7 +130,7 @@ const done = async (g, name) => { if (g.errors.length) fail.push(`${name} consol
 {
   const g = await open('');
   await g.page.click('#btn-settings');
-  const row = g.page.getByRole('switch', { name: /Vibrate on taps/ });
+  const row = g.page.getByRole('switch', { name: /Vibration/ });
   ok(await row.getAttribute('aria-checked') === 'true', 'setting: on to begin with');
   ok(await g.tap(row) === 0 && await row.getAttribute('aria-checked') === 'false', 'setting: turning it off is still');
   ok(await g.tap(row) === 1 && await row.getAttribute('aria-checked') === 'true', 'setting: turning it on ticks');
@@ -140,7 +140,7 @@ const done = async (g, name) => { if (g.errors.length) fail.push(`${name} consol
 {
   const g = await open('', { mode: 'none' });
   await g.page.click('#btn-settings');
-  ok(await g.page.getByRole('switch', { name: /Vibrate on taps/ }).count() === 0, 'no haptics: the setting is not offered');
+  ok(await g.page.getByRole('switch', { name: /Vibration/ }).count() === 0, 'no haptics: the setting is not offered');
   ok(await g.page.locator('.hx-root').count() === 0, 'no haptics: the game area is left alone');
   await done(g, 'none');
 }

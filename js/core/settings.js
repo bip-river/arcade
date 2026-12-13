@@ -90,7 +90,7 @@ export function openSettings(ctx, page = 'home') {
   };
 
   // The front page holds six things (Jack's sorting, 2026-12-10): Volume, Music, Play when
-  // silenced, Vibrate on taps, Backup, About. The lead instrument, "You and the band" and
+  // silenced, Vibration, Backup, About. The lead instrument, "You and the band" and
   // the single instruments are tucked into Music; the tilt test and Restart sound into
   // About, under Fixing problems. The Pond slider, the list of every game sound and the
   // list of every guide are gone.
@@ -120,7 +120,7 @@ export function openSettings(ctx, page = 'home') {
         state,
         // A tick under the finger, offered only where the device can give one.
         ...(haptics.available ? group('Feel', (() => {
-          const b = toggle('Vibrate on taps', 'A light tick when a piece lands', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); }, 'buzz');
+          const b = toggle('Vibration', 'A light tick when a piece lands or you pass a gate', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); }, 'buzz');
           haptics.cover(b);
           return b;
         })()) : []),

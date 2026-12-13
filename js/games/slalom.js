@@ -19,6 +19,7 @@
 import { el, fmtNum, clamp, randomSeed } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { haptics } from '../core/haptics.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
@@ -1693,6 +1694,41 @@ export const CARDS_V1 = { start: 'text', chips: false, finish: 'today', splits: 
 // Jack's picks (2026-12-13): a moving picture of the new thing, goal chips, the clean finish, splits.
 export const CARDS = { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: true };
 export const setCards = o => Object.assign(CARDS, o);
+// Element 24, vibration (2026-12-13). What a run feels like under the thumb. On an iPhone a web
+// page has one tick, one strength; Slalom gets it while the thumb steers through a switch kept
+// under the thumb (core/dragtick.js), so a tick plays on the thumb's next movement. On Android
+// each feel has its own weight (navigator.vibrate); an App Store build would use the iPhone's
+// full set (core/feel.js). iphone: 'drag' (ticks while steering) or 'off'. gate: 'every' gate
+// made, 'row' (every fifth in a row and the course's last gate) or 'none'. pole: a flag hit
+// (not a brush past). miss: a gate missed. fall: a fall (and sinking, a creek, the ridge).
+// land: a landing (in the zone, or a hard one). bumps: 'hard' (a stumble, the ridge's edge),
+// 'all' (also every mogul jolt and slush grab) or 'none'. skate: each skating stroke on the
+// flats. start: the tap that starts a run. finish: crossing the line. wait: how long a tick
+// may wait for the thumb to move, in seconds (later, it is dropped).
+export const VIBE_V1 = { iphone: 'off', gate: 'none', pole: false, miss: false, fall: false, land: false, bumps: 'none', skate: false, start: false, finish: false, wait: 0.15 };
+// Jack's picks (2026-12-13, all my read): tick while steering on an iPhone; every gate made, a
+// pole hit, a fall, a landing, hard bumps, each skating stroke, the start tap and the finish.
+export const VIBE_READ = { ...VIBE_V1, iphone: 'drag', gate: 'every', pole: true, fall: true, land: true, bumps: 'hard', skate: true, start: true, finish: true };
+export const VIBE = { ...VIBE_READ };
+export const setVibe = o => Object.assign(VIBE, o);
+// What one step's events are felt as: a list of feels (core/feel.js names), strongest first.
+// One a step at most is played (a tick cannot be told from two at once).
+export function feelsOf(events, V = VIBE) {
+  const out = [];
+  for (const e of events) {
+    if (e.gate && e.made && (V.gate === 'every' || (V.gate === 'row' && (e.last || (e.streak && e.streak % 5 === 0))))) out.push(e.last ? 'success' : e.streak && e.streak % 5 === 0 ? 'medium' : 'light');
+    if (e.gate && !e.made && V.miss) out.push('warning');
+    if (e.fall && V.fall) out.push('heavy');
+    else if (e.pole && V.pole) out.push('rigid');
+    if (e.land && V.land && (e.zone || e.hard)) out.push(e.hard ? 'heavy' : 'medium');
+    if ((e.stumble || e.edge) && V.bumps !== 'none') out.push('rigid');
+    if ((e.wobble || e.grab) && !e.stumble && V.bumps === 'all') out.push('soft');
+    if (e.skate && V.skate) out.push('select');
+    if (e.finish && V.finish) out.push('success');
+  }
+  const rank = ['heavy', 'success', 'rigid', 'medium', 'warning', 'light', 'soft', 'select'];
+  return out.sort((a, b) => rank.indexOf(a) - rank.indexOf(b));
+}
 // The four goals of a course as chips: { text, done }.
 export function goalChips(S, s = {}) {
   if (!timed(S)) return [];
@@ -1858,7 +1894,7 @@ export default class Slalom {
       tick: dt => this.tick(dt),
       draw: alpha => this.draw(alpha),
       onHold: () => this.held(),
-      onGo: () => { this.banner.hide(); this.drag = null; },
+      onGo: () => { this.banner.hide(); this.drag = null; haptics.dragging(VIBE.iphone === 'drag'); },
     });
     this.banner = tapToGo(this.wrap, () => this.go());
 
@@ -1867,7 +1903,10 @@ export default class Slalom {
     const up = e => { if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
     this.wrap.addEventListener('pointerup', up);
     this.wrap.addEventListener('pointercancel', up);
-    this.wrap.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    // (haptics.hold: on an iPhone with ticks on, the browser keeps a touch so a tap can tick)
+    this.wrap.addEventListener('touchstart', e => haptics.hold(e), { passive: false });
+    this.vibe = haptics.drag(this.wrap, { wait: VIBE.wait });
+    if (this.vibe) this.vibe.show(false);
     this.keyUp = e => { if (e.key === 'ArrowLeft' && this.keys < 0) this.keys = 0; else if (e.key === 'ArrowRight' && this.keys > 0) this.keys = 0; };
     window.addEventListener('keyup', this.keyUp);
 
@@ -1910,6 +1949,7 @@ export default class Slalom {
 
   destroy() {
     this.dead = true;
+    if (this.vibe) this.vibe.remove();
     this.save();
     this.loop.stop();
     clearTimeout(this.endTimer);
@@ -2012,11 +2052,12 @@ export default class Slalom {
     if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
     return box;
   }
-  held() { this.drag = null; this.keys = 0; this.showBanner(); this.save(); this.draw(0); }
+  held() { this.drag = null; this.keys = 0; haptics.dragging(false); this.showBanner(); this.save(); this.draw(0); }
 
   go() {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
+    if (VIBE.start) haptics.tick();
     this.loop.go();
   }
 
@@ -2061,6 +2102,8 @@ export default class Slalom {
     }
     while (this.trail.length && this.trail[0].y < S.y - 60) this.trail.shift();
     if (this.tape) while (this.tape.x.length * GHOST_STEP <= S.time) { this.tape.x.push(Math.round(S.x * 10) / 10); this.tape.y.push(Math.round(S.y * 10) / 10); }
+    const felt = events.length ? feelsOf(events) : [];
+    if (felt.length) haptics.run(felt[0]);
     for (const e of events) {
       // back on their feet somewhere new: a thumb still down steers from here, not from before
       if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; this.drag.off = 0; }
@@ -2109,6 +2152,7 @@ export default class Slalom {
 
   end() {
     const S = this.S;
+    haptics.dragging(false);
     this.loop.hold('ended');
     this.banner.hide();
     store.del('save:slalom');
