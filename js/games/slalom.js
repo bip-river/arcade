@@ -434,7 +434,7 @@ export const onFlat = (S, y = S.y) => (S.flats || []).some(w => y >= w.y0 && y <
 // swing: gates in slush sit this much further across, so you must turn. look: 'mash' (heaped
 // wet snow, clumps, shine) or 'plain'. The hint line eases across in slush (SLUSH_AIM).
 export const SLUSH_V1 = { on: false, drag: 0.85, push: 0.35, grab: 40, fall: 1.2, again: 1.2, loss: 0.35, swing: 1.1, look: 'mash', warn: true };
-export const SLUSH = { ...SLUSH_V1 };
+export const SLUSH = { ...SLUSH_V1, on: true };   // Jack's picks (2026-12-13, round 2): as built, glow for smooth, challenge never grabbed, on the Open hill and Today's course
 export const setSlush = o => Object.assign(SLUSH, o);
 const SLUSH_CALM = 0.8;
 const SLUSH_FLOW = 1;    // seconds of smooth skiing in slush before the tracks glow   // seconds after getting up (past the grace) before slush can grab
