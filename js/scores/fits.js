@@ -87,7 +87,7 @@ export const FITS = {
     hidden: ['veranda', 'cathedral', 'invention', 'stillwater'],
   },
   walls: {
-    keep: ['starfield', 'processional', 'cathedral', 'stillwater', 'mesa', 'workshop', 'snowfall'],
+    keep: ['rosewindow', 'processional', 'cathedral', 'stillwater', 'mesa', 'workshop', 'snowfall'],   // Starfield to More (Jack, 2026-12-13)
     hidden: ['ballroom', 'pizzicato'],
   },
   powder: {
