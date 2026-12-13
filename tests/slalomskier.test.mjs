@@ -690,11 +690,11 @@ test('start and finish cards (element 22): Jack\'s picks; goal chips, where the 
 });
 
 // Element: a graceful skier (2026-12-13). GRACE_V1 is the skier as through 0.55.0.
-test('grace: today by default; my read glides, swings, folds and flows', async () => {
+test('grace: Jack picked my read; it glides, swings, folds and flows', async () => {
   const { GRACE, GRACE_V1, GRACE_READ, setGrace } = await import('../js/games/slalomskier.js');
-  assert.deepEqual(GRACE, GRACE_V1);
+  assert.deepEqual(GRACE, GRACE_READ);
+  assert.deepEqual({ flow: GRACE.flow, color: GRACE.color, lean: GRACE.lean, poles: GRACE.poles, tuck: GRACE.tuck, rise: GRACE.rise, react: GRACE.react }, { flow: 'scarf', color: '#d9822b', lean: 'glide', poles: 'swing', tuck: 'fold', rise: 0.5, react: 'all' });
   assert.equal(GRACE_V1.flow, 'none');
-  setGrace(GRACE_READ);
   try {
     // a carving run: the body's lean never jumps from frame to frame, and crosses the middle
     const st = skierState(), S = { time: 0, vx: 0, speed: 50, down: 0, air: 0, x: 50, y: 0 };
@@ -723,5 +723,5 @@ test('grace: today by default; my read glides, swings, folds and flows', async (
       setGrace({ ...GRACE_READ, flow, tuck }); st.mix = mix;
       drawSkier(calls, 5, { vx: 12, speed: 30, down, lift: 0.3, time: S.time, st, fall: down ? { hard: true, dx: 1 } : null, p: 0.3, back: { x: 0, y: -4 } });
     }
-  } finally { setGrace(GRACE_V1); }
+  } finally { setGrace(GRACE_READ); }
 });

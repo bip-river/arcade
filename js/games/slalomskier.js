@@ -30,7 +30,8 @@ export const setFallen = o => Object.assign(FALLEN, o);
 const ease = q => q * q * (3 - 2 * q);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // How gracefully the skier moves (Jack, 2026-12-13: "incredibly graceful", and something that
-// flows with speed and turns). GRACE_V1 is the skier as through 0.55.0, kept exactly.
+// flows with speed and turns). GRACE_V1 is the skier as through 0.55.0, kept exactly; GRACE
+// starts as Jack's picks (GRACE_READ).
 //   lean   'snap' (body and lead ski jump to the new inside in one frame, a moment after the
 //          turn begins) | 'glide' (they follow how hard the skier is turning, crossing the
 //          middle as the skis go flat between turns)
@@ -44,9 +45,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 //   len    how long it is (1 as drawn)   color  the scarf's or hat's color
 //   react  'turns' (speed and turns only) | 'all' (also jumps, landings, slush, falls)
 export const GRACE_V1 = { lean: 'snap', swift: 0.12, poles: 'pop', tuck: 'fade', rise: 0, flow: 'none', len: 1, color: '#d9822b', react: 'turns' };
-// my read, for the options page
+// my read on the options page, and Jack's picks (2026-12-13: all of it)
 export const GRACE_READ = { lean: 'glide', swift: 0.12, poles: 'swing', tuck: 'fold', rise: 0.5, flow: 'scarf', len: 1, color: '#d9822b', react: 'all' };
-export const GRACE = { ...GRACE_V1 };
+export const GRACE = { ...GRACE_READ };
 export const setGrace = o => Object.assign(GRACE, o);
 const graceful = () => GRACE.lean !== 'snap' || GRACE.poles !== 'pop' || GRACE.tuck !== 'fade' || GRACE.rise > 0;
 // what flows: segments, length in skier units, width at the root and the tip
