@@ -1706,10 +1706,10 @@ export const setCards = o => Object.assign(CARDS, o);
 // flats. start: the tap that starts a run. finish: crossing the line. wait: how long a tick
 // may wait for the thumb to move, in seconds (later, it is dropped).
 export const VIBE_V1 = { iphone: 'off', gate: 'none', pole: false, miss: false, fall: false, land: false, bumps: 'none', skate: false, start: false, finish: false, wait: 0.15 };
-// My read (on the options page): iphone 'drag', gate 'every', pole, fall, land, bumps 'hard', skate,
-// start, finish. Until Jack picks, a run feels as it did (still).
+// Jack's picks (2026-12-13, all my read): tick while steering on an iPhone; every gate made, a
+// pole hit, a fall, a landing, hard bumps, each skating stroke, the start tap and the finish.
 export const VIBE_READ = { ...VIBE_V1, iphone: 'drag', gate: 'every', pole: true, fall: true, land: true, bumps: 'hard', skate: true, start: true, finish: true };
-export const VIBE = { ...VIBE_V1 };
+export const VIBE = { ...VIBE_READ };
 export const setVibe = o => Object.assign(VIBE, o);
 // What one step's events are felt as: a list of feels (core/feel.js names), strongest first.
 // One a step at most is played (a tick cannot be told from two at once).
