@@ -1,4 +1,5 @@
-// node tools/audition/dominoes/render.mjs OUT ivory,malecon,teahouse,island match|loss|fast   (env STATS=1, ONLY=parts)
+// node tools/audition/dominoes/render.mjs OUT app:ivory,island match|loss|fast   (env STATS=1, ONLY=parts; app:ivory = the Score as built,
+// a bare ivory/malecon/teahouse = the round 1 drafts, which need their audition recordings fetched and packed first)
 // Serve the repo on 8080 first. Renders a made-up Dominoes match through the app's own engine.
 import { launch, phone, BASE } from '../../browser/lib.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
