@@ -28,7 +28,7 @@ export const SUGGESTED = {
   nonogram: 'parlour',
   bubbles: 'fizz',
   chimes: 'snowfall',
-  slalom: 'alpine',
+  slalom: 'crisp',           // Slalom's own (one per course later: Jack, 2026-12-13)
   walls: 'rosewindow',
   pinball: 'clockwork',      // a placeholder: Orrery gets its own Score once it plays well
   powder: 'snowfall',

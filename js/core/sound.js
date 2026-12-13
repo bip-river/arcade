@@ -392,18 +392,24 @@ export const SOUNDS = {
   // An extra caught: two notes rising.
   extra: () => [[0, 5, 0.32, 1.8, -0.1], [0.09, 9, 0.34, 2.2, 0.1]],
 
-  // Slalom: a gate made, from the side of the slope it is on; every fifth in a row, and a
-  // course's last gate, reach higher. A fall: two low notes, close together.
-  gate: (o, m) => { const a = m.walk('gate', 2, 7), p = (o.side || 0) * 0.2; return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]]; },
+  // Slalom (Jack's answers, 2026-12-13, the same ideas as its own Score, Crisp): a gate made is a
+  // note on its side of the slope that swings, a left gate a step below the middle, a right gate a
+  // step above, wider as a clean row grows; every fifth in a row, and a course's last gate, reach
+  // higher. A gate missed: one soft low note. A fall: two notes falling.
+  gate: o => {
+    const span = 1 + Math.min(2, Math.floor((o.streak || 0) / 5)), k = ((o.streak || 1) - 1) % span, p = (o.side || 0) * 0.4;
+    const a = (o.side || 1) < 0 ? 4 - k : 6 + k;
+    return o.last || (o.streak && o.streak % 5 === 0) ? [[0, a, 0.34, 2.0, p], [0.08, step(a + 4), 0.36, 2.4, p]] : [[0, a, 0.34, 2.0, p]];
+  },
   spill: () => [[0, 2, 0.3, 1.4, 0], [0.11, 0, 0.3, 1.8, 0]],
-  gatemiss: () => [[0, 1, 0.3, 1.3, 0], [0.15, 0, 0.3, 1.5, 0]],
+  gatemiss: () => [[0, 0, 0.24, 1.3, 0]],
   // Off a jump: two quick notes going up. (Was 'jump' through 0.44.1, which Checkers' jump
   // overwrote, then 'ramp' until 2026-12-13.)
   skijump: () => [[0, 5, 0.26, 1.4, 0], [0.07, 9, 0.28, 1.8, 0]],
   zone: () => [[0, 7, 0.38, 2.6, -0.1], [0.09, 10, 0.38, 2.8, 0.1]],
   glow: () => [[0, 7, 0.3, 2.6, -0.1], [0.09, 10, 0.3, 2.8, 0.1]],
-  // A flag's pole brushed aside: one soft, high note in key, from its side of the slope.
-  brush: o => [[0, 9, 0.16, 1.1, (o.side || 0) * 0.3]],
+  // A flag's pole brushed aside: a knock, one soft, low note from its side of the slope.
+  brush: o => [[0, 1, 0.14, 1, (o.side || 0) * 0.4]],
 
   // Powder: a new turn, heard on the side it goes to; a close pass, one bright note;
   // a landmark down the hill, two.

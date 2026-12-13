@@ -83,8 +83,8 @@ export const FITS = {
     hidden: ['ballroom', 'pizzicato', 'barndance', 'tavern'],
   },
   slalom: {
-    keep: ['alpine', 'harbour', 'silentpicture', 'snowfall', 'noir', 'pastorale'],
-    hidden: ['veranda', 'cathedral', 'invention', 'stillwater'],
+    keep: ['crisp', 'harbour', 'silentpicture', 'snowfall', 'noir', 'pastorale'],
+    hidden: ['veranda', 'cathedral', 'invention', 'stillwater', 'alpine'],   // Crisp is Slalom's own; Alpine hidden in Slalom (Jack, 2026-12-13)
   },
   walls: {
     keep: ['rosewindow', 'processional', 'cathedral', 'stillwater', 'mesa', 'workshop', 'snowfall'],   // Starfield to More (Jack, 2026-12-13)

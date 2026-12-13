@@ -12,7 +12,7 @@
 
 const VERSION = '0.53.0';
 const CACHE = 'arcade-' + VERSION;
-const AUDIO = 'arcade.audio.10';
+const AUDIO = 'arcade.audio.11';
 const WAIT_MS = 2500;
 
 const FILES = [
@@ -88,6 +88,7 @@ const FILES = [
   'js/scores/pavilion.js',
   'js/scores/ivory.js',
   'js/scores/rosewindow.js',
+  'js/scores/crisp.js',
   'audio/manifest.json',
   'js/core/marble.js',
   'js/core/instruments.js',

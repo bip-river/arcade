@@ -393,6 +393,8 @@ export class ScorePlayer {
     const self = this, me = this.me;
     const x = { t, o, G: this.G, moves: this.moves, homes: this.homes, p: this.far, stage: this.stage, crest: this.far >= 0.85, rush: this.rush, wrapped: false,
       add: (part, when, pitch, vel, dur) => self.add(now, t, part, when, pitch, vel, dur), room: () => true,
+      // what the band had already lined up for these parts and not yet begun, dropped (Slalom's fall: the pulse sits out at once)
+      hush: (parts, from = t) => { for (const n of self.ambNotes) if (!n.gone && n.t > from && parts.includes(n.part)) { n.gone = true; self.out.cancel(n); } },
       // the band steps back for a moment under what the player plays (its own beat keeps going)
       duck: (depth, hold, at = t) => self.out.duck?.(at, depth, hold),
       // a moment between this move and the next, on an eighth note when the player is timed

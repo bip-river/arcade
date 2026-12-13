@@ -92,7 +92,7 @@ const pulseOf = (f, s) => (f < 0.3 ? 0 : f < 0.55 ? 1 : f < 0.8 ? 2 : 3) + (s >=
 // really moving, and a glockenspiel rings every fifth clean gate. G major with a Lydian lift in
 // the middle third, 138 beats a minute. The last gate: the xylophone runs up the whole chord and
 // the sleigh bells shake.
-const AR = { gate: [67, 88], high: [86], pulse: [62, 79], low: [43, 55] };
+const AR = { gate: [67, 88], high: 86, pulse: [62, 79], low: [43, 55] };
 const A = chordOf(AR);
 const XYLO = rec('xylo', { release: 0.25, level: 0.9 });
 const VPIZZ = rec('violinpizz', { release: 0.25, level: 1.0 });
@@ -201,7 +201,7 @@ export const Crisp = {
 // pulse that builds with speed, a tuba on the downbeats, horns holding the chords. D major,
 // 120 beats a minute, a chord every two bars until the last third. The last gate: the snare
 // rolls, the brass hits the chord.
-const BR = { gate: [86, 98], high: [93], pulse: [62, 76], low: [38, 50] };
+const BR = { gate: [86, 98], high: 93, pulse: [62, 76], low: [38, 50] };
 const B = chordOf(BR);
 const TRUMPET = rec('trumpet', { attack: 0.06, release: 0.45, level: 0.8, soften: 3200 });
 const TGLOCK = rec('tubglock', { release: 1.6, level: 0.45 });
@@ -308,7 +308,7 @@ export const RaceDay = {
 // chords like far-off alphorns; at speed only a soft vibraphone shimmer joins, never a drum.
 // E flat major, 76 beats a minute, a chord every two bars. The last gate: the trombones swell
 // and the oboe holds a high note over a kalimba roll.
-const CR = { gate: [58, 77], high: [82], pulse: [70, 84], low: [39, 51] };
+const CR = { gate: [58, 77], high: 82, pulse: [70, 84], low: [39, 51] };
 const C3 = chordOf(CR);
 const OBOE = rec('oboe', { attack: 0.12, release: 0.8, level: 0.7, soften: 3000 });
 const KAL = rec('kalimba', { release: 0.6, level: 1.0 });
