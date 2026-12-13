@@ -122,3 +122,17 @@ take VCSL slitdrum drum1 "Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_
 
 take VCSL woodblock drum1 "Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr1.wav"
 
+# For Mahjong's own Score (drafts, 2026-12-13): a dan tranh (zither; its strings are tuned
+# B C# D# F# G#) and its slow glissandi, a bowed psaltery, Nepalese hand bells, a gong,
+# wine glasses (rubbed), mark trees
+DT="Chordophones/Zithers/Dan Tranh/Normal"
+for n in B1 'C#2' 'D#2' 'F#2' 'G#2' 'C#3' 'D#3' 'F#3' 'G#3' B3 'C#4' 'D#4' 'F#4' 'G#4' B4; do take VCSL dantranh "$n" "$DT/${n}_mf_1.wav"; done
+take VCSL dantranh B2 "$DT/b2_mf_1.wav"
+git -C VCSL ls-tree -r --name-only HEAD -- "${DT%/Normal}" | grep -E 'Gliss_Up_Slw_mf_1|Gliss_Dwn_Slw_mf_2' | sort -r | { k=1; while read -r p; do take VCSL dangliss drum$k "$p"; k=$((k+1)); done; }
+takematch VCSL psaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked" "_Main_LongBow_"
+for k in 1 2 3; do take VCSL handbells drum$k "Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_$k.wav"; done
+take VCSL gong drum1 "Idiophones/Struck Idiophones/Gong 1/gong_p.wav"
+take VCSL gong drum2 "Idiophones/Struck Idiophones/Gong 1/gong_mf.wav"
+takematch VCSL wineglass "Idiophones/Friction Idiophones/Wine Glasses" "_Slow_[12]_[Mm]ain"
+take VCSL marktrees drum1 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowAsc1.wav"
+take VCSL marktrees drum2 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowDesc1.wav"
