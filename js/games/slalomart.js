@@ -6,7 +6,10 @@ import * as E from './slalomedges.js';
 import * as C from './slalomcrest.js';
 import * as N from './slalomsnow.js';
 export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
-import { drawSkier, skierStep } from './slalomskier.js';
+import { drawSkier, skierStep, skierState } from './slalomskier.js';
+// each run keeps its own skier's motion (the start card's little run is a run of its own)
+const MOTION = new WeakMap();
+const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
 import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
@@ -1117,14 +1120,14 @@ export function drawScene(g, view, S, o) {
       if (S.grabAt != null) slushSplat(g, u, S);
       if (FLATS.cue && FLATS.skate && S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
-      skierStep(S);
+      const motion = skierStep(S, motionOf(S));
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
       g.save();
       const land = JUMPS.land === 'puff' && S.landAt != null ? S.time - S.landAt : 9;
       if (land < 0.3) { const q = 1 - land / 0.3; g.scale(1 + 0.08 * q, 1 - 0.14 * q); }   // the knees take the landing
       drawSkier(g, u * 1.4, {
         rise: S.air > 0 ? JUMPS.rise : 1,
-        vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble,
+        vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble, st: motion,
         fall: S.down > 0 ? f : null, getup: FALL.getup, p: f ? Math.max(0, Math.min(1, (e - f.t) / TUNE.down)) : 0,
         back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
         shade: LIGHT.shadows === 'true' && S.light ? skierShade(S, o) : undefined,
