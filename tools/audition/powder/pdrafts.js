@@ -80,7 +80,7 @@ function theme({ add, t0, E, fresh, flow, swing }, me, C, part, vel, down) {
 const common = {
   game: 'powder', collection: 'Powder', onBar: 0, drop: 999, turnBy: 'swing', spread: 0.6,
   sectionAt: (homes, p) => (p >= 0.6 ? 2 : p >= 0.25 ? 1 : 0),
-  amb: { level: 1, hold: 'bed', notes: 'bed', low: null, arp: null, holdVel: 0.2 },
+  amb: { level: 1, hold: 'bed', notes: 'bed', bars: 2, low: null, arp: null, holdVel: 0.2 },
 };
 // how much of the band: by speed (f, 0 to 1) and how far down the hill (s, 0 to 5)
 const pulseOf = (f, s) => (f < 0.22 ? 0 : f < 0.45 ? 1 : f < 0.72 ? 2 : 3) + (s >= 4 && f >= 0.22 ? 1 : 0);
@@ -109,7 +109,7 @@ export const Bluebird = {
   touch: { part: 'glint', vel: 0.05, len: 0.5 },
   crown: null,
   cast: { keys: [50, 50, 50], chord: [['bed'], ['viola', 0.8]], bass: [['bass', -12]], sing: [['lead']], ring: [['glint']], hold: [['wind', 12, 0.6]], top: 93, rolled: 0.04 },
-  loud: 0.1, gain: 1.8, hall: { room: 0.9, damp: 0.45, wet: 0.3 }, most: 10,
+  loud: 0.1, gain: 2.4, hall: { room: 0.9, damp: 0.45, wet: 0.3 }, most: 10,
   parts: {
     lead: { ...FLUTE, len: 1.8, most: 4, ring: false }, run: { ...FLUTE, vel: 0.9, len: 0.5, most: 6 },
     pulse: { ...VPIZZ, len: 0.8, most: 8 }, bass: { ...CPIZZ, len: 1.6, most: 3, pan: -0.15 },
@@ -218,7 +218,7 @@ export const Hush = {
   touch: { part: 'flake', vel: 0.05, len: 0.6 },
   crown: null,
   cast: { keys: [51, 51, 51], chord: [['bed'], ['viola', 0.8]], bass: [['bass', -12]], sing: [['lead']], ring: [['flake']], hold: [['breath', 12, 0.5]], top: 91, rolled: 0.06 },
-  loud: 0.1, gain: 3.0, hall: { room: 0.94, damp: 0.6, wet: 0.36 }, most: 10,
+  loud: 0.1, gain: 4.0, hall: { room: 0.94, damp: 0.6, wet: 0.36 }, most: 10,
   parts: {
     lead: { ...OCA, len: 2.2, most: 4, ring: false }, sigh: { ...OCA, vel: 0.8, len: 1.4, most: 4 },
     bass: { ...rec('cellos', { attack: 0.5, release: 2, level: 0.24, soften: 1200 }), len: 4, most: 2, pan: -0.1 },
@@ -321,7 +321,7 @@ export const Apres = {
   touch: { part: 'comp', vel: 0.05, len: 0.4 },
   crown: null,
   cast: { keys: [53, 53, 53], chord: [['comp']], bass: [['bass', 0]], sing: [['lead']], ring: [['ring']], hold: [['lead', 12, 0.5]], top: 88, rolled: 0.03 },
-  loud: 0.1, gain: 1.45, hall: { room: 0.78, damp: 0.6, wet: 0.2 }, most: 10,
+  loud: 0.1, gain: 1.9, hall: { room: 0.78, damp: 0.6, wet: 0.2 }, most: 10,
   parts: {
     lead: { ...SAX, len: 1.4, most: 4, ring: false }, lick: { ...SAX, vel: 0.9, len: 0.4, most: 6 },
     bass: { ...UPRIGHT, len: 1, most: 3, pan: -0.1 },
