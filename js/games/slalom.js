@@ -364,7 +364,7 @@ export const DELAY = { ...DELAY_V1 };
 // speed as you cross. miss: 'fall' (you drop into the creek bed and climb out the far bank:
 // a fall) or 'wade' (you splash through, slowed hard).
 export const BRIDGE_V1 = { on: false, count: 2, narrow: 2, wide: 4.5, off: 16, soft: 0.4, miss: 'fall' };
-export const BRIDGE = { ...BRIDGE_V1 };
+export const BRIDGE = { ...BRIDGE_V1, on: true };   // Jack's picks (2026-12-12): as built, with wands, on the Open hill and Today's course, challenge narrow bridges
 export const setBridge = o => Object.assign(BRIDGE, o);
 // Where a creek runs at x: its middle, down the hill. It wanders, but crosses the line at c.y.
 export const creekY = (c, x) => c.y + c.amp * (Math.sin(x * 0.07 + c.ph) - Math.sin(c.x * 0.07 + c.ph));

@@ -426,6 +426,7 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
   const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
   try {
     EXTRA.on = true;
+    M.BRIDGE.on = false;
     assert.equal(lastCourse(), 25); assert.deepEqual(allRuns().slice(4), ['Backcountry', 'Spring']);
     assert.equal(runOf(25), 4); assert.deepEqual(coursesOf(4), [25]);
     const blue = { 'slalom-c7': 1, 'slalom-c8': 1, 'slalom-c9': 1, 'slalom-c10': 1, 'slalom-c11': 1, 'slalom-c12': 1 };
@@ -442,17 +443,18 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
     }
     assert.ok(openFeatures(400).includes('delay'));
     let seen = false; for (let d = 1; d <= 28 && !seen; d++) seen = newDaily(20270100 + d).feat.includes('delay'); assert.ok(seen, 'Today\'s course can bring delay gates');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); M.BRIDGE.on = true; }
 });
 
-test('snow bridges (course 26): off until Jack picks; when on, course 26 is in Backcountry, clean on the hint line at every setting, a miss is a fall out onto the far bank', async () => {
+test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; on, course 26 is in Backcountry, clean on the hint line at every setting, a miss is a fall out onto the far bank', async () => {
   const M = await import('../js/games/slalom.js');
   const { EXTRA, EXTRA_V1, BRIDGE, BRIDGE_V1, COURSE, newCourse, follow, steer, step, coursesOf, lastCourse, openFeatures, creekY } = M;
   const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
   const saved = { ...COURSE };
   try {
     EXTRA.on = true;
-    assert.equal(BRIDGE.on, false, 'off until picked');
+    assert.deepEqual({ ...BRIDGE }, { ...BRIDGE_V1, on: true }, 'Jack\'s picks');
+    BRIDGE.on = false;
     assert.deepEqual(coursesOf(4), [25]); assert.ok(!openFeatures(400).includes('bridge'));
     BRIDGE.on = true;
     assert.deepEqual(coursesOf(4), [25, 26]); assert.equal(lastCourse(), 26); assert.ok(openFeatures(400).includes('bridge'));
@@ -472,5 +474,5 @@ test('snow bridges (course 26): off until Jack picks; when on, course 26 is in B
     assert.ok(fell, 'off the bridge is a fall');
     for (let i = 0; i < 60 * 3 && S.down > 0; i++) step(S, 1 / 60);
     assert.ok(S.y > creekY(c, S.x) + c.h, 'up on the far bank');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1); Object.assign(COURSE, saved); }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1, { on: true }); Object.assign(COURSE, saved); }
 });
