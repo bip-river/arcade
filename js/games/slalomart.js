@@ -308,7 +308,8 @@ function flatStretch(g, u, w, y0, y1, n) {
 }
 
 // Slush: heavy wet spring snow, darker than the snow round it and soaked grey, heaped into
-// rounded piles, cut by the deep grooves of earlier skiers, with water lying in the hollows.
+// rounded piles, with water lying in the hollows. (Old ski grooves drawn in it were
+// distracting: Jack, 2026-12-13.)
 function slushStretch(g, u, w, y0, y1, n) {
   const h = y1 - y0;
   const edge = (x, y, k) => y + (Math.sin(x / (4 * u) + n * k) * 1.1 + Math.sin(x / (1.7 * u) + n * 2 * k) * 0.5) * u;
@@ -321,16 +322,6 @@ function slushStretch(g, u, w, y0, y1, n) {
   g.strokeStyle = 'rgba(126,120,100,.5)'; g.lineWidth = 0.3 * u; g.stroke();
   if (SLUSH.look !== 'mash') { g.restore(); return; }
   g.clip();
-  // grooves of earlier skiers: S-curves pushed deep into it, with slush heaped either side
-  for (let i = 0; i < Math.max(2, Math.round(w / (22 * u))); i++) {
-    const x0 = (0.15 + hash(n + i * 5.3) * 0.7) * w, amp = (3 + hash(n + i) * 4) * u, per = (14 + hash(n + i * 2) * 8) * u, ph = hash(n + i * 7) * 6.3;
-    for (const [col, lw, dx] of [['rgba(236,232,220,.8)', 1.6, 0.7], ['rgba(236,232,220,.8)', 1.6, -0.7], ['rgba(104,98,82,.55)', 1.1, 0]]) {
-      g.strokeStyle = col; g.lineWidth = lw * u; g.lineCap = 'round';
-      g.beginPath();
-      for (let y = y0 - u; y <= y1 + u; y += u) { const x = x0 + Math.sin(y / per * 6.283 + ph) * amp + dx * u; y > y0 - u ? g.lineTo(x, y) : g.moveTo(x, y); }
-      g.stroke();
-    }
-  }
   // rounded piles, shaded low right, lit high left
   const cl = Math.round(w * h / (34 * u * u));
   for (let i = 0; i < cl; i++) {
@@ -354,15 +345,16 @@ function slushStretch(g, u, w, y0, y1, n) {
 function inSlush(g, u, S, L, head) {
   g.save(); g.rotate(head);
   const strain = SLUSH.warn ? Math.max(0, Math.min(1, ((S.lat || 0) / SLUSH.grab - 0.45) / 0.55)) : 0;
-  for (const [y, r] of [[3.3, 1.8 + 1.6 * strain], [-2.9, 1.6]]) {
-    const gr = g.createRadialGradient(0, y * L, 0, 0, y * L, r * 1.3 * L);
-    gr.addColorStop(0, 'rgba(200,194,174,.97)'); gr.addColorStop(0.6, 'rgba(188,182,162,.85)'); gr.addColorStop(1, 'rgba(188,182,162,0)');
-    g.fillStyle = gr; g.beginPath(); g.ellipse(0, y * L, r * 1.3 * L, r * L, 0, 0, 7); g.fill();
+  // just the tips and tails go under (small, so the skier stays clear: Jack's screenshot, 2026-12-13)
+  for (const [y, r] of [[3.9, 0.9 + 1.4 * strain], [-3.6, 0.8]]) {
+    const gr = g.createRadialGradient(0, y * L, 0, 0, y * L, r * 1.2 * L);
+    gr.addColorStop(0, 'rgba(206,200,182,.95)'); gr.addColorStop(0.7, 'rgba(196,190,170,.8)'); gr.addColorStop(1, 'rgba(196,190,170,0)');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, y * L, r * 1.2 * L, r * 0.8 * L, 0, 0, 7); g.fill();
   }
   if (strain > 0) {
     // the heap building at the tips, with a dark rim: the slush is about to grab
     g.strokeStyle = `rgba(150,70,40,${(0.25 + 0.6 * strain).toFixed(2)})`; g.lineWidth = (0.25 + 0.35 * strain) * L;
-    g.beginPath(); g.ellipse(0, 3.6 * L, (2.2 + 1.8 * strain) * L, (1.2 + 1.2 * strain) * L, 0, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
+    g.beginPath(); g.ellipse(0, 4.1 * L, (1.4 + 1.8 * strain) * L, (0.8 + 1.1 * strain) * L, 0, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
   }
   g.restore();
   // clumps off the outside ski while turning
