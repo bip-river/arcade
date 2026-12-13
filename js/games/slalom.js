@@ -203,6 +203,18 @@ export const setCornice = o => Object.assign(CORNICE, o);
 export const CRESTS_V1 = { light: 0, hop: 0, place: 0.4, hazard: false };
 export const CRESTS = { ...CRESTS_V1, light: 0.6, hop: 0.25, hazard: true };   // Jack's picks, 2026-12-12
 export const setCrests = o => Object.assign(CRESTS, o);
+// Ridges. half: half the lane's width (4.5 as through 0.50.0). taper: the lane narrows along
+// its length by this share. bow: the lane bends, out this far at its middle (0 = straight).
+// edge: a band this wide inside each edge where the snow crumbles and slows you, a warning
+// before the drop (0 = none).
+export const RIDGES_V1 = { half: 4.5, taper: 0, bow: 0, edge: 0 };
+export const RIDGES = { ...RIDGES_V1 };
+export const setRidges = o => Object.assign(RIDGES, o);
+// Where a ridge's lane is at hill distance y: its middle x and half width there.
+export function ridgeAt(r, y) {
+  const u = Math.min(1, Math.max(0, (y - r.y0) / ((r.y1 - r.y0) || 1)));
+  return { x: r.x0 + (r.x1 - r.x0) * u + (r.bow || 0) * Math.sin(Math.PI * u) ** 2, half: r.half * (1 - (r.taper || 0) * u), u };
+}
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
 export function bankAt(p, x, y) {
@@ -569,7 +581,8 @@ function addGate(S) {
   } else if (what === 'ridge') {
     // A raised lane along the straight way, with drops on both sides.
     const a = at(0.12), b = at(0.8);
-    S.ridges.push({ x0: r1(a.x), y0: r1(a.y), x1: r1(b.x), y1: r1(b.y), half: 4.5 });
+    const bow = RIDGES.bow ? r1(RIDGES.bow * (hash01(a.y) < 0.5 ? -1 : 1)) : 0;
+    S.ridges.push({ x0: r1(a.x), y0: r1(a.y), x1: r1(b.x), y1: r1(b.y), half: RIDGES.half, ...(RIDGES.taper ? { taper: RIDGES.taper } : {}), ...(bow ? { bow } : {}), ...(RIDGES.edge ? { edge: RIDGES.edge } : {}) });
   } else if (what === 'chute') {
     const d = gate.w / 2 + 6;
     for (let yy = G.y + 12; yy < gate.y - 7; yy += 6.5) {
@@ -700,7 +713,7 @@ export function clearX(S, y = S.y) {
 // The safe way at distance y down: the middle of a ridge's lane if there is one there,
 // otherwise the clear line between the gates.
 export function laneX(S, y) {
-  for (const r of S.ridges || []) if (y >= r.y0 && y <= r.y1) return r.x0 + (r.x1 - r.x0) * (y - r.y0) / ((r.y1 - r.y0) || 1);
+  for (const r of S.ridges || []) if (y >= r.y0 && y <= r.y1) return ridgeAt(r, y).x;
   return clearX(S, y);
 }
 // The player steering (thumb, keys or Hint's autopilot) ends the moment's hold after getting up.
@@ -918,9 +931,15 @@ export function step(S, dt) {
     // off a ridge's lane is a fall; the skier is set back on it
     for (const r of S.ridges) {
       if (S.y < r.y0 + 2 || S.y > r.y1 - 2) continue;
-      const u = (S.y - r.y0) / (r.y1 - r.y0), cx = r.x0 + (r.x1 - r.x0) * u;
-      if (Math.abs(S.x - cx) > r.half) {
-        S.x = clamp(S.x, cx - r.half - 1.5, cx + r.half + 1.5);
+      const { x: cx, half } = ridgeAt(r, S.y);
+      if (r.edge && Math.abs(S.x - cx) > half - r.edge && Math.abs(S.x - cx) <= half) {
+        // the crumbling edge: it drags at your skis, a warning before the drop
+        S.speed *= 1 - 0.35 * dt;
+        if (!(S.edgeAt > S.time - 0.5)) ev.push({ edge: r, side: Math.sign(S.x - cx) || 1 });
+        S.edgeAt = S.time;
+      }
+      if (Math.abs(S.x - cx) > half) {
+        S.x = clamp(S.x, cx - half - 1.5, cx + half + 1.5);
         goDown(S, 'ridge', null, cx);   // climbs back up onto the middle of the lane
         ev.push({ fall: r, ridge: true });
       }
@@ -1047,6 +1066,9 @@ export function follow(S) {
   const ahead = S.y + S.speed * 0.16;
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
   let on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
+  // along a bending ridge, its middle
+  const rr = (S.ridges || []).find(r => r.bow && ahead >= r.y0 && ahead <= r.y1);
+  if (rr) on = ridgeAt(rr, ahead).x;
   if (BERM.hint === 'bank') {
     // round a banked gate, swing a little wide, onto the low side of the bank
     const b = (S.patches || []).find(p => p.kind === 'berm' && Math.abs(ahead - p.y) < p.ry * 0.8 && inPatch({ ...p, rx: p.rx + 6 }, on, ahead));
@@ -1371,6 +1393,7 @@ export default class Slalom {
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.stumble) sound.play('brush', { side: e.stumble.x < WIDE / 2 ? -1 : 1 });
       if (e.wobble) sound.play('brush', { side: S.x < WIDE / 2 ? -1 : 1 });
+      if (e.edge) sound.play('brush', { side: e.side });
       if (e.flow) sound.play('milepost');
       if (e.finish || e.out) this.end();
     }

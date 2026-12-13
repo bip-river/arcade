@@ -8,6 +8,8 @@
 // size of a unit, n a number that is the same each time for the same thing (so it keeps
 // its shape), t the time in seconds (for the wind).
 
+// Where a ridge's lane is at hill distance y (as ridgeAt in slalom.js, which imports this file).
+const ridgeAt = (r, y) => { const u = Math.min(1, Math.max(0, (y - r.y0) / ((r.y1 - r.y0) || 1))); return { x: r.x0 + (r.x1 - r.x0) * u + (r.bow || 0) * Math.sin(Math.PI * u) ** 2, half: r.half * (1 - (r.taper || 0) * u) }; };
 export const SNOW = '#fbfaf5';
 let dpr = 1;
 export const setDpr = d => { dpr = d || 1; };
@@ -378,10 +380,10 @@ export function lifeStep(S, near, on = null) {
   if (LIFE.spill) {
     for (const r of S.ridges || []) {
       if (S.y < r.y0 + 2 || S.y > r.y1 - 2) continue;
-      const cx = r.x0 + (r.x1 - r.x0) * (S.y - r.y0) / (r.y1 - r.y0), off = S.x - cx;
-      if (Math.abs(off) > r.half - 1.6 && S.speed > 6 && Math.random() < 0.55) {
+      const { x: cx, half } = ridgeAt(r, S.y), off = S.x - cx;
+      if (Math.abs(off) > half - (r.edge || 1.6) && S.speed > 6 && Math.random() < 0.55) {
         const sd = Math.sign(off) || 1;
-        bits.push({ x: cx + sd * (r.half + 0.3), y: S.y + Math.random() * 1.5, vx: sd * (2 + Math.random() * 3), vy: S.speed * 0.15, z: 0, vz: 0, drop: 0, vd: 4 + Math.random() * 4, life: 0.7 + Math.random() * 0.4, r: 0.2 + Math.random() * 0.3 });
+        bits.push({ x: cx + sd * (half + 0.3), y: S.y + Math.random() * 1.5, vx: sd * (2 + Math.random() * 3), vy: S.speed * 0.15, z: 0, vz: 0, drop: 0, vd: 4 + Math.random() * 4, life: 0.7 + Math.random() * 0.4, r: 0.2 + Math.random() * 0.3 });
       }
       break;
     }

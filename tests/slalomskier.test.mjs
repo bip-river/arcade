@@ -284,3 +284,17 @@ test('crests: Jack\'s picks; light skis, a hop and a rock away from the arrow ke
     assert.ok(s.falls > 0, 'straight over the top meets a rock');
   } finally { Object.assign(CRESTS, mine); }
 });
+
+test('ridges: defaults as today; a crumbling edge and lanes that narrow keep every course clean on the hint line, and the edge warns a wandering thumb', async () => {
+  const { RIDGES, RIDGES_V1, ridgeAt, newCourse, step, steer, follow, COURSES } = await import('../js/games/slalom.js');
+  assert.deepEqual(RIDGES, RIDGES_V1);
+  Object.assign(RIDGES, { taper: 0.2, edge: 1.2 });
+  try {
+    for (let c = 1; c <= COURSES; c++) { const S = newCourse(c); for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
+    const r = newCourse(22).ridges[0];
+    assert.ok(ridgeAt(r, r.y1).half < ridgeAt(r, r.y0).half, 'narrower at the end');
+    const S = newCourse(22); let edge = 0;
+    for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S) + 3 * Math.sin(S.time * 2 * Math.PI / 1.2)); for (const e of step(S, 1 / 60)) if (e.edge) edge++; }
+    assert.ok(edge > 0, 'a wandering thumb feels the edge');
+  } finally { Object.assign(RIDGES, RIDGES_V1); }
+});

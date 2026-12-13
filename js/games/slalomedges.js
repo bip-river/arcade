@@ -91,40 +91,58 @@ function poles(g, u, ax, ay, bx, by, every, n) {
   }
 }
 
-// A ridge: a raised lane from (x0, y0) to (x1, y1) in hill units, half wide `half`.
+// A ridge: a raised lane from (x0, y0) to (x1, y1) in hill units, half wide `half`; it may
+// narrow along its length (taper) and bend (bow), so it is drawn as a run of short pieces.
 export function ridge(g, u, r, sx, sy, w) {
-  const a = { x: sx(r.x0), y: sy(r.y0) }, b = { x: sx(r.x1), y: sy(r.y1) }, h = r.half * u, n = r.y0;
+  const n = r.y0, K = r.bow || r.taper ? 12 : 1, L = [], R = [];
+  for (let i = 0; i <= K; i++) {
+    const f = i / K, y = r.y0 + (r.y1 - r.y0) * f, x = r.x0 + (r.x1 - r.x0) * f + (r.bow || 0) * Math.sin(Math.PI * f) ** 2, h = r.half * (1 - (r.taper || 0) * f);
+    L.push({ x: sx(x - h), y: sy(y) }); R.push({ x: sx(x + h), y: sy(y) });
+  }
+  const a = L[0], b = L[K], top = a.y, bot = b.y;
+  const side = (pts, edgeX) => { g.beginPath(); g.moveTo(edgeX, top); for (const p of pts) g.lineTo(p.x, p.y); g.lineTo(edgeX, bot); g.closePath(); };
   if (EDGES.ridge === 'flat') {
     g.fillStyle = 'rgba(96,122,148,.4)';
-    g.beginPath(); g.moveTo(0, a.y); g.lineTo(a.x - h, a.y); g.lineTo(b.x - h, b.y); g.lineTo(0, b.y); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(w, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(w, b.y); g.closePath(); g.fill();
+    side(L, 0); g.fill(); side(R, w); g.fill();
   } else {
     // the low ground on each side, then the lane's walls
-    g.save();
-    g.beginPath(); g.moveTo(0, a.y); g.lineTo(a.x - h, a.y); g.lineTo(b.x - h, b.y); g.lineTo(0, b.y); g.closePath(); g.clip();
-    below(g, u, 0, Math.max(a.x, b.x), a.y, b.y, n, [a.x - h, a.y, b.x - h, b.y, -1]); g.restore();
-    g.save();
-    g.beginPath(); g.moveTo(w, a.y); g.lineTo(a.x + h, a.y); g.lineTo(b.x + h, b.y); g.lineTo(w, b.y); g.closePath(); g.clip();
-    below(g, u, Math.min(a.x, b.x), w, a.y, b.y, n + 50, [a.x + h, a.y, b.x + h, b.y, 1]); g.restore();
-    g.save(); g.beginPath(); g.rect(0, a.y, w, b.y - a.y); g.clip();
-    wall(g, u, a.x - h, a.y, b.x - h, b.y, -1, n); wall(g, u, a.x + h, a.y, b.x + h, b.y, 1, n + 9);
+    g.save(); side(L, 0); g.clip();
+    below(g, u, 0, Math.max(...R.map(p => p.x)), top, bot, n, [L[0].x, top, L[K].x, bot, -1]); g.restore();
+    g.save(); side(R, w); g.clip();
+    below(g, u, Math.min(...L.map(p => p.x)), w, top, bot, n + 50, [R[0].x, top, R[K].x, bot, 1]); g.restore();
+    g.save(); g.beginPath(); g.rect(0, top, w, bot - top); g.clip();
+    for (let i = 0; i < K; i++) { wall(g, u, L[i].x, L[i].y, L[i + 1].x, L[i + 1].y, -1, n + i * 3); wall(g, u, R[i].x, R[i].y, R[i + 1].x, R[i + 1].y, 1, n + 9 + i * 3); }
     g.restore();
   }
   // the lane itself, its edges a little ragged where the snow overhangs
+  const k = 10, at = (pts, f) => { const t = f * K, i = Math.min(K - 1, Math.floor(t)), q = t - i; return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * q, y: pts[i].y + (pts[i + 1].y - pts[i].y) * q }; };
   layer(g, u, () => {
-    const k = 10;
-    g.moveTo(a.x - h, a.y);
-    for (let i = 1; i <= k; i++) { const f = i / k; g.lineTo(a.x + (b.x - a.x) * f - h - (EDGES.ridge === 'flat' ? 0 : hash(n + i) * 0.5 * u), a.y + (b.y - a.y) * f); }
-    g.lineTo(b.x + h, b.y);
-    for (let i = k - 1; i >= 0; i--) { const f = i / k; g.lineTo(a.x + (b.x - a.x) * f + h + (EDGES.ridge === 'flat' ? 0 : hash(n + i + 20) * 0.5 * u), a.y + (b.y - a.y) * f); }
+    g.moveTo(L[0].x, L[0].y);
+    for (let i = 1; i <= k; i++) { const p = at(L, i / k); g.lineTo(p.x - (EDGES.ridge === 'flat' ? 0 : hash(n + i) * 0.5 * u), p.y); }
+    g.lineTo(R[K].x, R[K].y);
+    for (let i = k - 1; i >= 0; i--) { const p = at(R, i / k); g.lineTo(p.x + (EDGES.ridge === 'flat' ? 0 : hash(n + i + 20) * 0.5 * u), p.y); }
     g.closePath();
   }, 'snow', '#fdfcf8', EDGES.ridge === 'flat' ? 1.3 : 0.5);
   if (EDGES.ridge !== 'flat') {
     // tracks of groomed snow down the lane
     g.strokeStyle = 'rgba(169,188,205,.45)'; g.lineWidth = 0.14 * u;
-    g.beginPath(); for (const f of [-0.45, 0, 0.45]) { g.moveTo(a.x + f * h, a.y + 1.5 * u); g.lineTo(b.x + f * h, b.y - 1.5 * u); } g.stroke();
+    g.beginPath();
+    for (const f of [0.275, 0.5, 0.725]) for (let i = 0; i <= K; i++) { const x = L[i].x + (R[i].x - L[i].x) * f, y = L[i].y + (i === 0 ? 1.5 * u : i === K ? -1.5 * u : 0); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
   }
-  if (EDGES.poles) { poles(g, u, a.x - h, a.y, b.x - h, b.y, 7, n); poles(g, u, a.x + h, a.y, b.x + h, b.y, 7, n + 3); }
+  if (r.edge) {
+    // the crumbling edge: broken snow just inside each side, a warning before the drop
+    const e = r.edge * u;
+    for (const [pts, sd] of [[L, 1], [R, -1]]) for (let i = 0; i < 22; i++) {
+      const f = (i + 0.5) / 22, p = at(pts, f), q = hash(n + i * 1.3 + (sd > 0 ? 0 : 40));
+      g.fillStyle = q < 0.5 ? 'rgba(150,172,195,.42)' : 'rgba(186,202,218,.5)';
+      g.beginPath(); g.ellipse(p.x + sd * e * (0.25 + 0.5 * q), p.y, e * (0.25 + 0.25 * q), 0.9 * u, 0, 0, 7); g.fill();
+    }
+  }
+  if (EDGES.poles) {
+    if (K === 1) { poles(g, u, L[0].x, L[0].y, L[1].x, L[1].y, 7, n); poles(g, u, R[0].x, R[0].y, R[1].x, R[1].y, 7, n + 3); }
+    else for (let i = 0; i < K; i += 2) { const j = Math.min(K, i + 2); poles(g, u, L[i].x, L[i].y, L[j].x, L[j].y, 7, n + i); poles(g, u, R[i].x, R[i].y, R[j].x, R[j].y, 7, n + 3 + i); }
+  }
 }
 
 // A cornice: the slope ends in an edge right across it at hill distance c.y; everything
