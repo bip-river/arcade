@@ -174,10 +174,39 @@ export const JUMPS = { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise
 // "Short" or "Long" where you missed it. marks: a miss leaves a hard landing's gouge in the snow.
 // spot: in the air, a ring on the snow where you'll come down, gold if that's in the zone.
 // strip: each zone on the top strip, gold when landed in, red when missed.
-export const LANDED_V1 = { flash: false, chip: false, marks: false, spot: false, strip: false };
-export const LANDED_READ = { flash: true, chip: true, marks: true, spot: false, strip: false };
-export const LANDED = { ...LANDED_V1 };
+// place: 'line' (as through 0.56.0: the zone on the line toward the next gate, set for 95% of
+// full speed, so a straight run at the ramp flew long and wide) or 'below' (Jack, 2026-12-13: the
+// zone straight below its ramp, where a straight jump at full speed lands; the gate after a jump
+// swings less, as on a real kicker line; slower lands short, sideways lands wide).
+export const LANDED_V1 = { flash: false, chip: false, marks: false, spot: false, strip: false, place: 'line' };
+export const LANDED_READ = { flash: true, chip: true, marks: true, spot: false, strip: false, place: 'below' };
+// place 'below' is built in (Jack chose it on the card, 2026-12-13); the rest wait for his picks
+export const LANDED = { ...LANDED_V1, place: 'below' };
 export const setLanded = o => Object.assign(LANDED, o);
+// how a landing went against its zone: in, short, long, or wide (more off to the side than
+// along: only with zones straight below the ramp, where wide is its own mistake)
+const landHow = (z, S, inZone) => inZone ? 'in'
+  : LANDED.place === 'below' && Math.abs(S.x - z.x) / z.rx > Math.abs(S.y - z.y) / z.ry ? 'wide'
+  : S.y < z.y ? 'short' : 'long';
+// Ice (Jack, 2026-12-13: "ice doesn't really provide much challenge"; measured: the frozen lake
+// cost late thumbs nothing, its gates swing only half as far). grip: how well the edges turn you
+// on it (1 as before: TUNE.iceCarve). drift: real ice is slippery, not sluggish. When the
+// skis turn, the body keeps sliding the old way, this share of the change, and dies away over
+// hold seconds (off the ice the edges bite and it dies at once). scrape: speed lost sliding
+// sideways (per unit of slide per second, as a share). turns: how far the lake's gates swing
+// (0.55 as before; 1 = as on snow). look: 'today' or 'glare' (sheen, and scrape marks where
+// you slid; slalomart.js).
+// skid: asking the skis for a sharper turn than the ice will hold (the thumb this far ahead of
+// where the skis are going, in sideways speed) skids them: they slide out wide the way you were
+// going (slide, in units per second, dying over hold), and the scrape takes loss of your speed.
+// Start turns early and gently and they hold. (0 = never, as before.)
+export const ICE_V1 = { grip: 1, drift: 0, hold: 0.5, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 0.55, look: 'today' };
+export const ICE_READ = { grip: 1, drift: 0.15, hold: 0.4, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 1.4, look: 'glare' };
+export const ICE = { ...ICE_V1 };
+export const setIce = o => Object.assign(ICE, o);
+// how the hint line skis slippery ice: looking further ahead, and steering against the slide
+export const ICE_AIM = { look: 0.3, counter: 1 };
+const iceAt = (S, y) => (S.patches || []).some(p => p.kind === 'ice' && Math.abs(p.y - y) < p.ry && inPatch(p, S.x, y));
 export const setJumps = o => Object.assign(JUMPS, o);
 // Forks. clear: 'some' (as through 0.50.0: the straight way, the way to the wide side and the
 // way on from it are kept clear of trees, but not wide side to wide side, nor the middle way of
@@ -587,7 +616,7 @@ function addGate(S) {
     if (G.n % 2 === 0) { x = WIDE / 2 + G.side * g.swing * (0.8 + 0.2 * rnd(S)); y = START + (G.n / 2) * span; }
     else { x = WIDE / 2 + G.side * g.swing * (0.6 + 0.4 * rnd(S)); y = G.y + span * (0.4 + 0.2 * rnd(S)); }
   } else {
-    const swing = g.swing * (S.sig === 'lake' && G.n >= 4 && G.n <= 9 ? 0.55 : 1);
+    const swing = g.swing * (S.sig === 'lake' && G.n >= 4 && G.n <= 9 ? ICE.turns : 1);
     const reach = swing + g.width / 2 + 6;
     G.c = clamp(G.c + (rnd(S) - 0.5) * 12, Math.min(reach, WIDE / 2), Math.max(WIDE - reach, WIDE / 2));
     const straight = g.t > 0.3 && rnd(S) < 0.12 && S.sig !== 'lift';
@@ -618,6 +647,7 @@ function addGate(S) {
     y = G.y + (y - G.y) * DELAY.gap;
   } else if (what === 'delay') what = null;
   if (what === 'wall' && !G.alt) { x = clamp(G.c + G.side * g.swing * WALL.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6); y = G.y + (y - G.y) * WALL.gap; }
+  if (what === 'landing' && LANDED.place === 'below' && !G.alt) x = clamp(G.x + (x - G.x) * 0.4, w / 2 + 6, WIDE - w / 2 - 6);
   if (what === 'slush' && !G.alt) x = clamp(G.c + G.side * g.swing * SLUSH.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6);
   if (what === 'flat' && !G.alt) x = clamp(G.c + G.side * g.swing * FLATS.line, w / 2 + 6, WIDE - w / 2 - 6);
   if (what === 'pond' && G.pond) what = null;       // never two ponds running: room to get your speed back
@@ -690,6 +720,13 @@ function addGate(S) {
     // A long jump: the ramp, a log below it, and a zone where a skier at full speed lands.
     const run = JUMPS.runin, dy = gate.y - G.y, a = at(run / dy), b = at((run + 20) / dy), land = run + g.speed * LONG_AIR * (JUMPS.air === 'speed' ? TAKEOFF ** 2 : 1), c = at(land / dy);
     const k = S.sig === 'kickers' ? (G.kick = (G.kick || 0) + 1) % 3 : 0;      // a kicker line's zones get smaller
+    if (LANDED.place === 'below') {
+      // straight below the ramp, where a straight jump at full speed comes down (a little short
+      // of the zone's far edge, so full speed lands in it and a slower takeoff lands short)
+      const ry = 6 - k;
+      c.x = a.x; c.y = a.y + g.speed * LONG_AIR - 0.4 * ry;
+      b.x = a.x;
+    }
     S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5.5, air: LONG_AIR, zone: { x: r1(c.x), y: r1(c.y), rx: 9 - 1.5 * k, ry: 6 - k } });
     S.obs.push({ kind: 'log', x: r1(b.x), y: r1(b.y), half: 10, r: 10 });
     keep.push([a.x, a.y, 9], [b.x, b.y, 15], [c.x, c.y, 13]);
@@ -1006,6 +1043,7 @@ export const dip = S => 1 - heightAt(S, S.x, S.y);
 // A fall: the skier goes down, sliding on as far as FALL.slide lets them, away from what they
 // hit, but never as far as the next gate. S.fall keeps how, for the drawing.
 function goDown(S, what, from, rise) {
+  S.slip = 0;
   S.falls++; S.streak = 0; S.flow = 0;
   const v = S.speed;
   let dist = 0, dx = 0;
@@ -1083,9 +1121,9 @@ export function step(S, dt) {
       if (z) {
         // where and how it came down, for the drawing (LANDED)
         z.got = inZone;
-        (S.landings || (S.landings = [])).push({ x: r1(S.x), y: r1(S.y), at: S.time, how: inZone ? 'in' : S.y < z.y ? 'short' : 'long', z });
+        (S.landings || (S.landings = [])).push({ x: r1(S.x), y: r1(S.y), at: S.time, how: landHow(z, S, inZone), z });
       }
-      ev.push({ land: true, zone: inZone, hard, ...(z ? { how: inZone ? 'in' : S.y < z.y ? 'short' : 'long' } : {}) });
+      ev.push({ land: true, zone: inZone, hard, ...(z ? { how: landHow(z, S, inZone) } : {}) });
     }
   } else {
     // Just up after a fall: for a moment (GRACE), unless the player steers first, keep to the
@@ -1100,9 +1138,27 @@ export function step(S, dt) {
     // over a crest's top the skis go light: little grip, more the faster you go
     const onTop = CRESTS.light && (S.crests || []).find(c => S.y > c.y - 1.5 && S.y < c.y + 4);
     const light = onTop ? 1 - CRESTS.light * Math.min(1, S.speed / g.speed) : 1;
-    const carve = light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
+    const carve = light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve * ICE.grip : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
     const vx0 = S.vx;
     S.vx += clamp(want - S.vx, -carve, carve);
+    // on ice the body keeps sliding the old way when the skis turn (ICE.drift)
+    if (on === 'ice' && ICE.drift) S.slip = (S.slip || 0) - (S.vx - vx0) * ICE.drift;
+    // too sharp a turn on ice skids: the skis slide out wide and scrape off speed (ICE.skid)
+    S.need = on === 'ice' ? Math.abs(want - S.vx) : 0;
+    if (on === 'ice' && ICE.skid && S.need > ICE.skid && !(S.skidAt > S.time - 0.45) && Math.abs(S.vx) > 6) {
+      S.skidAt = S.time;
+      S.slip = (S.slip || 0) + Math.sign(S.vx) * ICE.slide;
+      S.speed *= 1 - ICE.loss;
+      S.stumble = { at: S.time, side: Math.sign(S.vx) || 1 };
+      S.flow = 0;
+      ev.push({ skid: true, wobble: true });
+    }
+    if (S.slip) {
+      S.slip *= Math.exp(-dt / (on === 'ice' ? ICE.hold : 0.08));
+      if (on === 'ice' && ICE.scrape) S.speed *= 1 - Math.min(0.5, Math.abs(S.slip) * ICE.scrape * dt);
+      if (Math.abs(S.slip) > 1.5 && on === 'ice') (S.scrapes || (S.scrapes = [])).push({ x: r1(S.x), y: r1(S.y), s: Math.sign(S.slip), k: Math.min(1, Math.abs(S.slip) / 12) });
+      if (Math.abs(S.slip) < 0.05) S.slip = 0;
+    }
     // how hard the skis are edging: how fast the sideways speed changes, smoothed (for ponds)
     S.edgeA = (S.edgeA || 0) + (Math.abs(S.vx - vx0) / dt - (S.edgeA || 0)) * Math.min(1, dt / 0.1);
     // how hard the thumb is yanking: how fast the sideways speed it asks for changes (per tenth
@@ -1216,8 +1272,8 @@ export function step(S, dt) {
     const p = S.patches.find(q => q.kind === 'camber' && inPatch(q, S.x, S.y));
     if (p) S.x += p.side * CAMBER.slip * Math.min(1.2, S.speed / g.speed) * dt;
   }
-  S.x += S.vx * dt;
-  if (S.x < EDGE || S.x > WIDE - EDGE) { S.x = clamp(S.x, EDGE, WIDE - EDGE); S.vx = 0; }
+  S.x += (S.vx + (S.slip || 0)) * dt;
+  if (S.x < EDGE || S.x > WIDE - EDGE) { S.x = clamp(S.x, EDGE, WIDE - EDGE); S.vx = 0; S.slip = 0; }
   S.y += S.speed * dt;
 
   while (S.next < S.gates.length && S.gates[S.next].y <= S.y) {
@@ -1472,9 +1528,14 @@ export function follow(S) {
   const to = { x: g.x + clamp((prev.x + after.x) / 2 - g.x, -room, room) * 0.6, y: g.y };
   // in slush, look further ahead and lean less: smooth, round turns
   const sl = !!(S.slush && S.slush.length) && onSlush(S, S.y + S.speed * 0.6);
-  const ahead = S.y + S.speed * (sl ? SLUSH_AIM.look : 0.16);
+  // on slippery ice, start each turn early (ICE_AIM.look)
+  const icy = (ICE.drift > 0 || ICE.skid > 0) && (under(S) === 'ice' || iceAt(S, S.y + S.speed * 0.4));
+  const ahead = S.y + S.speed * (sl ? SLUSH_AIM.look : icy ? ICE_AIM.look : 0.16);
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
   let on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
+  // a zone straight below its ramp: run straight at the ramp, and straight off it
+  const rp = LANDED.place === 'below' && (S.ramps || []).find(r => r.zone && !r.used && r.y > S.y - 1 && r.y - S.y < JUMPS.runin + 8);
+  if (rp) on = rp.x;
   // along a bending ridge, its middle
   const rr = (S.ridges || []).find(r => r.bow && ahead >= r.y0 && ahead <= r.y1);
   if (rr) on = ridgeAt(rr, ahead).x;
@@ -1512,6 +1573,8 @@ export function follow(S) {
   if (S.slush && S.slush.length) { S.fa = aim; S.faT = S.time; }
   // on a pond, hold the thumb still from the moment you reach the water (Jack, 2026-12-13: an
   // angled line needs the thumb to slide at just the right speed, and any hitch is a turn)
+  // on ice, steer against the slide (ICE.drift): where the slide will carry you, aim the other way
+  if (S.slip && ICE.drift) aim = clamp(aim - S.slip * ICE.hold * ICE_AIM.counter, EDGE, WIDE - EDGE);
   const pw = POND_AIM.on && S.down === 0 ? pondAt(S) : null;
   if (pw) {
     if (S.pondAimFor !== pw.y0) { S.pondAimFor = pw.y0; S.pondAim = aim; }

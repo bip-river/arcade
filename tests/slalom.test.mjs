@@ -420,16 +420,18 @@ test('slalom vibration: what each moment of a run is felt as (Jack\'s picks are 
   assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 2 }, { fall: {} }, { finish: true }], VIBE_V1), [], 'V1 feels nothing');
 });
 
-test('landings: each long jump records where and how it came down (in, short, long)', async () => {
+test('landings: each long jump records where and how it came down (in, short, long, wide)', async () => {
   const { LANDED, LANDED_V1 } = await import('../js/games/slalom.js');
-  assert.deepEqual(LANDED, LANDED_V1);
+  assert.deepEqual(LANDED, { ...LANDED_V1, place: 'below' });
   const withZones = Array.from({ length: COURSES }, (_, i) => i + 1).filter(n => newCourse(n).ramps.some(r => r.zone));
   assert.ok(withZones.length >= 2);
   for (const n of withZones) {
     const S = ski(newCourse(n));
     const zoned = S.ramps.filter(r => r.zone);
     assert.equal((S.landings || []).length, zoned.length, `course ${n}: one landing per zone`);
-    for (const l of S.landings) { assert.ok(['in', 'short', 'long'].includes(l.how)); assert.equal(l.z.got, l.how === 'in'); }
-    assert.ok(S.landings.some(l => l.how === 'in'));
+    for (const l of S.landings) { assert.ok(['in', 'short', 'long', 'wide'].includes(l.how)); assert.equal(l.z.got, l.how === 'in'); }
+    // zones straight below their ramps: the hint line, straight off each ramp, lands in every one
+    assert.ok(S.landings.every(l => l.how === 'in'), `course ${n}: hint line lands in every zone`);
+    for (const r of zoned) assert.ok(Math.abs(r.zone.x - r.x) < 0.01, `course ${n}: zone straight below its ramp`);
   }
 });

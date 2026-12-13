@@ -1242,7 +1242,7 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
   // a landing's chip (LANDED.chip): "−0.3 s" in gold where you touched down in the zone, "Short"
-  // or "Long" where you missed it, rising a little and fading; and a gold ring bursting out
+  // "Long" or "Wide" where you missed it, rising a little and fading; and a gold ring bursting out
   for (const l of LANDED.chip || LANDED.flash ? S.landings || [] : []) {
     const a = S.time - l.at;
     if (a < 0 || a > 1.5) continue;
@@ -1252,7 +1252,7 @@ export function drawScene(g, view, S, o) {
       g.beginPath(); g.ellipse(x, y, (3 + a * 22) * u, (2 + a * 13) * u, 0, 0, 7); g.stroke(); g.restore();
     }
     if (!LANDED.chip) continue;
-    const text = l.how === 'in' ? `−${BONUS} s` : l.how === 'short' ? 'Short' : 'Long';
+    const text = l.how === 'in' ? `−${BONUS} s` : l.how === 'short' ? 'Short' : l.how === 'wide' ? 'Wide' : 'Long';
     g.save();
     g.globalAlpha = Math.min(1, (1.5 - a) / 0.3);
     g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
