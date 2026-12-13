@@ -19,7 +19,7 @@ export function vignette(make, w = 264, h = 124) {
   const S0 = make();
   const at = thingY(S0) ?? (S0.gates[1] ? S0.gates[1].y - 30 : 40);
   // ski there (quickly, unseen) and keep that moment to start each loop from
-  for (let i = 0; i < 60 * 40 && !S0.ended && S0.y < at - 26; i++) { steer(S0, follow(S0)); step(S0, 1 / 60); }
+  for (let i = 0; i < 60 * 40 && !S0.ended && S0.y < at - 16; i++) { steer(S0, follow(S0)); step(S0, 1 / 60); }
   const start = structuredClone(S0);
   let S = structuredClone(start), trail = [], last = 0, acc = 0, held = 0;
   const view = { w, h, dpr, unit: w / WIDE };
@@ -35,7 +35,7 @@ export function vignette(make, w = 264, h = 124) {
       steer(S, follow(S)); step(S, 1 / 60);
       const l = trail[trail.length - 1];
       if (S.down === 0 && !(S.air > 0) && (!l || S.y - l.y > 1.4)) trail.push({ x: S.x, y: S.y });
-      if (S.y > at + 70 || S.ended || S.time - start.time > 3.2) held = 0.6;   // a pause, then again
+      if (S.y > at + 60 || S.ended || S.time - start.time > 3.2) held = 0.6;   // a pause, then again
     }
     drawScene(g, view, S, { x: S.x, y: S.y, trail });
   };
