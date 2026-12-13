@@ -162,10 +162,10 @@ import { FELT } from '../js/core/haptics.js';
 import { GAMES } from '../js/games/registry.js';
 
 test('every catalog entry plays its own sound: no two games share a name by accident', () => {
-  // Slalom's ramp and Checkers' jump were both "jump" through 0.44.1, and the second won.
-  assert.notDeepEqual(SOUNDS.ramp({}, memory), SOUNDS.jump({}, memory));
-  assert.ok(CATALOG.some(([label, name]) => name === 'ramp' && /Slalom/.test(label)));
-  assert.equal(way('ramp')[0], 'flip');
+  // Slalom's jump and Checkers' jump were both "jump" through 0.44.1, and the second won.
+  assert.notDeepEqual(SOUNDS.skijump({}, memory), SOUNDS.jump({}, memory));
+  assert.ok(CATALOG.some(([label, name]) => name === 'skijump' && /Slalom/.test(label)));
+  assert.equal(way('skijump')[0], 'flip');
 });
 
 test('the music keeps playing a minute in thinking games, half a minute in card games, ten seconds in fast ones', () => {

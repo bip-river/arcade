@@ -374,3 +374,33 @@ test('after falling off a ridge the skier gets up on its lane, held there only f
   while (S.time < t0 + M.GRACE + 0.1) M.step(S, 1 / 60);
   assert.equal(S.hold, false, 'then the steering is the player\'s again');
 });
+
+// Element 23: Slalom is not a conductor game. Gates are soft notes of the run
+// (never the tune), and the game reports its speed so a Score's band can follow.
+import { way as slalomWay } from '../js/core/sound.js';
+import { flowOf } from '../js/games/slalom.js';
+
+test('slalom sounds: gates are notes of the run, never the tune', () => {
+  const [kind, o] = slalomWay('gate', { side: -1 });
+  assert.equal(kind, 'flip');
+  assert.equal(o.tapped, false);
+  assert.equal(o.gate, true);
+  assert.ok(o.pan < 0);
+  const [lk, lo] = slalomWay('gate', { last: true });
+  assert.equal(lk, 'home');
+  assert.equal(lo.rank, 6);
+  assert.equal(slalomWay('gatemiss')[0], 'invalid');
+  assert.equal(slalomWay('gatemiss')[1].miss, true);
+  assert.equal(slalomWay('spill')[1].fall, true);
+  assert.equal(slalomWay('skijump')[1].jump, true);
+  assert.equal(slalomWay('zone')[0], 'home');
+  for (const name of ['gate', 'gatemiss', 'brush', 'spill', 'skijump', 'zone', 'glow']) assert.equal(slalomWay(name)[1].tapped, false, name);
+});
+
+test('slalom speed: flowOf maps speed into 0..1', () => {
+  assert.equal(flowOf(0), 0);
+  assert.equal(flowOf(8), 0);
+  assert.equal(flowOf(200), 1);
+  assert.ok(flowOf(36) > 0.3 && flowOf(36) < 0.45);
+  assert.ok(flowOf(64) > flowOf(36));
+});

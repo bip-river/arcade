@@ -1634,6 +1634,8 @@ export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m
 
 // How far along the run is, for the music: down the course, or toward forty gates.
 export const progress = S => clamp(timed(S) ? S.y / S.finish : S.made / 40, 0, 1);
+// How fast, for the music: 0 standing, about 0.75 at a Blue course's cruising speed, 1 on the wall.
+export const flowOf = v => clamp((v - 8) / 74, 0, 1);
 
 export function valid(S) {
   return !!S && (S.mode === 'open' || (S.mode === 'daily' && S.day > 0 && S.finish > 0) || (S.mode === 'course' && S.course >= 1 && S.course <= lastCourse() && S.finish > 0)) &&
@@ -2049,6 +2051,8 @@ export default class Slalom {
     const was = S.down > 0, aloft = S.air > 0;
     const events = step(S, dt);
     const flying = S.air > 0;
+    // How fast, four times a second: the music follows the speed (and a run counts as playing).
+    if (!(S.time - this.flowAt < 0.25 && S.time >= this.flowAt)) { this.flowAt = S.time; sound.flow(flowOf(S.speed)); }
     // in the air the thumb's spot drifts with the skier (JUMPS.aim 'drift'), so the next move counts from there
     if (aloft && JUMPS.aim === 'drift' && this.drag) this.drag.tx0 += S.x - this.prev.x;
     if (!was && S.down === 0 && S.speed > 4 && !flying) {
@@ -2061,11 +2065,11 @@ export default class Slalom {
       // back on their feet somewhere new: a thumb still down steers from here, not from before
       if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; this.drag.off = 0; }
       if (e.gate) {
-        // In a Score: a gate made is the tune, every fifth in a row adds a bell, and a
-        // course's last gate is a landmark. A miss is the soft "not that".
+        // In a Score: a gate made is a sound of the run on its side (Slalom is not a conductor
+        // game), and a course's last gate is a landmark. A miss is its own soft sound.
         if (!e.made) this.missAt = S.time;
         if (e.made) sound.play('gate', { streak: e.streak, last: e.last, side: e.gate.x < WIDE / 2 ? -1 : 1 });
-        else sound.play('invalid');
+        else sound.play('gatemiss');
         sound.progress(progress(S));
         if (this.ghostOn && this.ghost) {
           const t = ghostTimeAt(this.ghost, e.gate.y);
@@ -2073,14 +2077,14 @@ export default class Slalom {
         }
         if (this.gaps && this.lineGhost) { const t = ghostTimeAt(this.lineGhost, e.gate.y); this.gaps.push(t != null ? S.time - t : null); }
       }
-      if (e.jump) { sound.play('ramp'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
-      if (e.land && e.zone) sound.play('milepost');
+      if (e.jump) { sound.play('skijump'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
+      if (e.land && e.zone) sound.play('zone');
       if (e.pole) sound.play('brush', { side: e.pole.hit.x < WIDE / 2 ? -1 : 1 });
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.stumble) sound.play('brush', { side: e.stumble.x < WIDE / 2 ? -1 : 1 });
       if (e.wobble) sound.play('brush', { side: S.x < WIDE / 2 ? -1 : 1 });
       if (e.edge) sound.play('brush', { side: e.side });
-      if (e.flow) sound.play('milepost');
+      if (e.flow) sound.play('glow');
       if (e.sink && e.first && POND.help) {
         // the first time you sink: what to do, and the line to do it on
         this.shell.toast('Too slow, so you sank. Finish your turn before the water, then hold your thumb still until you’re across.');
