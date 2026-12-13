@@ -15,7 +15,7 @@
 
 import {
   cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X, SUN_LOOK, TARGET_LOOK,
-  LANES, LANE_POSTS, windowShot, CHIMES, CHIME_POSTS, HOLE, HOLE_EXIT, holeOpen,
+  LANES, LANE_POSTS, windowShot, CHIMES, CHIME_POSTS, HOLE, HOLE_EXIT, holeOpen, holeAt,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';

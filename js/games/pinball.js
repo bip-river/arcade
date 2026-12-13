@@ -702,9 +702,10 @@ export default class Pinball {
       case 'ramptop': this.punch('click', 0.14, 0.2); break;
       case 'lane': if (e.lit) { const x = P.LANES.x0 + (e.i + 0.5) * P.LANES.w; J.pop(x, P.LANES.y1 - 0.03, e.pts || PT.lane); J.burst(x, P.LANES.mid, GOLD, 8, 0.6, 0, still); this.punch('click', 0.12, 0.08); } break;
       case 'chime': J.pop(e.x, e.y - 0.04, e.pts || PT.chime); J.burst(e.x, e.y, GOLD, e.lit ? 8 : 4, 0.5, 0, still); this.punch('click', 0.14, 0.06); break;
-      case 'hole': J.pop(P.HOLE.x, P.HOLE.y - 0.05, e.pts || PT.hole); J.burst(P.HOLE.x, P.HOLE.y, GOLD, 10, 0.7, 0.1, still); J.shake(0.15, still); this.punch('thunk', 0.3); break;
+      case 'hole': J.pop(P.HOLE.x, P.HOLE.y - 0.07, e.pts || PT.hole); J.shake(0.25, still); this.punch('thunk', 0.35); this.punch('boom', 0.2, 0.3); if (!still) this.slowAt = performance.now(); break;
       case 'holeway': this.punch('click', 0.12, 0.06); break;
-      case 'holeout': J.shake(e.way === 'soft' ? 0.05 : 0.3, still); this.punch('kicker', e.way === 'soft' ? 0.15 : 0.35); break;
+      case 'holeout': if (e.way === 'soft') { J.shake(0.05, still); this.punch('kicker', 0.15); break; }
+        J.burst(P.HOLE.x, P.HOLE.y, GOLD, 28, 1.1, 0.2, still); J.shake(0.7, still); this.punch('kicker', 0.45); this.punch('boom', 0.35, 0.4); break;
       case 'chimes': J.pop(0.47, 0.9, e.pts || PT.chimes, 'Chord', true); for (const Q of P.CHIME_POSTS) J.burst(Q.x, Q.y, GOLD, 12, 0.8, 0.1, still); J.shake(0.25, still); break;
       case 'lanes': J.pop(0.47, P.LANES.y1 - 0.05, e.pts || PT.lanes, `Bonus ×${e.x}`, true); J.burst(0.47, P.LANES.mid, GOLD, 26, 0.9, 0.14, still); J.shake(0.3, still); break;
       case 'lanechange': this.punch('tick', 0.06, 0.03); break;
@@ -752,7 +753,7 @@ export default class Pinball {
         case 'bank': sound.play('bank'); break;
         case 'lane': if (e.lit) sound.play('lane', { i: e.i, n: e.n }); break;
         case 'chime': sound.play('chime', { i: e.i, n: e.n }); break;
-        case 'hole': sound.play('hole', { n: e.n }); this.note('The black hole', P.HOLE.ways === 'flip' ? 'Hold a flipper to choose: left round the orbit, right up through the windows' : `${e.n} stars lit`, 1600); this.firstTime('hole', 'Your first swallow'); break;
+        case 'hole': sound.play('hole', { n: e.n }); this.note('The black hole', P.HOLE.ways === 'flip' ? 'Hold right for the windows, or let it hurl the ball round the orbit' : `${e.n} stars lit`, 1600); this.firstTime('hole', 'Your first swallow'); break;
         case 'holeout': if (e.way !== 'soft') sound.play('holeout', { way: e.way }); break;
         case 'chimes': sound.play('chimes'); if (e.got !== 'sun' && e.got !== 'kick') this.note('Chord', e.got === 'save' ? `Ball save for ${P.CHIMES.save} seconds` : 'All three chime posts rang'); this.firstTime('chimes', 'Your first chord'); break;
         case 'lanes': sound.play('lanes'); this.note('Three windows', `Bonus ×${e.x} this ball, and a star`); this.firstTime('lanes', 'Your first three windows'); break;

@@ -1250,16 +1250,21 @@ test('a lit chime post sinks: the ball passes over it until the chord', () => {
 
 // The black hole (round 3 of the playfield items).
 const nearHole = (S, vx, vy, dx = 0.03, dy = 0) => { S.wait = false; S.saveUntil = 1e9; Object.assign(S.balls[0], { x: P.HOLE.x + dx, y: P.HOLE.y + dy, vx, vy, on: 'table', charge: 0 }); };
-test('a slow ball near the black hole is pulled in, lights the stars round it, and is flung out', () => {
+test('a slow ball near the black hole is caught, circles in, lights the stars round it, and is hurled out', () => {
   const S = P.newGame(43, 7); S.parts = ['hole'];
-  nearHole(S, -0.1, 0);
+  nearHole(S, -0.1, 0.3, 0.05, 0);
   const ev = run(S, 20);
   const h = ev.find(e => e.type === 'hole');
-  assert.ok(h, 'swallowed'); assert.ok(h.n >= 1, 'stars lit');
-  assert.equal(S.balls[0].on, 'hole');
+  assert.ok(h, 'caught'); assert.ok(h.n >= 1, 'stars lit');
+  const b = S.balls[0];
+  assert.equal(b.on, 'hole');
+  // circling: still off the middle, going round
+  const angs = [];
+  for (let i = 0; i < 4; i++) { run(S, 6); angs.push(Math.atan2(b.y - P.HOLE.y, b.x - P.HOLE.x)); assert.ok(Math.hypot(b.x - P.HOLE.x, b.y - P.HOLE.y) > 0.005, 'not dropped yet'); }
+  assert.ok(new Set(angs.map(a => a.toFixed(2))).size === 4, 'it goes round');
   const out = run(S, Math.ceil(P.HOLE.hold / DT) + 2);
-  assert.ok(out.some(e => e.type === 'holeout' && e.way === 'soft'));
-  assert.equal(S.balls[0].on, 'table'); assert.ok(S.balls[0].vy > 0, 'a soft roll down');
+  assert.ok(out.some(e => e.type === 'holeout' && e.way === 'left'), 'no flipper held: hurled round the orbit');
+  assert.equal(b.on, 'table');
 });
 test('a flipper held while the ball waits chooses the way out', () => {
   for (const [side, way, to] of [[0, 'left', 'orbit'], [1, 'right', 'windows']]) {

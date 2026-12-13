@@ -323,7 +323,11 @@ export const CHIMES_PLACE = {
 // reach: how far its pull is felt; pull: how hard; vcap: how slow a ball must be to be caught;
 // hold: seconds held (the spiral included); stars: how many dark stars round it light;
 // ways: 'flip' (a flipper chooses), 'random' (it picks a way itself), 'soft' (always the soft roll).
-export const HOLE = { place: 'right', open: 'always', ways: 'flip', reach: 0.085, pull: 1.6, vcap: 1.1, r: 0.024, hold: 1.4, spiral: 0.5, stars: 3, horizon: 0.14, cool: 1.2 };
+// grab: how near a slow ball must come to be caught; it then circles in (turns, over `spiral`
+// seconds) before it drops; tug: extra pull on a slow ball (0 = the same pull for every speed);
+// idle: the way out when no flipper is held ('left' hurls it round the orbit, 'soft' a gentle
+// roll to the left flipper, 'pick' either strong way at random).
+export const HOLE = { place: 'right', open: 'always', ways: 'flip', reach: 0.085, pull: 1.6, vcap: 1.1, r: 0.024, hold: 2.0, spiral: 1.1, turns: 2, grab: 0.055, tug: 2, idle: 'left', stars: 3, horizon: 0.14, cool: 1.2 };
 export const HOLE_PLACE = {
   right: { x: 0.63, y: 1.2, exit: { soft: [-0.75, 0.66, 0.55], left: [-0.971, -0.238, 4.6], right: [0.423, -0.906, 2.4] }, to: { left: 'orbit', right: 'windows' } },
   low: { x: 0.47, y: 1.235, exit: { soft: [-0.6, 0.4, 0.55], left: [-0.932, -0.362, 4.6], right: [0.866, -0.5, 2.4] }, to: { left: 'orbit', right: 'moons' } },
@@ -1029,18 +1033,22 @@ function sunTimer(S, out) {
   const C = chartOf(S.win), dark = C.goalStars.filter(i => S.lit[i] == null).length;
   if (dark < M.relight) { M.sun = true; out.push({ type: 'sunlit' }); }
 }
-// The black hole's pull: felt inside its reach, stronger nearer the middle. A ball slow
-// enough at the middle is swallowed.
+// The black hole's pull: felt inside its reach, stronger nearer the middle and stronger on a
+// slow ball. A ball slow enough inside its grab is caught and circles in.
 function holePull(S, b, h, out) {
   const dx = HOLE.x - b.x, dy = HOLE.y - b.y, d = Math.hypot(dx, dy);
   if (d > HOLE.reach || d < 1e-6) return;
-  const a = HOLE.pull * (1 - d / HOLE.reach) * Math.sqrt(gravity() / 2.07);
+  const k = Math.sqrt(gravity() / 2.07), v = Math.hypot(b.vx, b.vy), cap = HOLE.vcap * k;
+  const a = HOLE.pull * (1 - d / HOLE.reach) * k * (1 + HOLE.tug * Math.max(0, 1 - v / (1.5 * cap)));
   b.vx += dx / d * a * h; b.vy += dy / d * a * h;
-  if (d < HOLE.r && Math.hypot(b.vx, b.vy) < HOLE.vcap * Math.sqrt(gravity() / 2.07)) holeSwallow(S, b, out);
+  if (d < HOLE.grab && v < cap) holeSwallow(S, b, out);
 }
 function holeSwallow(S, b, out) {
-  const ang = Math.atan2(b.y - HOLE.y, b.x - HOLE.x), d = Math.max(0.01, Math.hypot(b.x - HOLE.x, b.y - HOLE.y));
-  Object.assign(b, { on: 'hole', vx: 0, vy: 0, held: S.t, until: S.t + HOLE.hold, ang, d0: d, way: 'soft', charge: 1, col: 4 });
+  const rx = b.x - HOLE.x, ry = b.y - HOLE.y, ang = Math.atan2(ry, rx), d = Math.max(0.01, Math.hypot(rx, ry));
+  // circle the way it was already going round; start at the speed it had along the circle
+  const turn = rx * b.vy - ry * b.vx, dir = turn < 0 ? -1 : 1, w0 = Math.max(4, Math.abs(turn) / (d * d));
+  Object.assign(b, { on: 'hole', held: S.t, until: S.t + HOLE.hold, ang, d0: d, dir, w0: Math.min(w0, 14), way: null, charge: 1, col: 4 });
+  b.vx = 0; b.vy = 0;
   S.hits.hole = (S.hits.hole || 0) + 1; S.holeAt = S.t;
   if (HOLE.open === 'lit') S.holeLit = false;
   const C = chartOf(S.win), [cx, cy] = toChart(S, C, HOLE.x, HOLE.y), dark = [];
@@ -1052,13 +1060,22 @@ function holeSwallow(S, b, out) {
   mission(S, 'hole', -1, out);
   charted(S, C, out);
 }
-// Held: the ball spirals down the well, then waits; a flipper pressed picks the way out.
+// Where a caught ball is, t seconds after the catch: circling in, faster as it nears the middle.
+export function holeAt(b, t) {
+  const f = Math.max(0, Math.min(1, t / HOLE.spiral)), extra = Math.max(0, HOLE.turns * 2 * Math.PI - b.w0 * HOLE.spiral);
+  const ang = b.ang + b.dir * (b.w0 * Math.min(t, HOLE.spiral) + extra * f * f * f), d = b.d0 * (1 - f * f);
+  return { x: HOLE.x + Math.cos(ang) * d, y: HOLE.y + Math.sin(ang) * d, f };
+}
+// Caught: the ball circles in and drops, then waits; a flipper pressed picks the way out.
 function holeStep(S, b, keys, out) {
-  const t = S.t - b.held, f = Math.min(1, t / HOLE.spiral);
-  b.ang += 0.25 * (1 + 3 * f); const d = b.d0 * (1 - f);
-  b.x = HOLE.x + Math.cos(b.ang) * d; b.y = HOLE.y + Math.sin(b.ang) * d;
+  const p = holeAt(b, S.t - b.held); b.x = p.x; b.y = p.y;
   if (!S.tilt && HOLE.ways === 'flip') { const w = keys[0] ? 'left' : keys[1] ? 'right' : null; if (w && w !== b.way) { b.way = w; out.push({ type: 'holeway', way: w, to: HOLE.to[w] }); } }
-  if (S.t >= b.until) { if (HOLE.ways === 'random') b.way = rand(S) < 0.5 ? 'left' : 'right'; holeFling(S, b); out.push({ type: 'holeout', way: b.way, to: HOLE.to[b.way] || 'flipper' }); }
+  if (S.t >= b.until) {
+    if (HOLE.ways === 'random' || (!b.way && HOLE.idle === 'pick')) b.way = rand(S) < 0.5 ? 'left' : 'right';
+    else if (HOLE.ways === 'soft') b.way = 'soft';
+    else if (!b.way) b.way = HOLE.idle === 'soft' ? 'soft' : 'left';
+    holeFling(S, b); out.push({ type: 'holeout', way: b.way, to: HOLE.to[b.way] || 'flipper' });
+  }
 }
 function holeFling(S, b) {
   const [ex, ey, v0] = HOLE_EXIT[b.way], L = Math.hypot(ex, ey), v = v0 * Math.sqrt(gravity() / 2.07);
