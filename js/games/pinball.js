@@ -698,6 +698,8 @@ export default class Pinball {
       case 'chime': J.pop(e.x, e.y - 0.04, e.pts || PT.chime); J.burst(e.x, e.y, GOLD, e.lit ? 8 : 4, 0.5, 0, still); this.punch('click', 0.14, 0.06); break;
       case 'hole': J.pop(P.HOLE.x, P.HOLE.y - 0.07, e.pts || PT.hole); J.shake(0.25, still); this.punch('thunk', 0.35); this.punch('boom', 0.2, 0.3); if (!still) this.slowAt = performance.now(); break;
       case 'holeway': this.punch('click', 0.12, 0.06); break;
+      case 'moon': J.pop(e.x, e.y - 0.04, e.pts || PT.moon); J.burst(e.x, e.y, GOLD, 8, 0.6, 0, still); this.punch('target', 0.18, 0.06); this.punch('click', 0.12, 0.06); break;
+      case 'fullmoon': { const M = P.moonAt(this.S); J.pop(0.47, 0.5, e.pts || PT.fullmoon, 'Full moon', true); J.burst(M.x, M.y, GOLD, 40, 1.0, 0.3, still); J.shake(0.3, still); } break;
       case 'holeout': if (e.way === 'soft') { J.shake(0.05, still); this.punch('kicker', 0.15); break; }
         J.burst(P.HOLE.x, P.HOLE.y, GOLD, 28, 1.1, 0.2, still); J.shake(0.7, still); this.punch('kicker', 0.45); this.punch('boom', 0.35, 0.4); break;
       case 'chimes': J.pop(0.47, 0.9, e.pts || PT.chimes, 'Chord', true); for (const Q of P.CHIME_POSTS) J.burst(Q.x, Q.y, GOLD, 12, 0.8, 0.1, still); J.shake(0.25, still); break;
@@ -749,6 +751,9 @@ export default class Pinball {
         case 'chime': sound.play('chime', { i: e.i, n: e.n }); break;
         case 'hole': sound.play('hole', { n: e.n }); this.note('The black hole', P.HOLE.ways === 'flip' ? 'Hold right for the windows, or let it hurl the ball round the orbit' : `${e.n} stars lit`, 1600); this.firstTime('hole', 'Your first swallow'); break;
         case 'holeout': if (e.way !== 'soft') sound.play('holeout', { way: e.way }); break;
+        case 'moon': sound.play('moonshot', { ph: e.ph }); if (P.MOON.give === 'phase' && e.ph < P.MOON.phases) this.note('Moonshot', `${['', 'A crescent', 'Half full', 'Nearly full', 'Nearly full'][Math.min(4, e.ph)] || 'Waxing'}: ${P.MOON.phases - e.ph} more for a full moon`, 1400); this.firstTime('moon', 'Your first moonshot'); break;
+        case 'fullmoon': sound.play('fullmoon'); this.note('Full moon', `Moonlight for ${P.MOON.light} seconds: every planet pays double and lights a star`, 2400); break;
+        case 'moonset': this.note('The moon wanes', 'Clip it again to wax it'); break;
         case 'chimes': sound.play('chimes'); if (e.got !== 'sun' && e.got !== 'kick') this.note('Chord', e.got === 'save' ? `Ball save for ${P.CHIMES.save} seconds` : 'All three chime posts rang'); this.firstTime('chimes', 'Your first chord'); break;
         case 'lanes': sound.play('lanes'); this.note('Three windows', `Bonus ×${e.x} this ball, and a star`); this.firstTime('lanes', 'Your first three windows'); break;
         case 'climb': sound.play('climb', { n: e.n }); break;

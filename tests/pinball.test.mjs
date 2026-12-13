@@ -839,13 +839,13 @@ test('seals: on the robot, both feats are reachable', () => {
 });
 
 // ---------- table parts, one at a time ----------
-test('parts arrive one a chart from chart 2, the whole table by chart 15; the first leg starts plain', async () => {
+test('parts arrive one a chart from chart 2, the whole table by chart 16; the first leg starts plain', async () => {
   const K = await import('../js/games/pinballsky.js'), G = await import('../js/games/pinballprogress.js');
   assert.deepEqual(K.partsAt(1), []);
   assert.deepEqual(K.PARTS.map(p => p.at), Array.from({ length: K.PARTS.length }, (_, i) => i + 2), 'one part a chart');
-  assert.equal(K.partsAt(15).length, K.PARTS.length);
-  for (let n = 2; n <= 15; n++) assert.ok(G.partOf(n), `chart ${n} brings a part`);
-  assert.equal(G.partOf(1), null); assert.equal(G.partOf(16), null);
+  assert.equal(K.partsAt(16).length, K.PARTS.length);
+  for (let n = 2; n <= 16; n++) assert.ok(G.partOf(n), `chart ${n} brings a part`);
+  assert.equal(G.partOf(1), null); assert.equal(G.partOf(17), null);
   assert.equal(G.partOf(K.tonightN(new Date(2026, 11, 10))), null, 'no show-me on Tonight’s sky');
   // a chart whose planets need a part has it, even before the voyage brings it
   const tn = [0, 1, 2, 3].map(d => K.tonightN(new Date(2026, 11, 10 + d))).find(n => P.missionsOf({ win: n }).some(m => m.kind === 'bank'));
@@ -1291,4 +1291,39 @@ test('a fast ball skims past the black hole; it is shut before chart 5 and in li
     T.wait = false; Object.assign(T.balls[0], { x: Q.x + Q.nx * d, y: Q.y + Q.ny * d, vx: -Q.nx * 1.2, vy: -Q.ny * 1.2, on: 'table' });
     assert.ok(run(T, 6).some(e => e.type === 'holelit')); assert.ok(P.holeOpen(T));
   } finally { P.setHole({ open: 'always' }); }
+});
+
+// The orbiting moon (round 4 of the playfield items).
+const atMoon = (S, speed = 1.2) => { const M = P.moonAt(S), d = P.R + P.MOON.r + 0.01; S.wait = false; S.saveUntil = 1e9; Object.assign(S.balls[0], { x: M.x, y: M.y + d, vx: 0, vy: -speed, on: 'table', charge: 0 }); };
+test('the moon goes round its planet, and a ball that clips it scores a moonshot and bounces off', () => {
+  const S = P.newGame(47, 6); S.parts = ['moon'];
+  const a = P.moonAt(S); run(S, 30); const b = P.moonAt(S);
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.01, 'it moves');
+  const H = P.planetAt(S, P.MOON.host); assert.ok(Math.abs(Math.hypot(b.x - H.x, b.y - H.y) - P.MOON.orbit) < 1e-9, 'round its planet');
+  S.moonA = Math.PI / 2; atMoon(S);
+  const ev = run(S, 6);
+  assert.ok(ev.some(e => e.type === 'moon' && e.ph === 1), 'a moonshot waxes it a phase');
+  assert.ok(S.balls[0].vy > 0, 'bounced back');
+});
+test('four moonshots make a full moon: moonlight doubles planet points and lights a star at each strike, then wanes', () => {
+  const S = P.newGame(47, 6); S.parts = ['moon'];
+  const out = [];
+  for (let k = 0; k < P.MOON.phases; k++) { P._inner.moonHit(S, S.balls[0], P.moonAt(S), out); }
+  assert.ok(out.some(e => e.type === 'fullmoon')); assert.ok(P.moonlit(S)); assert.equal(S.moonPh, 0);
+  // strike a planet in moonlight
+  const B = P.planetAt(S, 0), d = P.R + B.r + 0.005; S.wait = false;
+  Object.assign(S.balls[0], { x: B.x, y: B.y + d, vx: 0, vy: -1.5, on: 'table' });
+  const ev = run(S, 4), hit = ev.find(e => e.type === 'bumper');
+  assert.ok(hit && hit.pts >= 2 * P.POINTS.bumper, 'double'); assert.ok(ev.some(e => e.type === 'moonstar'), 'a star lit');
+  S.t = S.moonUntil + 0.01; assert.ok(run(S, 1).some(e => e.type === 'moonset')); assert.ok(!P.moonlit(S));
+});
+test('the moon arrives at chart 6; a roll-over moon never blocks the ball', () => {
+  assert.ok(!Sk.partsAt(5).includes('moon')); assert.ok(Sk.partsAt(6).includes('moon'));
+  P.setMoon({ kind: 'pass' });
+  try {
+    const S = P.newGame(47, 6); S.parts = ['moon']; S.moonA = Math.PI / 2;
+    const M = P.moonAt(S); S.wait = false; Object.assign(S.balls[0], { x: M.x - P.R - P.MOON.r - 0.01, y: M.y, vx: 1.5, vy: 0, on: 'table' });
+    const ev = run(S, 4);
+    assert.ok(ev.some(e => e.type === 'moon')); assert.ok(S.balls[0].vx > 1 && S.balls[0].x > M.x, 'rolled on over it');
+  } finally { P.setMoon({ kind: 'solid' }); }
 });
