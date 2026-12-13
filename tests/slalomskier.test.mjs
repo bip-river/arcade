@@ -526,3 +526,30 @@ test('the wall (course 28): Jack\'s picks (on, round 2 as built); off keeps it o
     }
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(WALL, WALL_V1, { on: true }); Object.assign(COURSE, saved); }
 });
+
+test('flats (course 29): off until Jack picks; when on, course 29 is in Spring, clean on the hint line at every setting, and skating beats gliding', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, FLATS, FLATS_V1, COURSE, newCourse, follow, steer, step, total, coursesOf, openFeatures, onFlat } = M;
+  const ski = (S, f = follow) => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, f(S)); step(S, 1 / 60); } return S; };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.equal(FLATS.on, false, 'off until picked');
+    assert.deepEqual(coursesOf(5), []); assert.ok(!openFeatures(400).includes('flat'));
+    FLATS.on = true;
+    assert.deepEqual(coursesOf(5), [29]); assert.ok(openFeatures(400).includes('flat'));
+    for (const slow of [0.4, 0.5, 0.65]) for (const line of [0.2, 0.5]) for (const skate of [true, false]) for (const shape of ['even', 'build']) {
+      Object.assign(FLATS, FLATS_V1, { on: true, slow, line, skate }); COURSE.shape = shape;
+      const S = ski(newCourse(29));
+      assert.ok(!S.falls && !S.missed, `course 29 clean (slow ${slow}, line ${line}, skate ${skate}, ${shape})`);
+      assert.ok(S.flats.length >= 6, 'flats on course 29');
+    }
+    Object.assign(FLATS, FLATS_V1, { on: true }); COURSE.shape = saved.shape;
+    const skated = total(ski(newCourse(29)));
+    const glide = S => { FLATS.skate = false; const v = follow(S); FLATS.skate = true; return v; };
+    assert.ok(total(ski(newCourse(29), glide)) > skated + 2, 'skating is worth seconds');
+    const S = newCourse(29); let slowest = 99;
+    for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, glide(S)); step(S, 1 / 60); if (onFlat(S)) slowest = Math.min(slowest, S.speed); }
+    assert.ok(slowest < 0.75 * 64, 'a flat bleeds speed away');
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(FLATS, FLATS_V1); Object.assign(COURSE, saved); }
+});

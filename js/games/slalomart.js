@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -270,6 +270,41 @@ function steepFace(g, u, w, y0, y1, n) {
   g.closePath(); g.fill();
   g.strokeStyle = 'rgba(70,96,126,.8)'; g.lineWidth = 0.22 * u;
   g.beginPath(); for (let x = 0; x <= w + u; x += u) x ? g.lineTo(x, edge(x)) : g.moveTo(x, edge(x)); g.stroke();
+}
+
+// A flat: the hill levels out. Warm low spring sun lies across it, wide level lines run
+// across it (the opposite of a wall's hachures), soft sun cups dimple it, and the bend
+// where the slope eases into it shows as a cool band fading down onto the flat.
+function flatStretch(g, u, w, y0, y1, n) {
+  const h = y1 - y0;
+  const warm = g.createLinearGradient(0, y0, 0, y1);
+  warm.addColorStop(0, 'rgba(255,236,196,0)'); warm.addColorStop(0.12, 'rgba(255,236,196,.42)');
+  warm.addColorStop(0.88, 'rgba(255,236,196,.42)'); warm.addColorStop(1, 'rgba(255,236,196,0)');
+  g.fillStyle = warm; g.fillRect(0, y0, w, h);
+  if (FLATS.look !== 'level') return;
+  // the bend into the flat: a cool band, fading down
+  const bend = g.createLinearGradient(0, y0 - 2 * u, 0, y0 + 4 * u);
+  bend.addColorStop(0, 'rgba(150,172,198,0)'); bend.addColorStop(0.35, 'rgba(150,172,198,.32)'); bend.addColorStop(1, 'rgba(150,172,198,0)');
+  g.fillStyle = bend; g.fillRect(0, y0 - 2 * u, w, 6 * u);
+  // level lines across, gently wavy, far apart
+  g.lineCap = 'round';
+  for (let y = y0 + 6 * u, i = 0; y < y1 - 3 * u; y += 7 * u, i++) {
+    g.strokeStyle = 'rgba(176,150,110,.28)'; g.lineWidth = 0.22 * u;
+    g.beginPath();
+    for (let x = -u; x <= w + u; x += 2 * u) { const yy = y + Math.sin(x / (9 * u) + n + i * 1.7) * 0.6 * u; x > -u ? g.lineTo(x, yy) : g.moveTo(x, yy); }
+    g.stroke();
+  }
+  // sun cups: shallow dimples, lit on their far (lower) rim
+  const cups = Math.round(w * h / (60 * u * u));
+  for (let i = 0; i < cups; i++) {
+    const x = hash(n + i * 3.1) * w, y = y0 + 2 * u + hash(n + i * 5.7) * (h - 4 * u), r = (0.6 + hash(n + i) * 0.6) * u;
+    g.fillStyle = 'rgba(196,176,140,.22)'; g.beginPath(); g.ellipse(x, y - 0.15 * r, r, r * 0.55, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,252,240,.7)'; g.beginPath(); g.ellipse(x, y + 0.35 * r, r * 0.8, r * 0.25, 0, 0, Math.PI); g.fill();
+  }
+  // where the slope picks up again below: a bright rollover line
+  const roll = g.createLinearGradient(0, y1 - 1.5 * u, 0, y1 + 2 * u);
+  roll.addColorStop(0, 'rgba(255,255,255,0)'); roll.addColorStop(0.45, 'rgba(255,255,255,.75)'); roll.addColorStop(1, 'rgba(170,190,212,0)');
+  g.fillStyle = roll; g.fillRect(0, y1 - 1.5 * u, w, 3.5 * u);
 }
 
 // Wind on a wall: thin streaks rushing up past the skier, more and longer the faster.
@@ -659,6 +694,10 @@ export function drawScene(g, view, S, o) {
   const ws = (S.walls || []).slice().sort((p, q) => p.y0 - q.y0), runs = [];
   for (const q of ws) { const l = runs[runs.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else runs.push({ ...q }); }
   for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) steepPitch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  // flats: likewise, back to back they are one long one
+  const fs = (S.flats || []).slice().sort((p, q) => p.y0 - q.y0), fr = [];
+  for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else fr.push({ ...q }); }
+  for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) flatStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
   for (const c of S.creeks || []) {
     if (c.y + c.amp * 2 + 4 < top || c.y - c.amp * 2 - 6 > bottom) continue;
     E.creek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0);
