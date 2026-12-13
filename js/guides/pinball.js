@@ -63,7 +63,7 @@ export const guide = {
     { head: 'Nothing is lost when a game ends.', text: 'Lit stars stay lit from game to game until you earn the chart’s first seal.' },
     ] },
     { name: 'Intermediate', tips: [
-    { head: 'Press higher for a soft shot.', text: 'A press down near the bottom edge flips at full power, and one higher up flips softer.' },
+    { head: 'Tap for a soft shot.', text: 'A quick tap sends the ball off gently, and a full press sends it hard.' },
     { head: 'The ramp and the orbit reach the top.', text: 'Each lights a run of stars in one shot, and the ramp is the way to the stars under the arch.' },
     { head: 'The last stars reach for you.', text: 'As a chart fills, unlit stars light from farther away, and the last five are ringed more firmly.' },
     { head: 'Save your outlanes.', text: 'While the moon in the left outlane glows it throws a ball back up; clear the three moon targets to light it again.' },

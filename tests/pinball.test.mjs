@@ -1293,20 +1293,20 @@ test('a fast ball skims past the black hole; it is shut before chart 5 and in li
   } finally { P.setHole({ open: 'always' }); }
 });
 
-// Flip power: taps at full speed; a press higher in the flipper zone flips softer.
-test('a soft press sends the ball off a flipper slower than a full one, and taps are full speed', () => {
-  const speedAfter = (keyFor, pow = 1) => {
-    const S = P.newGame(5); S.wait = false; S.saveUntil = 1e9; S.flipPow = [pow, 1];
+// Press length: a quick tap is a soft flick, a full press a full shot.
+test('a quick tap sends the ball off a flipper slower than a full press', () => {
+  const speedAfter = keyFor => {
+    const S = P.newGame(5); S.wait = false; S.saveUntil = 1e9;
     const F = P.FLIPPERS[0], a = F.rest, x = F.x + Math.cos(a) * 0.1, y = F.y + Math.sin(a) * 0.1 - P.R - P.FLIP_R;
     Object.assign(S.balls[0], { x, y, vx: 0, vy: 0, on: 'table' });
     let best = 0;
     for (let n = 0; n < 40; n++) { P.tick(S, DT, [keyFor(n), false]); best = Math.max(best, -S.balls[0].vy); }
     return best;
   };
-  const full = speedAfter(() => true), soft = speedAfter(() => true, 0), mid = speedAfter(() => true, 0.5), tap = speedAfter(n => n < 2);
-  assert.ok(soft < full * 0.7, `soft ${soft.toFixed(2)} against full ${full.toFixed(2)}`);
-  assert.ok(mid > soft && mid < full);
-  assert.ok(tap > full * 0.9, `a quick tap ${tap.toFixed(2)} is full speed`);
-  // a tap shorter than a step still flips
-  assert.ok(speedAfter(n => n === 0 ? 0.5 : false) > 0.5);
+  const full = speedAfter(() => true), tap = speedAfter(n => n === 0 ? 0.5 : false), two = speedAfter(n => n < 2);
+  assert.ok(tap < full * 0.6, `tap ${tap.toFixed(2)} against full ${full.toFixed(2)}`);
+  assert.ok(two > tap && two < full, `two steps ${two.toFixed(2)}`);
+  // the old flipper, full speed at once, is still there to compare
+  P.setFlipPower({ ramp: 0 });
+  try { assert.ok(speedAfter(n => n === 0 ? 0.5 : false) > tap); } finally { P.setFlipPower({ ramp: 0.35 }); }
 });
