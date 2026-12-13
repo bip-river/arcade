@@ -51,7 +51,8 @@ export const Pavilion = {
   id: 'pavilion', game: 'mahjong', pitchBy: 'tile', bpm: 72, spread: 0.5,
   name: 'Pavilion', collection: 'Mahjong', players: 'psaltery, zither, hand bells, gong', leadName: 'Psaltery', leadIcon: 'dulcimer', leads: ['harp', 'kalimba'],
   touch: { part: 'orn', vel: 0.06, len: 0.3 },
-  amb: { level: 1, hold: 'bed', notes: 'bed', low: null, arp: 'orn', arpNotes: 'high', arpDown: 0, arpVel: 0.045 },
+  // the cellos' recorded notes run 7 to 10 s, so the held bed is struck again every two bars
+  amb: { level: 1, hold: 'bed', notes: 'bed', bars: 2, low: null, arp: 'orn', arpNotes: 'high', arpDown: 0, arpVel: 0.045 },
   crown: { part: 'orn', vel: 0.07, top: 90 },
   // the four endings every Score shares (endings.js), on this band
   cast: { keys: [59, 56, 59], chord: [['bed'], ['air', 0.7]], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['air', 12, 0.6]], top: 90, rolled: 0.06 },
