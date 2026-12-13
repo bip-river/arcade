@@ -388,7 +388,13 @@ export const setCamber = o => Object.assign(CAMBER, o);
 // how fast you gain it). scrub: how much speed a sideways skid sheds on it (0.22 is the
 // usual; higher lets you check your speed by skidding a turn). swing: gates on a wall sit
 // this much further across (times the usual swing), as setters turn a wall to check speed.
-export const WALL_V1 = { on: false, steep: 1.35, scrub: 0.5, swing: 1.3 };
+// width: gates on a wall are this much narrower (1 = as usual). gap: and this much closer
+// together down the hill (1 = as usual), so they come at you quicker still.
+// (Round 1 was steep 1.35, swing 1.3, width 1, look 'shade': Jack found it too easy and flat.)
+// look: how it is drawn, 'shade' (round 1: a faint shade and sluff lines) or 'face' (a
+// shadowed face under a cut-paper step, hachured down the fall line, a bright runout at its
+// foot). wind: streaks rushing past the skier on a wall, the faster the more (0 = none).
+export const WALL_V1 = { on: false, steep: 1.6, scrub: 0.5, swing: 1.4, width: 0.9, gap: 1, look: 'face', wind: 1 };
 export const WALL = { ...WALL_V1 };
 export const setWall = o => Object.assign(WALL, o);
 export const onWall = (S, y = S.y) => (S.walls || []).some(w => y >= w.y0 && y < w.y1);
@@ -533,7 +539,7 @@ function addGate(S) {
     x = clamp(G.c + G.side * g.swing * DELAY.across, w / 2 + 6, WIDE - w / 2 - 6);
     y = G.y + (y - G.y) * DELAY.gap;
   } else if (what === 'delay') what = null;
-  if (what === 'wall' && !G.alt) x = clamp(G.c + G.side * g.swing * WALL.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6);
+  if (what === 'wall' && !G.alt) { x = clamp(G.c + G.side * g.swing * WALL.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6); y = G.y + (y - G.y) * WALL.gap; }
   if (what === 'jump') y += 34;
   if (what === 'landing') y += 62 + JUMPS.runin - 14;   // the run-in, the flight and the landing
   if (what === 'chute' && G.alt && (FORKS.clear === 'all' || CHUTE.look === 'woods')) what = null;   // a chute starts from one way, not a fork's
@@ -692,6 +698,7 @@ function addGate(S) {
   } else if (what === 'wall') {
     // a steep pitch from the last gate down to this one
     S.walls.push({ y0: r1(G.y), y1: r1(gate.y) });
+    if (WALL.width !== 1) gate.w = r1(gate.w * WALL.width);
   } else if (what === 'camber') {
     // The slope round this gate tilts away toward the outside of the turn (this gate's side).
     const k = CAMBER.size;
@@ -1601,7 +1608,7 @@ export default class Slalom {
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
-      'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep pitch: you speed up fast, so skid a turn to check your speed.' : '') + '\n' +
+      'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep drop: you speed up fast and its gates sit far across, so start each turn early.' : '') + '\n' +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
@@ -1965,7 +1972,7 @@ export default class Slalom {
     let say;
     if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
     else if (g.delay) say = 'The next gate is far across the hill. Start your turn early and make one big round arc.';
-    else if (onWall(S, g.y - 1)) say = 'The wall: a steep pitch. You speed up fast here, so start turns early, and skid one to check your speed.';
+    else if (onWall(S, g.y - 1)) say = 'The wall: a steep drop. You speed up fast and the gates sit far across, so start each turn early and make it round.';
     else if ((S.patches || []).some(p => p.kind === 'camber' && Math.abs(p.y - g.y) < 14)) say = 'An off-camber turn: the slope tilts away and your skis slide out. Come in high and turn early.';
     else if ((S.creeks || []).some(c => !c.used && c.y > S.y && c.y < g.y)) say = 'A creek: cross on a snow bridge. The narrow one is on the line; the wide one is safer but longer. Ski straight across it.';
     else if ((S.ramps || []).some(r => !r.used && !r.zone && between(r))) say = 'Line up with the ramp before you reach it. It carries you over the log, and you can’t steer in the air.';

@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -199,6 +199,7 @@ function camber(g, u, p, n) {
 // long sluff lines run straight down the fall line, and the pitch is a shade deeper than
 // the snow above; at its foot it eases out.
 function steepPitch(g, u, w, y0, y1, n) {
+  if (WALL.look === 'face') return steepFace(g, u, w, y0, y1, n);
   const h = y1 - y0;
   const body = g.createLinearGradient(0, y0, 0, y1);
   body.addColorStop(0, 'rgba(120,146,172,.3)'); body.addColorStop(0.12, 'rgba(150,172,195,.2)'); body.addColorStop(0.85, 'rgba(165,186,206,.14)'); body.addColorStop(1, 'rgba(180,198,216,0)');
@@ -221,6 +222,69 @@ function steepPitch(g, u, w, y0, y1, n) {
   g.fillStyle = lip; g.fillRect(0, y0 - 1.2 * u, w, 3.6 * u);
   g.strokeStyle = 'rgba(96,122,148,.55)'; g.lineWidth = 0.2 * u;
   g.beginPath(); for (let x = 0; x <= w; x += 2 * u) { const y = y0 + 0.35 * u + Math.sin(x / (7 * u) + n) * 0.25 * u; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+}
+
+// The wall drawn as a face: the hill drops a paper layer here. The lip is the upper sheet's
+// torn edge, bright, throwing a hard shadow down the face; the face itself lies in shade
+// (it turns away from the sun), hachured down the fall line as maps draw a steep slope; at its
+// foot the runout flattens out bright again.
+function steepFace(g, u, w, y0, y1, n) {
+  const h = y1 - y0;
+  // the face in shade, deepest just under the lip, easing out over the runout
+  const body = g.createLinearGradient(0, y0, 0, y1);
+  body.addColorStop(0, 'rgba(84,110,142,.46)'); body.addColorStop(0.18, 'rgba(98,124,156,.36)');
+  body.addColorStop(0.75, 'rgba(120,144,172,.24)'); body.addColorStop(1, 'rgba(150,172,196,0)');
+  g.fillStyle = body; g.fillRect(0, y0, w, h);
+  // hachures: slim wedges down the fall line, broad end up, thick and close near the lip,
+  // thinning and fading down the face
+  const cols = Math.round(w / (3.2 * u)), rows = Math.max(2, Math.round(h / (5.5 * u)));
+  for (let r = 0; r < rows; r++) {
+    const f = r / rows, yy = y0 + 1.4 * u + r * (h - 2 * u) / rows;
+    g.fillStyle = `rgba(58,84,118,${(0.42 - 0.3 * f).toFixed(3)})`;
+    g.beginPath();
+    for (let i = 0; i < cols; i++) {
+      const q = hash(n + r * 31 + i * 7);
+      if (q < 0.18) continue;                      // gaps, so it reads as texture, not a grid
+      const x = (i + (r % 2) * 0.5 + (hash(n + r * 13 + i) - 0.5) * 0.6) * w / cols, y = yy + (hash(n + r * 17 + i * 3) - 0.5) * 1.4 * u;
+      const len = (2.2 + 2.4 * q) * (1 - 0.45 * f) * u, half = (0.32 - 0.12 * f) * u * (0.7 + 0.6 * hash(n + i + r * 5));
+      g.moveTo(x - half, y); g.lineTo(x + half, y); g.lineTo(x + (hash(n + i * 3 + r) - 0.5) * 0.4 * u, y + len); g.closePath();
+    }
+    g.fill();
+  }
+  // the runout: the slope flattening, lit again
+  const run = g.createLinearGradient(0, y1 - 4 * u, 0, y1 + 3 * u);
+  run.addColorStop(0, 'rgba(255,255,255,0)'); run.addColorStop(0.6, 'rgba(255,255,252,.5)'); run.addColorStop(1, 'rgba(255,255,252,0)');
+  g.fillStyle = run; g.fillRect(0, y1 - 4 * u, w, 7 * u);
+  // the lip: the upper sheet's scalloped edge with its hard shadow cast down the face
+  const edge = x => y0 + 0.25 * u + Math.sin(x / (5.5 * u) + n) * 0.45 * u + Math.sin(x / (2.1 * u) + n * 3) * 0.18 * u;
+  const shade = g.createLinearGradient(0, y0, 0, y0 + 3.2 * u);
+  shade.addColorStop(0, 'rgba(40,62,92,.6)'); shade.addColorStop(1, 'rgba(40,62,92,0)');
+  g.fillStyle = shade; g.beginPath(); g.moveTo(0, edge(0));
+  for (let x = 0; x <= w + u; x += u) g.lineTo(x, edge(x) + 0.5 * u);
+  g.lineTo(w, y0 + 3.2 * u); g.lineTo(0, y0 + 3.2 * u); g.closePath(); g.fill();
+  // the upper sheet itself, bright snow right up to its edge
+  const top = g.createLinearGradient(0, y0 - 3 * u, 0, y0);
+  top.addColorStop(0, 'rgba(255,255,255,0)'); top.addColorStop(1, 'rgba(255,255,255,.95)');
+  g.fillStyle = top; g.beginPath(); g.moveTo(0, y0 - 3 * u); g.lineTo(w, y0 - 3 * u);
+  for (let x = w + u; x >= 0; x -= u) g.lineTo(x, edge(x));
+  g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(70,96,126,.8)'; g.lineWidth = 0.22 * u;
+  g.beginPath(); for (let x = 0; x <= w + u; x += u) x ? g.lineTo(x, edge(x)) : g.moveTo(x, edge(x)); g.stroke();
+}
+
+// Wind on a wall: thin streaks rushing up past the skier, more and longer the faster.
+function windStreaks(g, u, S) {
+  const k = Math.max(0, Math.min(1, (S.speed - 66) / 26)) * WALL.wind;
+  if (k <= 0) return;
+  g.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const ph = (S.time * (1.6 + 0.5 * hash(i + 3)) + hash(i)) % 1;
+    const x = (hash(i * 7 + 1) - 0.5) * 20 * u, y = (1 - ph * 2) * 16 * u, len = (4 + 6 * k) * u * (0.7 + 0.6 * hash(i + 9));
+    g.globalAlpha = k * 0.8 * Math.sin(Math.PI * ph);
+    g.strokeStyle = '#ffffff'; g.lineWidth = (0.28 + 0.16 * hash(i + 5)) * u;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - S.vx / 80 * len * 0.4, y - len); g.stroke();
+  }
+  g.globalAlpha = 1;
 }
 
 const WIDE_ = 100;   // the hill's width in hill units (WIDE in the rules)
@@ -762,6 +826,7 @@ export function drawScene(g, view, S, o) {
       }
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
+      if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       skierStep(S);
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
