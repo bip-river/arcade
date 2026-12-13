@@ -208,7 +208,7 @@ export const setCrests = o => Object.assign(CRESTS, o);
 // edge: a band this wide inside each edge where the snow crumbles and slows you, a warning
 // before the drop (0 = none).
 export const RIDGES_V1 = { half: 4.5, taper: 0, bow: 0, edge: 0 };
-export const RIDGES = { ...RIDGES_V1 };
+export const RIDGES = { ...RIDGES_V1, taper: 0.3, edge: 1.2 };   // Jack's picks, 2026-12-12
 export const setRidges = o => Object.assign(RIDGES, o);
 // Where a ridge's lane is at hill distance y: its middle x and half width there.
 export function ridgeAt(r, y) {
@@ -262,7 +262,7 @@ export const FEATURES = {
   chute: { name: 'tree chutes', how: 'A narrow lane through the trees. Stay in the middle.' },
   landing: { name: 'landing zones', how: 'Long jumps. Keep your speed up to the ramp and land in the marked zone for 0.3 seconds off.' },
   cornice: { name: 'cornices', how: 'An edge with no ramp. Wherever you cross it, you fly, so line up before the edge.' },
-  ridge: { name: 'ridges', how: 'A raised lane with drops on both sides. Leave it and you fall.' },
+  ridge: { name: 'ridges', how: 'A raised lane with drops on both sides, narrowing as it goes. Crumbling snow warns you near the edge. Leave the lane and you fall.' },
 };
 // Each course's own idea (Jack said yes to all 24, 2026-12-11): what it is called and the
 // line that says how to ski it. Seven of them (1 to 6 and 9) change a course that was
@@ -293,7 +293,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 16: 2, 17: 2, 18: 5, 19: 2, 20: 2, 21: 3, 23: 4, 24: 6 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 16: 2, 17: 2, 18: 5, 19: 2, 20: 2, 21: 3, 22: 2, 23: 4, 24: 7 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest; 22, 24: ridges narrow
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
