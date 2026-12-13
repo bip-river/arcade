@@ -54,6 +54,7 @@ const shaken = (q, now) => {
   return Math.max(0, Math.min(1, q + a * (0.65 * Math.sin(s * 37) + 0.35 * Math.sin(s * 23.3 + 1.7))));
 };
 const FLIP_ZONE = 2 / 3;          // the flippers answer touches below this share of the screen
+const FLIP_FULL = 0.55;           // presses in the lower 45% of that zone flip at full power; higher, softer
 const SPEED = P.FEEL.speed;       // the game runs at this share of real time
 const ALIVE_MS = 1700;           // a constellation comes alive for this long when drawn in
 const OPEN_MS = 2200;            // the first game of a visit opens from the sun
@@ -942,6 +943,13 @@ export default class Pinball {
       return;
     }
     this.ptrs.set(e.pointerId, { side: !low ? 'n' : this.oneThumb ? 0 : w.half, y0: e.clientY, t0: performance.now() });
+    // where in the flipper zone the press lands sets the flip's power: the lower part is full,
+    // higher up softer, down to the softest at the zone's top edge
+    if (low) {
+      const top = box.top + box.height * FLIP_ZONE, f = (e.clientY - top) / Math.max(1, box.bottom - top);
+      const pow = Math.max(0, Math.min(1, f / FLIP_FULL)), fp = S.flipPow || (S.flipPow = [1, 1]);
+      for (const i of this.oneThumb ? [0, 1] : [w.half]) fp[i] = pow;
+    }
   }
 
   // A quick flick up the screen nudges the table, once per touch.
