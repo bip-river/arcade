@@ -12,9 +12,11 @@
 // audio/manifest.json: { pack, banks: { name: [{ file, hz, gain, seconds }] } }, where gain
 // brings every note to a common loudness. Prints the size by instrument.
 //   SAMPLES=/tmp/arcade-samples node tools/audio/pack.mjs [out folder] [kbit/s]
+// ADD=marimba,handchimes,... packs only those banks (for the Scores that use them) and keeps
+// every other bank in audio/ as it is: for a new Score, without every library on hand.
 // When the recordings change, raise PACK here and AUDIO in sw.js together (a test checks).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, statSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync, rmSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { perform, sound } from '../audition/scores.mjs';
 import { usage, bank, SAMPLES } from '../audition/sampler.mjs';
@@ -22,7 +24,7 @@ import { SCORES } from '../../js/scores/index.js';
 import { RECORDED } from '../../js/core/recordings.js';
 import { LEADS, dress } from '../../js/core/sound.js';
 
-export const PACK = 5;
+export const PACK = 6;
 const out = process.argv[2] || fileURLToPath(new URL('../../audio', import.meta.url)), rate = process.argv[3] || '72';
 
 // Long made-up games: every section, every chord, every kind of move, both endings.
@@ -40,8 +42,10 @@ function game(n, ending) {
   return ev;
 }
 let notes = 0;
+const ADD = process.env.ADD ? process.env.ADD.split(',') : null;
 for (const S of Object.values(SCORES)) {
   if (!Object.values(S.parts).some(P => RECORDED.has(P.voice))) continue;
+  if (ADD && !Object.values(S.parts).some(P => RECORDED.has(P.voice) && ADD.includes(P.opt.bank))) continue;
   const games = [[420, 'win'], [420, 'over'], [260, 'win']].map(([n, ending]) => game(n, ending));
   // every ending, in every section it can be heard in
   for (let which = 0; which < 5; which++) for (const p of [0.1, 0.5, 0.95]) for (const kind of ['win', 'over']) games.push([[0.4, 'deal', 0, p], [2, 'place', 0, p], [3, 'place', 0, p], [4, 'stock', 0, p], [5, 'place', 0, p], [7, kind, 0, p, which]]);
@@ -50,8 +54,9 @@ for (const S of Object.values(SCORES)) {
   for (const v of S.leads || []) if (RECORDED.has(LEADS[v].part.voice)) for (const ev of games.slice(0, 2)) for (const note of perform(dress(S, v), ev)) if (note.part === 'lead') { sound({ ...note, end: undefined }); notes++; }
 }
 
-rmSync(out, { recursive: true, force: true });
-const manifest = { pack: PACK, banks: {} }, size = {}, used = usage();
+if (!ADD) rmSync(out, { recursive: true, force: true });
+const manifest = ADD ? JSON.parse(readFileSync(`${out}/manifest.json`, 'utf8')) : { pack: PACK, banks: {} }, size = {}, used = usage().filter(u => !ADD || ADD.includes(u.bank));
+manifest.pack = PACK;
 // banks struck by number (a part with voice 'hit'): every stroke must be played, or the numbers shift
 const struckBanks = new Set(Object.values(SCORES).flatMap(S => Object.values(S.parts)).filter(P => P.voice === 'hit').map(P => P.opt.bank));
 for (const name of [...new Set(used.map(u => u.bank))].sort()) {

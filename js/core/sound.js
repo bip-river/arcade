@@ -199,11 +199,14 @@ export const SOUNDS = {
   // No moves left: down a fifth, to rest on the home note.
   over: () => [[0, 5, 0.3, 2.6, 0.1], [0.28, 2, 0.3, 3.4, -0.1]],
 
-  // Mines
-  dig: (o, m) => [[0, m.walk('dig', 1, 4), 0.3, 1.8, m.side(0.15)]],
-  clear: () => [2, 4, 5, 7].map((i, k) => [k * 0.045, i, 0.26, 2.2, -0.2 + k * 0.13]),
-  flag: () => [[0, 9, 0.28, 1.6, 0.15]],
-  unflag: () => [[0, 7, 0.22, 1.4, 0.15]],
+  // Mines (2026-12-13, as in its Score, Walnut): a dig's note is the number it uncovers, a blank
+  // or 1 low and settled, higher and tenser for more; heard from where it is on the board (o.pan).
+  // Ground opening rolls up, more notes for a wider area, from where it began. A flag is one short
+  // low note; taking it back, a softer one.
+  dig: (o, m) => (o.num == null ? [[0, m.walk('dig', 1, 4), 0.3, 1.8, m.side(0.15)]] : [[0, Math.min(9, 2 + Math.max(0, o.num - 1) + (o.num >= 4 ? 1 : 0)), 0.3 + 0.015 * o.num, 1.8, (o.pan || 0) * 0.4]]),
+  clear: o => { const k = Math.max(4, Math.min(9, 3 + Math.round((o.n || 6) / 8))), p = (o.pan || 0) * 0.4; return Array.from({ length: k }, (_, i) => [i * 0.06, 2 + i, 0.22 + 0.01 * i, 2.2, Math.max(-1, Math.min(1, p - 0.2 + i * 0.05))]); },
+  flag: o => [[0, 1, 0.26, 1, (o.pan || 0) * 0.4]],
+  unflag: o => [[0, 0, 0.18, 1, (o.pan || 0) * 0.4]],
   // A mine: three low notes falling. No bang.
   boom: () => [[0, 3, 0.36, 3, 0], [0.16, 1, 0.34, 3, 0], [0.32, 0, 0.34, 3.4, 0]],
 
@@ -776,7 +779,7 @@ function strike_up() {
 // until the next touch, to spare the battery.
 const REST = { think: 60, cards: 30, fast: 10 };
 const KIND = {
-  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
+  chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
   blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', escape: 'fast', pinball: 'fast', walls: 'fast',
 };
 export const restFor = id => REST[KIND[id] || 'cards'];

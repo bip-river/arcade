@@ -15,7 +15,7 @@ export const SUGGESTED = {
   pyramid: 'cathedral',
   golf: 'harbour',
   spider: 'parlour',
-  mines: 'cabinet',
+  mines: 'walnut',
   2048: 'neon',
   mahjong: 'veranda',
   pipes: 'gardenatdusk',

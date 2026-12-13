@@ -115,3 +115,10 @@ if [ ! -d "$SAMPLES/soprano" ]; then
 fi
 # CHiAKi, a sung voice (Pond): made, not fetched; see chiaki.sh (needs an 830 MB download).
 [ -d "$SAMPLES/chiaki" ] || echo "no CHiAKi recordings yet: run tools/audition/chiaki.sh"
+# For Walnut, Mines' own Score (2026-12-13): a soft-mallet marimba, hand chimes, a slit (log) drum and a woodblock
+for n in F1 C2 G2 B2 F3 C4 G4 B4 F5 C6; do take VCSL marimba "$n" "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_${n}_soft_01.wav"; done
+takematch VCSL handchimes "Idiophones/Struck Idiophones/Hand Chimes" "sus_.*_r01_main"
+take VCSL slitdrum drum1 "Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_v1_rr1_Sum.wav"
+
+take VCSL woodblock drum1 "Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr1.wav"
+

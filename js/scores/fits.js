@@ -31,7 +31,7 @@ export const FITS = {
     hidden: ['stillwater', 'invention', 'cathedral', 'veranda', 'pizzicato', 'alpine', 'ballroom', 'fizz'],
   },
   mines: {
-    keep: ['cabinet', 'stillwater', 'noir', 'gardenatdusk'],
+    keep: ['walnut', 'stillwater', 'noir', 'gardenatdusk'],
     hidden: ['island', 'tavern', 'alpine', 'rainyday', 'starfield', 'pizzicato', 'fizz', 'cafe', 'ballroom'],
   },
   mahjong: {
