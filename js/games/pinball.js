@@ -617,6 +617,11 @@ export default class Pinball {
     if (S.over) return;
     if (this.input.mode === 'tilt') { const l = this.input.read(dt); this.lean = { x: l.x, y: l.y }; }
     this.keys = this.oneThumb ? [this.anyHeld(), this.anyHeld()] : [this.sideHeld(0), this.sideHeld(1)];
+    // A press let go since the last step counts for the share of the step it was held, so a
+    // quick tap is a soft flick and even one shorter than a frame is never lost.
+    const now = performance.now(), prev = this.tickAt || now - 16.7;
+    for (let i = 0; i < 2; i++) { const u = (this.lastUp || [])[i]; if (!this.keys[i] && u && u.t > prev) this.keys[i] = Math.max(0.125, Math.min(1, (u.t - Math.max(u.t0, prev)) / Math.max(1, now - prev))); }
+    this.tickAt = now;
     // the flippers clack as they go up
     for (let i = 0; i < 2; i++) { if (this.keys[i] && !this.flipWas[i] && !S.tilt) { this.punch('flipper', 0.16); this.punch('click', 0.1); } this.flipWas[i] = this.keys[i]; }
     // a ball riding the ramp (or its wire return) rolls audibly, higher pitched the higher it is
@@ -957,6 +962,7 @@ export default class Pinball {
     const p = this.ptrs.get(e.pointerId);
     this.ptrs.delete(e.pointerId);
     if (!p || this.dead) return;
+    if (p.side === 0 || p.side === 1) { const t = performance.now(), u = this.lastUp || (this.lastUp = [null, null]); for (const i of this.oneThumb ? [0, 1] : [p.side]) u[i] = { t, t0: p.t0 }; }
     if (p.side === 'p' && this.pull && this.pull.id === e.pointerId) {
       const power = this.pull.p;
       this.pull = null;

@@ -357,6 +357,13 @@ export const FLIP_LEN = 0.152, FLIP_R = 0.017;
 // out along the flipper's face, the same way each time. drag: 0.4how much of a landing ball's slide
 // a held flipper's rubber takes away, so a fast ball doesn't skid off the end.
 export const FLIP = { catch: 0.06, grip: 0.35, drag: 0.4 };
+// Press length (Jack, 2026-12-13: finer control of how fast the ball leaves a flipper; iPhones
+// have no pressure sensing). A pressed flipper starts at `start` of full speed and reaches full
+// speed after `ramp` of its stroke; a press let go before then has met the ball slower. `top`
+// raises full speed so a full press shoots as hard as the old flipper did.
+// ramp 0 = the old flipper, full speed at once.
+export const FLIP_POWER = { ramp: 0.35, start: 0.25, top: 1.15 };
+export function setFlipPower(o) { Object.assign(FLIP_POWER, o); }
 export const ORBIT_X = 0.115;            // the left orbit lane is between the wall and this guide
 export const OUT_L = 0.09, OUT_R = 0.826;   // the posts between the outlanes and the inlanes
 // The kickback (refined 2026-12-11, Jack's picks): lit at the start of a game and earned again
@@ -809,9 +816,14 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
   for (let n = 0; n < SUB; n++) {
     // flippers
     FLIPPERS.forEach((F, i) => {
-      const st = S.flip[i], on = keys[i] && !S.tilt, target = on ? F.up : F.rest, sp = f.snap * (on ? 1 : 0.6);
-      const d = target - st.a;
-      if (Math.abs(d) <= sp * h) { st.a = target; st.w = 0; } else { st.w = Math.sign(d) * sp; st.a += st.w * h; }
+      // a key may be a number: the share of this step it was held (a tap shorter than a step)
+      const st = S.flip[i], on = !!keys[i] && !S.tilt && (keys[i] === true || n < Math.ceil(keys[i] * SUB)), target = on ? F.up : F.rest, sp = f.snap * (on ? (FLIP_POWER.ramp > 0 ? FLIP_POWER.top : 1) : 0.6);
+      const d = target - st.a, dir = Math.sign(d);
+      // pressed, it speeds up through the first part of its swing (FLIP_POWER.ramp of the
+      // stroke), so a quick tap, let go early, meets the ball slower: a soft flick
+      let w = sp;
+      if (on && FLIP_POWER.ramp > 0) { const acc = sp * sp / (2 * FLIP_POWER.ramp * Math.abs(F.up - F.rest)); w = Math.min(sp, (st.w * dir > 0 ? Math.abs(st.w) : FLIP_POWER.start * sp) + acc * h); }
+      if (Math.abs(d) <= w * h) { st.a = target; st.w = 0; } else { st.w = dir * w; st.a += st.w * h; }
     });
     for (const b of S.balls) {
       if (b.on === 'ramp') { rampStep(S, b, h, g, out); continue; }
