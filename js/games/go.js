@@ -44,6 +44,19 @@ export function valid(S) {
   return replay(S.n, S.moves).count === S.moves.length;
 }
 
+// What a stone tells the music (core/sound.js, and Go's own Score): whose it is, how far in from
+// the edge it stands (line 1 is the edge; lines is the middle line), its column (pan, -1 to 1) and
+// row, stones it captured, the other side's stones it leaves one move from capture (atari), and
+// stones of its own it brings out of atari (saved). Call before the move (before) and after (heard).
+const besideInAtari = (b, p, color) => { const s = new Set(); for (let k = 0; k < 4; k++) { const q = p + b.d[k]; if (b.color[q] === color && b.atari(b.head[q])) s.add(b.head[q]); } return s; };
+export function before(G, m) { const b = G.board, p = b.at(m); let n = 0; for (const g of besideInAtari(b, p, G.turn)) n += b.size[g]; return n; }
+export function heard(G, m, mover, who, was, captured) {
+  const b = G.board, n = G.n, p = b.at(m), r = Math.floor(m / n), c = m % n;
+  let atari = 0; for (const g of besideInAtari(b, p, other(mover))) atari += b.size[g];
+  return { color: mover, who, line: Math.min(r, c, n - 1 - r, n - 1 - c) + 1, lines: Math.ceil(n / 2), pan: +((c / (n - 1)) * 2 - 1).toFixed(2), row: +(r / (n - 1)).toFixed(2),
+    captured, atari, saved: was && !b.atari(b.head[p]) ? was : 0, ...(who === 'cpu' ? { tapped: false } : {}) };
+}
+
 // What the Hint says about a move.
 export function hintWords(why, mover, rival) {
   if (why === 'pass') return 'Nothing left to gain. Pass.';
@@ -386,6 +399,7 @@ export default class Go {
   // Makes a move for whoever's turn it is.
   apply(m) {
     const S = this.S, G = this.G, mover = G.turn;
+    const who = S.setup.mode === 'computer' ? (this.turns.isComputer ? 'cpu' : 'you') : 'friend', was = m === PASS ? 0 : before(G, m);
     const res = step(G, m);
     if (!res.ok) return false;
     this.halt();
@@ -393,8 +407,8 @@ export default class Go {
     this.setHint(null, true);
     this.fresh = m;
     this.gone = res.captured.map(i => [i, other(mover)]);
-    if (m === PASS) sound.play('flip');
-    else sound.play('stone', { captured: res.captured.length });
+    if (m === PASS) sound.play('pass', { pass: true, color: mover, who, end: over(G), ...(who === 'cpu' ? { tapped: false } : {}) });
+    else sound.play('stone', heard(G, m, mover, who, was, res.captured.length));
     sound.progress(this.progress());
     if (over(G)) return this.startCount();
     this.turns.set(G.turn - 1);
@@ -459,7 +473,7 @@ export default class Go {
     const r = await think(G, 'medium', { rule: RULE, stop });
     if (!r || stop.now || this.dead || this.S !== S || this.G !== G) return;
     this.hinting = false;
-    sound.play('select');
+    sound.play('select', { hint: true });
     const vs = S.setup.mode === 'computer';
     const mover = vs ? 'yours' : NAME[G.turn], rival = vs ? 'the computer’s' : NAME[other(G.turn)];
     this.shell.toast(hintWords(reason(G, r.move), mover, rival));
@@ -494,7 +508,7 @@ export default class Go {
     const on = !dead.has(i);
     for (const j of chain) { if (on) dead.add(j); else dead.delete(j); }
     S.dead = [...dead];
-    sound.play('select');
+    sound.play('select', { mark: true, un: !on });
     this.fresh = PASS; this.gone = [];
     this.paint();
     this.refresh();

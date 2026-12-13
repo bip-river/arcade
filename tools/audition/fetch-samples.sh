@@ -138,3 +138,7 @@ take VCSL gong drum1 "Idiophones/Struck Idiophones/Gong 1/gong_p.wav"
 take VCSL gong drum2 "Idiophones/Struck Idiophones/Gong 1/gong_mf.wav"
 take VCSL marktrees drum1 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowAsc1.wav"
 take VCSL marktrees drum2 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowDesc1.wav"
+# For Go's own Score drafts (2026-12-13): a kalimba (Tanzania, 27 tines, two thumbs), a soft Kawai grand.
+# Drafts add them with tools/audio/addbanks.mjs; whichever is chosen is packed at build.
+takematch VCSL kalimbatz "Idiophones/Plucked Idiophones/Kalimba, Tanzania" "_rr2"
+takematch VCSL kawai "Chordophones/Zithers/Grand Piano, Kawai/Sustains" "sus_(C|D#?|E|F#|G#|A#?)[2-6]_v2_"

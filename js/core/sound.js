@@ -30,7 +30,7 @@ export { SCORES };
 // With a Score chosen, what a game reports becomes a part in the music (core/score.js).
 // Menu taps make no sound then: only play does.
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
-  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
+  merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', pass: 'flip', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', pencil: 'flip', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
@@ -399,6 +399,8 @@ export const SOUNDS = {
   },
 
   // Go: a stone played; a capture adds a higher note.
+  // Go: a pass, a breath: one soft low note (Dominoes' own pass, if merged first, replaces this).
+  pass: () => [[0, 1, 0.16, 1.6, 0]],
   stone: (o, m) => { const a = m.walk('stone', 1, 6); return o.captured ? [[0, a, 0.34, 2.0, -0.12], [0.1, step(a + 4), 0.38, 2.4, 0.12]] : [[0, a, 0.34, 2.0, m.side(0.15)]]; },
   // Reversi: a disc placed walks the tune; one that turns many adds a note above it, and a
   // corner is a brighter pair.
@@ -495,6 +497,7 @@ export const CATALOG = [
   ['Checkers: king made', 'crown'],
   ['Chess: a move', 'chess'],
   ['Go: stone played', 'stone'],
+  ['Go: a pass', 'pass'],
   ['Reversi: disc placed', 'reversi'],
   ['Backgammon: checker moved', 'move'],
   ['Backgammon: checker taken off', 'bear'],
