@@ -15,7 +15,7 @@
 
 import {
   cometAt, COMET, SPINNER, onRamp, R, LANE, WALLS, starReach, OUT_L, SUN, planetAt, ALIGN_SECS, SPEED, STARLIGHT, MISSIONS_TO_ALIGN, sunOpen, BALLS, ballsOf, SLINGS, TARGETS, FLIPPERS, FLIP_LEN, FLIP_R, RAMP, ARCH, chartOf, varOn, NOVA_R, missionsOf, multOf, MULT, offering, hurryValue, HURRY, SHOWER, partOn, SKILL_BAND, LANE_FLOOR, skillAt, AIM, RAMP_BACK, RAMP_LOOK, CRADLE, DRAIN_LOOK, DRAIN, SAVE_SECS, PLANET_LOOK, ARMS, PLANET_FEEL, ORBIT_LOOK, ORBIT_X, SUN_LOOK, TARGET_LOOK,
-  LANES, LANE_POSTS, windowShot, CHIMES, CHIME_POSTS,
+  LANES, LANE_POSTS, windowShot, CHIMES, CHIME_POSTS, HOLE, HOLE_EXIT, holeOpen,
 } from './pinballrules.js';
 import { LEGS, LEG, legInfo, chartName, isDaily } from './pinballsky.js';
 import { PLANETS, planetPos, moonOf } from './pinballreal.js';
@@ -1421,11 +1421,18 @@ export function drawParts(g, k, S, fx, opts = {}) {
   if (partOn(S, 'moons')) { const night = isDaily(S.win) ? chartOf(S.win).night : null; TARGETS.forEach((T, i) => target(g, k, T, S.targets[i], i, night, S, opts.still)); }
   if (partOn(S, 'lanes')) laneWindows(g, k, S, t, opts.still);
   if (partOn(S, 'chimes')) chimePosts(g, k, S, t, opts.still);
+  if (partOn(S, 'hole')) blackHole(g, k, S, t, opts.still);
   orrery(g, k, S, fx, lean, t, opts.still);
   if (ORBIT_LOOK.path !== 'none') orbitMarks(g, k, S, opts.still);
   // balls under the ramp first, then the ramp, then balls riding it
   const up = b => b.on === 'ramp' || b.on === 'lockin' || b.on === 'lockout';
-  for (const b of S.balls) if (!up(b) && b.on !== 'back' && b.on !== 'sink') ball(g, k, b, lean, 0, opts.outline !== false);
+  for (const b of S.balls) if (!up(b) && b.on !== 'back' && b.on !== 'sink' && b.on !== 'hole') ball(g, k, b, lean, 0, opts.outline !== false);
+  // a swallowed ball, spiralling down the well and darkening as it goes
+  for (const b of S.balls) if (b.on === 'hole') {
+    const f = Math.min(1, (S.t - b.held) / HOLE.spiral);
+    ball(g, k, b, lean, 0, false);
+    g.fillStyle = `rgba(14,9,5,${0.2 + 0.55 * f})`; g.beginPath(); g.arc(b.x * k, b.y * k, R * k * 1.02, 0, 7); g.fill();
+  }
   if (DRAIN_LOOK.lamp && DRAIN_LOOK.apron === 'lip') saveLamp(g, k, S, t, opts.still);
   // a lost ball going down under the apron's lip, darkening as it goes
   for (const b of S.balls) if (b.on === 'sink') {
@@ -1536,6 +1543,48 @@ function chimePosts(g, k, S, t, still) {
       g.globalAlpha = 1;
     }
   });
+  g.restore();
+}
+
+// The black hole: a dark well with a gilt rim, ink arms of its swirl turning slowly (faster
+// while it holds a ball), and a dotted ring where its pull begins. Shut (lit-only, not lit) it
+// is a capped brass plate. While a ball is held, two gilt chevrons show the ways out; the one
+// a flipper has chosen burns bright.
+function blackHole(g, k, S, t, still) {
+  const hair = Math.max(0.8, k / 1100), x = HOLE.x * k, y = HOLE.y * k, r = (HOLE.r + 0.012) * k, open = holeOpen(S);
+  const held = S.balls.find(b => b.on === 'hole'), at = S.holeAt != null ? S.t - S.holeAt : 9;
+  g.save();
+  if (open) {
+    // the reach of the pull: a faint dotted ring
+    g.setLineDash([hair * 2, hair * 4]); g.strokeStyle = 'rgba(42,29,18,.28)'; g.lineWidth = hair;
+    g.beginPath(); g.arc(x, y, HOLE.reach * k, 0, 7); g.stroke(); g.setLineDash([]);
+    // the swirl: ink arms winding in
+    const spin = (still ? 0 : S.t) * (held ? 4 : 0.8);
+    g.strokeStyle = 'rgba(42,29,18,.5)'; g.lineWidth = hair * 1.1;
+    for (let a = 0; a < 5; a++) { g.beginPath();
+      for (let u = 0; u <= 1.001; u += 0.05) { const rr = r * (1 + 1.6 * u), th = spin + a * 2 * Math.PI / 5 + u * 2.4; const px = x + Math.cos(th) * rr, py = y + Math.sin(th) * rr; if (u === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+      g.stroke(); }
+  }
+  // the well
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, open ? '#050302' : '#5b4630'); gr.addColorStop(0.7, open ? '#1d130b' : '#7a5f3c'); gr.addColorStop(1, open ? '#3a2816' : '#a5844e');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.strokeStyle = gold(g, x - r, y - r, x + r, y + r); g.lineWidth = hair * 2.4; g.stroke();
+  g.strokeStyle = INK; g.lineWidth = hair; g.beginPath(); g.arc(x, y, r + hair * 1.4, 0, 7); g.stroke();
+  // a swallow: a gold flash ringing outward
+  if (at < 0.9 && !still) { const e = at / 0.9; g.globalAlpha = 0.7 * (1 - e); g.strokeStyle = '#c8962a'; g.lineWidth = hair * 2.5; g.beginPath(); g.arc(x, y, r + e * HOLE.horizon * k, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  // the ways out
+  if (held && HOLE.ways === 'flip') {
+    for (const way of ['left', 'right']) {
+      const [ex, ey] = HOLE_EXIT[way], L = Math.hypot(ex, ey), ux = ex / L, uy = ey / L, on = held.way === way;
+      const d0 = r + 0.012 * k, d1 = d0 + 0.03 * k, px = -uy, py = ux, w = 0.012 * k;
+      g.globalAlpha = on ? 1 : 0.65 + (still ? 0 : 0.25 * Math.sin(S.t * 8));
+      g.strokeStyle = on ? '#f1d27a' : '#a8761c'; g.lineWidth = hair * (on ? 3.6 : 2.6); g.lineCap = 'round';
+      for (const dd of [d0, d0 + 0.014 * k]) { g.beginPath(); g.moveTo(x + ux * dd + px * w, y + uy * dd + py * w); g.lineTo(x + ux * (dd + 0.012 * k), y + uy * (dd + 0.012 * k)); g.lineTo(x + ux * dd - px * w, y + uy * dd - py * w); g.stroke(); }
+      void d1;
+    }
+    g.globalAlpha = 1;
+  }
   g.restore();
 }
 

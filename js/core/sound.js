@@ -34,7 +34,7 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
-  bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
+  bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', hole: 'home', holeout: 'flip', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid' };
 
 
@@ -133,6 +133,8 @@ const WAYS = {
   lanes: o => ['home', { ...o, peal: 5 }],
   chime: o => ['place', { ...o, ring: 1 + (o.i || 0) }],
   chimes: o => ['home', { ...o, peal: 4 }],
+  hole: o => ['home', { ...o, rank: 3 }],
+  holeout: o => ['flip', o],
   climb: o => ['home', { ...o, rank: Math.min(8, 2 + (o.n || 1)) }],
   loop: o => ['home', { ...o, rank: 4 }],
   constellation: o => ['home', { ...o, peal: Math.min(8, 2 + (o.n || 1)) }],
@@ -311,6 +313,8 @@ export const SOUNDS = {
   lanes: () => [[0, 5, 0.3, 3.2, -0.35], [0.03, 7, 0.3, 3.2, 0], [0.06, 9, 0.3, 3.2, 0.35], [0.2, 12, 0.34, 3.6, 0]],
   chime: o => [[0, [4, 6, 8][Math.min(2, o.i || 0)], 0.32, 3.4, ((o.i || 0) - 1) * 0.4]],
   chimes: () => [[0, 4, 0.3, 3.6, -0.4], [0.05, 6, 0.3, 3.6, 0], [0.1, 8, 0.3, 3.6, 0.4], [0.3, 11, 0.34, 4, 0]],
+  hole: () => [[0, 7, 0.3, 1.2, 0.2], [0.12, 4, 0.3, 1.4, 0.1], [0.26, 0, 0.32, 2.6, 0]],
+  holeout: o => [[0, 4, 0.26, 1, o.way === 'left' ? -0.4 : 0.4], [0.08, 9, 0.28, 1.6, o.way === 'left' ? -0.5 : 0.5]],
   climb: o => [[0, step(3 + Math.min(4, o.n || 1)), 0.32, 2.0, -0.2], [0.09, step(6 + Math.min(4, o.n || 1)), 0.34, 2.4, 0.2]],
   loop: () => [[0, 5, 0.3, 1.8, -0.3], [0.1, 9, 0.32, 2.2, 0.3]],
   twinkle: (o, m) => [[0, m.walk('twinkle', 9, 12), 0.12, 1.4, m.side(0.3)]],
@@ -438,6 +442,8 @@ export const CATALOG = [
   ['Orrery: all three windows', 'lanes'],
   ['Orrery: a chime post', 'chime'],
   ['Orrery: all three chime posts', 'chimes'],
+  ['Orrery: the black hole', 'hole'],
+  ['Orrery: out of the black hole', 'holeout'],
   ['Orrery: up the ramp', 'climb'],
   ['Orrery: round the orbit', 'loop'],
   ['Orrery: star lit', 'twinkle'],

@@ -78,7 +78,7 @@ export const multOf = S => (S.mult && S.t < S.mult.until ? S.mult.x : 1);
 export const hurryValue = (h, t) => Math.round((HURRY.end + (h.value - HURRY.end) * Math.max(0, 1 - (t - h.t0) / HURRY.secs)) / 10) * 10;
 // Everything scored goes through here, so the multiplier counts for all of it.
 function pay(S, base) { const p = Math.round(base * multOf(S)); S.score += p; return p; }
-export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250, lane: 100, lanes: 1000, chime: 150, chimes: 1500 };
+export const POINTS = { spin: 40, lock: 500, bumper: 10, sling: 5, pane: 25, target: 100, bank: 750, loop: 200, climb: 300, figure: 500, picture: 5000, skill: 1000, mission: 2500, align: 10000, sun: 250, lane: 100, lanes: 1000, chime: 150, chimes: 1500, hole: 1500 };
 // The orbit and its spinner (refined 2026-12-11; first build in the _V1 consts).
 //   spinner  'plate' a gilt plate off the wall above the lane | 'blade' a blade on a wire between
 //            two brackets, inside the lane, flickering edge-on as it turns
@@ -314,6 +314,25 @@ export const CHIMES_PLACE = {
   wide: [{ x: 0.355, y: 0.975, to: [0.56, 1.74] }, { x: 0.47, y: 0.945, to: [0.46, 1.74] }, { x: 0.6, y: 0.975, to: [0.36, 1.74] }],
   right: [{ x: 0.752, y: 0.64, to: [0.3, 1.74] }, { x: 0.752, y: 0.72, to: [0.3, 1.74] }, { x: 0.752, y: 0.80, to: [0.3, 1.74] }],
 };
+// The black hole (round 3 of the playfield items, 2026-12-13): a dark well set in the table.
+// A ball that rolls near is pulled toward it; slow enough at the middle, it is swallowed, spirals
+// down and is held a moment, then flung out. While it's held, a flipper chooses the way out:
+// left flipper round the left orbit, right flipper up through the windows; no flipper, a soft
+// roll down to the left flipper. A swallow lights the dark stars round it (its "horizon").
+// place: where it sits; open: 'always', or 'lit' (only after a chord of the chime posts);
+// reach: how far its pull is felt; pull: how hard; vcap: how slow a ball must be to be caught;
+// hold: seconds held (the spiral included); stars: how many dark stars round it light;
+// ways: 'flip' (a flipper chooses), 'random' (it picks a way itself), 'soft' (always the soft roll).
+export const HOLE = { place: 'right', open: 'always', ways: 'flip', reach: 0.085, pull: 1.6, vcap: 1.1, r: 0.024, hold: 1.4, spiral: 0.5, stars: 3, horizon: 0.14, cool: 1.2 };
+export const HOLE_PLACE = {
+  right: { x: 0.63, y: 1.2, exit: { soft: [-0.75, 0.66, 0.55], left: [-0.971, -0.238, 4.6], right: [0.423, -0.906, 2.4] }, to: { left: 'orbit', right: 'windows' } },
+  low: { x: 0.47, y: 1.235, exit: { soft: [-0.6, 0.4, 0.55], left: [-0.932, -0.362, 4.6], right: [0.866, -0.5, 2.4] }, to: { left: 'orbit', right: 'moons' } },
+};
+// the ways out (direction and speed before gravity scaling), measured from each place to make their shot
+export const HOLE_EXIT = {};
+export function setHole(o = {}) { Object.assign(HOLE, o); const Pl = HOLE_PLACE[HOLE.place]; HOLE.x = Pl.x; HOLE.y = Pl.y; HOLE.to = Pl.to; Object.assign(HOLE_EXIT, Pl.exit); }
+setHole();
+export const holeOpen = S => partOn(S, 'hole') && !S.tilt && (HOLE.open === 'always' || !!S.holeLit);
 export const CHIME_POSTS = [];
 export function setChimes(o = {}) {
   Object.assign(CHIMES, o);
@@ -418,6 +437,7 @@ export function blocked(x, y) {
   if (x > LANE - 0.04) return true;
   if (x > LANES.x0 - 0.03 && x < LANES.x1 + 0.03 && y > LANES.y1 - 0.03 && y < LANES.y2 + 0.015) return true;   // the top lanes
   if (CHIME_POSTS.some(Q => Math.hypot(x - Q.x, y - Q.y) < 0.045)) return true;   // the chime posts
+  if (Math.hypot(x - HOLE.x, y - HOLE.y) < 0.04) return true;   // the black hole's well (its horizon stars sit round it)
   if (SLINGS.some(t => inTri(x, y, t, 0.03))) return true;            // under a slingshot
   return false;
 }
@@ -651,7 +671,7 @@ export const hiddenFor = k => (k >= 3 && pickOf(k, 77) < (isDaily(k) ? 1 / 20 : 
 function placeReal(R, stars, sections, put, rnd, as = null) {
   const okAt = (x, y) => inField(x, y) && y <= 1.58 && !blocked(x, y) && density(x, y) >= 4 && SPOTS.every(([sx, sy, r]) => Math.hypot(x - sx, y - sy) >= r);
   let best = null, bestBump = Infinity;
-  for (let t = 0; t < 400; t++) {
+  for (let t = 0; t < 800; t++) {   // 800 tries: the table's parts leave less room for the big ones
     const cx = 0.14 + rnd() * 0.6, cy = 0.2 + rnd() * 1.25, rot = (rnd() - 0.5) * 0.5, sc = REAL_SCALE * (1 - Math.min(0.4, t * 0.0012));
     const pts = R.p.map(([px, py]) => { const X = px * Math.cos(rot) - py * Math.sin(rot), Y = px * Math.sin(rot) + py * Math.cos(rot); return [cx + X * sc, cy + Y * sc * 1.05]; });
     if (!pts.every(([x, y]) => okAt(x, y))) continue;
@@ -692,7 +712,7 @@ export function newGame(seed = 1, windowN = 1) {
     balls: [], wait: true, saveUntil: 0, saves: 0, skill: 0.5, kick: true,   // the kickback: lit at the start of a game, then earned
     flip: [{ a: FLIPPERS[0].rest, w: 0 }, { a: FLIPPERS[1].rest, w: 0 }],
     targets: [true, true, true], bankAt: 0, climbs: 0, multi: 'off',
-    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0, lanes: 0, chime: 0, chimes: 0 },
+    nudges: [], tilt: 0, path: [], hits: { bumper: 0, sling: 0, climb: 0, loop: 0, bank: 0, mission: 0, align: 0, lanes: 0, chime: 0, chimes: 0, hole: 0 },
     spin: { a: 0, w: 0, n: 0 }, locked: 0, mult: { x: 1, until: 0 }, jack: null, hurry: null, hurries: 0, calm: { until: 0, was: null, shower: false, hurry: false }, chain: { n: 0, t: -99, best: 0 }, gentle: false, help: { save: 0, reach: 1 }, lives: [], launchedAt: 0, turn: 0, ms: newMissions(0), align: 'off', alignUntil: 0, starlight: 0, tally: { stars: 0, figs: 0, missions: 0, lanes: 0 },
     lanes: [], keyWas: [false, false], chimes: [], chimeReady: [0, 0, 0],
   };
@@ -799,7 +819,9 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
       if (b.on === 'lockin' || b.on === 'lockout') { cradleStep(S, b, out); continue; }
       if (b.on === 'sun') { if (S.t >= b.until) sunEject(S, b); continue; }
       if (b.on === 'sink') { b.y += (2.4 * R / DRAIN.sink) * h; continue; }
+      if (b.on === 'hole') { holeStep(S, b, keys, out); continue; }
       b.vy += g * h;
+      if (holeOpen(S) && S.t > (b.holeCool || 0)) holePull(S, b, h, out);
       const dr = 1 - DRAG * h; b.vx *= dr; b.vy *= dr;
       b.x += b.vx * h; b.y += b.vy * h;
       const sp = Math.hypot(b.vx, b.vy);
@@ -809,7 +831,7 @@ export function tick(S, dt, keys = [false, false], f = FEEL) {
       // A ball come to rest anywhere but a flipper or the lane is shaken loose.
       if (Math.hypot(b.vx, b.vy) < 0.03 && b.y < 1.6 && b.x < LANE) { b.still = (b.still || 0) + h; if (b.still > 3) { b.still = 0; b.vy = -0.6; b.vx = b.x < 0.46 ? 0.4 : -0.4; } } else b.still = 0;
     }
-    if (n % 2) for (const b of S.balls) if (b.on !== 'sun' && b.on !== 'lockin' && b.on !== 'lockout' && b.on !== 'sink') light(S, b, out);
+    if (n % 2) for (const b of S.balls) if (b.on !== 'sun' && b.on !== 'lockin' && b.on !== 'lockout' && b.on !== 'sink' && b.on !== 'hole') light(S, b, out);
     if (S.balls.length > 1) ballsMeet(S.balls, e);
   }
   S.turn = (S.turn + dt * 2 * Math.PI / TURN * (S.align === 'on' ? 3 : S.t < (S.spinUntil || 0) ? 6 : 1)) % (2 * Math.PI);
@@ -984,6 +1006,44 @@ function sunTimer(S, out) {
   const C = chartOf(S.win), dark = C.goalStars.filter(i => S.lit[i] == null).length;
   if (dark < M.relight) { M.sun = true; out.push({ type: 'sunlit' }); }
 }
+// The black hole's pull: felt inside its reach, stronger nearer the middle. A ball slow
+// enough at the middle is swallowed.
+function holePull(S, b, h, out) {
+  const dx = HOLE.x - b.x, dy = HOLE.y - b.y, d = Math.hypot(dx, dy);
+  if (d > HOLE.reach || d < 1e-6) return;
+  const a = HOLE.pull * (1 - d / HOLE.reach) * Math.sqrt(gravity() / 2.07);
+  b.vx += dx / d * a * h; b.vy += dy / d * a * h;
+  if (d < HOLE.r && Math.hypot(b.vx, b.vy) < HOLE.vcap * Math.sqrt(gravity() / 2.07)) holeSwallow(S, b, out);
+}
+function holeSwallow(S, b, out) {
+  const ang = Math.atan2(b.y - HOLE.y, b.x - HOLE.x), d = Math.max(0.01, Math.hypot(b.x - HOLE.x, b.y - HOLE.y));
+  Object.assign(b, { on: 'hole', vx: 0, vy: 0, held: S.t, until: S.t + HOLE.hold, ang, d0: d, way: 'soft', charge: 1, col: 4 });
+  S.hits.hole = (S.hits.hole || 0) + 1; S.holeAt = S.t;
+  if (HOLE.open === 'lit') S.holeLit = false;
+  const C = chartOf(S.win), [cx, cy] = toChart(S, C, HOLE.x, HOLE.y), dark = [];
+  for (const j of C.near(cx, cy, HOLE.horizon)) if (S.lit[j] == null) dark.push([j, Math.hypot(C.panes[j].x - cx, C.panes[j].y - cy)]);
+  dark.sort((p, q) => p[1] - q[1]);
+  let n = 0;
+  for (const [j] of dark.slice(0, HOLE.stars)) { lightOne(S, C, j, 4, out); n++; }
+  out.push({ type: 'hole', n, pts: pay(S, POINTS.hole) });
+  mission(S, 'hole', -1, out);
+  charted(S, C, out);
+}
+// Held: the ball spirals down the well, then waits; a flipper pressed picks the way out.
+function holeStep(S, b, keys, out) {
+  const t = S.t - b.held, f = Math.min(1, t / HOLE.spiral);
+  b.ang += 0.25 * (1 + 3 * f); const d = b.d0 * (1 - f);
+  b.x = HOLE.x + Math.cos(b.ang) * d; b.y = HOLE.y + Math.sin(b.ang) * d;
+  if (!S.tilt && HOLE.ways === 'flip') { const w = keys[0] ? 'left' : keys[1] ? 'right' : null; if (w && w !== b.way) { b.way = w; out.push({ type: 'holeway', way: w, to: HOLE.to[w] }); } }
+  if (S.t >= b.until) { if (HOLE.ways === 'random') b.way = rand(S) < 0.5 ? 'left' : 'right'; holeFling(S, b); out.push({ type: 'holeout', way: b.way, to: HOLE.to[b.way] || 'flipper' }); }
+}
+function holeFling(S, b) {
+  const [ex, ey, v0] = HOLE_EXIT[b.way], L = Math.hypot(ex, ey), v = v0 * Math.sqrt(gravity() / 2.07);
+  Object.assign(b, { on: 'table', x: HOLE.x, y: HOLE.y, vx: ex / L * v, vy: ey / L * v, holeCool: S.t + HOLE.cool, charge: 1, col: 4 });
+  b.flung = { way: b.way, t: S.t };
+  (S.holeOut || (S.holeOut = [])).push({ way: b.way, t: S.t });
+  S.holeWay = { way: b.way, t: S.t };
+}
 // The sun holds a ball a moment, then sends it back toward a flipper.
 function sunCatch(S, b, out) {
   if (b.clean) { b.clean = false; out.push({ type: 'wonder', id: 'plunger' }); }
@@ -1134,6 +1194,7 @@ function chimeHit(S, i, b, out) {
     if (CHIMES.set === 'sun') { const M = S.ms; if (!M.sun && !M.on && S.align === 'off') { M.sun = true; out.push({ type: 'sunlit', by: 'chimes' }); } else set.got = 'points'; }
     else if (CHIMES.set === 'kick') { if (!S.kick) { S.kick = true; out.push({ type: 'kicklit', by: 'chimes' }); } else set.got = 'points'; }
     else if (CHIMES.set === 'save') { S.saveUntil = Math.max(S.saveUntil, S.t + CHIMES.save); }
+    if (HOLE.open === 'lit' && partOn(S, 'hole') && !S.holeLit) { S.holeLit = true; out.push({ type: 'holelit' }); }
     out.push(set);
   }
   charted(S, C, out);
@@ -1691,4 +1752,4 @@ export function autoKeys(S) {
 }
 
 // For the tests only.
-export const _inner = { chimeHit, nearStar, windowLand, lightLane, laneRoll, laneChange, laneStar, wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
+export const _inner = { holeSwallow, holeFling, chimeHit, nearStar, windowLand, lightLane, laneRoll, laneChange, laneStar, wonders, mission, startMission, missionDone, sunCatch, storyFig, startAlign, endAlign, startMulti, jackpot, superJackpot, raiseMult, startHurry, hurryShot, chainStar, pay };
