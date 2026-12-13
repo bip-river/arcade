@@ -504,3 +504,24 @@ test('off-camber turns (course 27): Jack\'s picks (on); off keeps it out; on, co
     assert.ok((S.x - x0) * p.side > 1, 'slid out toward the low side');
   } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(CAMBER, CAMBER_V1, { on: true }); Object.assign(COURSE, saved); }
 });
+
+test('the wall (course 28): off until Jack picks; when on, course 28 is in Backcountry, clean on the hint line at every setting, and faster on the pitch', async () => {
+  const M = await import('../js/games/slalom.js');
+  const { EXTRA, EXTRA_V1, WALL, WALL_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures, onWall } = M;
+  const ski = S => { let top = 0, flat = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); if (onWall(S)) top = Math.max(top, S.speed); else flat = Math.max(flat, S.speed); } return Object.assign(S, { top, flat }); };
+  const saved = { ...COURSE };
+  try {
+    EXTRA.on = true;
+    assert.equal(WALL.on, false, 'off until picked');
+    assert.ok(!coursesOf(4).includes(28)); assert.ok(!openFeatures(400).includes('wall'));
+    WALL.on = true; const base = {};
+    assert.ok(coursesOf(4).includes(28)); assert.ok(openFeatures(400).includes('wall'));
+    for (const steep of [1, 1.35, 1.5]) for (const scrub of [0.45, 0.8]) for (const swing of [1, 1.5]) for (const shape of ['even', 'build']) {
+      Object.assign(WALL, WALL_V1, { on: true, steep, scrub, swing }); COURSE.shape = shape;
+      const S = ski(newCourse(28));
+      assert.ok(!S.falls && !S.missed, `course 28 clean (steep ${steep}, scrub ${scrub}, swing ${swing}, ${shape})`);
+      assert.ok(S.walls.length >= 8 || S.walls.length === 0, 'walls on course 28');
+      if (steep === 1) base[shape + swing + scrub] = S.top; else assert.ok(S.top > base[shape + swing + scrub] * 1.05, 'faster on the wall');
+    }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(WALL, WALL_V1); Object.assign(COURSE, saved); }
+});

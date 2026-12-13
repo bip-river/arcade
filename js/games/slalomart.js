@@ -194,6 +194,35 @@ function camber(g, u, p, n) {
   }
 }
 
+// The wall: a steep pitch across the whole slope from y0 to y1 (screen pixels). At its top
+// the snow rolls over (a bright lip with shade under it, as the slope drops away); down it,
+// long sluff lines run straight down the fall line, and the pitch is a shade deeper than
+// the snow above; at its foot it eases out.
+function steepPitch(g, u, w, y0, y1, n) {
+  const h = y1 - y0;
+  const body = g.createLinearGradient(0, y0, 0, y1);
+  body.addColorStop(0, 'rgba(120,146,172,.3)'); body.addColorStop(0.12, 'rgba(150,172,195,.2)'); body.addColorStop(0.85, 'rgba(165,186,206,.14)'); body.addColorStop(1, 'rgba(180,198,216,0)');
+  g.fillStyle = body; g.fillRect(0, y0, w, h);
+  // sluff lines down the fall line
+  g.lineCap = 'round';
+  const k = Math.round(w / (4.5 * u));
+  for (let i = 0; i < k; i++) {
+    const x = (i + 0.2 + hash(n + i) * 0.6) * w / k, len = h * (0.35 + hash(n + i + 0.5) * 0.55), top = y0 + 1.5 * u + hash(n + i + 0.2) * (h - len - 2 * u);
+    const gr = g.createLinearGradient(0, top, 0, top + len);
+    gr.addColorStop(0, 'rgba(126,152,178,0)'); gr.addColorStop(0.3, 'rgba(126,152,178,.35)'); gr.addColorStop(1, 'rgba(126,152,178,0)');
+    g.strokeStyle = gr; g.lineWidth = (0.18 + hash(n + i + 0.7) * 0.14) * u;
+    g.beginPath(); g.moveTo(x, top); g.quadraticCurveTo(x + (hash(n + i + 0.9) - 0.5) * 1.2 * u, top + len / 2, x, top + len); g.stroke();
+    // a little pile of sluff at its foot
+    g.fillStyle = 'rgba(253,253,250,.9)'; g.beginPath(); g.ellipse(x, top + len, 0.55 * u, 0.32 * u, 0, 0, 7); g.fill();
+  }
+  // the lip: snow rolling over, bright, with the shade of the drop just under it
+  const lip = g.createLinearGradient(0, y0 - 1.2 * u, 0, y0 + 2.4 * u);
+  lip.addColorStop(0, 'rgba(255,255,255,0)'); lip.addColorStop(0.35, 'rgba(255,255,255,.95)'); lip.addColorStop(0.5, 'rgba(120,146,172,.45)'); lip.addColorStop(1, 'rgba(120,146,172,0)');
+  g.fillStyle = lip; g.fillRect(0, y0 - 1.2 * u, w, 3.6 * u);
+  g.strokeStyle = 'rgba(96,122,148,.55)'; g.lineWidth = 0.2 * u;
+  g.beginPath(); for (let x = 0; x <= w; x += 2 * u) { const y = y0 + 0.35 * u + Math.sin(x / (7 * u) + n) * 0.25 * u; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+}
+
 const WIDE_ = 100;   // the hill's width in hill units (WIDE in the rules)
 // A smooth line through points given in screen pixels.
 function curve(g, p) {
@@ -562,6 +591,10 @@ export function drawScene(g, view, S, o) {
     if (r.y1 < top - 2 || r.y0 > bottom + 2) continue;
     E.ridge(g, u, r, sx, sy, view.w);
   }
+  // walls: a run of them back to back is one long pitch
+  const ws = (S.walls || []).slice().sort((p, q) => p.y0 - q.y0), runs = [];
+  for (const q of ws) { const l = runs[runs.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else runs.push({ ...q }); }
+  for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) steepPitch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
   for (const c of S.creeks || []) {
     if (c.y + c.amp * 2 + 4 < top || c.y - c.amp * 2 - 6 > bottom) continue;
     E.creek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0);
