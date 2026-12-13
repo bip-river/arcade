@@ -377,7 +377,7 @@ export const setBridge = o => Object.assign(BRIDGE, o);
 // width. A skier who doesn't steer against the slide ends up slip / TUNE.follow units further
 // out, and more once slip passes what the skis can hold.
 export const CAMBER_V1 = { on: false, slip: 50, grip: 0.6, size: 1, width: 0.75 };
-export const CAMBER = { ...CAMBER_V1 };
+export const CAMBER = { ...CAMBER_V1, on: true };   // Jack's picks (2026-12-12): as built, steps look, on the Open hill and Today's course, challenge no flag touched
 export const setCamber = o => Object.assign(CAMBER, o);
 // Where a creek runs at x: its middle, down the hill. It wanders, but crosses the line at c.y.
 export const creekY = (c, x) => c.y + c.amp * (Math.sin(x * 0.07 + c.ph) - Math.sin(c.x * 0.07 + c.ph));

@@ -426,7 +426,7 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
   const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
   try {
     EXTRA.on = true;
-    M.BRIDGE.on = false;
+    M.BRIDGE.on = false; M.CAMBER.on = false;
     assert.equal(lastCourse(), 25); assert.deepEqual(allRuns().slice(4), ['Backcountry', 'Spring']);
     assert.equal(runOf(25), 4); assert.deepEqual(coursesOf(4), [25]);
     const blue = { 'slalom-c7': 1, 'slalom-c8': 1, 'slalom-c9': 1, 'slalom-c10': 1, 'slalom-c11': 1, 'slalom-c12': 1 };
@@ -443,7 +443,7 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
     }
     assert.ok(openFeatures(400).includes('delay'));
     let seen = false; for (let d = 1; d <= 28 && !seen; d++) seen = newDaily(20270100 + d).feat.includes('delay'); assert.ok(seen, 'Today\'s course can bring delay gates');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); M.BRIDGE.on = true; }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(DELAY, M.DELAY_V1); M.BRIDGE.on = true; M.CAMBER.on = true; }
 });
 
 test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; on, course 26 is in Backcountry, clean on the hint line at every setting, a miss is a fall out onto the far bank', async () => {
@@ -454,7 +454,7 @@ test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; 
   try {
     EXTRA.on = true;
     assert.deepEqual({ ...BRIDGE }, { ...BRIDGE_V1, on: true }, 'Jack\'s picks');
-    BRIDGE.on = false;
+    BRIDGE.on = false; M.CAMBER.on = false;
     assert.deepEqual(coursesOf(4), [25]); assert.ok(!openFeatures(400).includes('bridge'));
     BRIDGE.on = true;
     assert.deepEqual(coursesOf(4), [25, 26]); assert.equal(lastCourse(), 26); assert.ok(openFeatures(400).includes('bridge'));
@@ -474,17 +474,18 @@ test('snow bridges (course 26): Jack\'s picks (on, as built); off keeps it out; 
     assert.ok(fell, 'off the bridge is a fall');
     for (let i = 0; i < 60 * 3 && S.down > 0; i++) step(S, 1 / 60);
     assert.ok(S.y > creekY(c, S.x) + c.h, 'up on the far bank');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1, { on: true }); Object.assign(COURSE, saved); }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(BRIDGE, BRIDGE_V1, { on: true }); M.CAMBER.on = true; Object.assign(COURSE, saved); }
 });
 
-test('off-camber turns (course 27): off until Jack picks; when on, course 27 is in Backcountry, clean on the hint line at every setting, and the tilt slides the skier out', async () => {
+test('off-camber turns (course 27): Jack\'s picks (on); off keeps it out; on, course 27 is in Backcountry, clean on the hint line at every setting, and the tilt slides the skier out', async () => {
   const M = await import('../js/games/slalom.js');
   const { EXTRA, EXTRA_V1, CAMBER, CAMBER_V1, COURSE, newCourse, follow, steer, step, coursesOf, openFeatures } = M;
   const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
   const saved = { ...COURSE };
   try {
     EXTRA.on = true;
-    assert.equal(CAMBER.on, false, 'off until picked');
+    assert.deepEqual({ ...CAMBER }, { ...CAMBER_V1, on: true }, 'Jack\'s picks');
+    CAMBER.on = false;
     assert.ok(!coursesOf(4).includes(27)); assert.ok(!openFeatures(400).includes('camber'));
     CAMBER.on = true;
     assert.ok(coursesOf(4).includes(27)); assert.ok(openFeatures(400).includes('camber'));
@@ -501,5 +502,5 @@ test('off-camber turns (course 27): off until Jack picks; when on, course 27 is 
     S.speed = 30; const x0 = S.x;
     for (let i = 0; i < 12; i++) step(S, 1 / 60);
     assert.ok((S.x - x0) * p.side > 1, 'slid out toward the low side');
-  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(CAMBER, CAMBER_V1); Object.assign(COURSE, saved); }
+  } finally { Object.assign(EXTRA, EXTRA_V1); Object.assign(CAMBER, CAMBER_V1, { on: true }); Object.assign(COURSE, saved); }
 });
