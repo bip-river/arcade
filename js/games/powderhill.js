@@ -184,6 +184,9 @@ export function progress(S) {
   return clamp(S.z / (H.length || 3000), 0, 1);
 }
 
+// How fast, for the music: 0 at a standstill to 1 at about 45 mph.
+export const flowOf = v => clamp((v - 3) / 17, 0, 1);
+
 export const mph = v => Math.round(v * 2.237);
 // 72.34 seconds as "1:12.3"
 export function fmtRun(t) {

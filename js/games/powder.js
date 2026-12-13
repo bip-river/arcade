@@ -12,7 +12,7 @@ import { sound } from '../core/sound.js';
 import { guideHint } from '../guides/index.js';
 import { steer, keepAwake } from '../core/motion.js';
 import { realtime } from '../core/realtime.js';
-import { HILLS, RIDES, HILL_IDS, RIDE_IDS, CHUNK, MARK, newRun, valid, step, chunk, lineAt, at, progress, mph, fmtRun } from './powderhill.js';
+import { HILLS, RIDES, HILL_IDS, RIDE_IDS, CHUNK, MARK, newRun, valid, step, chunk, lineAt, at, progress, flowOf, mph, fmtRun } from './powderhill.js';
 
 const INK = '#1c1917', RED = '#a52a21', PINE = '#1e5a43', PINE2 = '#17493a', GOLD = '#c9a55b', NAVY = '#213a5c';
 const BACK = 7;            // meters the eye sits behind the rider
@@ -272,9 +272,11 @@ export default class Powder {
       this.trail.push([S.x, S.z, S.down > 0]);
       if (this.trail.length > 40) this.trail.shift();
     }
+    // How fast, four times a second: the music follows the speed (and a run counts as playing).
+    if (!(S.t - this.flowAt < 0.25 && S.t >= this.flowAt)) { this.flowAt = S.t; sound.flow(flowOf(S.v)); }
     for (const e of events) {
-      // In a Score: each new turn is the tune; a close pass rings a bell; every 250 meters
-      // is a landmark. A fall is the wrong-move sound.
+      // In a Score: each new turn is an ornament on its side; a close pass rings a bell; every
+      // 250 meters is a landmark. A fall is the wrong-move sound.
       if (e.carve) sound.play('carve', { dir: e.carve });
       else if (e.close) sound.play('close', { dir: e.close });
       else if (e.mark) { sound.play('milepost', { n: e.mark }); sound.progress(progress(S)); }

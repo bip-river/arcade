@@ -32,7 +32,7 @@ export { SCORES };
 const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair: 'place', single: 'place', match: 'place', lay: 'place', land: 'place', home: 'home', clear: 'home',
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
-  stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'place', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
+  stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'flip', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
   stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
   bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', hole: 'home', holeout: 'flip', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid',
@@ -78,8 +78,10 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             dropping with it are a peal; the ceiling coming down moves the harmony
 //   Slalom    every gate made is the tune; every fifth gate in a row adds a bell, higher
 //             the longer the row; a course's last gate is a landmark
-//   Powder    every new turn is the tune; a close pass by a tree or rock rings a bell;
-//             every 250 meters down the hill is a landmark
+//   Powder    not a conductor game (Jack, 2026-12-13): a new turn is an ornament, not the
+//             tune, and comes from riding, not a touch; a close pass by a tree or rock rings a
+//             bell; every 250 meters down the hill is a landmark. How fast the rider is going
+//             is reported too (sound.flow), and a Score's band can follow it
 //   Checkers  every move is the tune, whoever makes it; a jump adds a bell, higher for each
 //             piece taken in a run; a new king is a landmark
 //   Chess     every move is the tune; a capture adds a bell, higher for a bigger piece;
@@ -126,8 +128,9 @@ const WAYS = {
   shift: o => (o.reach ? ['home', { ...o, rank: o.reach * 3 }] : ['place', o.red ? { ...o, ring: 1 } : o]),
   digit: o => (o.nine ? ['home', { ...o, rank: 6 }] : ['place', o.units ? { ...o, ring: o.units } : o]),
   pop: o => ['home', o.drop ? { ...o, peal: Math.min(8, 1 + o.drop) } : { ...o, rank: Math.max(1, (o.n || 3) - 2) }],
-  close: o => ['home', { ...o, rank: 2 }],
-  milepost: o => ['home', { ...o, rank: 6 }],
+  carve: o => ['flip', { ...o, carve: o.dir || 1, pan: (o.dir || 0) * 0.7, tapped: false }],
+  close: o => ['home', { ...o, close: o.dir || 1, pan: (o.dir || 0) * 0.8, rank: 2, tapped: false }],
+  milepost: o => ['home', { ...o, mark: o.n || 1, rank: 6, tapped: false }],
   domino: o => (o.out ? ['home', { ...o, rank: 6 }] : o.scored ? ['home', { ...o, rank: Math.min(8, o.scored / 5) }] : ['place', o.double ? { ...o, ring: 2 } : o]),
   jump: o => ['place', { ...o, ring: Math.min(5, o.n || 1) }],
   crown: o => ['home', { ...o, rank: 6 }],
@@ -1362,6 +1365,15 @@ export const sound = {
   },
   // How far along the game is, from 0 to 1: the music moves through its sections by this.
   progress(p) { if (band) band.player.progress(p); },
+  // How fast the player is going, from 0 to 1, a few times a second while a run goes on
+  // (Powder). It counts as playing, so the music doesn't rest during a long straight run, and
+  // a Score's band can pick up with the speed (core/score.js flow()).
+  flow(f) {
+    if (!ctx || readLevel() === 'off' || gone() || toy) return;
+    played = nowS();
+    if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
+    if (band) { try { band.player.flow(f, ctx.currentTime); } catch (e) { note(e); } }
+  },
   // The music's beat, for a game that moves in time with it: the length of an eighth note
   // in seconds, and how long ago the last one fell. Null with no Score playing.
   get beat() {

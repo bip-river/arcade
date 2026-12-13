@@ -113,7 +113,9 @@ test('a run reports turns, close passes and landmarks for the music', () => {
   assert.equal(seen.mark, Math.floor(3000 / MARK));
   assert.ok(S.top > 15 && mph(S.top) < 70);
   // each has a part in a Score and a sound without one
-  assert.deepEqual(way('carve', { dir: 1 }), ['place', { dir: 1 }]);
+  // (Powder is not a conductor game: a turn is an ornament on its side, from riding, not a touch)
+  assert.deepEqual(way('carve', { dir: 1 }), ['flip', { dir: 1, carve: 1, pan: 0.7, tapped: false }]);
+  assert.equal(way('carve', { dir: -1 })[1].pan, -0.7);
   assert.equal(way('close', {})[0], 'home');
   assert.equal(way('milepost', {})[1].rank, 6);
   for (const name of ['carve', 'close', 'milepost']) assert.ok(SOUNDS[name]({ dir: 1 }, { walk: () => 3, turn: () => 0, side: () => 0 }).length);
