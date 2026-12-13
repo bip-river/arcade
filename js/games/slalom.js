@@ -1151,12 +1151,46 @@ const GHOST_FADE = 8;              // and over which it fades in and out
 const GHOST_TAIL = 0.7;            // seconds of tail behind it
 const GAP_FOR = 1.4;               // seconds a gate's gap stays on screen
 
+// Which ghost to ski beside. target: 'best' (as through 0.50.0: your best run, none until you
+// have one), 'next' (the pace of the next medal you haven't won there, bronze, then silver,
+// then gold: the hint line slowed to that time; once you have gold, your best) or 'gold' (the
+// gold pace until you've won gold, then your best). smooth: a curve through the kept places
+// rather than straight lines (measured: it moves the ghost under half a unit; not offered).
+export const GHOSTS_V1 = { target: 'best', smooth: false };
+export const GHOSTS = { ...GHOSTS_V1 };
+export const setGhosts = o => Object.assign(GHOSTS, o);
+// The gold pace as a ghost: the hint line's run, its clock stretched to the gold time.
+const paces = new Map();
+export function paceGhost(S, m = 3) {
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + ':' + m;
+  if (!paces.has(key)) {
+    const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course), xs = [], ys = [];
+    for (let i = 0; i < 60 * 300 && !T.ended; i++) { if (i % 3 === 0) { xs.push(T.x); ys.push(T.y); } steer(T, follow(T)); step(T, 1 / 60); }
+    xs.push(T.x); ys.push(T.y);
+    // its own clock runs the hint line's raw time stretched so that, with the same bonuses, it finishes on the medal time
+    const time = medalTime(S, m), k = T.time / (time + T.time - total(T)), x = [], y = [];
+    // place i of the ghost is where the hint line was at i * GHOST_STEP * k seconds
+    for (let i = 0; i * GHOST_STEP * k * 20 < xs.length - 1; i++) {
+      const f = i * GHOST_STEP * k * 20, j = Math.floor(f), u = f - j;
+      x.push(Math.round((xs[j] + (xs[j + 1] - xs[j]) * u) * 10) / 10); y.push(Math.round((ys[j] + (ys[j + 1] - ys[j]) * u) * 10) / 10);
+    }
+    paces.set(key, { time, pace: m, day: S.day || 0, x, y });
+  }
+  return paces.get(key);
+}
 // Where a kept run was at `time` on its own clock: { x, y, lean }, or null once it has finished.
 export function ghostPlace(G, time) {
   if (!G || !G.x || !G.x.length || time < 0) return null;
   const f = time / GHOST_STEP, i = Math.floor(f), n = G.x.length - 1;
   if (i >= n) return null;
   const u = f - i;
+  if (GHOSTS.smooth) {
+    // a curve through the kept places (Catmull-Rom), so it rounds the turns as the run did
+    const cr = (a, b, c, d) => b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+    const at = (A, k) => A[Math.max(0, Math.min(n, k))];
+    const x = cr(at(G.x, i - 1), G.x[i], G.x[i + 1], at(G.x, i + 2)), y = cr(at(G.y, i - 1), G.y[i], G.y[i + 1], at(G.y, i + 2));
+    return { x, y, lean: (G.x[i + 1] - G.x[i]) / Math.max(0.5, G.y[i + 1] - G.y[i]) };
+  }
   return { x: G.x[i] + (G.x[i + 1] - G.x[i]) * u, y: G.y[i] + (G.y[i + 1] - G.y[i]) * u, lean: (G.x[i + 1] - G.x[i]) / Math.max(0.5, G.y[i + 1] - G.y[i]) };
 }
 // How strongly to show the ghost, 0 to 1, when the skier is at y: full when near, none far off.
@@ -1287,6 +1321,10 @@ export default class Slalom {
     if (timed(S)) {
       const kept = store.get(ghostKey(S));
       if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
+      // racing a medal's pace until you've won it here, then your best
+      const won = statsOf(S.mode, S.course).medal || 0;
+      if (GHOSTS.target === 'gold' && won < 3) this.ghost = paceGhost(S, 3);
+      if (GHOSTS.target === 'next' && won < 3) this.ghost = paceGhost(S, won + 1);
     }
     this.fit();
     this.refresh();
@@ -1489,10 +1527,14 @@ export default class Slalom {
         if (S.mode === 'daily' && !s.medal) s.medals = (s.medals || 0) + 1;      // days with a medal
         s.medal = m; earned = m;
       }
-      // The ghost is the best run there is a recording of.
-      if (this.tape && this.tape.x.length && (!this.ghost || t <= this.ghost.time)) {
-        this.ghost = { time: t, day: S.day || 0, x: this.tape.x, y: this.tape.y };
-        try { store.set(ghostKey(S), this.ghost); } catch { /* no room: the run still counts */ }
+      // The kept ghost is the best run there is a recording of (whichever ghost this run raced).
+      if (this.tape && this.tape.x.length) {
+        const kept = store.get(ghostKey(S));
+        if (!kept || !Array.isArray(kept.x) || (S.mode === 'daily' && kept.day !== S.day) || t <= kept.time) {
+          const run = { time: t, day: S.day || 0, x: this.tape.x, y: this.tape.y };
+          try { store.set(ghostKey(S), run); } catch { /* no room: the run still counts */ }
+          if (!this.ghost || !this.ghost.pace) this.ghost = run;
+        }
       }
     } else if (S.mode === 'open') {
       s.bestStreak = Math.max(s.bestStreak || 0, S.bestStreak);

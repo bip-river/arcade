@@ -298,3 +298,18 @@ test('ridges: Jack\'s picks; a crumbling edge and lanes that narrow keep every c
     assert.ok(edge > 0, 'a wandering thumb feels the edge');
   } finally { Object.assign(RIDGES, mine); }
 });
+
+test('ghost: defaults as today; a medal-pace ghost skis the hint line and finishes on that medal time', async () => {
+  const { GHOSTS, GHOSTS_V1, paceGhost, ghostPlace, medalTime, newCourse, GHOST_STEP } = await import('../js/games/slalom.js');
+  assert.deepEqual(GHOSTS, GHOSTS_V1);
+  for (const c of [1, 13, 20, 23]) {
+    const S = newCourse(c);
+    for (const m of [1, 2, 3]) {
+      const G = paceGhost(S, m);
+      assert.equal(G.time, medalTime(S, m)); assert.equal(G.pace, m);
+      assert.ok(G.x.length === G.y.length && G.x.length > 50);
+      assert.ok(ghostPlace(G, 1) && ghostPlace(G, G.x.length * GHOST_STEP + 1) === null);
+    }
+    assert.ok(paceGhost(S, 1).x.length > paceGhost(S, 3).x.length, 'bronze pace is slower than gold');
+  }
+});
