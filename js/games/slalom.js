@@ -1650,7 +1650,7 @@ export function valid(S) {
 // and, with pace, a notch where the medal pace you're racing is now. chances (Open hill):
 // 'number' or 'dots' (filled for each left).
 export const TOPBAR_V1 = { items: 'today', flash: false, clock: 'tenths', strip: false, pace: false, chances: 'number' };
-export const TOPBAR = { ...TOPBAR_V1 };
+export const TOPBAR = { ...TOPBAR_V1, items: 'goal', flash: true, strip: true, pace: true, chances: 'dots' };   // Jack's picks (2026-12-13)
 export const setTopbar = o => Object.assign(TOPBAR, o);
 export const FLASH_FOR = 1.2;      // seconds a miss shows as "+3 s" in the Time
 // The top bar's items for a run: [label, value] pairs. s: the course's stats; missAt: when the
@@ -1827,6 +1827,7 @@ export default class Slalom {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the hint line’s own time earns Diamond.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
+      (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
       'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep drop: you speed up fast and its gates sit far across, so start each turn early.' : '') + '\n' +

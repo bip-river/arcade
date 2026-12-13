@@ -644,11 +644,12 @@ test('pond skim (course 31): Jack\'s picks (on, as built); off keeps it out; on,
   } finally { M.POND_AIM.on = true; Object.assign(EXTRA, EXTRA_V1); Object.assign(POND, POND_V1, { on: true, line: 0.25 }); Object.assign(COURSE, saved); }
 });
 
-test('top bar (element 21): today by default; goal names the next medal, a miss flashes +3 s, seconds clock, dots for chances, the strip', async () => {
+test('top bar (element 21): Jack\'s picks (goal, flash, strip with pace, dots); the old bar still works; goal names the next medal, a miss flashes +3 s, seconds clock, dots for chances, the strip', async () => {
   const M = await import('../js/games/slalom.js');
   const { TOPBAR, TOPBAR_V1, topItems, stripOf, newCourse, newRun, step, steer, follow, medalTime, fmtRun } = M;
   try {
-    assert.deepEqual({ ...TOPBAR }, { ...TOPBAR_V1 }, 'as today until Jack picks');
+    assert.deepEqual({ ...TOPBAR }, { ...TOPBAR_V1, items: 'goal', flash: true, strip: true, pace: true, chances: 'dots' }, 'Jack\'s picks');
+    Object.assign(TOPBAR, TOPBAR_V1);
     const S = newCourse(1);
     for (let i = 0; i < 60 * 3; i++) { steer(S, follow(S)); step(S, 1 / 60); }
     const today = topItems(S, {});
@@ -670,5 +671,5 @@ test('top bar (element 21): today by default; goal names the next medal, a miss 
     Object.assign(TOPBAR, { strip: true, pace: true });
     const st = stripOf(S, S.y + 5);
     assert.ok(st.at > 0 && st.at < 1 && st.gates.length === S.gates.length && st.pace > st.at);
-  } finally { Object.assign(TOPBAR, TOPBAR_V1); }
+  } finally { Object.assign(TOPBAR, TOPBAR_V1, { items: 'goal', flash: true, strip: true, pace: true, chances: 'dots' }); }
 });
