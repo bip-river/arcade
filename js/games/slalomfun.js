@@ -24,8 +24,9 @@ import * as P from './slalompaper.js';
 
 export const FUN_V1 = { on: false, w: {}, big: 0.35, hat: 'helmet', force: null };
 const ALL = ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '1h', '1i', '1j', '1k', '2a', '2b', '2c', '2d', '3a', '3b', '3c', '3d', '4a', '4b', '4c', '4d', '4e', '6a', '6b', '6c', '6d', '6e', '9a', '9b'];
-// My picks for Jack to try (not yet his): everything on at normal, the judges rare.
-export const FUN_PICK = { on: true, big: 0.35, hat: 'varies', force: null, w: Object.fromEntries(ALL.map(id => [id, id === '9b' ? 0.4 : 1])) };
+// My picks for Jack to try: everything on at normal except words.
+// Jack (2026-12-12): no captions, no judges.
+export const FUN_PICK = { on: true, big: 0.35, hat: 'varies', force: null, w: Object.fromEntries(ALL.map(id => [id, id[0] === '9' ? 0 : 1])) };
 export const FUN = { ...FUN_V1, w: {} };
 export const setFun = o => Object.assign(FUN, o);
 export const FUN_IDS = ALL;

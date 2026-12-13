@@ -40,5 +40,5 @@ test('the comedy only watches: a run skis the same with it on', () => {
 
 test('every gag has an id on the options page', () => {
   assert.equal(new Set(FUN_IDS).size, FUN_IDS.length);
-  for (const id of FUN_IDS) assert.ok(FUN_PICK.w[id] > 0, id);
+  for (const id of FUN_IDS) assert.ok(id[0] === '9' ? FUN_PICK.w[id] === 0 : FUN_PICK.w[id] > 0, id);
 });
