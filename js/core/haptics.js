@@ -16,13 +16,15 @@
 // What follows from that, and cannot be worked around from a web page:
 //   - one strength, one length, no patterns;
 //   - the tick comes as the finger lifts, because that is when the click happens;
-//   - a drag, a swipe or a tilt never ends in a click, so it is never felt;
+//   - a drag, a swipe or a tilt never ends in a click (but a thumb that drags can be felt
+//     another way: a switch kept under it ticks as it moves, core/dragtick.js; Slalom uses it);
 //   - nothing can tick on its own later (a marble meeting a wall, the other side's move).
 // Those need an App Store build, where the full set of haptics is open to an app.
 //
 // On Android, navigator.vibrate works and is used directly, at the moment of the move.
 import { store } from './store.js';
 import { FEEL, tapped, feelOf } from './feel.js';
+import { dragSurface } from './dragtick.js';
 
 const KEY = 'opt:haptics';
 
@@ -31,7 +33,7 @@ const KEY = 'opt:haptics';
 // "that tap set something down", so picking a piece up, a move that is not allowed, hints and
 // undo stay still, and the absence of a tick tells the player something too. Swiped, dragged
 // or tilted games (2048, Sliding blocks, Walls, Slalom, Labyrinth, Marble run, Powder,
-// Escape) have none: a web page cannot tick for them.
+// Escape) have no taps to feel. (Slalom is felt while its thumb steers: drag() and run().)
 export const FELT = Object.fromEntries(Object.keys(FEEL).map(g => [g, tapped(g)]).filter(([, l]) => l.length));
 
 // Pieces that are buttons, which need a label of their own.
@@ -57,6 +59,7 @@ let armedAt = -1e9;       // a tick is owed to the tap in hand
 let down = false;
 let watcher = null;
 let count = 0;            // ticks let through, for the checks
+let surface = null;       // a game steered by a dragging thumb (Slalom): core/dragtick.js
 
 function detect() {
   if (typeof document === 'undefined' || typeof navigator === 'undefined') return '';
@@ -83,6 +86,9 @@ function makeSwitch() {
   s.addEventListener('click', e => { e.stopPropagation(); count++; });
   return s;
 }
+
+// On Android, a feel's length in ms (or a pattern), for games that buzz as things happen.
+const BUZZ = { select: 6, light: 9, soft: 12, rigid: 12, medium: 16, heavy: 28, success: [12, 60, 12, 60, 22], warning: [16, 50, 16], error: [30, 70, 30] };
 
 function arm() {
   if (!live()) return;
@@ -179,6 +185,24 @@ export const haptics = {
   // Lets a button outside the game area tick when tapped (the setting's own row). Call it
   // after the button's own click listener is added, and call tick() from that listener.
   cover(b) { if (mode() === 'switch') { cover(b); b.addEventListener('click', onClick); } },
+
+  // A game steered by a dragging thumb (Slalom) can be felt too: on an iPhone, a switch kept
+  // under the thumb ticks as it moves (core/dragtick.js); on Android, navigator.vibrate.
+  // drag(el) covers the game area on an iPhone; run(feel) asks for a tick now.
+  drag(el, opt) {
+    if (mode() !== 'switch' || !el) return null;
+    if (surface) surface.remove();
+    surface = dragSurface(el, opt);
+    return surface;
+  },
+  // Shown only while a run is going and ticks are on, so taps on cards and menus work as before.
+  dragging(on) { if (surface) surface.show(on && isOn()); },
+  run(feel = 'light') {
+    if (!live()) return false;
+    if (mode() === 'buzz') { try { navigator.vibrate(BUZZ[feel] ?? 10); } catch { /* not allowed just now */ } count++; return true; }
+    return surface ? surface.tick() : false;
+  },
+  get dragCount() { return surface ? surface.count : 0; },
 
   // What an App Store build would feel for a sound in the open game (core/feel.js), or ''.
   feel(name) { return feelOf(game, name); },

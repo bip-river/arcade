@@ -58,6 +58,7 @@ const FILES = [
   'js/core/util.js',
   'js/core/store.js',
   'js/core/haptics.js',
+  'js/core/dragtick.js',
   'js/core/feel.js',
   'js/core/backup.js',
   'js/core/cards.js',

@@ -404,3 +404,17 @@ test('slalom speed: flowOf maps speed into 0..1', () => {
   assert.ok(flowOf(36) > 0.3 && flowOf(36) < 0.45);
   assert.ok(flowOf(64) > flowOf(36));
 });
+
+// Element 24: what a run feels like (vibration). One feel a step, the strongest.
+import { feelsOf, VIBE, VIBE_V1 } from '../js/games/slalom.js';
+test('slalom vibration: what each moment of a run is felt as', () => {
+  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 2 }]), ['light']);
+  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 5 }]), ['medium']);
+  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 3, last: true }]), ['success']);
+  assert.deepEqual(feelsOf([{ gate: {}, made: false }]), [], 'a miss is still by default');
+  assert.deepEqual(feelsOf([{ fall: {}, pole: true }, { gate: {}, made: true, streak: 1 }])[0], 'heavy', 'a fall outranks a gate');
+  assert.deepEqual(feelsOf([{ wobble: true }]), [], 'mogul jolts are still unless asked for');
+  assert.deepEqual(feelsOf([{ skate: 1 }]), ['select']);
+  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 2 }], { ...VIBE, gate: 'row' }), []);
+  assert.deepEqual(feelsOf([{ gate: {}, made: true, streak: 2 }, { fall: {} }, { finish: true }], VIBE_V1), [], 'V1 feels nothing');
+});
