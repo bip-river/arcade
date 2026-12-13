@@ -9,7 +9,7 @@ export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep } from './slalomskier.js';
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -353,6 +353,47 @@ function zone(g, u, z) {
   }
 }
 
+// A landing zone as a real one is marked: blue dye lines across the landing slope where it
+// starts and ends, the sweet spot between in red, small pennants at the ends of the red line.
+function zoneLines(g, u, z) {
+  const w = z.rx * 1.15 * u;
+  g.fillStyle = 'rgba(70,110,170,.07)'; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u);
+  g.lineCap = 'round';
+  for (const [y, c, lw] of [[-z.ry, 'rgba(40,90,170,.55)', 0.45], [z.ry, 'rgba(40,90,170,.55)', 0.45], [0, 'rgba(165,42,33,.6)', 0.55]]) {
+    g.strokeStyle = c; g.lineWidth = lw * u; g.setLineDash([2.2 * u, 0.9 * u]);
+    g.beginPath(); g.moveTo(-w, y * u); g.quadraticCurveTo(0, (y + 0.6) * u, w, y * u); g.stroke();
+  }
+  g.setLineDash([]);
+  for (const side of [-1, 1]) {
+    const x = side * (w + 0.8 * u);
+    g.strokeStyle = '#675d4f'; g.lineWidth = 0.22 * u; g.beginPath(); g.moveTo(x, 0.3 * u); g.lineTo(x, -3 * u); g.stroke();
+    P.layer(g, u, () => { g.moveTo(x, -3 * u); g.lineTo(x - side * 2 * u, -2.4 * u); g.lineTo(x, -1.8 * u); g.closePath(); }, 'accent', RED, 0.2);
+  }
+}
+
+// A ramp as a built kicker: a packed face rising to a curved lip marked in blue dye, packed
+// walls down its sides, grooming lines up the face, and the shadow thrown below the lip
+// (longer than a flat ramp's: the lip stands up off the slope).
+function kicker(g, u, r) {
+  const w = r.half * u, long = !!r.zone, L = (long ? 8 : 7) * u;
+  const sh = g.createLinearGradient(0, 0, 0, 4 * u);
+  sh.addColorStop(0, 'rgba(110,135,165,.5)'); sh.addColorStop(1, 'rgba(110,135,165,0)');
+  g.fillStyle = sh; g.beginPath(); g.moveTo(-w, 0); g.lineTo(w, 0); g.lineTo(w * 0.9, 4 * u); g.lineTo(-w * 0.9, 4 * u); g.closePath(); g.fill();
+  const face = () => { g.moveTo(-w * 0.78, -L); g.lineTo(w * 0.78, -L); g.lineTo(w, 0); g.quadraticCurveTo(0, 0.9 * u, -w, 0); g.closePath(); };
+  const gr = g.createLinearGradient(0, -L, 0, 0);
+  gr.addColorStop(0, '#e9eef3'); gr.addColorStop(0.7, '#f7f9fb'); gr.addColorStop(1, '#ffffff');
+  P.layer(g, u, face, 'base', gr);
+  for (const side of [-1, 1]) {
+    // packed walls down the sides, shaded on the right (away from the light)
+    g.fillStyle = side > 0 ? 'rgba(110,135,165,.38)' : 'rgba(150,170,190,.22)';
+    g.beginPath(); g.moveTo(side * w * 0.78, -L); g.lineTo(side * w, 0); g.lineTo(side * (w + 1.1 * u), 0.2 * u); g.lineTo(side * (w * 0.78 + 0.9 * u), -L); g.closePath(); g.fill();
+  }
+  g.strokeStyle = 'rgba(150,172,193,.4)'; g.lineWidth = 0.18 * u;
+  for (const f of [-0.45, 0, 0.45]) { g.beginPath(); g.moveTo(f * w * 0.78, -L + 0.5 * u); g.lineTo(f * w * 0.95, -0.4 * u); g.stroke(); }
+  g.strokeStyle = r.used ? 'rgba(40,90,170,.25)' : 'rgba(40,90,170,.7)'; g.lineWidth = 0.55 * u; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-w * 0.96, -0.15 * u); g.quadraticCurveTo(0, 0.75 * u, w * 0.96, -0.15 * u); g.stroke();
+}
+
 // How the light falls. lamp: 'round' (a round pool just ahead, as through 0.50.0) or 'beam'
 // (a head-torch beam thrown ahead the way you're going, with a small pool round you);
 // reach: how far the beam throws (1 as today's pool). lantern: how wide each lantern's
@@ -487,9 +528,9 @@ export function drawScene(g, view, S, o) {
     E.ridge(g, u, r, sx, sy, view.w);
   }
   for (const r of S.ramps || []) {
-    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); zone(g, u, r.zone); g.restore(); }
+    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); (JUMPS.zone === 'lines' ? zoneLines : zone)(g, u, r.zone); g.restore(); }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
-    g.save(); g.translate(sx(r.x), sy(r.y)); P.ramp(g, u, r.half, r.used); g.restore();
+    g.save(); g.translate(sx(r.x), sy(r.y)); if (JUMPS.ramp === 'kicker') kicker(g, u, r); else P.ramp(g, u, r.half, r.used); g.restore();
   }
 
   // the shadows of trees and rocks, and the hollow round each one's foot
@@ -631,13 +672,25 @@ export function drawScene(g, view, S, o) {
       skierStep(S);
       const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
       g.save();
+      const land = JUMPS.land === 'puff' && S.landAt != null ? S.time - S.landAt : 9;
+      if (land < 0.3) { const q = 1 - land / 0.3; g.scale(1 + 0.08 * q, 1 - 0.14 * q); }   // the knees take the landing
       drawSkier(g, u * 1.4, {
+        rise: S.air > 0 ? JUMPS.rise : 1,
         vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble,
         fall: S.down > 0 ? f : null, getup: FALL.getup, p: f ? Math.max(0, Math.min(1, (e - f.t) / TUNE.down)) : 0,
         back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
         shade: LIGHT.shadows === 'true' && S.light ? skierShade(S, o) : undefined,
       });
       g.restore();
+      if (land < 0.5) {
+        // snow bursting out round the skis on landing, harder the harder the landing
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * 6.283 + 0.3, d = (1.5 + land * 14) * (0.8 + 0.4 * hash(i * 3 + 1)) * u;
+          g.globalAlpha = Math.max(0, 1 - land / 0.5) * 0.9;
+          g.fillStyle = '#ffffff'; g.beginPath(); g.arc(Math.cos(a) * d * 1.3, Math.sin(a) * d * 0.7 + 1.5 * u, (0.35 + 0.3 * hash(i)) * u, 0, 7); g.fill();
+        }
+        g.globalAlpha = 1;
+      }
       if (SURF.sink && S.down === 0 && under(S) === 'deep') {
         // in deep snow the skis are under it: snow over the tips and tails, and a bow wave
         const head = -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading;

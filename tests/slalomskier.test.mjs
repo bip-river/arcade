@@ -230,3 +230,14 @@ test('forks and chutes: Jack\'s picks; with every way clear and the wide way out
   assert.ok(newCourse(19).obs.some(o => o.lane === 2), 'a chute has a second row behind');
   Object.assign(FORKS, mine[0]); Object.assign(CHUTE, mine[1]);
 });
+
+test('jumps: defaults as today; with flights by speed and a longer run-in every course stays clean and the hint line lands in every zone', async () => {
+  const { JUMPS, JUMPS_V1, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
+  assert.deepEqual(JUMPS, JUMPS_V1);
+  const ski = c => { const S = newCourse(c); let zin = 0, hard = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); for (const e of step(S, 1 / 60)) { if (e.land && e.zone) zin++; if (e.land && e.hard) hard++; } } return { S, zin, hard, zall: newCourse(c).ramps.filter(r => r.zone).length }; };
+  Object.assign(JUMPS, { air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker' });
+  try {
+    for (let c = 1; c <= COURSES; c++) { const { S } = ski(c); assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
+    const r = ski(20); assert.ok(r.zall >= 10); assert.equal(r.zin, r.zall, 'course 20 lands in every zone'); assert.equal(r.hard, 0);
+  } finally { Object.assign(JUMPS, JUMPS_V1); }
+});

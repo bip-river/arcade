@@ -102,6 +102,7 @@ const START = 70;                  // distance to the first gate
 const RUNOUT = 45;                 // from the last gate to the finish
 const AIR = 0.6;                   // seconds in the air off a ramp
 const LONG_AIR = 0.85;             // and off a long jump's ramp
+const TAKEOFF = 0.95;               // with flights by speed: a good skier's takeoff speed against the top, where zones are set for
 export const BONUS = 0.3;          // seconds off for landing a long jump in its zone
 export const BANK = { ride: 6 };               // how far wide of its line the hint rides a bank
 const BERM_CARRY = 0.9;              // seconds a bank's extra speed takes to fade (to about a third)
@@ -147,6 +148,19 @@ export const BERM_V1 = { place: 'pole', bank: 0, sling: 0, hint: 'straight', loo
 // of the turn, the hint line rides it, a curved wall with grooming and old ride lines.
 export const BERM = { ...BERM_V1, place: 'line', bank: 60, sling: 0.3, hint: 'bank', look: 'wall', marks: true };
 export const setBerm = o => Object.assign(BERM, o);
+// Jumps and landing zones. air: 'fixed' (every flight off a ramp lasts the same, as through
+// 0.50.0, so a slow skier still flies far) or 'speed' (as off a real kicker: the faster you hit
+// it the longer you fly, so the distance grows with speed squared; at full speed as before).
+// knuckle: on a long jump, landing short of the zone (on the flat before the landing slope) or
+// past it costs speed, this share short and half of it long (0 as before: only the zone's
+// bonus counted). runin: how far below the gate a long jump's ramp stands (14 as before: too
+// soon after the turn to straighten out and hit it square, so you take off slower than the zone
+// expects). rise, land, zone, ramp: how it's drawn (slalomart.js): how high the skier
+// flies (1 as before), 'puff' (snow bursts and the knees take it) on landing, the zone 'oval'
+// or 'lines' (dye lines across the landing slope), the ramp 'today' or 'kicker'.
+export const JUMPS_V1 = { air: 'fixed', knuckle: 0, runin: 14, rise: 1, land: 'none', zone: 'oval', ramp: 'today' };
+export const JUMPS = { ...JUMPS_V1 };
+export const setJumps = o => Object.assign(JUMPS, o);
 // Forks. clear: 'some' (as through 0.50.0: the straight way, the way to the wide side and the
 // way on from it are kept clear of trees, but not wide side to wide side, nor the middle way of
 // a three-way fork) or 'all' (every way from each opening of the last gate to each opening of
@@ -384,7 +398,7 @@ function addGate(S) {
     if (what === 'flush' && S.count && G.n >= S.count - 4) what = null;
   }
   if (what === 'jump') y += 34;
-  if (what === 'landing') y += 62;
+  if (what === 'landing') y += 62 + JUMPS.runin - 14;   // the run-in, the flight and the landing
   if (what === 'chute' && G.alt && (FORKS.clear === 'all' || CHUTE.look === 'woods')) what = null;   // a chute starts from one way, not a fork's
   if (what === 'chute') x = G.x + (x - G.x) * 0.5;     // a chute runs nearly straight down
   if (what === 'crest') y += S.sig === 'rollers' ? 4 : 12;
@@ -446,7 +460,7 @@ function addGate(S) {
     keep.push([a.x, a.y, 9], [b.x, b.y, 15]);
   } else if (what === 'landing') {
     // A long jump: the ramp, a log below it, and a zone where a skier at full speed lands.
-    const dy = gate.y - G.y, a = at(14 / dy), b = at(34 / dy), land = 14 + g.speed * LONG_AIR, c = at(land / dy);
+    const run = JUMPS.runin, dy = gate.y - G.y, a = at(run / dy), b = at((run + 20) / dy), land = run + g.speed * LONG_AIR * (JUMPS.air === 'speed' ? TAKEOFF ** 2 : 1), c = at(land / dy);
     const k = S.sig === 'kickers' ? (G.kick = (G.kick || 0) + 1) % 3 : 0;      // a kicker line's zones get smaller
     S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5.5, air: LONG_AIR, zone: { x: r1(c.x), y: r1(c.y), rx: 9 - 1.5 * k, ry: 6 - k } });
     S.obs.push({ kind: 'log', x: r1(b.x), y: r1(b.y), half: 10, r: 10 });
@@ -720,8 +734,15 @@ export function step(S, dt) {
       const z = S.flight && S.flight.zone;
       const inZone = !!z && inPatch(z, S.x, S.y + S.speed * dt);
       if (inZone) S.bonus = Math.round(((S.bonus || 0) + BONUS) * 100) / 100;
+      let hard = 0;
+      if (z && !inZone && JUMPS.knuckle) {
+        // short of the zone is the flat before the landing slope: a hard landing; past it, less so
+        hard = S.y < z.y ? JUMPS.knuckle : JUMPS.knuckle / 2;
+        S.speed *= 1 - hard;
+      }
       S.flight = null;
-      ev.push({ land: true, zone: inZone });
+      S.landAt = S.time;
+      ev.push({ land: true, zone: inZone, hard });
     }
   } else {
     // Just up after a fall: for a moment (GRACE), unless the player steers first, keep to the
@@ -822,7 +843,7 @@ export function step(S, dt) {
     for (const r of S.ramps) {
       if (r.used || r.y <= y0 || r.y > S.y || Math.abs(S.x - r.x) > r.half) continue;
       r.used = true;
-      S.air = r.air || AIR;
+      S.air = (r.air || AIR) * (JUMPS.air === 'speed' ? clamp(S.speed / g.speed, 0.4, 1.3) : 1);
       S.flight = { air: S.air, zone: r.zone || null };
       S.jumps = (S.jumps || 0) + 1;
       ev.push({ jump: r });
