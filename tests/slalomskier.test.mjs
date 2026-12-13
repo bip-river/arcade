@@ -3,6 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SKIER, SKIER_PICK, SKIER_V1, setSkier, skierStep, skierState, drawSkier } from '../js/games/slalomskier.js';
 import { STEER, STEERED, TUNE, TUNED } from '../js/games/slalom.js';
+import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1 } from '../js/games/slalom.js';
+// These tests were written for the course layouts before element 19 (order, length, shape,
+// Today's course), so they run on those; the courses test checks Jack's picks themselves.
+const COURSE_PICKED = { ...COURSE_SET };
+Object.assign(COURSE_SET, COURSE_SET_V1);
 
 test('the skier and steering are as Jack picked', () => {
   assert.deepEqual(SKIER, SKIER_PICK);
@@ -336,10 +341,10 @@ test('hint: Jack\'s picks (skied line, beads, 4 gates); the skied path is the li
   }
 });
 
-test('courses: settings as today until Jack picks; every order, length and shape skis clean on the hint line', async () => {
+test('courses: Jack\'s picks (climb, even, build, by weekday); every order, length and shape skis clean on the hint line', async () => {
   const M = await import('../js/games/slalom.js');
   const { COURSE, COURSE_V1, newCourse, newDaily, follow, steer, step, total, courseKey, sourceOf, LENGTH_EVEN } = M;
-  assert.deepEqual(COURSE, COURSE_V1);
+  assert.deepEqual(COURSE_PICKED, { ...COURSE_V1, order: 'climb', length: 'even', shape: 'build', daily: 'week' });
   assert.equal(courseKey(13), 'slalom-c13');
   const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } return S; };
   try {
@@ -364,5 +369,11 @@ test('courses: settings as today until Jack picks; every order, length and shape
       assert.ok(!ski(S).falls && !S.missed, `${day} clean`);
       if (M.weekdayOf(day) >= 1 && M.weekdayOf(day) <= 4) assert.ok(S.feat.every(f => ['single', 'deep', 'ice', 'tight', 'jump'].includes(f)), 'weekdays: Green and Blue things only');
     }
+    // Jack's picks together: still clean, and a run opened under the old layout stays open
+    Object.assign(COURSE, COURSE_PICKED);
+    for (let n = 1; n <= 24; n++) { const S = ski(newCourse(n)); assert.ok(!S.falls && !S.missed, `picks: course ${n} clean`); }
+    const old = { 'slalom-c7': { won: 1 }, 'slalom-c8': { won: 1 }, 'slalom-c9': { won: 1 }, 'slalom-c10': { won: 1 }, 'slalom-c11': { won: 1 }, 'slalom-c12': { won: 1 } };
+    assert.ok(M.runOpen(2, n => ({}), n => old['slalom-c' + n] || {}), 'Black stays open');
+    assert.ok(!M.runOpen(2, n => ({}), n => ({})));
   } finally { Object.assign(COURSE, COURSE_V1); }
 });

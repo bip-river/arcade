@@ -4,6 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newCourse, newRun, newDaily, step, steer, follow, line, total, passed, chancesLeft, progress, valid, fmtRun, gatesIn, featuresOf,
   under, par, medal, medalTime, dayOf, FEATURES, COURSES, PENALTY, CHANCES, WIDE } from '../js/games/slalom.js';
+import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1 } from '../js/games/slalom.js';
+// These tests were written for the course layouts before element 19 (order, length, shape,
+// Today's course), so they run on those; the courses test checks Jack's picks themselves.
+const COURSE_PICKED = { ...COURSE_SET };
+Object.assign(COURSE_SET, COURSE_SET_V1);
 
 const DT = 1 / 60;
 // Skis a run the way the hint line goes. Stops after `limit` seconds.

@@ -344,7 +344,8 @@ const SUMMIT = [['moguls', 'flush'], ['fork', 'chute'], ['crest', 'berm'], ['cor
 // daily: 'random' (how hard and which things from the date) or 'week': Monday easiest,
 //   Sunday hardest, Green and Blue things only on weekdays.
 export const COURSE_V1 = { order: 'today', length: 'today', shape: 'even', daily: 'random' };
-export const COURSE = { ...COURSE_V1 };
+// Jack's picks (2026-12-12): climb, even lengths with a longer last course, build-up, by weekday
+export const COURSE = { ...COURSE_V1, order: 'climb', length: 'even', shape: 'build', daily: 'week' };
 // Per-course dial overrides, for the options page: { 22: { p: 0.6 } }.
 export const CTUNE = {};
 const CLIMB = { 13: 17, 14: 14, 15: 16, 16: 13, 17: 15, 18: 18, 19: 23, 20: 19, 21: 20, 22: 21, 23: 22, 24: 24 };
@@ -1219,11 +1220,12 @@ export const GOALS = ['Every gate', 'No falls', 'Gold'];
 export const goalsMet = s => [!!(s.allGates || s.clean), !!(s.noFalls || s.clean), (s.medal || 0) >= 3];
 // A run is open when every course of the run before has been finished, or when one of its
 // own courses already has been (so no one loses a course they have skied).
-export function runOpen(r, get = n => stats.get(courseKey(n))) {
+export function runOpen(r, get = n => stats.get(courseKey(n)), was = n => (courseKey(n) === 'slalom-c' + n ? {} : stats.get('slalom-c' + n))) {
   if (r <= 0) return true;
-  const done = n => (get(n).won || 0) > 0;
+  // a run opened under an earlier layout of the courses stays open
+  const done = n => (get(n).won || 0) > 0 || (was(n).won || 0) > 0;
   const of = k => Array.from({ length: 6 }, (_, i) => k * 6 + i + 1);
-  return of(r - 1).every(done) || of(r).some(n => (get(n).played || 0) > 0);
+  return of(r - 1).every(done) || of(r).some(n => (get(n).played || 0) > 0 || (was(n).played || 0) > 0);
 }
 // The run kept to ski beside: { time, x: [...], y: [...] }, one place every GHOST_STEP seconds.
 // Jack found a second skier too distracting (2026-12-11), so the ghost is drawn as a soft
@@ -1341,7 +1343,7 @@ export default class Slalom {
       'Goals: Each course has three: make every gate, don’t fall, and win gold.\n' +
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
-      'Today’s course: One more course, new every day.\n' +
+      'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make.\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
   }
