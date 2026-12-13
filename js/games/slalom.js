@@ -193,7 +193,7 @@ export const setChute = o => Object.assign(CHUTE, o);
 // you ski down it without flying, off the straight way. below: 'none' or 'powder' (wind lays
 // deep snow under the lip, where flyers land; the roll-in's track is packed).
 export const CORNICE_V1 = { air: 'fixed', size: 1, notch: false, below: 'none' };
-export const CORNICE = { ...CORNICE_V1 };
+export const CORNICE = { ...CORNICE_V1, air: 'speed', size: 1.3, below: 'powder' };   // Jack's picks, 2026-12-12
 export const setCornice = o => Object.assign(CORNICE, o);
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
@@ -273,7 +273,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 17: 2, 18: 3, 19: 2, 20: 2, 21: 2, 23: 3, 24: 4 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 17: 2, 18: 4, 19: 2, 20: 2, 21: 2, 23: 3, 24: 5 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
