@@ -64,7 +64,7 @@ function pitch(x, pc) {
 // Tubular bells have no simple pitch to measure (their overtones are not in a series), so
 // for them the note in the file's name is trusted: it sounds an octave above what is written
 // (as do nearly all the files in these libraries).
-const TRUST_NAME = { chimes: 12, sax: 12, marimba: 12, xylo: 12, kalimba: 0 };     // the xylophone sounds an octave over its written note; the kalimba's low notes mis-measure      // the marimba's files are written an octave low too      // the saxophone too: one of its files measured an octave out
+const TRUST_NAME = { chimes: 12, sax: 12, marimba: 12, belltree: 12, xylo: 12, kalimba: 0 };      // the marimba's files are written an octave low too, and the bell tree's (whose hits, like crotales, are mostly overtones); the xylophone sounds an octave over its written note; the kalimba's low notes mis-measure     // the saxophone too: one of its files measured an octave out
 const banks = new Map();
 export function bank(name) {
   if (banks.has(name)) return banks.get(name);

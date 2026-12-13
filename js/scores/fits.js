@@ -87,7 +87,7 @@ export const FITS = {
     hidden: ['veranda', 'cathedral', 'invention', 'stillwater'],
   },
   walls: {
-    keep: ['starfield', 'processional', 'cathedral', 'stillwater', 'mesa', 'workshop', 'snowfall'],
+    keep: ['rosewindow', 'processional', 'cathedral', 'stillwater', 'mesa', 'workshop', 'snowfall'],   // Starfield to More (Jack, 2026-12-13)
     hidden: ['ballroom', 'pizzicato'],
   },
   powder: {
@@ -103,7 +103,7 @@ export const FITS = {
     hidden: ['invention', 'veranda', 'rainyday', 'starfield', 'island', 'alpine', 'cafe', 'pizzicato', 'ballroom', 'fizz'],
   },
   dominoes: {
-    keep: ['island', 'frontporch', 'invention', 'workshop', 'courtyard', 'veranda'],
+    keep: ['ivory', 'frontporch', 'invention', 'workshop', 'courtyard', 'veranda'],
     hidden: ['barndance', 'alpine', 'cabinet', 'stack', 'pizzicato', 'ballroom', 'fizz'],
   },
   checkers: {
