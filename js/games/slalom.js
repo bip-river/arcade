@@ -178,8 +178,9 @@ export const JUMPS = { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise
 // full speed, so a straight run at the ramp flew long and wide) or 'below' (Jack, 2026-12-13: the
 // zone straight below its ramp, where a straight jump at full speed lands; the gate after a jump
 // swings less, as on a real kicker line; slower lands short, sideways lands wide).
-export const LANDED_V1 = { flash: false, chip: false, marks: false, spot: false, strip: false, place: 'line' };
-export const LANDED_READ = { flash: true, chip: true, marks: true, spot: false, strip: false, place: 'below' };
+// size: how big the zones are (1 as through 0.56.0; smaller asks for a straighter, faster takeoff).
+export const LANDED_V1 = { flash: false, chip: false, marks: false, spot: false, strip: false, place: 'line', size: 1 };
+export const LANDED_READ = { flash: true, chip: true, marks: true, spot: false, strip: false, place: 'below', size: 1 };
 // place 'below' is built in (Jack chose it on the card, 2026-12-13); the rest wait for his picks
 export const LANDED = { ...LANDED_V1, place: 'below' };
 export const setLanded = o => Object.assign(LANDED, o);
@@ -723,11 +724,11 @@ function addGate(S) {
     if (LANDED.place === 'below') {
       // straight below the ramp, where a straight jump at full speed comes down (a little short
       // of the zone's far edge, so full speed lands in it and a slower takeoff lands short)
-      const ry = 6 - k;
+      const ry = (6 - k) * LANDED.size;
       c.x = a.x; c.y = a.y + g.speed * LONG_AIR - 0.4 * ry;
       b.x = a.x;
     }
-    S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5.5, air: LONG_AIR, zone: { x: r1(c.x), y: r1(c.y), rx: 9 - 1.5 * k, ry: 6 - k } });
+    S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5.5, air: LONG_AIR, zone: { x: r1(c.x), y: r1(c.y), rx: r1((9 - 1.5 * k) * LANDED.size), ry: r1((6 - k) * LANDED.size) } });
     S.obs.push({ kind: 'log', x: r1(b.x), y: r1(b.y), half: 10, r: 10 });
     keep.push([a.x, a.y, 9], [b.x, b.y, 15], [c.x, c.y, 13]);
   } else if (what === 'moguls') {
