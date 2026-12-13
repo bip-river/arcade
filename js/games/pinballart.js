@@ -817,14 +817,17 @@ function orbitingMoon(g, k, S, t, still) {
   g.setLineDash([hair * 1.2, hair * 3.5]); g.strokeStyle = hexA(INK, 0.3); g.lineWidth = hair;
   g.beginPath(); g.arc(hx, hy, MOON.orbit * k, 0, 7); g.stroke(); g.setLineDash([]);
   // moonlight: a pale glow on each planet
-  if (lit) for (let i = 0; i < 3; i++) { const P = planetAt(S, i), px = P.x * k, py = P.y * k, pr = P.r * k, gl = g.createRadialGradient(px, py, pr * 0.9, px, py, pr * 1.8);
-    gl.addColorStop(0, `rgba(240,228,190,${0.55 * blink})`); gl.addColorStop(1, 'rgba(240,228,190,0)'); g.fillStyle = gl; g.beginPath(); g.arc(px, py, pr * 1.8, 0, 7); g.fill(); }
+  if (lit) for (let i = 0; i < 3; i++) { const P = planetAt(S, i), px = P.x * k, py = P.y * k, pr = P.r * k, gl = g.createRadialGradient(px, py, pr * 0.95, px, py, pr * 1.9);
+    gl.addColorStop(0, `rgba(150,175,215,${0.6 * blink})`); gl.addColorStop(1, 'rgba(150,175,215,0)'); g.fillStyle = gl; g.beginPath(); g.arc(px, py, pr * 1.9, 0, 7); g.fill();
+    g.strokeStyle = `rgba(95,120,165,${0.8 * blink})`; g.lineWidth = hair * 1.6; g.setLineDash([hair * 3, hair * 3]); g.lineDashOffset = still ? 0 : -S.t * 20 * hair; g.beginPath(); g.arc(px, py, pr * 1.25, 0, 7); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; }
   // the arm
   const d = Math.hypot(x - hx, y - hy) || 1, h0 = MOON.host === 'sun' ? 0.03 * k : planetAt(S, MOON.host).r * k * 0.9;
   g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 0.004 * k; g.beginPath(); g.moveTo(hx + (x - hx) / d * h0, hy + (y - hy) / d * h0); g.lineTo(x - (x - hx) / d * r, y - (y - hy) / d * r); g.stroke();
   g.strokeStyle = '#e7d3a1'; g.lineWidth = 0.0018 * k; g.stroke();
   // its glow when full
-  if (lit) { const gl = g.createRadialGradient(x, y, r, x, y, r * 3.2); gl.addColorStop(0, `rgba(246,221,140,${0.6 * blink})`); gl.addColorStop(1, 'rgba(246,221,140,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3.2, 0, 7); g.fill(); }
+  if (lit) { const gl = g.createRadialGradient(x, y, r, x, y, r * 3.4); gl.addColorStop(0, `rgba(170,190,225,${0.7 * blink})`); gl.addColorStop(1, 'rgba(170,190,225,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, r * 3.4, 0, 7); g.fill();
+    g.strokeStyle = `rgba(200,150,42,${0.9 * blink})`; g.lineWidth = hair * 2.4; const sp = still ? 0 : S.t * 0.6;
+    for (let i = 0; i < 12; i++) { const a = sp + i * Math.PI / 6, r0 = r * 1.3, r1 = r * (i % 2 ? 1.8 : 2.3); g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.stroke(); } }
   // the face: dark, with its lit part in gold leaf
   g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#3b2c1c'; g.fill();
   const ph = lit ? 0.5 : 0.5 * Math.min(1, (S.moonPh || 0) / MOON.phases);
