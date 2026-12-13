@@ -32,6 +32,9 @@ function letGo(x, notes, fade = 0.25) {
   for (const n of notes) { if (!n || n.gone) continue; if (n.t >= x.t - 0.005) n.dur = 0.012; else n.dur = Math.max(0.05, x.t - n.t + fade); }
   notes.length = 0;
 }
+// How long the window's chord is held: about nine seconds, ending just after a bar line, so the
+// band's own held chord takes over on that bar and the strings never stop between moves.
+const padLen = x => { if (!x.down) return 9; const L = x.per * x.E; let end = x.down(); while (end + L - x.t <= 9) end += L; return end + 0.8 - x.t; };
 // a ball's own note: each ball takes a note of the chord, so more balls ring a fuller chord
 export const ballNote = (x, i, lo = 76, hi = 91) => { const h = x.C.high; let m = h[i % h.length] + 12 * (Math.floor(i / h.length) % 2); while (m < lo) m += 12; while (m > hi) m -= 12; return m; };
 
@@ -45,7 +48,8 @@ export const RoseWindow = {
   id: 'rosewindow', game: 'walls', name: 'Rose Window', collection: 'Walls', players: 'wine glasses, bell tree, glockenspiel, strings', leadName: 'Wine glass', leadIcon: 'glass', leads: ['glass', 'kalimba'],
   bpm: 84, spread: 0.5, loud: 0.1, gain: 2.2, sectionAt: BOARDS, hall: { room: 0.9, damp: 0.35, wet: 0.32 }, most: 12, rest: 40,
   touch: { part: 'glint', vel: 0.05, len: 0.4 },
-  amb: { level: 1, hold: 'window', notes: 'bed', low: null, arp: null },
+  // (`bars: 3`: the strings' recorded notes last about ten seconds, less than four bars)
+  amb: { level: 1, hold: 'window', notes: 'bed', bars: 3, low: 'bass', lowVel: 0.1, arp: null },
   crown: { part: 'orn', vel: 0.08, top: 88 },
   // the four endings every Score shares (endings.js), on this band: all in E
   cast: { keys: [52, 52, 52], chord: [['window']], bass: [['bass', -12]], sing: [['lead']], ring: [['bells']], hold: [['lead', 7, 0.5]], top: 88 },
@@ -88,10 +92,10 @@ export const RoseWindow = {
     }
     if (G.chord === x.C && G.list && x.t < G.until - 2.5) {
       for (let i = G.list.length - 1; i >= 0; i--) if (!list.includes(G.list[i])) { const b = G.notes[i]; if (b) b.dur = Math.min(b.dur, x.t - b.t + 1.5); G.list.splice(i, 1); G.notes.splice(i, 1); }
-      for (const m of list) if (!G.list.includes(m)) { G.list.push(m); G.notes.push(x.add('window', x.t, m, vel, Math.max(3, G.until - x.t))); }
+      for (const m of list) if (!G.list.includes(m)) { G.list.push(m); G.notes.push(x.add('window', x.t, m, vel, G.until - x.t)); }
       return;
     }
-    pad(x, G, 'window', list, vel, 9);
+    pad(x, G, 'window', list, vel, padLen(x));
     G.list = list;
   },
   intro(x) { this.panes = 0; this.glow = still(); this.lives = opts(x).lives ?? 9; this.pads(x); roll(x, 'bells', x.t + 0.4, [64, 71, 76], 0.22, 0.14, 3); },

@@ -1,4 +1,5 @@
-// node tools/audition/walls/render.mjs OUT rosewindow,leadlight,vespers,starfield run|lost|fast
+// node tools/audition/walls/render.mjs OUT rosewindow,leadlight,vespers,starfield,=rosewindow run|lost|fast
+// (=id: the Score as built in js/scores, not the draft of that name)
 // Serve the repo on 8080 first. Plays a made-up Walls run (sim.mjs: a bot on the real rules)
 // through the app's own engine in Chromium, each draft in turn. 'starfield' is Walls' Score
 // today, heard with what Walls reports today (bounces silent, no wall sound but a select).
@@ -21,7 +22,7 @@ for (const id of IDS) {
   const res = await page.evaluate(async ({ id, events, seconds, only, ending }) => {
     const { scoreRig } = await import('/js/core/scoresound.js'), { DRAFTS } = await import('/tools/audition/walls/wdrafts.js?' + Date.now()), { WAY } = await import('/tools/audition/walls/sim.mjs?' + Date.now()), rec = await import('/js/core/recordings.js'), { SCORES } = await import('/js/core/sound.js');
     const OLD = { deal: o => ['deal', o], grow: () => ['flip', {}], set: () => ['place', {}], bounce: () => null, fence: o => ['home', { peal: Math.max(2, Math.min(8, Math.round(o.n / 5))) }], crack: () => ['invalid', {}], cleared: () => ['home', { peal: 8 }], board: () => null, over: o => ['over', o], win: o => ['win', o] };
-    const S0 = DRAFTS[id] || SCORES[id], S = { ...S0, parts: { ...S0.parts } }, rate = 44100, way = DRAFTS[id] ? WAY : OLD;
+    const built = id.startsWith('='), S0 = built ? SCORES[id.slice(1)] : DRAFTS[id] || SCORES[id], S = { ...S0, parts: { ...S0.parts } }, rate = 44100, way = (!built && DRAFTS[id]) || S0.game === 'walls' ? WAY : OLD;
     for (const p of Object.keys(S.parts)) if (only && !only.includes(p)) S.parts[p] = { ...S.parts[p], vel: 0 };
     await rec.load(rec.banksOf(S), new OfflineAudioContext(1, 1, 44100));
     const off = new OfflineAudioContext(2, Math.ceil(rate * seconds), rate), r = scoreRig(off, S, 1);
@@ -44,7 +45,7 @@ for (const id of IDS) {
   const data = Buffer.from(res.b64, 'base64'), head = Buffer.alloc(44);
   head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(2, 22);
   head.writeUInt32LE(44100, 24); head.writeUInt32LE(44100 * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
-  const name = `${OUT}/${id}-${TAKE}${process.env.TAG || ''}.wav`;
+  const name = `${OUT}/${id.replace('=', 'built-')}-${TAKE}${process.env.TAG || ''}.wav`;
   writeFileSync(name, Buffer.concat([head, data]));
   console.log(name, seconds.toFixed(1) + ' s', 'peak', res.peak.toFixed(2), 'rms', res.rms.toFixed(4), res.errs.join(' | '), process.env.STATS ? JSON.stringify(res.counts) : '');
 }
