@@ -231,13 +231,24 @@ test('forks and chutes: Jack\'s picks; with every way clear and the wide way out
   Object.assign(FORKS, mine[0]); Object.assign(CHUTE, mine[1]);
 });
 
-test('jumps: defaults as today; with flights by speed and a longer run-in every course stays clean and the hint line lands in every zone', async () => {
+test('jumps: Jack\'s picks; with flights by speed and a longer run-in every course stays clean and the hint line lands in every zone', async () => {
   const { JUMPS, JUMPS_V1, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
-  assert.deepEqual(JUMPS, JUMPS_V1);
+  const mine = { ...JUMPS };
+  assert.deepEqual(mine, { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift' });
   const ski = c => { const S = newCourse(c); let zin = 0, hard = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); for (const e of step(S, 1 / 60)) { if (e.land && e.zone) zin++; if (e.land && e.hard) hard++; } } return { S, zin, hard, zall: newCourse(c).ramps.filter(r => r.zone).length }; };
-  Object.assign(JUMPS, { air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker' });
   try {
     for (let c = 1; c <= COURSES; c++) { const { S } = ski(c); assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
     const r = ski(20); assert.ok(r.zall >= 10); assert.equal(r.zin, r.zall, 'course 20 lands in every zone'); assert.equal(r.hard, 0);
-  } finally { Object.assign(JUMPS, JUMPS_V1); }
+    // a thumb held still through a jump: on landing the skier is never pulled back across
+    for (const aim of ['thumb', 'drift']) {
+      JUMPS.aim = aim; let back = 0;
+      const S = newCourse(20); let take = null, landT = null, landX = 0;
+      for (let i = 0; i < 60 * 300 && !S.ended; i++) {
+        if (!(S.air > 0) && landT == null) steer(S, follow(S));
+        for (const e of step(S, 1 / 60)) { if (e.jump) take = S.vx; if (e.land && take != null) { landT = S.time; landX = S.x; } }
+        if (landT != null && S.time - landT >= 0.3) { if (take && Math.sign(S.x - landX) === -Math.sign(take) && Math.abs(S.x - landX) > 1) back++; take = null; landT = null; }
+      }
+      if (aim === 'thumb') assert.ok(back > 8, 'held at the old spot, it pulls back (' + back + ')'); else assert.equal(back, 0, 'drifting with you, it never pulls back');
+    }
+  } finally { Object.assign(JUMPS, mine); }
 });

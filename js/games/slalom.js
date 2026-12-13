@@ -158,8 +158,13 @@ export const setBerm = o => Object.assign(BERM, o);
 // expects). rise, land, zone, ramp: how it's drawn (slalomart.js): how high the skier
 // flies (1 as before), 'puff' (snow bursts and the knees take it) on landing, the zone 'oval'
 // or 'lines' (dye lines across the landing slope), the ramp 'today' or 'kicker'.
-export const JUMPS_V1 = { air: 'fixed', knuckle: 0, runin: 14, rise: 1, land: 'none', zone: 'oval', ramp: 'today' };
-export const JUMPS = { ...JUMPS_V1 };
+// aim: where a still thumb points after a jump. 'thumb' (as through 0.50.0): the spot it pointed at
+// before takeoff, so a skier who took off still moving sideways drifts past it in the air and is
+// pulled back across on landing. 'drift': the spot travels with the skier's drift in the air, so
+// a still thumb lands you going straight on, and a thumb moved in the air counts from there.
+export const JUMPS_V1 = { air: 'fixed', knuckle: 0, runin: 14, rise: 1, land: 'none', zone: 'oval', ramp: 'today', aim: 'thumb' };
+// Jack's picks (2026-12-12), and aim 'drift' after he found steering off a landing went the wrong way
+export const JUMPS = { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift' };
 export const setJumps = o => Object.assign(JUMPS, o);
 // Forks. clear: 'some' (as through 0.50.0: the straight way, the way to the wide side and the
 // way on from it are kept clear of trees, but not wide side to wide side, nor the middle way of
@@ -260,7 +265,7 @@ export const SIGS = {
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
   summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 13: 2, 15: 2, 17: 2, 18: 3, 19: 2, 21: 2, 23: 2, 24: 3 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 17: 2, 18: 3, 19: 2, 20: 2, 21: 2, 23: 3, 24: 4 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -729,6 +734,7 @@ export function step(S, dt) {
   const y0 = S.y;
   if (flying) {
     // In the air: no turning, no slowing, nothing to hit.
+    if (JUMPS.aim === 'drift') S.tx = clamp(S.tx + S.vx * dt, EDGE, WIDE - EDGE);
     S.air = Math.max(0, S.air - dt);
     if (!S.air) {
       const z = S.flight && S.flight.zone;
@@ -1275,9 +1281,11 @@ export default class Slalom {
     if (this.keys) steer(S, S.tx + this.keys * 95 * dt);
     else if (this.drag && STEER.mode === 'hold' && !S.hold) steer(S, S.x + this.drag.off * STEER.gain);
     this.prev = { x: S.x, y: S.y };
-    const was = S.down > 0;
+    const was = S.down > 0, aloft = S.air > 0;
     const events = step(S, dt);
     const flying = S.air > 0;
+    // in the air the thumb's spot drifts with the skier (JUMPS.aim 'drift'), so the next move counts from there
+    if (aloft && JUMPS.aim === 'drift' && this.drag) this.drag.tx0 += S.x - this.prev.x;
     if (!was && S.down === 0 && S.speed > 4 && !flying) {
       const last = this.trail[this.trail.length - 1];
       if (!last || last.gap || S.y - last.y > 1.4) this.trail.push(S.flow >= 5 ? { x: S.x, y: S.y, glow: 1 } : { x: S.x, y: S.y });
