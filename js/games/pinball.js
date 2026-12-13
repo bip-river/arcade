@@ -694,6 +694,17 @@ export default class Pinball {
       case 'bank': J.pop(0.7, 1.05, e.pts || PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
       case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); this.punch('clatter', 0.22, 0.2); break; }
       case 'ramptop': this.punch('click', 0.14, 0.2); break;
+      case 'lane': if (e.lit) { const x = P.LANES.x0 + (e.i + 0.5) * P.LANES.w; J.pop(x, P.LANES.y1 - 0.03, e.pts || PT.lane); J.burst(x, P.LANES.mid, GOLD, 8, 0.6, 0, still); this.punch('click', 0.12, 0.08); } break;
+      case 'chime': J.pop(e.x, e.y - 0.04, e.pts || PT.chime); J.burst(e.x, e.y, GOLD, e.lit ? 8 : 4, 0.5, 0, still); this.punch('click', 0.14, 0.06); break;
+      case 'hole': J.pop(P.HOLE.x, P.HOLE.y - 0.07, e.pts || PT.hole); J.shake(0.25, still); this.punch('thunk', 0.35); this.punch('boom', 0.2, 0.3); if (!still) this.slowAt = performance.now(); break;
+      case 'holeway': this.punch('click', 0.12, 0.06); break;
+      case 'moon': J.pop(e.x, e.y - 0.04, e.pts || PT.moon); J.burst(e.x, e.y, GOLD, 8, 0.6, 0, still); this.punch('target', 0.18, 0.06); this.punch('click', 0.12, 0.06); break;
+      case 'fullmoon': { const M = P.moonAt(this.S); J.pop(0.47, 0.5, e.pts || PT.fullmoon, 'Full moon', true); J.burst(M.x, M.y, GOLD, 40, 1.0, 0.3, still); J.shake(0.3, still); } break;
+      case 'holeout': if (e.way === 'soft') { J.shake(0.05, still); this.punch('kicker', 0.15); break; }
+        J.burst(P.HOLE.x, P.HOLE.y, GOLD, 28, 1.1, 0.2, still); J.shake(0.7, still); this.punch('kicker', 0.45); this.punch('boom', 0.35, 0.4); break;
+      case 'chimes': J.pop(0.47, 0.9, e.pts || PT.chimes, 'Chord', true); for (const Q of P.CHIME_POSTS) J.burst(Q.x, Q.y, GOLD, 12, 0.8, 0.1, still); J.shake(0.25, still); break;
+      case 'lanes': J.pop(0.47, P.LANES.y1 - 0.05, e.pts || PT.lanes, `Bonus ×${e.x}`, true); J.burst(0.47, P.LANES.mid, GOLD, 26, 0.9, 0.14, still); J.shake(0.3, still); break;
+      case 'lanechange': this.punch('tick', 0.06, 0.03); break;
       case 'cradleout': this.punch('clatter', 0.2, 0.2); break;
       case 'reset': if (P.TARGET_LOOK.down === 'slot') this.punch('click', 0.12, 0.2); break;   // the moons stand up again
       case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
@@ -736,6 +747,15 @@ export default class Pinball {
         case 'sling': if (this.ready('sling', 0.15)) sound.play('sling'); break;
         case 'target': if (this.ready('target')) sound.play('target', { i: e.i }); break;
         case 'bank': sound.play('bank'); break;
+        case 'lane': if (e.lit) sound.play('lane', { i: e.i, n: e.n }); break;
+        case 'chime': sound.play('chime', { i: e.i, n: e.n }); break;
+        case 'hole': sound.play('hole', { n: e.n }); this.note('The black hole', P.HOLE.ways === 'flip' ? 'Hold right for the windows, or let it hurl the ball round the orbit' : `${e.n} stars lit`, 1600); this.firstTime('hole', 'Your first swallow'); break;
+        case 'holeout': if (e.way !== 'soft') sound.play('holeout', { way: e.way }); break;
+        case 'moon': sound.play('moonshot', { ph: e.ph }); if (P.MOON.give === 'phase' && e.ph < P.MOON.phases) this.note('Moonshot', `${['', 'A crescent', 'Half full', 'Nearly full', 'Nearly full'][Math.min(4, e.ph)] || 'Waxing'}: ${P.MOON.phases - e.ph} more for a full moon`, 1400); this.firstTime('moon', 'Your first moonshot'); break;
+        case 'fullmoon': sound.play('fullmoon'); this.note('Full moon', `Moonlight for ${P.MOON.light} seconds: every planet pays double and lights a star`, 2400); break;
+        case 'moonset': this.note('The moon wanes', 'Clip it again to wax it'); break;
+        case 'chimes': sound.play('chimes'); if (e.got !== 'sun' && e.got !== 'kick') this.note('Chord', e.got === 'save' ? `Ball save for ${P.CHIMES.save} seconds` : 'All three chime posts rang'); this.firstTime('chimes', 'Your first chord'); break;
+        case 'lanes': sound.play('lanes'); this.note('Three windows', `Bonus ×${e.x} this ball, and a star`); this.firstTime('lanes', 'Your first three windows'); break;
         case 'climb': sound.play('climb', { n: e.n }); break;
         case 'lit': this.note('Two balls held', 'Take the ramp again for multiball'); break;
         case 'multi': sound.play('climb', { n: 6 }); this.firstTime('multi', 'Your first multiball'); break;
@@ -762,7 +782,7 @@ export default class Pinball {
         case 'extra': this.gotBall = true; break;   // told on the chart's banner
         case 'saved': sound.play('saved'); this.note('Ball saved'); break;
         case 'kickback': this.note('Kickback!', P.partOn(S, 'moons') ? 'Clear the moons to light it again' : 'Draw a figure to light it again'); break;
-        case 'kicklit': this.note('Kickback lit', 'The moon in the left outlane'); break;
+        case 'kicklit': this.note(e.by === 'chimes' ? 'Chord: kickback lit' : 'Kickback lit', 'The moon in the left outlane'); break;
         case 'tilt': sound.play('tilt'); break;
         case 'nudge': if (e.warn) this.note('Careful', 'One more bump tilts it'); break;
         case 'drain': sound.play('drain'); if (!S.over) { this.note(`Ball ${S.ball} of ${P.ballsOf(S)}`, `Score ${fmtNum(S.score)}`); this.factBetween(); } break;
@@ -771,7 +791,7 @@ export default class Pinball {
         case 'mnext': sound.play('target', { i: 2 }); break;   // the apron shows the next step
         case 'mdone': sound.play('constellation', { n: 3 }); this.note(`${e.title}: done!`, e.speed ? `Speed bonus ${fmtNum(e.speed)}` : '', 2200); break;
         case 'grace': this.note('The sun’s grace', `Ball save for ${e.secs} seconds`, 2000); break;
-        case 'sunlit': sound.play('bank'); this.note('The sun is lit', 'Shoot it for a mission', 2200); break;
+        case 'sunlit': if (e.by !== 'chimes') sound.play('bank'); this.note(e.by === 'chimes' ? 'Chord: the sun is lit' : 'The sun is lit', 'Shoot it for a mission', 2200); break;
         case 'starlight': this.note('Starlight!', `Stars light from twice as far for ${P.STARLIGHT.secs} seconds`, 2400); break;
         case 'sun': sound.play('loop'); break;
         case 'alignlit': sound.play('bank'); this.note('Three missions done', 'Shoot the sun for the Grand Alignment'); break;

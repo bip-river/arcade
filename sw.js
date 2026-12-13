@@ -10,9 +10,9 @@
 // through new releases. Stored copies are used without asking the network, so when the
 // recordings change AUDIO must change too (tools/audio/pack.mjs has the matching number).
 
-const VERSION = '0.51.0';
+const VERSION = '0.52.0';
 const CACHE = 'arcade-' + VERSION;
-const AUDIO = 'arcade.audio.5';
+const AUDIO = 'arcade.audio.8';
 const WAIT_MS = 2500;
 
 const FILES = [
@@ -82,6 +82,10 @@ const FILES = [
   'js/scores/night.js',
   'js/scores/arcade.js',
   'js/scores/anthem.js',
+  'js/scores/walnut.js',
+  'js/scores/lantern.js',
+  'js/scores/blueglaze.js',
+  'js/scores/pavilion.js',
   'audio/manifest.json',
   'js/core/marble.js',
   'js/core/instruments.js',

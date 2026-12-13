@@ -115,3 +115,26 @@ if [ ! -d "$SAMPLES/soprano" ]; then
 fi
 # CHiAKi, a sung voice (Pond): made, not fetched; see chiaki.sh (needs an 830 MB download).
 [ -d "$SAMPLES/chiaki" ] || echo "no CHiAKi recordings yet: run tools/audition/chiaki.sh"
+# For Walnut, Mines' own Score (2026-12-13): a soft-mallet marimba, hand chimes, a slit (log) drum and a woodblock
+for n in F1 C2 G2 B2 F3 C4 G4 B4 F5 C6; do take VCSL marimba "$n" "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_${n}_soft_01.wav"; done
+takematch VCSL handchimes "Idiophones/Struck Idiophones/Hand Chimes" "sus_.*_r01_main"
+take VCSL slitdrum drum1 "Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_v1_rr1_Sum.wav"
+
+take VCSL woodblock drum1 "Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr1.wav"
+
+# For Sudoku's own Score drafts (2026-12-13): a plucked zither (dan tranh), a psaltery plucked and bowed,
+# a bowed vibraphone, rubbed wine glasses. Drafts add them with tools/audio/addbanks.mjs; they are packed at build.
+for n in B1 C#2 D#2 F#2 G#2 b2 C#3 D#3 F#3 G#3 B3 C#4 D#4 F#4 G#4 B4; do take VCSL dantranh "$(echo ${n:0:1} | tr a-z A-Z)${n:1}" "Chordophones/Zithers/Dan Tranh/Normal/${n}_mf_1.wav"; done
+takematch VCSL pluckpsaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck" "_Pluck_"
+takematch VCSL bowpsaltery "Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow" "_LongBow_"
+takematch VCSL vibesbow "Idiophones/Struck Idiophones/Vibraphone/Bowed" "_rr1_Main"
+takematch VCSL wineglass "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow" "_Main"
+# For Pavilion, Mahjong's own Score (2026-12-13): it shares the dan tranh and both psalteries above, and
+# adds the zither's slow glissando up, a Nepalese hand bell and a gong (soft and medium). Mark trees were
+# for a round 1 draft only.
+git -C VCSL ls-tree -r --name-only HEAD -- "Chordophones/Zithers/Dan Tranh" | grep -E 'Gliss_Up_Slw_mf_1' | { k=1; while read -r p; do take VCSL dangliss drum$k "$p"; k=$((k+1)); done; }
+take VCSL handbells drum1 "Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav"
+take VCSL gong drum1 "Idiophones/Struck Idiophones/Gong 1/gong_p.wav"
+take VCSL gong drum2 "Idiophones/Struck Idiophones/Gong 1/gong_mf.wav"
+take VCSL marktrees drum1 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowAsc1.wav"
+take VCSL marktrees drum2 "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_slowDesc1.wav"

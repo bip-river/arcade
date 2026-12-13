@@ -31,11 +31,11 @@ export const FITS = {
     hidden: ['stillwater', 'invention', 'cathedral', 'veranda', 'pizzicato', 'alpine', 'ballroom', 'fizz'],
   },
   mines: {
-    keep: ['cabinet', 'stillwater', 'noir', 'gardenatdusk'],
+    keep: ['walnut', 'stillwater', 'noir', 'gardenatdusk'],
     hidden: ['island', 'tavern', 'alpine', 'rainyday', 'starfield', 'pizzicato', 'fizz', 'cafe', 'ballroom'],
   },
   mahjong: {
-    keep: ['veranda', 'gardenatdusk', 'stillwater', 'invention', 'clockwork'],
+    keep: ['pavilion', 'gardenatdusk', 'stillwater', 'invention', 'clockwork'],
     hidden: ['barndance', 'alpine', 'island', 'cafe', 'pizzicato', 'fizz', 'ballroom'],
   },
   pipes: {
@@ -63,7 +63,7 @@ export const FITS = {
     hidden: ['sunday', 'veranda', 'invention', 'ballroom', 'mesa', 'stillwater', 'processional', 'snowfall', 'pastorale', 'starfield', 'cathedral'],
   },
   sudoku: {
-    keep: ['stillwater', 'nocturne', 'musicbox', 'cabinet', 'veranda', 'invention'],
+    keep: ['blueglaze', 'stillwater', 'nocturne', 'musicbox', 'cabinet', 'veranda', 'invention'],
     hidden: ['fizz', 'neon', 'barndance', 'ballroom', 'tavern', 'pizzicato'],
   },
   nonogram: {
@@ -99,7 +99,7 @@ export const FITS = {
     hidden: ['veranda', 'ballroom', 'silentpicture', 'sunday', 'invention', 'cathedral', 'stillwater', 'rainyday'],
   },
   escape: {
-    keep: ['countdown', 'noir', 'bluehour', 'mesa', 'stillwater', 'cathedral'],
+    keep: ['lantern', 'noir', 'bluehour', 'mesa', 'stillwater', 'cathedral'],
     hidden: ['invention', 'veranda', 'rainyday', 'starfield', 'island', 'alpine', 'cafe', 'pizzicato', 'ballroom', 'fizz'],
   },
   dominoes: {

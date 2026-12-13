@@ -228,7 +228,7 @@ export default class Mines {
     const changed = reveal(B, i);
     for (const j of changed) this.paint(j);
     for (const j of L.look || []) this.paint(j);
-    sound.play('dig');
+    sound.play('dig', { num: B.adj[i], pan: this.pan(i) });
     this.refresh();
     const more = n + 1 < guide.lessons.length;
     this.lessonSay(L.right, {
@@ -425,28 +425,31 @@ export default class Mines {
     if (this.lesson && this.lesson.done) return;
     this.setHint(null);
     if (toggleFlag(this.B, i)) {
-      sound.play(this.B.flag[i] ? 'flag' : 'unflag');
+      sound.play(this.B.flag[i] ? 'flag' : 'unflag', this.B.flag[i] ? { pan: this.pan(i) } : { un: true, pan: this.pan(i) });
       this.paint(i); this.refresh(); this.pause();
     }
   }
 
-  doReveal(i) { this.after(reveal(this.B, i)); }
-  doChord(i) { if (!this.lesson) this.after(chord(this.B, i)); }
+  doReveal(i) { this.after(reveal(this.B, i), i); }
+  doChord(i) { if (!this.lesson) this.after(chord(this.B, i), i); }
+  // where a square is, left (-1) to right (1): its sounds are heard from there
+  pan(i) { return this.B.cols > 1 ? ((i % this.B.cols) / (this.B.cols - 1)) * 2 - 1 : 0; }
 
-  after(changed) {
+  after(changed, at = changed[0]) {
     const B = this.B;
     this.setHint(null);
     if (!changed.length) return;
     if (!B.counted) { B.counted = true; stats.played(this.key()); }
-    if (B.over) return this.finish();
+    if (B.over) return this.finish(at);
     sound.progress(B.open.reduce((a, v) => a + (v ? 1 : 0), 0) / Math.max(1, B.cols * B.rows - B.mines));
-    if (changed.length >= 6) sound.play('clear', { n: changed.length }); else sound.play('dig');
+    // the number uncovered sets the note (Walnut, and the single instrument)
+    if (changed.length >= 6) sound.play('clear', { n: changed.length, pan: this.pan(at) }); else sound.play('dig', { num: B.adj[changed[0]], pan: this.pan(at) });
     for (const i of changed) this.paint(i);
     this.refresh();
     this.pause();
   }
 
-  finish() {
+  finish(at) {
     const B = this.B;
     store.del('save:mines');
     if (B.won) {
@@ -456,7 +459,7 @@ export default class Mines {
     this.refresh();
     if (!B.won) {
       stats.lost(this.key());
-      sound.play('boom');
+      sound.play('boom', { pan: B.hit >= 0 ? this.pan(B.hit) : this.pan(at ?? 0) });
       this.shell.toast('You hit a mine. Tap New to try again.');
       return;
     }
