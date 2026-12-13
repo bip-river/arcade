@@ -4,6 +4,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newCourse, newRun, newDaily, step, steer, follow, line, total, passed, chancesLeft, progress, valid, fmtRun, gatesIn, featuresOf,
   under, par, medal, medalTime, dayOf, FEATURES, COURSES, PENALTY, CHANCES, WIDE } from '../js/games/slalom.js';
+import { COURSE as COURSE_SET, COURSE_V1 as COURSE_SET_V1, SCORE as SCORE_SET, SCORE_V1 as SCORE_SET_V1, EXTRA as EXTRA_SET, EXTRA_V1 as EXTRA_SET_V1 } from '../js/games/slalom.js';
+// These tests were written for the course layouts before element 19 (order, length, shape,
+// Today's course), so they run on those; the courses test checks Jack's picks themselves.
+const COURSE_PICKED = { ...COURSE_SET };
+Object.assign(COURSE_SET, COURSE_SET_V1);
+// and scoring as before element 20 (the scoring test checks Jack's picks)
+const SCORE_PICKED = { ...SCORE_SET };
+Object.assign(SCORE_SET, SCORE_SET_V1);
+// and without the side areas (their test checks Jack's picks)
+const EXTRA_PICKED = { ...EXTRA_SET };
+Object.assign(EXTRA_SET, EXTRA_SET_V1);
 
 const DT = 1 / 60;
 // Skis a run the way the hint line goes. Stops after `limit` seconds.
@@ -71,7 +82,7 @@ test('a gate is made between its flags and missed outside them', () => {
   assert.equal(at(-w / 2 - 2).made, false);
 });
 
-test('hitting a tree is a fall: the skier stops, gets up, and the tree is not hit twice', () => {
+test('hitting a tree is a fall: the skier slides to a stop, gets up, and the tree is not hit twice', () => {
   const S = newCourse(1);
   S.obs = [{ x: 50, y: 30, r: 3.2, kind: 'tree' }];
   let fell = null;
@@ -80,9 +91,12 @@ test('hitting a tree is a fall: the skier stops, gets up, and the tree is not hi
   assert.equal(S.falls, 1);
   assert.equal(S.speed, 0);
   assert.ok(S.down > 0);
+  // slides on (Jack's pick, 2026-12-12), then lies still until up
+  for (let i = 0; i < 60 * S.fall.t + 2; i++) step(S, DT);
   const y = S.y;
+  assert.ok(S.down > 0);
   step(S, DT);
-  assert.equal(S.y, y, 'still while down');
+  assert.equal(S.y, y, 'still once the slide stops');
   for (let i = 0; i < 240; i++) step(S, DT);
   assert.equal(S.falls, 1);
   assert.ok(S.y > y + 20, 'skiing again');
@@ -160,7 +174,7 @@ test('the open hill brings in the new things the deeper you go', async () => {
   const { openFeatures } = await import('../js/games/slalom.js');
   assert.deepEqual(openFeatures(20), []);
   assert.deepEqual(openFeatures(25), ['single']);
-  assert.equal(openFeatures(400).length, Object.keys(FEATURES).length);
+  assert.equal(openFeatures(400).length, Object.keys(FEATURES).length - 3, 'every thing but the side areas\' (those come with them)');
   const S = ski(newRun('open', 0, 4242), 400);
   assert.ok(S.made > 200, 'a long run: ' + S.made);
 });
@@ -267,7 +281,7 @@ test('the course of the day is the same all day, changes with the day, and can b
     assert.equal(S.jumps, S.ramps.length + S.cornices.length, `${d}: every ramp and cornice taken`);
     assert.ok(valid(JSON.parse(JSON.stringify(S))));
   }
-  assert.equal(seen.size, Object.keys(FEATURES).length, 'a month of days uses every new thing');
+  assert.equal(seen.size, Object.keys(FEATURES).length - 3, 'a month of days uses every new thing (the side areas\' come with them)');
 });
 
 test('medals: the line’s own time is gold, and slower times earn less', () => {
