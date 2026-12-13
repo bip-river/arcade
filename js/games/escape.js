@@ -6,6 +6,10 @@
 //
 // Jack's choices (2026-12-07): the name Escape, the whole room dim so it can be read, and
 // a soft footstep note for each new square walked into.
+// Its sounds (2026-12-13) are its own, and its own Score is Lantern (scores/lantern.js): a footstep
+// (stride), a key (key: its color, how many of that color are now in hand), a door opening (door),
+// a door leaned on without its key (locked), a switch (lever: whether the gates are now switched),
+// the stairs (stairs; the last room is the win). Each is heard from where it happens (pan).
 
 import { el, fmtNum, fmtTime, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
@@ -114,7 +118,7 @@ export default class Escape {
     this.fit();
     this.refresh();
     this.draw();
-    if (!saved) sound.play('deal');
+    sound.play('deal', { room: n });       // (the room's number: Lantern climbs every ten rooms)
     this.music();
     const moved = saved && (saved.time > 0.5 || st.got || st.bit);
     this.say(moved ? 'Paused' : `Room ${n}`, moved ? `Room ${n} is waiting.` : this.intro(n), () => this.go());
@@ -189,15 +193,15 @@ export default class Escape {
       if (what) {
         S.undo.push(snap);
         this.hintNow = null;
-        if (what === 'key') sound.play('lay');
-        else if (what === 'switch') sound.play('flip');
+        if (what === 'key') { const c = room.keys[room.keyAt[at]].c; sound.play('key', { c, n: held(room, st, c), pan: this.pan(at) }); }
+        else if (what === 'switch') sound.play('lever', { open: st.bit === 1, pan: this.pan(at) });
         if (what === 'out') { this.finish(); return; }
         this.music();
         this.refresh();
       } else if (S.time - this.stepped > STEP_GAP) {
         // A footstep: a soft note for a new square, never faster than a brisk walk.
         this.stepped = S.time;
-        sound.play('flow');
+        sound.play('stride', { pan: this.pan(at) });
       }
     }
 
@@ -212,7 +216,7 @@ export default class Escape {
           if (openDoor(room, st, leaned)) {
             S.undo.push(snap);
             this.hintNow = null;
-            sound.play('flow', { cross: true });
+            sound.play('door', { c: door.c, pan: this.pan(st.at) });
             this.music();
             this.refresh();
           }
@@ -220,11 +224,14 @@ export default class Escape {
         }
       } else if (S.time - this.bumped > 2.5) {
         this.bumped = S.time;
-        sound.play('invalid');
+        sound.play('locked');
         this.shell.toast(`This door needs a ${COLORS[door.c]} key.`);
       }
     } else if (this.push.d >= 0) this.push = { d: -1, f: 0 };
   }
+
+  // Where a square is, left (-1) to right (1): its sounds are heard from there.
+  pan(i) { const c = this.room.cols; return c > 1 ? ((i % c) / (c - 1)) * 2 - 1 : 0; }
 
   // How far through the room, for the music: the share of its keys, doors and switches done.
   music() {
@@ -248,7 +255,7 @@ export default class Escape {
     this.draw();
     sound.progress(1);
     const last = n >= ROOMS;
-    sound.play(last ? 'win' : 'clear', { n: this.total * 3 });
+    sound.play(last ? 'win' : 'stairs');
     const line = `Time ${fmtTime(time)}.` + (best ? ' New best!' : '');
     if (!last) {
       this.say(`Room ${n} cleared!`, line, () => this.open(n + 1));
