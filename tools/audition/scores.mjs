@@ -46,9 +46,9 @@ export function perform(S, events) {
   const T = tape(), player = new ScorePlayer(S, T, { endings: ENDINGS, rnd });
   // (the ambience runs too, a quarter second at a time as in the app, so a Score's own groove is heard)
   let amb = 0;
-  for (const [t, what, rank, p, ending] of events) {
+  for (const [t, what, rank, p, ending, more] of events) {
     for (; amb < t; amb += 0.25) { T.clock = amb; player.ambient?.(amb + 0.9); }
-    T.clock = t; if (p != null) player.progress(p); player.event(what === 'draw' ? 'stock' : what, { rank, ending }); player.ambient?.(t + 0.9);
+    T.clock = t; if (p != null) player.progress(p); player.event(what === 'draw' ? 'stock' : what, { rank, ending, ...more }); player.ambient?.(t + 0.9);
   }
   return T.notes.filter(n => !n.dropped);
 }

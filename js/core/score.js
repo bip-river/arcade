@@ -261,7 +261,7 @@ export class ScorePlayer {
   // fade when the player is inactive, "perhaps 10-15 seconds"; core/sound.js decides how
   // long): what is sounding fades over a few seconds and nothing more is scheduled until
   // `rest` is false again.
-  // A Score may shape it with `amb`: { level (all of it louder or softer), hold, notes, holdVel, low, lowVel, arp, arpNotes,
+  // A Score may shape it with `amb`: { level (all of it louder or softer), hold, notes, holdVel, bars, low, lowVel, arp, arpNotes,
   // arpDown, arpVel }: the part that holds the chord and which of the chord's notes, the part
   // for the low note, and the part and notes of the pulse. null for a part leaves it out.
   ambient(until, { rest = false } = {}) {
@@ -310,9 +310,11 @@ export class ScorePlayer {
         if (own) { for (const m of mine) if (m.t + m.len > t0 + 1.5) this.out.release(m, t0 + 1.5, 1.5); this.ambChord = null; }
         else if (this.ambChord !== C || t0 >= this.ambUntil - 0.5 * len) {
           for (const m of mine) if (m.t + m.len > t0 + 1.2) this.out.release(m, t0 + 1.2, 1.2);
-          const many = [2, 2, 3, 3, 4, 4][s];
-          chord.slice(0, many).forEach(m => add(hold, t0, m, (A.holdVel ?? 0.2) * (1 + 0.04 * s), 4 * len + 1.5));
-          this.ambChord = C; this.ambUntil = t0 + 4 * len;
+          // (`bars`: how many bars the held chord lasts before it is played again; fewer for an
+          // instrument whose recorded notes are shorter than four bars, so the bed never runs out)
+          const many = [2, 2, 3, 3, 4, 4][s], bars = A.bars ?? 4;
+          chord.slice(0, many).forEach(m => add(hold, t0, m, (A.holdVel ?? 0.2) * (1 + 0.04 * s), bars * len + 1.5));
+          this.ambChord = C; this.ambUntil = t0 + bars * len;
         }
       }
       // a low note on the first beat: every other bar, then every bar
@@ -404,7 +406,9 @@ export class ScorePlayer {
     // A new section is announced: a short lift on the bells, up the new chord.
     const arrive = moved => { if (!moved) return; if (S.arrive) me.arrive(x); else if (S.parts.bells && x.C.high) { const h = x.C.high; [h[0] - 12, h[1] - 12, h[2] - 12, h[0]].forEach((m, j) => x.add('bells', t + 0.05 + j * 0.08, m, 0.2 + j * 0.02)); } };
     // Heard at once: the touch, when the music of the move is still to come.
-    if (this.timed && TOUCHED.has(kind) && o.tapped !== false && t - raw > LATE && !this.ended && !(this.smooth && raw - (this.lastTouch ?? -9) < 0.9 * this.E)) {
+    // (A pencil note in Sudoku is only this quiet touch, unless the Score plays pencil notes itself: `pencil`.)
+    const penned = !!o.pencil && !!S.pencil;
+    if (this.timed && TOUCHED.has(kind) && o.tapped !== false && !penned && t - raw > LATE && !this.ended && !(this.smooth && raw - (this.lastTouch ?? -9) < 0.9 * this.E)) {
       this.lastTouch = raw;        // (not for what the game does by itself: water flowing, cards flying home)
       const C = this.chord, top = (C.high || [C.root + 24])[0];
       let m = top; while (m < 79) m += 12; while (m > 91) m -= 12;
@@ -420,9 +424,11 @@ export class ScorePlayer {
       const fig = this.figure(this.k), note = this.tune(this.k++);
       this.said.push(note); if (this.said.length > 4) this.said.shift();
       this.leading = true;
-      try { if (S.lead) me.lead(x, note, HELD, Array.isArray(fig) ? fig : [fig]); else x.add('lead', t, note, 0.42); } finally { this.leading = false; }
+      let sung = note;
+      try { if (S.lead) { const r = me.lead(x, note, HELD, Array.isArray(fig) ? fig : [fig]); if (typeof r === 'number') sung = r; } else x.add('lead', t, note, 0.42); } finally { this.leading = false; }
       // Near the end the tune is crowned: doubled an octave up, softly, on the Score's choice of instrument.
-      if (x.crest && S.crown) { const c = S.crown, m = note + 12 > (c.top ?? 96) ? note : note + 12; x.add(c.part, t + 0.03, m, c.vel ?? 0.16, c.len); }
+      // (A Score whose lead plays a note of its own, a Sudoku digit, returns it, and that is what is doubled.)
+      if (x.crest && S.crown) { const c = S.crown, m = sung + 12 > (c.top ?? 96) ? sung : sung + 12; x.add(c.part, t + 0.03, m, c.vel ?? 0.16, c.len); }
       // A game may ask for one bell over the tune (o.ring, a step: the higher the step, the
       // higher and a little stronger the bell): a run in Golf climbing, a larger tile in 2048.
       // Bells that ring long (a part with `rest`, in seconds: Cathedral's tubular bells) are
@@ -479,9 +485,13 @@ export class ScorePlayer {
         me.home(x, tone, rank);
         answer('home', tone);
       }
-    } else if (kind === 'flip') me.flip(x, x.C.high[0]);
+    } else if (kind === 'flip') { if (!o.pencil || penned) me.flip(x, x.C.high[0]); }
     else if (kind === 'invalid') me.invalid(x);
-    else if (kind === 'undo') { this.k = Math.max(0, this.k - 1); this.said.pop(); x.add('lead', t, this.tune(this.k + 1), 0.15, 0.5); x.add('lead', t + 0.09, this.tune(this.k), 0.24); }
+    else if (kind === 'undo') {
+      this.k = Math.max(0, this.k - 1); this.said.pop();
+      // A Score may say what taking a move back sounds like (Sudoku's own: the digit taken out, damped).
+      if (S.undo) me.undo(x); else { x.add('lead', t, this.tune(this.k + 1), 0.15, 0.5); x.add('lead', t + 0.09, this.tune(this.k), 0.24); }
+    }
     else if (kind === 'win' || kind === 'over') {
       // An ending. If play goes on after it (an undo), so does the music.
       const which = o.ending ?? nextEnding(S.id + kind, this.rnd), shared = which > 0 && this.endings && S.cast ? this.endings[kind][which - 1] : null;

@@ -63,7 +63,7 @@ export const FITS = {
     hidden: ['sunday', 'veranda', 'invention', 'ballroom', 'mesa', 'stillwater', 'processional', 'snowfall', 'pastorale', 'starfield', 'cathedral'],
   },
   sudoku: {
-    keep: ['stillwater', 'nocturne', 'musicbox', 'cabinet', 'veranda', 'invention'],
+    keep: ['blueglaze', 'stillwater', 'nocturne', 'musicbox', 'cabinet', 'veranda', 'invention'],
     hidden: ['fizz', 'neon', 'barndance', 'ballroom', 'tavern', 'pizzicato'],
   },
   nonogram: {

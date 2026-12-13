@@ -33,8 +33,8 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
   merge: 'home', rows: 'home', level: 'home', draw: 'stock', gather: 'stock', flip: 'flip', turn: 'flip', flow: 'flip', jump: 'place', flag: 'flip', unflag: 'flip', select: 'flip', invalid: 'invalid',
   undo: 'undo', deal: 'deal', win: 'win', over: 'over', boom: 'over', roll: 'place', knock: 'flip', ramp: 'flip', drop: 'invalid', mark: 'place', reply: 'stock', shoot: 'place', lower: 'stock',
   stick: 'flip', gate: 'place', spill: 'invalid', brush: 'flip', carve: 'flip', close: 'home', milepost: 'home', stud: 'place', ring: 'home', bump: 'flip', domino: 'place', step: 'place', chess: 'place',
-  stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
-  bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', hole: 'home', holeout: 'flip', twinkle: 'flip', constellation: 'home', chart: 'home',
+  stone: 'place', reversi: 'place', move: 'place', bear: 'home', dice: 'flip', digit: 'place', pencil: 'flip', stitch: 'place', tack: 'flip', trick: 'place', take: 'stock',
+  bumper: 'place', sling: 'flip', target: 'place', bank: 'home', climb: 'home', loop: 'home', lane: 'place', lanes: 'home', chime: 'place', chimes: 'home', hole: 'home', holeout: 'flip', moonshot: 'place', fullmoon: 'home', twinkle: 'flip', constellation: 'home', chart: 'home',
   plunge: 'stock', saved: 'flip', tilt: 'invalid', drain: 'invalid', paddle: 'flip', miss: 'invalid',
   stride: 'flip', key: 'home', door: 'home', locked: 'invalid', lever: 'flip', stairs: 'home' };
 
@@ -68,7 +68,9 @@ const ROLE = { card: 'place', slide: 'place', dig: 'place', chain: 'place', pair
 //             each cat caught is a landmark, climbing with each one
 //   Sudoku    every digit placed is the tune; one that completes a row, column or box adds
 //             a bell (higher for two or three at once); the ninth of a digit is a landmark.
-//             Notes make no sound
+//             Its own Score (Blue Glaze) does more: each digit its own note, a finished group
+//             its nine digits in the group's shape, a clash damped. A pencil note is the quiet
+//             touch only, unless a Score plays pencil notes (`pencil`), as Blue Glaze does
 //   Sliding blocks  every slide is the tune; the red block moving adds a bell; the red block
 //             getting nearer the gap than ever before on the level is a landmark
 //   Nonograms  every stroke that fills squares is the tune (a drag is one note, not one a
@@ -127,6 +129,7 @@ const WAYS = {
   flow: o => (o.long ? ['home', { ...o, rank: 6 }] : o.cross ? ['home', { ...o, rank: 3 }] : ['flip', o]),
   shift: o => (o.reach ? ['home', { ...o, rank: o.reach * 3 }] : ['place', o.red ? { ...o, ring: 1 } : o]),
   digit: o => (o.nine ? ['home', { ...o, rank: 6 }] : ['place', o.units ? { ...o, ring: o.units } : o]),
+  pencil: o => ['flip', { ...o, pencil: true }],
   pop: o => ['home', o.drop ? { ...o, peal: Math.min(8, 1 + o.drop) } : { ...o, rank: Math.max(1, (o.n || 3) - 2) }],
   carve: o => ['flip', { ...o, carve: o.dir || 1, pan: (o.dir || 0) * 0.7, tapped: false }],
   close: o => ['home', { ...o, close: o.dir || 1, pan: (o.dir || 0) * 0.8, rank: 2, tapped: false }],
@@ -149,6 +152,8 @@ const WAYS = {
   chimes: o => ['home', { ...o, peal: 4 }],
   hole: o => ['home', { ...o, rank: 3 }],
   holeout: o => ['flip', o],
+  moonshot: o => ['place', { ...o, ring: 2 + Math.min(4, o.ph || 1) }],
+  fullmoon: o => ['home', { ...o, peal: 6 }],
   climb: o => ['home', { ...o, rank: Math.min(8, 2 + (o.n || 1)) }],
   loop: o => ['home', { ...o, rank: 4 }],
   constellation: o => ['home', { ...o, peal: Math.min(8, 2 + (o.n || 1)) }],
@@ -206,7 +211,8 @@ export const SOUNDS = {
   // "Not that": a soft falling pair.
   invalid: () => [[0, 1, 0.3, 1.3, 0], [0.15, 0, 0.3, 1.5, 0]],
   // A step back down.
-  undo: () => [[0, 4, 0.24, 1.6, 0.2], [0.08, 3, 0.24, 1.8, 0.2]],
+  // Sudoku tells which digit an undo takes out: its own note, then the step below, softly.
+  undo: o => (o && o.d ? [[0, o.d + 1, 0.2, 1.2, (o.pan || 0) * 0.4], [0.08, o.d, 0.2, 1.6, (o.pan || 0) * 0.4]] : [[0, 4, 0.24, 1.6, 0.2], [0.08, 3, 0.24, 1.8, 0.2]]),
   select: () => [[0, 5, 0.24, 1.4, 0]],
   pair: () => [[0, 5, 0.36, 2.2, -0.15], [0.09, 8, 0.38, 2.4, 0.15]],
   single: () => [[0, 7, 0.42, 2.4, 0]],
@@ -246,8 +252,23 @@ export const SOUNDS = {
   lay: (o, m) => [[0, m.walk('lay', 2, 7), 0.34, 2.0, m.side(0.15)]],
   flow: (o, m) => (o.long ? [[0, 7, 0.4, 2.6, -0.1], [0.08, 9, 0.4, 2.8, 0.1]] : o.cross ? [[0, 6, 0.36, 2.4, 0]] : [[0, m.turn('flow', [0, 1]), 0.14, 1.2, 0]]),
   // Sliding blocks: a block slid, a low woody note; the red block answers a little higher.
-  // Sudoku: a digit placed; one that completes a group, or the ninth of a digit, reaches up.
-  digit: (o, m) => { const a = m.walk('digit', 2, 6); return o.nine || o.units ? [[0, a, 0.34, 2, -0.1], [0.08, step(a + (o.nine ? 5 : 2 + o.units)), 0.36, 2.4, 0.1]] : [[0, a, 0.32, 1.8, m.side(0.15)]]; },
+  // Sudoku (2026-12-13, as in its Score, Blue Glaze): each digit its own note, 1 lowest, 9
+  // highest, heard from its column; a clash is the same note, short and soft; a finished row runs
+  // up its nine notes, a column runs down, a box is three strums; the ninth of a digit rings with
+  // a note above it. A pencil note is the digit's note, faint and high.
+  digit: (o, m) => {
+    if (!o.d) { const a = m.walk('digit', 2, 6); return o.nine || o.units ? [[0, a, 0.34, 2, -0.1], [0.08, step(a + (o.nine ? 5 : 2 + o.units)), 0.36, 2.4, 0.1]] : [[0, a, 0.32, 1.8, m.side(0.15)]]; }
+    const a = o.d + 1, p = (o.pan || 0) * 0.4;
+    if (o.clash) return [[0, a, 0.2, 0.3, p]];
+    const out = [[0, a, 0.32, 1.8, p]];
+    if (o.nine) out.push([0.08, step(a + 3), 0.3, 2.6, -p]);
+    const k = (o.kinds || [])[0], g = 0.06;
+    if (k === 'row') for (let j = 0; j < 9; j++) out.push([0.14 + j * g, j + 2, 0.18 + 0.008 * j, 1.6, -0.4 + j * 0.1]);
+    else if (k === 'col') for (let j = 0; j < 9; j++) out.push([0.14 + j * g, 10 - j, 0.18 + 0.008 * j, 1.6, p]);
+    else if (k === 'box') for (let s = 0; s < 3; s++) for (let j = 0; j < 3; j++) out.push([0.14 + s * 0.2 + j * 0.022, 2 + 3 * s + j, 0.17 + 0.02 * s, 1.8, p]);
+    return out;
+  },
+  pencil: o => (o.on === false ? [] : [[0, step((o.d || 5) + 3), 0.12, 1, (o.pan || 0) * 0.4]]),
   // Nonograms: a stroke of stitches, a soft plucked note; one that finishes lines adds a
   // note above for each; crossing squares off, barely there.
   stitch: (o, m) => { const a = m.walk('stitch', 2, 7); return [[0, a, 0.3, 1.8, m.side(0.15)], ...Array.from({ length: Math.min(3, o.lines || 0) }, (_, k) => [0.07 * (k + 1), step(a + 2 + 2 * k), 0.3, 2.2, -0.1 + 0.1 * k])]; },
@@ -342,6 +363,9 @@ export const SOUNDS = {
   chimes: () => [[0, 4, 0.3, 3.6, -0.4], [0.05, 6, 0.3, 3.6, 0], [0.1, 8, 0.3, 3.6, 0.4], [0.3, 11, 0.34, 4, 0]],
   hole: () => [[0, 7, 0.3, 1.2, 0.2], [0.12, 4, 0.3, 1.4, 0.1], [0.26, 0, 0.32, 2.6, 0]],
   holeout: o => [[0, 4, 0.26, 1, o.way === 'left' ? -0.4 : 0.4], [0.08, 9, 0.28, 1.6, o.way === 'left' ? -0.5 : 0.5]],
+  // a moonshot: a bright high bell, a step higher for each phase it has waxed; full, a run up
+  moonshot: o => [[0, 7 + Math.min(4, o.ph || 1), 0.3, 2.4, 0.2]],
+  fullmoon: () => [[0, 7, 0.28, 2.4, -0.3], [0.07, 9, 0.28, 2.6, 0], [0.14, 10, 0.3, 2.8, 0.3], [0.3, 12, 0.34, 4, 0]],
   climb: o => [[0, step(3 + Math.min(4, o.n || 1)), 0.32, 2.0, -0.2], [0.09, step(6 + Math.min(4, o.n || 1)), 0.34, 2.4, 0.2]],
   loop: () => [[0, 5, 0.3, 1.8, -0.3], [0.1, 9, 0.32, 2.2, 0.3]],
   twinkle: (o, m) => [[0, m.walk('twinkle', 9, 12), 0.12, 1.4, m.side(0.3)]],
@@ -435,6 +459,7 @@ export const CATALOG = [
   ['Cat & Mouse: a cat caught', 'pen'],
   ['Sliding blocks: block slid', 'shift'],
   ['Sudoku: digit placed', 'digit'],
+  ['Sudoku: pencil note', 'pencil'],
   ['Nonograms: squares stitched', 'stitch'],
   ['Nonograms: squares crossed off', 'tack'],
   ['Bubbles: shot', 'shoot'],
@@ -477,6 +502,8 @@ export const CATALOG = [
   ['Orrery: all three chime posts', 'chimes'],
   ['Orrery: the black hole', 'hole'],
   ['Orrery: out of the black hole', 'holeout'],
+  ['Orrery: a moonshot', 'moonshot'],
+  ['Orrery: full moon', 'fullmoon'],
   ['Orrery: up the ramp', 'climb'],
   ['Orrery: round the orbit', 'loop'],
   ['Orrery: star lit', 'twinkle'],
