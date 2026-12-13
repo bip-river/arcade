@@ -1688,7 +1688,8 @@ export function stripOf(S, paceY = null) {
 // gained (green, down) or lost (red, up) time against the pace you raced, and names the
 // stretch where you lost the most.
 export const CARDS_V1 = { start: 'text', chips: false, finish: 'today', splits: false };
-export const CARDS = { ...CARDS_V1 };
+// Jack's picks (2026-12-13): a moving picture of the new thing, goal chips, the clean finish, splits.
+export const CARDS = { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: true };
 export const setCards = o => Object.assign(CARDS, o);
 // The four goals of a course as chips: { text, done }.
 export function goalChips(S, s = {}) {
@@ -1876,6 +1877,7 @@ export default class Slalom {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the hint line’s own time earns Diamond.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
+      (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time against the hint line, gate by gate.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
       'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +

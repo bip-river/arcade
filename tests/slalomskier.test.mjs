@@ -674,10 +674,10 @@ test('top bar (element 21): Jack\'s picks (goal, flash, strip with pace, dots); 
   } finally { Object.assign(TOPBAR, TOPBAR_V1, { items: 'goal', flash: true, strip: true, pace: true, chances: 'dots' }); }
 });
 
-test('start and finish cards (element 22): as today until Jack picks; goal chips, where the new thing is, splits', async () => {
+test('start and finish cards (element 22): Jack\'s picks; goal chips, where the new thing is, splits', async () => {
   const M = await import('../js/games/slalom.js');
   const { CARDS, CARDS_V1, goalChips, thingY, splitsOf, newCourse, medalTime, fmtRun } = M;
-  assert.deepEqual({ ...CARDS }, { ...CARDS_V1 }, 'as today until Jack picks');
+  assert.deepEqual({ ...CARDS }, { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: true }, 'Jack\'s picks');
   const S = newCourse(13);
   const c = goalChips(S, { allGates: true, medal: 2 });
   assert.deepEqual(c.slice(0, 3).map(q => q.done), [true, false, false]);
