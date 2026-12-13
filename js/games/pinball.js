@@ -694,6 +694,9 @@ export default class Pinball {
       case 'bank': J.pop(0.7, 1.05, e.pts || PT.bank, 'Three moons', true); J.burst(0.77, 1.095, BLUE, 26, 0.8, 0.16, still); J.shake(0.5, still); break;
       case 'climb': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.climb); J.burst(x, y, GOLD, 14, 0.7, 0.08, still); J.shake(0.35, still); this.punch('ramp', 0.3, 0.2); this.punch('clatter', 0.22, 0.2); break; }
       case 'ramptop': this.punch('click', 0.14, 0.2); break;
+      case 'lane': if (e.lit) { const x = P.LANES.x0 + (e.i + 0.5) * P.LANES.w; J.pop(x, P.LANES.y1 - 0.03, e.pts || PT.lane); J.burst(x, P.LANES.mid, GOLD, 8, 0.6, 0, still); this.punch('click', 0.12, 0.08); } break;
+      case 'lanes': J.pop(0.47, P.LANES.y1 - 0.05, e.pts || PT.lanes, `Bonus ×${e.x}`, true); J.burst(0.47, P.LANES.mid, GOLD, 26, 0.9, 0.14, still); J.shake(0.3, still); break;
+      case 'lanechange': this.punch('tick', 0.06, 0.03); break;
       case 'cradleout': this.punch('clatter', 0.2, 0.2); break;
       case 'reset': if (P.TARGET_LOOK.down === 'slot') this.punch('click', 0.12, 0.2); break;   // the moons stand up again
       case 'loop': { const [x, y] = this.ballXY(); J.pop(x, y, e.pts || PT.loop); J.burst(x, y, '122,88,173', 10, 0.6, 0, still); this.punch('ramp', 0.22, 0.2); break; }
@@ -736,6 +739,8 @@ export default class Pinball {
         case 'sling': if (this.ready('sling', 0.15)) sound.play('sling'); break;
         case 'target': if (this.ready('target')) sound.play('target', { i: e.i }); break;
         case 'bank': sound.play('bank'); break;
+        case 'lane': if (e.lit) sound.play('lane', { i: e.i, n: e.n }); break;
+        case 'lanes': sound.play('lanes'); this.note('Three windows', `Bonus ×${e.x} this ball, and a star`); this.firstTime('lanes', 'Your first three windows'); break;
         case 'climb': sound.play('climb', { n: e.n }); break;
         case 'lit': this.note('Two balls held', 'Take the ramp again for multiball'); break;
         case 'multi': sound.play('climb', { n: 6 }); this.firstTime('multi', 'Your first multiball'); break;
