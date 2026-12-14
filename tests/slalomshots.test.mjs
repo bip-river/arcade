@@ -31,7 +31,7 @@ test('every course has its own shot, and every shot is skied clean', () => {
       assert.equal(r.S.missed - P.start.missed, 0, what + ' misses a gate');
       assert.equal(r.S.falls - P.start.falls, 0, what + ' falls');
       assert.equal(r.k, r.steps, what + ' reaches every step');
-      if (!short) assert.ok(r.wall >= 4 && r.wall <= 9.5, `${what} lasts ${r.wall.toFixed(1)} s`);
+      if (!short) assert.ok(r.wall >= 4 && r.wall <= 11, `${what} lasts ${r.wall.toFixed(1)} s`);
       else assert.ok(r.wall >= 1 && r.wall <= 4, `${what} lasts ${r.wall.toFixed(1)} s`);
     }
   }

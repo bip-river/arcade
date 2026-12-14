@@ -59,12 +59,12 @@ export const SHOTS = {
   pond: { at: S => firstOf(S.ponds, w => w.y0), mode: 'steps', zoom: 1.5, thumb: true, steps: [[-14, 'Finish your turn before the water.'], [2, 'Hold your thumb still.'], [S => S.ponds[0].y1 + 1 - S.ponds[0].y0, 'Out on the far side.']] },
   gust: { at: S => firstOf(S.gusts, b => b.y0), mode: 'slow', zoom: 1.5, thumb: true, slow: [-4, 30, 0.45], words: 'Watch the blowing snow. Aim into the wind.' },
 };
-// hold: seconds stopped at each step; end: the pause before it starts again; real: the shortest a
+// hold: seconds stopped at each step (Jack's pick 2.1, 2026-12-14); end: the pause before it starts again; real: the shortest a
 // real-speed shot runs (s); slowWall/shortWall: how long a slow shot lasts, in full and short;
 // rate: the slowest and the least slow slow motion; around: the least a slow motion spans round
 // its moment (hill units).
 export const stepDy = (q, S) => (typeof q[0] === 'function' ? q[0](S) : q[0]);
-export const SHOT = { hold: 1.6, end: 0.8, stepRate: 0.65, short: [-30, 50], real: 4.2, slowWall: 5.2, shortWall: 2.6, rate: [0.25, 0.6], around: [-12, 36] };
+export const SHOT = { hold: 2.1, end: 0.8, stepRate: 0.65, short: [-30, 50], real: 4.2, slowWall: 5.2, shortWall: 2.6, rate: [0.25, 0.6], around: [-12, 36] };
 let shotFor = sig => SHOTS[sig] || { mode: 'real', zoom: 1 };
 export const setShotFor = f => { shotFor = f; };
 
