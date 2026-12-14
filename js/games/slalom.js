@@ -2079,7 +2079,7 @@ export const CEREMONY = { ...CEREMONY_READ };
 // you're on, the lodge, the summit); text: the signs' name size in px.
 export const MAP_V1 = { on: false, first: 'list', locked: 'rope', marks: 'full', tap: 'card', next: false, open: 'here', text: 13 };
 export const MAP_READ = { on: true, first: 'map', locked: 'rope', marks: 'full', tap: 'card', next: true, open: 'here', text: 13 };
-export const MAP = { ...MAP_V1 };
+export const MAP = { ...MAP_READ };   // Jack's picks (page, 2026-12-14): all my read
 export const setCeremony = o => Object.assign(CEREMONY, o);
 // when (seconds after the card opens) the medal lands and the first goal chip rings, and the
 // time between chips: the drawing and the music both keep to these

@@ -11,10 +11,11 @@ import { stats } from '../js/core/store.js';
 
 const win = (n, medal = 1, extra = {}) => stats.put(M.courseKey(n), { ...stats.get(M.courseKey(n)), played: 1, won: 1, bestTime: 61.2, medal, allGates: true, noFalls: true, ...extra });
 
-test('map: today stays the lists until the page picks', () => {
-  assert.equal(M.MAP.on, false);
-  assert.deepEqual(M.MAP, M.MAP_V1);
-  assert.equal(M.MAP_READ.first, 'map');
+test('map: Jack\'s picks are the default (all my read); the old lists stay as MAP_V1', () => {
+  assert.deepEqual(M.MAP, M.MAP_READ);
+  assert.equal(M.MAP.on, true);
+  assert.equal(M.MAP.first, 'map');
+  assert.equal(M.MAP_V1.on, false);
 });
 
 test('map: every course has a sign, on its own run, with Today\'s and the Open hill', () => {
