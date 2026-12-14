@@ -971,6 +971,7 @@ function strike_up() {
 // the background or the sound is off, and once it has faded the audio is paused altogether
 // until the next touch, to spare the battery.
 const REST = { think: 60, cards: 30, fast: 10 };
+// Slalom has left for its own app (bip-river/slalom), which copies this file: keep its entry.
 const KIND = {
   chess: 'think', go: 'think', checkers: 'think', reversi: 'think', backgammon: 'think', freecell: 'think', mines: 'think', mahjong: 'think', dominoes: 'think', blueribbon: 'think', slide: 'think', sudoku: 'think', nonogram: 'think',
   blocks: 'fast', bubbles: 'fast', chimes: 'fast', slalom: 'fast', powder: 'fast', labyrinth: 'fast', marblerun: 'fast', pinball: 'fast',

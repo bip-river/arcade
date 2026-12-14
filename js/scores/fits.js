@@ -82,6 +82,7 @@ export const FITS = {
     keep: ['snowfall', 'starfield', 'musicbox', 'neon', 'bluehour', 'fizz'],
     hidden: ['ballroom', 'pizzicato', 'barndance', 'tavern'],
   },
+  // Slalom left for its own app (bip-river/slalom), which copies this file and offers these.
   slalom: {
     keep: ['crisp', 'harbour', 'silentpicture', 'snowfall', 'noir', 'pastorale'],
     hidden: ['veranda', 'cathedral', 'invention', 'stillwater', 'alpine'],   // Crisp is Slalom's own; Alpine hidden in Slalom (Jack, 2026-12-13)

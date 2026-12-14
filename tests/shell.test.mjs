@@ -63,7 +63,9 @@ test('every sound a game asks for exists, and every sound is used', async () => 
     if (m[2]) used.add(m[2]);
   }
   for (const name of used) assert.ok(SOUNDS[name] || SCORE_ONLY.has(name), `no sound called "${name}"`);
-  for (const name of Object.keys(SOUNDS)) assert.ok(used.has(name), `sound "${name}" is never played`);
+  // played by Slalom, which is made in its own app now and copies sound.js (js/games/registry.js ELSEWHERE)
+  const elsewhere = new Set(['gate', 'gatemiss', 'brush', 'spill', 'skijump', 'zone', 'glow']);
+  for (const name of Object.keys(SOUNDS)) assert.ok(used.has(name) || elsewhere.has(name), `sound "${name}" is never played`);
 });
 
 test('the recordings, the list of them and the offline store agree on which set this is', () => {

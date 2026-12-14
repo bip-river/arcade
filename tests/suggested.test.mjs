@@ -3,15 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SUGGESTED, PLAY_SUGGESTED, scoreFor, keyFor } from '../js/scores/suggested.js';
 import { SCORES } from '../js/scores/index.js';
-import { GAMES } from '../js/games/registry.js';
+import { GAMES, ELSEWHERE } from '../js/games/registry.js';
 
 const known = id => !!SCORES[id];
 const from = saved => (k, f) => (k in saved ? saved[k] : f);
 
 test('every game suggests a Score that exists, and nothing else is suggested', () => {
   // a music toy makes its own music, so it suggests none
-  assert.deepEqual(Object.keys(SUGGESTED).sort(), GAMES.filter(g => !g.toy).map(g => g.id).sort());
-  for (const id of Object.values(SUGGESTED)) assert.ok(SCORES[id], id);
+  // (and the games made in their own apps, whose Score lives there)
+  assert.deepEqual(Object.keys(SUGGESTED).sort(), [...GAMES.filter(g => !g.toy).map(g => g.id), ...ELSEWHERE].sort());
+  for (const [g, id] of Object.entries(SUGGESTED)) assert.ok(SCORES[id] || ELSEWHERE.includes(g), id);
   assert.ok(['mark', 'new', 'all'].includes(PLAY_SUGGESTED));
 });
 
