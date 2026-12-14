@@ -1813,8 +1813,27 @@ export function stripOf(S, paceY = null) {
 // gained (green, down) or lost (red, up) time against the pace you raced, and names the
 // stretch where you lost the most.
 export const CARDS_V1 = { start: 'text', chips: false, finish: 'today', splits: false };
-// Jack's picks (2026-12-13): a moving picture of the new thing, goal chips, the clean finish, splits.
-export const CARDS = { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: true };
+// Jack's picks (2026-12-13): a moving picture of the new thing, goal chips, the clean finish. Splits
+// were his pick too, then (same day): "the gate by gate against the hint line is not helpful in the
+// finish screen. Remove it."
+export const CARDS = { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: false };
+// The medal moment on the finish card (Jack, 2026-12-13: "make the medal obtained more prominent
+// and beautiful; really reward the player, visually and with sound, for medals and other
+// accomplishments"). medal: 'badge' (a small disc beside its name, as before) or 'hero' (a real
+// medal on its ribbon, big, at the top of the card). enter: how a medal won this run arrives:
+// 'none', 'drop' (falls in on its ribbon, swings and settles, light sweeps across it) or 'flip'
+// (spins in like a coin). burst: snow and gold sparkles and soft rays from behind it as it lands.
+// sound: 'same' (the old finish sounds) or 'tiers' (a fanfare in the Score that grows with the
+// medal: bronze short, silver more, gold full, Diamond shimmering; timed with the card).
+// chips: 'still' or 'ring' (goals won this run light up one by one, each with a rising bell).
+// held: a medal you already had, shown 'badge' or 'small' (the medal, smaller, no ceremony).
+export const CEREMONY_V1 = { medal: 'badge', enter: 'none', burst: false, sound: 'same', chips: 'still', held: 'badge' };
+export const CEREMONY_READ = { medal: 'hero', enter: 'drop', burst: true, sound: 'tiers', chips: 'ring', held: 'small' };
+export const CEREMONY = { ...CEREMONY_V1 };
+export const setCeremony = o => Object.assign(CEREMONY, o);
+// when (seconds after the card opens) the medal lands and the first goal chip rings, and the
+// time between chips: the drawing and the music both keep to these
+export const CEREMONY_AT = { medal: 0.36, chips: 1.5, gap: 0.3 };
 export const setCards = o => Object.assign(CARDS, o);
 // Element 24, vibration (2026-12-13). What a run feels like under the thumb. On an iPhone a web
 // page has one tick, one strength; Slalom gets it while the thumb steers through a switch kept
@@ -2281,12 +2300,15 @@ export default class Slalom {
     const nextRun = S.mode === 'course' && S.course <= 24 ? runOf(S.course) + 1 : 0;
     const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
     const before = timed(S) ? statsOf(S.mode, S.course).bestTime : null;   // your best before this run
+    const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course)) : [];
     const rec = this.record(S);
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 && EXTRA.on ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     this.refresh();
     this.draw(0);
     sound.progress(progress(S));
-    sound.play(rec.best ? 'win' : timed(S) ? 'clear' : 'over', { delay: 0.25 });
+    // with the medal moment's music, the finish line gets a small sound and the fanfare waits for the card
+    const fanfare = CEREMONY.sound === 'tiers' && timed(S);
+    sound.play(fanfare ? 'clear' : rec.best ? 'win' : timed(S) ? 'clear' : 'over', { delay: 0.25 });
     this.endTimer = setTimeout(() => {
       if (this.dead || this.S !== S) return;
       if (timed(S)) {
@@ -2296,10 +2318,14 @@ export default class Slalom {
         const have = rec.stats.medal || 0;
         // the cards' own pieces (CARDS): time and medal big, goal chips, splits
         const bits = [];
-        if (CARDS.finish === 'clean') bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun));
-        if (CARDS.chips && S.mode === 'course') bits.push(CARD.chips(goalChips(S, rec.stats), false));
+        const goals = S.mode === 'course' ? goalChips(S, rec.stats) : [];
+        const fresh = goals.map((q, i) => q.done && !metBefore[i]);            // goals won this run
+        if (CARDS.finish === 'clean') bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun, CEREMONY));
+        if (CARDS.chips && S.mode === 'course') bits.push(CARD.chips(goals, false, CEREMONY.chips === 'ring' ? fresh : null));
         if (CARDS.splits && this.gaps && this.gaps.some(v => v != null)) bits.push(CARD.splits(splitsOf(this.gaps), 'the hint line'));
         const node = bits.length ? el('div', { class: 'sl-finish' }, ...bits) : null;
+        const won = fresh.filter(Boolean).length;
+        if (fanfare && (rec.medal > 0 || won || rec.best)) sound.play('win', { ending: 0, ceremony: true, medal: rec.medal > 0 ? have : 0, goals: CEREMONY.chips === 'ring' ? won : 0, best: rec.best, at: CEREMONY_AT });
         if (CARDS.finish === 'clean') {
           this.shell.dialog({
             title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,

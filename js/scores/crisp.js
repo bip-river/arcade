@@ -167,7 +167,49 @@ export const Crisp = {
     const m = L[Math.floor(L.length / 2)];
     x.add('run', x.t, m, 0.12, 0.5); x.add('run', x.t + 0.16, L[Math.max(0, L.indexOf(m) - 2)], 0.1, 0.8);
   },
+  // The medal moment (Slalom's CEREMONY sound 'tiers', 2026-12-13): timed with the finish card.
+  // The xylophone climbs as the medal falls; as it lands (o.at.medal) a timpani and the chord,
+  // and a fanfare that grows with the medal: bronze a three-note call, silver the call answered
+  // with sleigh bells, gold the whole call over a rolled timpani with bells and the band, Diamond
+  // all that and a glockenspiel shimmering down from the top. Then each goal won this run rings
+  // a bell, each a step higher (o.at.chips, o.at.gap apart), as its chip lights up.
+  ceremony(x) {
+    const o = x.o, t = x.t, A = o.at || { medal: 0.36, chips: 1.5, gap: 0.3 }, m = o.medal || 0, hit = t + A.medal;
+    letGo(this, x);
+    if (m) {
+      roll(x, 'run', t, [67, 71, 74, 79], (A.medal - 0.04) / 4, j => 0.06 + 0.012 * j, 0.4);
+      x.add('timp', hit, { which: 0 }, 0.14 + 0.03 * m, 2);
+      [43, 50, 55, 59].slice(0, 2 + Math.min(2, m)).forEach(m2 => x.add('bed', hit, m2, 0.14 + 0.02 * m, 5));
+      x.add('bass', hit, 31, 0.18 + 0.03 * m, 2.5);
+      const call = [[0, 79], [0.18, 83], [0.36, 86, 1.4]];
+      call.forEach(([d, n, len]) => x.add('lead', hit + 0.12 + d, n, 0.17 + 0.01 * m, len || 0.5));
+      x.add('bells', hit + 0.12, 91, 0.09 + 0.02 * m, 3);
+      if (m >= 2) {
+        [[0.9, 86], [1.08, 88], [1.26, 91, 1.6]].forEach(([d, n, len]) => x.add('lead', hit + d, n, 0.18, len || 0.5));
+        [0.9, 1.08, 1.26].forEach((d, j) => x.add('sleigh', hit + d, { which: j ? 1 : 0 }, 0.1 + 0.02 * m, 0.8));
+        x.add('bells', hit + 1.26, 95, 0.1 + 0.02 * m, 3);
+      }
+      if (m >= 3) {
+        [-0.24, -0.16, -0.08].forEach((d, j) => x.add('timp', hit + d, { which: 0 }, 0.06 + 0.02 * j, 1));
+        roll(x, 'run', hit + 0.12, [67, 71, 74, 79, 83, 86, 91], 0.045, j => 0.08 + 0.01 * j, 0.6);
+        x.add('timp', hit + 1.26, { which: 0 }, 0.18, 2);
+        [55, 59, 62].forEach(n => x.add('bed', hit + 1.26, n, 0.14, 4));
+        x.add('bass', hit + 1.26, 43, 0.2, 2);
+        roll(x, 'bells', hit + 1.5, [91, 95, 98], 0.12, 0.12, 4);
+      }
+      if (m >= 4) for (let j = 0; j < 9; j++) x.add('bells', hit + 1.9 + j * 0.09, [103, 98, 95, 91, 98, 95, 91, 86, 91][j], 0.07 - 0.004 * j, 2.5);
+    } else if (o.best) {
+      roll(x, 'run', t + A.medal, [67, 71, 74, 79, 83], 0.06, j => 0.08 + 0.01 * j, 0.6);
+      [43, 50, 55].forEach(n => x.add('bed', t + A.medal, n, 0.14, 4));
+    }
+    const lad = [79, 83, 86, 91, 95];
+    for (let i = 0; i < (o.goals || 0); i++) {
+      const when = t + A.chips + A.gap * i, n = lad[Math.min(lad.length - 1, i + (m >= 3 ? 1 : 0))];
+      x.add('bells', when, n, 0.12, 3); x.add('tap', when, n - 12, 0.08, 0.6);
+    }
+  },
   win(x) {
+    if (x.o && x.o.ceremony) return this.ceremony(x);
     const t = x.t, home = t + 1.0; letGo(this, x);
     roll(x, 'run', t, [67, 71, 74, 79, 83, 86, 91], 0.06, j => 0.09 + 0.01 * j, 0.6);
     [43, 50, 55, 59].forEach(m => x.add('bed', home, m, 0.2, 6));

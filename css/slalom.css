@@ -33,3 +33,43 @@
 .sl-split-h { font-size: 13px; opacity: .75; }
 .sl-splits canvas { border-radius: 6px; max-width: 100%; height: auto; }
 .sl-split-l { margin: 0 !important; font-size: 13.5px !important; text-align: center !important; }
+
+/* The medal moment (CEREMONY): the medal on its ribbon at the top of the finish card, arriving as
+   it was won, with sparkles and soft rays from behind it as it lands (at 0.36 s), and the goals
+   won this run lighting up one by one after it. */
+.sl-hero { display: flex; flex-direction: column; align-items: center; margin: -6px 0 6px; }
+.sl-hstage { position: relative; display: flex; justify-content: center; }
+.sl-hang { position: relative; z-index: 2; transform-origin: 50% 0; filter: drop-shadow(0 6px 8px #0003); }
+.sl-msvg { display: block; }
+.sl-hname { font-size: 22px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-top: -2px; }
+.sl-hnew { font-size: 14px; font-weight: 700; color: #a8781a; margin-top: 1px; }
+.m1 .sl-hname { color: #8a4e24; } .m2 .sl-hname { color: #5c646b; } .m3 .sl-hname { color: #a8781a; } .m4 .sl-hname { color: #2f7f9f; }
+.m4 .sl-hnew { color: #2f7f9f; }
+.sl-hero.held .sl-hname { font-size: 15px; }
+.sl-burst { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -44%); pointer-events: none; z-index: 3; }
+.sl-rays { position: absolute; left: 50%; top: 62%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; z-index: 1; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, #f2c84b55 0deg 7deg, transparent 7deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: sl-rays-in .9s ease-out .36s forwards, sl-spin 24s linear infinite; }
+.m1 .sl-rays { background: repeating-conic-gradient(#e9a46a55 0deg 7deg, transparent 7deg 22deg); }
+.m2 .sl-rays { background: repeating-conic-gradient(#b9c3cc66 0deg 7deg, transparent 7deg 22deg); }
+.m4 .sl-rays { background: repeating-conic-gradient(#7fd3ef66 0deg 7deg, transparent 7deg 22deg); }
+@keyframes sl-rays-in { to { opacity: 1; } }
+@keyframes sl-spin { to { rotate: 360deg; } }
+.enter-drop .sl-hang { animation: sl-drop .62s cubic-bezier(.3,.7,.4,1) both, sl-sway 2.6s ease-in-out .62s; }
+@keyframes sl-drop { 0% { transform: translateY(-150px) rotate(-10deg); opacity: 0; } 55% { opacity: 1; } 58% { transform: translateY(10px) rotate(5deg); } 78% { transform: translateY(-4px) rotate(-2.5deg); } 100% { transform: none; } }
+@keyframes sl-sway { 25% { transform: rotate(1.6deg); } 75% { transform: rotate(-1.2deg); } }
+.enter-flip .sl-hang { animation: sl-flip .62s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes sl-flip { 0% { transform: perspective(400px) rotateY(-540deg) scale(.3); opacity: 0; } 40% { opacity: 1; } 100% { transform: perspective(400px) rotateY(0) scale(1); } }
+.sl-hero.fresh .sl-shine { animation: sl-shine 3.2s ease-in-out .55s infinite; }
+@keyframes sl-shine { 0% { transform: rotate(20deg) translateX(0); } 35%, 100% { transform: rotate(20deg) translateX(150px); } }
+.sl-hero.fresh .sl-hname, .sl-hero.fresh .sl-hnew { animation: sl-rise .5s ease-out .5s both; }
+@keyframes sl-rise { from { opacity: 0; transform: translateY(6px); } }
+.sl-chip.ring { animation: sl-ring .55s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes sl-ring { 0% { background: transparent; color: inherit; border-color: currentColor; opacity: .75; transform: scale(1); box-shadow: 0 0 0 0 #f2c84b00; }
+  45% { transform: scale(1.18); box-shadow: 0 0 0 6px #f2c84b88; background: #f2d27a; border-color: #c9a55b; color: #1c1917; opacity: 1; }
+  100% { transform: scale(1); box-shadow: 0 0 0 14px #f2c84b00; } }
+@media (prefers-reduced-motion: reduce) {
+  .sl-hang, .sl-rays, .sl-shine, .sl-chip.ring, .sl-hname, .sl-hnew { animation: none !important; }
+  .sl-rays { opacity: .8; }
+}
