@@ -934,8 +934,8 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   for (const q of S.gates) {
     if (q.y < top - 10 || q.y > bottom + 10) continue;
     if (lampOnly) break;
-    const xs = q.kind === 'single' ? [q.pole] : [q, q.alt, q.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
-    for (const x of xs) { lamps.push([sx(x), sy(q.y) - 6 * u]); hole(sx(x), sy(q.y) - 3 * u, 11 * LIGHT.lantern * u, mix(0.6, 0.85)); }
+    const xs = q.kind === 'single' ? [[q.pole, q.y]] : q.kind === 'closed' ? [[q.x, q.y - q.h / 2], [q.x, q.y + q.h / 2]] : [q, q.alt, q.alt2].filter(Boolean).flatMap(a => [[a.x - a.w / 2, q.y], [a.x + a.w / 2, q.y]]);
+    for (const [x, py] of xs) { lamps.push([sx(x), sy(py) - 6 * u]); hole(sx(x), sy(py) - 3 * u, 11 * LIGHT.lantern * u, mix(0.6, 0.85)); }
   }
   d.globalCompositeOperation = 'source-over';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(shade, 0, 0); g.restore();
@@ -1145,7 +1145,20 @@ export function drawScene(g, view, S, o) {
       const later = G.next === 'depth' && nextGate && q.n > nextGate.n ? 0.62 : 1;
       const fade = (q.state !== 1 ? 1 : Math.max(G.after, 1 - Math.max(0, S.time - Math.max(q.hit ? q.hit.at : -9, q.flap ? q.flap.at : -9) - 0.5))) * later;
       const pu = u * G.size;
-      if (q === nextGate && q.kind !== 'single' && G.next !== 'none') {
+      if (q === nextGate && q.kind === 'closed' && G.next !== 'none') {
+        // a closed gate: the line to cross runs down the hill between its two flags
+        const y0 = sy(q.y - q.h / 2), y1 = sy(q.y + q.h / 2), x = sx(q.x);
+        if (G.next === 'bold') {
+          g.strokeStyle = 'rgba(201,165,91,.22)'; g.lineWidth = 1.6 * u; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(x, y0 + 0.6 * u); g.lineTo(x, y1 - 0.6 * u); g.stroke();
+          g.strokeStyle = 'rgba(201,165,91,.85)'; g.lineWidth = 0.35 * u;
+          g.beginPath(); g.moveTo(x, y0 + 0.6 * u); g.lineTo(x, y1 - 0.6 * u); g.stroke();
+        } else {
+          g.strokeStyle = 'rgba(28,25,23,.28)'; g.lineWidth = 0.3 * u; g.setLineDash([0.9 * u, 1.3 * u]);
+          g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+          g.setLineDash([]);
+        }
+      } else if (q === nextGate && q.kind !== 'single' && G.next !== 'none') {
         if (G.next === 'bold') {
           g.strokeStyle = 'rgba(201,165,91,.22)'; g.lineWidth = 1.6 * u; g.lineCap = 'round';
           g.beginPath(); g.moveTo(sx(q.x - q.w / 2 + 0.6), y); g.lineTo(sx(q.x + q.w / 2 - 0.6), y); g.stroke();
@@ -1158,7 +1171,7 @@ export function drawScene(g, view, S, o) {
         }
       }
       if (q.state === 1 && q.at != null && G.made !== 'fade') {
-        const a = S.time - q.at, cx = sx(q.kind === 'single' ? q.pole + q.pass * 3 : q.x), half = q.kind === 'single' ? 3 : q.w / 2;
+        const a = S.time - q.at, cx = sx(q.kind === 'single' ? q.pole + q.pass * 3 : q.x), half = q.kind === 'single' ? 3 : q.kind === 'closed' ? 4 : q.w / 2;
         if (G.made === 'ring' && a < 0.7) {
           const k = a / 0.7;
           g.strokeStyle = `rgba(201,165,91,${0.9 * (1 - k)})`; g.lineWidth = 0.5 * u * (1 - k * 0.6);
@@ -1176,6 +1189,14 @@ export function drawScene(g, view, S, o) {
         else if (G.marks === 'arc') arcMarks(g, pu, color, q.pass, fade);
         P.pole(g, pu, color, q.pass, fade, S.time, q.n, lean(0), true, flap(0), limp);
         g.restore();
+      } else if (q.kind === 'closed') {
+        // two flags one above the other, their panels toward the side the line comes in from
+        const s = Math.sign(q.in.x - q.x) || 1;
+        for (const [i, dy] of [[1, q.h / 2], [0, -q.h / 2]]) {
+          g.save(); g.translate(sx(q.x), sy(q.y + dy));
+          P.pole(g, pu, color, s, fade, S.time, q.n * 2 + i, lean(i), false, flap(i), limp);
+          g.restore();
+        }
       } else {
         let i = 0;
         for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {

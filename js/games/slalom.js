@@ -44,7 +44,7 @@ export const GRACE = 0.6;          // seconds a skier just up keeps to the clear
 export const FLAG_HIT = { mode: 'flex', cost: { down: 0.12 } };
 // The poles a skier crossing gate's line at x would touch: [{ x, i }], i 0 the first pole.
 export function polesAt(gate, x, near = TUNE.pole) {
-  const xs = gate.kind === 'single' ? [gate.pole] : [gate, gate.alt, gate.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
+  const xs = gate.kind === 'single' ? [gate.pole] : gate.kind === 'closed' ? [gate.x] : [gate, gate.alt, gate.alt2].filter(Boolean).flatMap(a => [a.x - a.w / 2, a.x + a.w / 2]);
   return xs.map((px, i) => ({ x: px, i })).filter(p => Math.abs(p.x - x) < near);
 }
 const EDGE = 3;                    // how near the sides the skier can go
@@ -524,7 +524,37 @@ export const onSlush = (S, y = S.y) => (S.slush || []).some(w => y >= w.y0 && y 
 // (Jack, 2026-12-13: tricky is fine, but someone who struggles must see what's needed).
 export const POND_V1 = { on: false, len: 0.55, drag: 30, edge: 0.4, sink: 28, wade: 1.2, line: 0.5, finale: true, look: 'melt', spray: true, help: 2 };
 export const POND = { ...POND_V1, on: true, line: 0.25 };   // Jack's picks (2026-12-13): as built, finale pond, challenge never sink, on the Open hill and Today's course; help after a sink; then (card) a still thumb is taught and the gate past a pond sits half as far across
+// How the gates are set (Jack, 2026-12-13 10:12 PM: "the player could simply go straight from one
+// gate to another... I obtained Diamond this way with little effort"). A thumb held still and moved
+// only when the next gate stopped lining up took Diamond on 21 of 31 courses. Two causes: gates in a
+// row whose openings overlap (a straight run threads them), and Diamond measured against the hint
+// line, which swings through the middle of each gate while cutting each at its near edge is faster.
+//   gap: null (as before) or how far apart, across the hill, two gates in a row must be beyond
+//     touching: the next gate's opening starts at least this many units past the last one's, so no
+//     straight run goes through both (a course setter's rule; ponds, and gates set straight below a
+//     jump's ramp, keep their straight line on purpose).
+//   closed: hairpins and flushes as real closed gates: the two flags stand one above the other, so
+//     you cross between them sideways; the gates of a flush stand in one line down the hill, stack
+//     units apart, each pole span h, and the line swings o units either side through them.
+//   pondset: the gate before each pond sits far across (pondswing of the hill's swing), so the turn
+//     into the pond is a hard one: finish it early and you run onto the water straight and fast,
+//     finish it late and you arrive slow and on an edge. sink: speed below which you sink (POND.sink).
+//   diamond: 'line' (Diamond at the hint line's own time) or 'fastest' (at the fastest line the game
+//     finds: the hint line, or a thumb that holds still and cuts each gate at its near edge, whichever
+//     is quicker; gold stays at the hint line's time plus its margin).
+export const SETTER_V1 = { gap: null, closed: false, stack: 14, h: 9, o: 5, look: 0.16, lean: 0.6, pondset: false, pondswing: 1.3, sink: null, diamond: 'line', after: 0, pondgap: 1 };
+export const SETTER_READ = { gap: 1.5, closed: true, stack: 32, h: 18, o: 7, look: 0.16, lean: 0.6, pondset: true, pondswing: 1.2, sink: null, diamond: 'fastest', after: 1.3, pondgap: 0.75 };
+export const SETTER = { ...SETTER_READ };   // Jack's picks, 2026-12-13 (all my read)
+// the words for hairpins follow the gates they describe
+const setterWords = () => {
+  FEATURES.flush.how = SETTER.closed ? 'Sideways gates: both flags stand one above the other. Cross between them from one side to the other, weaving down the line.' : 'Two to four gates stacked almost straight down. Make quick, small turns.';
+  SIGS.alley.how = SETTER.closed ? 'Sideways gates stacked straight down, again and again. Weave across between each pair of flags.' : 'Four gates stacked straight down, again and again. Small, quick turns.';
+};
+export const setSetter = o => { Object.assign(SETTER, o); setterWords(); };
+setterWords();
+const setterOn = () => SETTER.gap != null || SETTER.closed || SETTER.pondset;
 export const setPond = o => Object.assign(POND, o);
+export const TIGHT = { edge: 2.2, lean: 0.6 };   // the fastest line: how near a gate's flags it passes
 export const POND_AIM = { on: true };   // the hint line holds the thumb still on the water
 const POND_REF = 65;   // the hint line holds a straight line across a pond
 export const pondAt = (S, y = S.y) => (S.ponds || []).find(w => y >= w.y0 && y < w.y1) || null;
@@ -568,7 +598,7 @@ function specOf(course) {
 // Anything above that changes a course's layout, so stats and ghosts of the old layout
 // are kept apart from the new (Jack, 2026-12-12: losing bests never matters).
 export const courseSpec = n => ({ ...specOf(n) });
-const layoutTag = course => (course > 12 && COURSE.order !== 'today' ? 'o' : '') + (COURSE.length !== 'today' ? 'l' : '') + (COURSE.shape !== 'even' && (SPECS[course].feat || []).length ? 's' : '');
+const layoutTag = course => (course > 12 && COURSE.order !== 'today' ? 'o' : '') + (COURSE.length !== 'today' ? 'l' : '') + (COURSE.shape !== 'even' && (SPECS[course].feat || []).length ? 's' : '') + (setterOn() ? 'q' : '');
 export const gatesIn = course => specOf(course).gates;
 export const featuresOf = course => specOf(course).feat;
 export const lightOf = course => specOf(course).light || null;
@@ -629,6 +659,7 @@ function addGate(S) {
     w *= 0.8;
     x = clamp(G.x + G.side * (2.5 + 2 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6);
     y = G.y + 17 + 4 * rnd(S);
+    if (SETTER.closed) { x = G.x; y = G.y + SETTER.stack; }      // a flush: closed gates in one line down the hill
   } else if (S.sig === 'rhythm') {
     // every gate the same: the same gap, the same swing about the middle
     x = WIDE / 2 + G.side * g.swing * 0.9;
@@ -665,6 +696,14 @@ function addGate(S) {
     if (what === 'tight' && S.count && G.n >= S.count - 1) what = null;      // a pair needs a gate after it
     if (what === 'flush' && S.count && G.n >= S.count - 4) what = null;
   }
+  // the gate after a pond's setting-up gate is the pond's (SETTER.pondset)
+  if (G.pondNext && !second && !stacked) { what = 'pond'; G.pondNext = false; }
+  else if (SETTER.pondset && what === 'pond' && !G.pond && !G.alt && !(S.count && G.n >= S.count - 1)) {
+    // this gate sets the pond up: far across, so the turn into the pond is a hard one
+    x = clamp(G.c + G.side * g.swing * SETTER.pondswing, w / 2 + 6, WIDE - w / 2 - 6);
+    y = G.y + (y - G.y) * SETTER.pondgap;        // and sooner: no time to line up early
+    what = null; G.pondNext = true; G.setup = true;
+  }
   if (what === 'delay' && !G.alt) {
     // a delay gate: far across the hill and a little further down, so the turn starts early
     x = clamp(G.c + G.side * g.swing * DELAY.across, w / 2 + 6, WIDE - w / 2 - 6);
@@ -683,6 +722,19 @@ function addGate(S) {
   if (what === 'pond' && G.pond) what = null;       // never two ponds running: room to get your speed back
   if (what === 'pond' && !G.alt) x = clamp(G.x + (clamp(G.c + G.side * g.swing, w / 2 + 6, WIDE - w / 2 - 6) - G.x) * POND.line, w / 2 + 6, WIDE - w / 2 - 6);
   else if (what === 'pond') what = null;
+  // no two gates in a row overlap across the hill (SETTER.gap): a straight run can't thread both
+  const closedHere = SETTER.closed && (stacked || what === 'flush');
+  if (SETTER.gap != null && G.n > 0 && !closedHere && !G.closed && !G.single && what !== 'single' && what !== 'pond'
+      && !(what === 'landing' && LANDED.place === 'below') && !G.setup) {
+    const need = ((G.w || w) + w) / 2 + SETTER.gap, d = x - G.x;
+    if (Math.abs(d) < need) {
+      const dir = Math.sign(d) || G.side, lo = w / 2 + 6, hi = WIDE - w / 2 - 6;
+      const a = G.x + dir * need, b = G.x - dir * need;
+      x = a >= lo && a <= hi ? a : b >= lo && b <= hi ? b : clamp(a, lo, hi);
+    }
+  }
+  // the gate after a flush: room to come back across from where the line leaves the last closed gate
+  if (G.closed && !closedHere && G.out) y = Math.max(y, G.out.y + Math.abs(x - G.out.x) * SETTER.after);
   if (what === 'jump') y += 34;
   if (what === 'landing') y += 62 + JUMPS.runin - 14;   // the run-in, the flight and the landing
   if (what === 'chute' && G.alt && (FORKS.clear === 'all' || CHUTE.look === 'woods')) what = null;   // a chute starts from one way, not a fork's
@@ -720,12 +772,32 @@ function addGate(S) {
     if (alt) w = nw; else what = null;
   }
   const gate = { n: G.n + 1, x: r1(x), y: r1(y), w: r1(w), state: 0 };
+  if (closedHere) {
+    // a closed gate: its two flags one above the other; the line comes in from one side and leaves
+    // on the other, crossing between them, halfway to the next gate of the flush each way
+    const D = SETTER.stack, o = SETTER.o, sd = stacked && G.cs ? -G.cs : (Math.sign(G.x - gate.x) || -G.side);
+    gate.kind = 'closed'; gate.h = SETTER.h; gate.w = 0;
+    gate.in = stacked && G.out ? G.out : { x: r1(gate.x + sd * o * 1.6), y: r1(gate.y - D * 0.7) };   // the first: in wider, so a skier coming across from the last gate turns before crossing
+    gate.out = { x: r1(gate.x - sd * o), y: r1(gate.y + D / 2) };
+    G.cs = sd;
+  }
+  if (G.pondNext) gate.setup = true;       // the gate that sets a pond up (SETTER.pondset)
   if (G.onMound) { gate.mound = true; G.onMound = false; }
   if (what === 'delay') gate.delay = true;
   if (alt) gate.alt = { x: alt.x, w: alt.w };
   if (alt2) gate.alt2 = { x: alt2.x, w: alt2.w };
   const at = u => ({ x: G.x + (gate.x - G.x) * u, y: G.y + (gate.y - G.y) * u });
   const keep = [];                          // places nothing else may stand: [x, y, how near]
+  if (gate.kind === 'closed') {
+    // the way through a closed gate swings either side of it: keep the whole swing clear
+    for (let k = 0; k <= 8; k++) { const u = k / 8; keep.push([gate.in.x + (gate.out.x - gate.in.x) * u, gate.in.y + (gate.out.y - gate.in.y) * u, 9]); }
+    for (const e of [gate.in, gate.out]) keep.push([gate.x + (e.x - gate.x) * 1.5, e.y, 9]);
+  }
+  if (gate.kind === 'closed' || G.closed) {
+    // and the way between: from where the line leaves the last gate to where it enters this one
+    const a = G.closed && G.out ? G.out : { x: G.x, y: G.y }, b = gate.kind === 'closed' ? gate.in : gate;
+    for (let k = 0; k <= 6; k++) { const u = k / 6; keep.push([a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, 9]); }
+  }
   if (what === 'single') {
     // One flag on the inside of the turn; the skier goes around the outside of it.
     gate.kind = 'single';
@@ -948,6 +1020,8 @@ function addGate(S) {
   if (what || S.sig === 'lift' || S.sig === 'open') S.obs.sort((p, q) => p.y - q.y);
   S.gates.push(gate);
   G.x = gate.x; G.y = gate.y; G.n++;
+  G.w = gate.w; G.single = gate.kind === 'single'; G.closed = gate.kind === 'closed'; G.out = gate.out || null;
+  if (!G.pondNext) delete G.setup;
   if (what === 'pond') G.pond = true; else delete G.pond;
   G.alt = gate.alt || null;
   if (!G.alt) delete G.alt;
@@ -1317,15 +1391,19 @@ export function step(S, dt) {
   if (S.x < EDGE || S.x > WIDE - EDGE) { S.x = clamp(S.x, EDGE, WIDE - EDGE); S.vx = 0; S.slip = 0; }
   S.y += S.speed * dt;
 
-  while (S.next < S.gates.length && S.gates[S.next].y <= S.y) {
+  // a closed gate: which side of its flags the skier is on as they reach the top flag
+  const cg = S.gates[S.next];
+  if (cg && cg.kind === 'closed' && cg.top == null && S.y >= cg.y - cg.h / 2) { cg.top = Math.sign(S.x - cg.x) || 1; cg.topNear = !flying && Math.abs(S.x - cg.x) < TUNE.pole; }
+  while (S.next < S.gates.length && (S.gates[S.next].kind === 'closed' ? S.gates[S.next].y + S.gates[S.next].h / 2 : S.gates[S.next].y) <= S.y) {
     const gate = S.gates[S.next++];
-    const made = gate.kind === 'single' ? (S.x - gate.pole) * gate.pass >= 1
+    const made = gate.kind === 'closed' ? gate.top != null && (Math.sign(S.x - gate.x) || 1) !== gate.top
+      : gate.kind === 'single' ? (S.x - gate.pole) * gate.pass >= 1
       : Math.abs(S.x - gate.x) <= gate.w / 2 || (!!gate.alt && Math.abs(S.x - gate.alt.x) <= gate.alt.w / 2) || (!!gate.alt2 && Math.abs(S.x - gate.alt2.x) <= gate.alt2.w / 2);
     gate.state = made ? 1 : 2;
     gate.at = S.time;
     if (made) { S.made++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak); } else { S.missed++; S.streak = 0; S.flow = 0; }
     ev.push({ gate, made, streak: S.streak, last: timed(S) && gate.n === S.gates.length });
-    const mode = S.flagHit || FLAG_HIT.mode, hit = mode === 'none' || flying ? null : polesAt(gate, S.x)[0];
+    const mode = S.flagHit || FLAG_HIT.mode, hit = mode === 'none' || flying ? null : polesAt(gate, S.x)[0] || (gate.topNear ? { x: gate.x, i: 0 } : null);
     if (hit) {
       S.touched = (S.touched || 0) + 1;
       // A real gate pole is hinged at the snow on a spring. The skier's push knocks it the
@@ -1563,15 +1641,38 @@ export function skied(S, count = HINT.reach) {
 export function follow(S) {
   const g = S.gates[S.next];
   if (!g) return S.x;
-  const prev = S.gates[S.next - 1] || { x: WIDE / 2, y: 0 };
+  const p0 = S.gates[S.next - 1] || { x: WIDE / 2, y: 0 };
+  let prev = p0.kind === 'closed' ? p0.out : p0;               // where the line leaves the last gate
   const after = S.gates[S.next + 1] || g;
-  const room = Math.max(0, g.w / 2 - 3.5);
-  const to = { x: g.x + clamp((prev.x + after.x) / 2 - g.x, -room, room) * 0.6, y: g.y };
+  const room = Math.max(0, g.w / 2 - (S.tight ? TIGHT.edge : 3.5));
+  let to = { x: g.x + clamp((prev.x + after.x) / 2 - g.x, -room, room) * 0.6, y: g.y };
+  if (S.tight) {
+    // the fastest line (SETTER.diamond 'fastest'): as straight as the gates allow, each gate taken
+    // at the edge on the way to the next, the string pulled tight
+    const a = S.gates[S.next + 1], u = a && a.y > prev.y ? (g.y - prev.y) / (a.y - prev.y) : 0.5;
+    const ax = a ? (a.kind === 'closed' ? a.x : a.x) : g.x;
+    to = { x: g.x + clamp(prev.x + (ax - prev.x) * u - g.x, -room, room), y: g.y };
+  }
+  if (g.setup && SETTER.pondset) {
+    // the gate before a pond: through its side nearest the pond's line, to be straight at the water
+    to = { x: g.x + clamp(after.x - g.x, -room, room), y: g.y };
+  } else if (p0.setup && SETTER.pondset) {
+    // across the pond: as straight as both gates allow
+    const r0 = Math.max(0, p0.w / 2 - 3.5);
+    prev = { x: p0.x + clamp(g.x - p0.x, -r0, r0), y: p0.y };
+    to = { x: g.x + clamp(prev.x - g.x, -room, room), y: g.y };
+  }
+  if (g.kind === 'closed') {
+    // a closed gate: in from one side, across between its flags, out on the other side
+    const look = S.y + S.speed * SETTER.look;
+    if (look < g.in.y) to = g.in; else { prev = g.in; to = g.out; }
+  }
   // in slush, look further ahead and lean less: smooth, round turns
   const sl = !!(S.slush && S.slush.length) && onSlush(S, S.y + S.speed * 0.6);
   // on slippery ice, start each turn early (ICE_AIM.look)
   const icy = (ICE.drift > 0 || ICE.skid > 0) && under(S) === 'ice';
-  const ahead = S.y + S.speed * (sl ? SLUSH_AIM.look : icy ? ICE_AIM.look : 0.16);
+  const zig = g.kind === 'closed' || p0.kind === 'closed';      // through a flush: look further ahead, the turns come quick
+  const ahead = S.y + S.speed * (zig ? SETTER.look : sl ? SLUSH_AIM.look : icy ? ICE_AIM.look : 0.16);
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
   let on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
   // a zone straight below its ramp: run straight at the ramp, and straight off it
@@ -1602,7 +1703,7 @@ export function follow(S) {
       if (Math.abs(ahead - g.y) < 6) on = clamp(on, g.x - g.w / 2 + TUNE.pole + 1.5, g.x + g.w / 2 - TUNE.pole - 1.5);
     }
   }
-  let aim = on + (on - S.x) * (sl ? SLUSH_AIM.lean : 0.6);   // lean past it a little, to make up for the skier's lag
+  let aim = on + (on - S.x) * (sl ? SLUSH_AIM.lean : zig ? SETTER.lean : 0.6);   // lean past it a little, to make up for the skier's lag
   // in slush, the line itself eases across: no sudden swings of the thumb
   if (sl && SLUSH_AIM.tau > 0) {
     const F = S.fs && S.time - S.fs.t < 0.1 ? S.fs : { x: S.fa != null && S.time - S.faT < 0.1 ? S.fa : aim, t: S.time };
@@ -1731,13 +1832,53 @@ export const openGoalMet = (S, id, level) => { const g = OPEN_GOALS.find(q => q.
 // The time the line above takes on a course: the yardstick for its medals.
 const pars = new Map();
 export function par(S) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([COURSE, CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND]);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([COURSE, CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED]);
   if (!pars.has(key)) {
     const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course);
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
     pars.set(key, total(T));
   }
   return pars.get(key);
+}
+// A thumb that holds still and moves only when the next gate's window no longer holds its line,
+// then jumps to a spot inside as many gates ahead at once as it can: the laziest way down, and
+// often the quickest, since a straight run scrubs no speed. Through flushes and on flats it skis
+// the line. Steps of 1/60 s.
+export const STILL = { marg: 1.2, lead: 0.55, tau: 0.18 };
+// the thumbs fastest() tries: [marg, lead, tau]; a lazier one can be quicker, being smoother
+export const STILLS = [[1.2, 0.55, 0.18], [1.8, 0.45, 0.25], [1.5, 0.5, 0.22], [1.2, 0.4, 0.3], [1.0, 0.6, 0.15], [0.8, 0.65, 0.12], [0.6, 0.7, 0.1]];
+export function stillAim(S) {
+  const g = S.gates[S.next], p0 = S.gates[S.next - 1], st = S.still || (S.still = { tx: S.x, at: S.x });
+  if (!g || g.kind === 'closed' || (p0 && p0.kind === 'closed') || (S.flats && S.flats.length && onFlat(S, S.y + S.speed * 0.3))) { st.tx = st.at = follow(S); return st.at; }
+  const P = S.stillHow || [STILL.marg, STILL.lead, STILL.tau], m = P[0], win = q => q.kind === 'closed' ? null : q.kind === 'single' ? (q.pass > 0 ? [q.pole + 1 + m, WIDE] : [0, q.pole - 1 - m]) : [q.x - q.w / 2 + m, q.x + q.w / 2 - m];
+  const [a, b] = win(g), ahead = (g.y - S.y) / Math.max(10, S.speed);
+  if ((st.tx < a || st.tx > b) && ahead < P[1] + 0.6) {
+    let lo = -1e9, hi = 1e9;
+    for (let i = S.next; i < S.gates.length; i++) {
+      const w = win(S.gates[i]); if (!w) break;
+      const L = Math.max(lo, w[0]), H = Math.min(hi, w[1]); if (L > H) break; lo = L; hi = H;
+    }
+    st.tx = clamp(st.tx, lo, hi);
+  }
+  st.at += (st.tx - st.at) * Math.min(1, (1 / 60) / P[2]);
+  return st.at;
+}
+// The fastest line the game finds (SETTER.diamond 'fastest'): the same skier, taking each gate at
+// its edge, the string pulled tight. Only a clean run counts; else the line's own time.
+const fasts = new Map();
+export function fastest(S) {
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([COURSE, CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED]);
+  if (!fasts.has(key)) {
+    let best = par(S);
+    for (const how of ['tight', ...STILLS]) {
+      const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course);
+      if (how === 'tight') T.tight = true; else T.stillHow = how;
+      for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, how === 'tight' ? follow(T) : stillAim(T)); step(T, 1 / 60); }
+      if (T.ended && !T.missed && !T.falls) best = Math.min(best, total(T));
+    }
+    fasts.set(key, best);
+  }
+  return fasts.get(key);
 }
 export const MEDALS = ['', 'Bronze', 'Silver', 'Gold', 'Diamond'];
 const MARGIN = [0, 8, 3.5, 1];             // seconds over par that still earn bronze, silver, gold
@@ -1749,7 +1890,7 @@ const marginOf = (S, m) => {
   return m === 3 && S.mode === 'course' && specOf(S.course).gold != null ? specOf(S.course).gold : MARGIN[m];
 };
 export const topMedal = () => (SCORE.past != null ? 4 : 3);
-export const medalTime = (S, m) => Math.round((par(S) + marginOf(S, m)) * 100) / 100;
+export const medalTime = (S, m) => Math.round(((m === 4 && SETTER.diamond === 'fastest' ? fastest(S) : par(S)) + marginOf(S, m)) * 100) / 100;
 export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal()).find(m => time <= medalTime(S, m)) || 0);
 
 // How far along the run is, for the music: down the course, or toward forty gates.
@@ -2511,6 +2652,7 @@ export default class Slalom {
     const patch = (S.patches || []).find(p => between(p) && p.kind !== 'berm');
     let say;
     if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
+    else if (g.kind === 'closed') say = `A sideways gate: its flags stand one above the other. Cross between them from ${g.in.x < g.x ? 'left to right' : 'right to left'}, then swing back for the next.`;
     else if (g.delay) say = 'The next gate is far across the hill. Start your turn early and make one big round arc.';
     else if ((S.ponds || []).some(w => w.y0 > S.y - 2 && w.y0 < g.y)) say = 'A pond: finish your turn before the water, then hold your thumb still until you’re across. Turning on the water slows you, and too slow, you sink.';
     else if (onSlush(S, g.y - 1)) say = 'Slush: heavy wet snow. Steer smoothly: a sudden yank of your thumb makes it grab your skis. Start the turn early and keep it round.';
