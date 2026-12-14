@@ -213,7 +213,9 @@ test('banked turns: Jack\'s picks; placed on the line they are ridden, faster, a
   const off = run(17);
   BERM.hint = 'bank';
   const ride = run(17);
-  assert.ok(ride.on > 3 && ride.t < off.t - 0.2, 'riding the banks is the fast way');
+  // (with the band to ride, 2026-12-13, the low part of the wall gives nothing, so the hint
+  // line's gain is smaller; a late thumb that skips the banks misses the hairpins after them)
+  assert.ok(ride.on > 3 && ride.t < off.t - 0.1, 'riding the banks is the fast way');
   for (let c = 1; c <= COURSES; c++) assert.equal(run(c).bad, 0, 'course ' + c + ' clean');
   Object.assign(BERM, mine);
 });

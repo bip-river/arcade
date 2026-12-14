@@ -160,9 +160,9 @@ export const setBerm = o => Object.assign(BERM, o);
 // before). look: 'today' or 'band' (the band to ride is packed smooth and grey-blue by the skiers
 // before you, between two old ride lines, and the lip above it is a soft overhang; slalomart.js).
 // A gap below 1 makes the hint line fall on the gully; a swing past 1.15 breaks it on course 18.
-export const BANKS_V1 = { gap: 1, swing: 1, band: 0, lip: 0, look: 'today' };
-export const BANKS_READ = { gap: 1, swing: 1.15, band: 0.25, lip: 0.8, look: 'band' };
-export const BANKS = { ...BANKS_V1 };
+export const BANKS_V1 = { gap: 1, swing: 1, band: 0, lip: 0, look: 'today', shape: 'wedge', bend: 0 };
+export const BANKS_READ = { gap: 1, swing: 1.15, band: 0.25, lip: 0.8, look: 'band', shape: 'turn', bend: 0 };
+export const BANKS = { ...BANKS_READ };   // Jack's picks, 2026-12-13
 export const setBanks = o => Object.assign(BANKS, o);
 // Jumps and landing zones. air: 'fixed' (every flight off a ramp lasts the same, as through
 // 0.50.0, so a slow skier still flies far) or 'speed' (as off a real kicker: the faster you hit
@@ -273,9 +273,19 @@ export function ridgeAt(r, y) {
 }
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
+// shape 'wedge' (as through 0.56.0): the same height reached further out toward the bank's ends,
+// so its contours bent the wrong way, opening away from the turn. 'turn' (Jack, 2026-12-13: "the
+// band and old ride lines appear to be opposite of what it should be"): contours run round the
+// turn like the lip, furthest out at the apex and coming in toward the ends, where the wall tapers.
 export function bankAt(p, x, y) {
-  const across = clamp(((x - p.x) * p.side + 2) / (p.rx + 2), 0, 1), along = 1 - ((y - p.y) / p.ry) ** 2;
-  return across * Math.max(0, along);
+  const v = (y - p.y) / p.ry, along = 1 - v * v;
+  if (along <= 0) return 0;
+  if (BANKS.shape === 'turn') {
+    // between an inner arc and the lip, both furthest out at the apex
+    const E = p.rx * Math.sqrt(along), z = -2 + BANKS.bend * E;
+    return clamp(((x - p.x) * p.side - z) / (E - z || 1), 0, 1) * Math.min(1, along * 3);
+  }
+  return clamp(((x - p.x) * p.side + 2) / (p.rx + 2), 0, 1) * along;
 }
 // How high the snow is at (x, y) inside a mogul patch: 0 in a trough, 1 on top of a bump.
 export function bumpAt(x, y) {

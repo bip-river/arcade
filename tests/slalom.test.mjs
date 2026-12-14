@@ -424,6 +424,8 @@ test('landings: each long jump records where and how it came down (in, short, lo
   const { LANDED, LANDED_READ, ICE, ICE_READ } = await import('../js/games/slalom.js');
   assert.deepEqual(LANDED, LANDED_READ);
   assert.deepEqual(ICE, ICE_READ, 'ice: Jack\'s picks');
+  const { BANKS, BANKS_READ } = await import('../js/games/slalom.js');
+  assert.deepEqual(BANKS, BANKS_READ, 'banks: Jack\'s picks');
   const withZones = Array.from({ length: COURSES }, (_, i) => i + 1).filter(n => newCourse(n).ramps.some(r => r.zone));
   assert.ok(withZones.length >= 2);
   for (const n of withZones) {

@@ -658,7 +658,7 @@ function bermWall(g, u, p) {
   const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
   const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
   let c = walls.get(p);
-  const look = BANKS.look === 'band' ? `band${BANKS.band},${BANKS.lip}` : 'today';
+  const look = (BANKS.look === 'band' ? `band${BANKS.band},${BANKS.lip}` : 'today') + BANKS.shape + BANKS.bend;
   if (!c || c.W !== W || c.H !== H || c.marks !== BERM.marks || c.look !== look) {
     const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
     const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
@@ -667,8 +667,8 @@ function bermWall(g, u, p) {
       const x = i * s - p.rx - pad, y = j * s - p.ry - pad, e = (x / p.rx) ** 2 + (y / p.ry) ** 2, out = x * side;
       let r = 0, gg = 0, b = 0, a = 0;
       if (e <= 1 && out >= -2) {
-        const h = bankAt({ x: 0, y: 0, rx: p.rx, ry: p.ry, side }, x, y);
-        const dx = side / (p.rx + 2) * (1 - (y / p.ry) ** 2), dy = Math.max(0, Math.min(1, (out + 2) / (p.rx + 2))) * (-2 * y / p.ry ** 2);
+        const q0 = { x: 0, y: 0, rx: p.rx, ry: p.ry, side }, h = bankAt(q0, x, y);
+        const dx = (bankAt(q0, x + 0.05, y) - bankAt(q0, x - 0.05, y)) / 0.1, dy = (bankAt(q0, x, y + 0.05) - bankAt(q0, x, y - 0.05)) / 0.1;
         const lit = Math.max(-1, Math.min(1, (dx * Lx + dy * Ly) * -16));   // + facing the light
         const sh = lit < 0 ? -lit : 0, br = lit > 0 ? lit : 0;
         r = 240 - 110 * sh + 15 * br; gg = 244 - 84 * sh + 11 * br; b = 249 - 52 * sh + 6 * br;
@@ -676,7 +676,7 @@ function bermWall(g, u, p) {
         r -= 34 * crease; gg -= 24 * crease; b -= 12 * crease;
         a = Math.min(1, h * 9) * (0.55 + 0.45 * Math.min(1, h * 2.2));
         if (BERM.marks && h > 0.12 && (h * 6) % 1 < 0.07) { r -= 14; gg -= 10; b -= 6; }              // grooming round the curve
-        if (look !== 'today') {
+        if (BANKS.look === 'band') {
           // the band to ride: packed smooth and grey-blue between two old ride lines; above it a soft overhang
           const lo = BANKS.band, hi = BANKS.lip || 1;
           if (h >= lo && h < hi) { r -= 22; gg -= 12; b -= 2; a = Math.max(a, 0.85); }
