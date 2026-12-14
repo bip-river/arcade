@@ -2323,7 +2323,7 @@ export default class Slalom {
       tick: dt => this.tick(dt),
       draw: alpha => this.draw(alpha),
       onHold: () => this.held(),
-      onGo: () => { this.banner.hide(); this.drag = null; haptics.dragging(VIBE.iphone === 'drag'); },
+      onGo: () => { this.banner.hide(); this.hintState(); this.drag = null; haptics.dragging(VIBE.iphone === 'drag'); },
     });
     this.banner = tapToGo(this.wrap, () => this.go());
 
@@ -2468,9 +2468,10 @@ export default class Slalom {
 
   showBanner() {
     const S = this.S;
-    if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); return; }
+    if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.hintState(); return; }
     if (S.started) this.banner.show('Paused', 'The skier is waiting.');
     else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
+    this.hintState();
   }
   // The start card's own pieces (CARDS): the new thing in a moving picture, and the goals.
   introMore() {
@@ -2582,7 +2583,14 @@ export default class Slalom {
     const S = this.S;
     this.shownTenth = Math.round(S.time * 10);
     this.shell.status(this.status());
-    this.shell.tool('hint', { disabled: !!S.ended || !!this.mapEl });
+    this.hintState();
+  }
+
+  // Hint points at the next gates, so it's off whenever a card or the map covers the slope
+  // (Jack, 2026-12-14: it showed over the start card and the map).
+  hintState() {
+    const S = this.S;
+    this.shell.tool('hint', { disabled: !S || !!S.ended || !!this.mapEl || this.banner.shown });
   }
 
   end() {
@@ -2775,7 +2783,7 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     // nothing to point at under the map, a card or a menu
-    if (!quiet && (this.mapEl || (typeof document !== 'undefined' && document.querySelector('.scrim')))) return;
+    if (!quiet && (this.mapEl || this.banner.shown || (typeof document !== 'undefined' && document.querySelector('.scrim')))) return;
     this.lineTo = passed(S) + HINT.reach;
     this.hintPath = HINT.path === 'skied' ? skied(S) : null;
     if (quiet) return;                 // the line only (a first run's gentle start)
