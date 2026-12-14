@@ -151,6 +151,19 @@ export const BERM_V1 = { place: 'pole', bank: 0, sling: 0, hint: 'straight', loo
 // of the turn, the hint line rides it, a curved wall with grooming and old ride lines.
 export const BERM = { ...BERM_V1, place: 'line', bank: 60, sling: 0.3, hint: 'bank', look: 'wall', marks: true };
 export const setBerm = o => Object.assign(BERM, o);
+// Banks you need, with a band to ride (Jack, 2026-12-13: "banked turns don't really provide much
+// challenge"; measured: late thumbs lost 1.8 s on the gully, the plain course 5 s). gap: the gate
+// after a bank comes this much sooner (1 as before), swing: and this much further back across, so
+// the turn is a hairpin that only the bank's wall can turn you round in time. band: below this
+// height up the wall it does nothing (no push, no carry: you're just turning on flat snow; 0 as
+// before). lip: above this height you ride over the top, lose speed and stumble (0 = never, as
+// before). look: 'today' or 'band' (the band to ride is packed smooth and grey-blue by the skiers
+// before you, between two old ride lines, and the lip above it is a soft overhang; slalomart.js).
+// A gap below 1 makes the hint line fall on the gully; a swing past 1.15 breaks it on course 18.
+export const BANKS_V1 = { gap: 1, swing: 1, band: 0, lip: 0, look: 'today', shape: 'wedge', bend: 0 };
+export const BANKS_READ = { gap: 1, swing: 1.15, band: 0.25, lip: 0.8, look: 'band', shape: 'turn', bend: 0 };
+export const BANKS = { ...BANKS_READ };   // Jack's picks, 2026-12-13
+export const setBanks = o => Object.assign(BANKS, o);
 // Jumps and landing zones. air: 'fixed' (every flight off a ramp lasts the same, as through
 // 0.50.0, so a slow skier still flies far) or 'speed' (as off a real kicker: the faster you hit
 // it the longer you fly, so the distance grows with speed squared; at full speed as before).
@@ -168,6 +181,46 @@ export const setBerm = o => Object.assign(BERM, o);
 export const JUMPS_V1 = { air: 'fixed', knuckle: 0, runin: 14, rise: 1, land: 'none', zone: 'oval', ramp: 'today', aim: 'thumb' };
 // Jack's picks (2026-12-12), and aim 'drift' after he found steering off a landing went the wrong way
 export const JUMPS = { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift' };
+// How a long jump's landing shows (Jack, 2026-12-13: "successful or unsuccessful landing within
+// zone is not clear"). flash: the zone's dye lines flash gold when you land in it, and stay gold
+// (a zone missed stays grey). chip: a "−0.3 s" chip pops up where you touched down in the zone,
+// "Short" or "Long" where you missed it. marks: a miss leaves a hard landing's gouge in the snow.
+// spot: in the air, a ring on the snow where you'll come down, gold if that's in the zone.
+// strip: each zone on the top strip, gold when landed in, red when missed.
+// place: 'line' (as through 0.56.0: the zone on the line toward the next gate, set for 95% of
+// full speed, so a straight run at the ramp flew long and wide) or 'below' (Jack, 2026-12-13: the
+// zone straight below its ramp, where a straight jump at full speed lands; the gate after a jump
+// swings less, as on a real kicker line; slower lands short, sideways lands wide).
+// size: how big the zones are (1 as through 0.56.0; smaller asks for a straighter, faster takeoff).
+export const LANDED_V1 = { flash: false, chip: false, marks: false, spot: false, strip: false, place: 'line', size: 1 };
+export const LANDED_READ = { flash: true, chip: true, marks: true, spot: false, strip: false, place: 'below', size: 0.8 };
+// Jack's picks (2026-12-13): zones below the ramps (card), a fifth smaller, flash, chip and marks
+export const LANDED = { ...LANDED_READ };
+export const setLanded = o => Object.assign(LANDED, o);
+// how a landing went against its zone: in, short, long, or wide (more off to the side than
+// along: only with zones straight below the ramp, where wide is its own mistake)
+const landHow = (z, S, inZone) => inZone ? 'in'
+  : LANDED.place === 'below' && Math.abs(S.x - z.x) / z.rx > Math.abs(S.y - z.y) / z.ry ? 'wide'
+  : S.y < z.y ? 'short' : 'long';
+// Ice (Jack, 2026-12-13: "ice doesn't really provide much challenge"; measured: the frozen lake
+// cost late thumbs nothing, its gates swing only half as far). grip: how well the edges turn you
+// on it (1 as before: TUNE.iceCarve). drift: real ice is slippery, not sluggish. When the
+// skis turn, the body keeps sliding the old way, this share of the change, and dies away over
+// hold seconds (off the ice the edges bite and it dies at once). scrape: speed lost sliding
+// sideways (per unit of slide per second, as a share). turns: how far the lake's gates swing
+// (0.55 as before; 1 = as on snow). look: 'today' or 'glare' (sheen, and scrape marks where
+// you slid; slalomart.js).
+// skid: asking the skis for a sharper turn than the ice will hold (the thumb this far ahead of
+// where the skis are going, in sideways speed) skids them: they slide out wide the way you were
+// going (slide, in units per second, dying over hold), and the scrape takes loss of your speed.
+// Start turns early and gently and they hold. (0 = never, as before.)
+export const ICE_V1 = { grip: 1, drift: 0, hold: 0.5, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 0.55, look: 'today' };
+export const ICE_READ = { grip: 1, drift: 0.15, hold: 0.4, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 1.4, look: 'glare' };
+export const ICE = { ...ICE_READ };   // Jack's picks, 2026-12-13
+export const setIce = o => Object.assign(ICE, o);
+// how the hint line skis slippery ice: looking further ahead, and steering against the slide
+export const ICE_AIM = { look: 0.16, counter: 1 };
+const iceAt = (S, y) => (S.patches || []).some(p => p.kind === 'ice' && Math.abs(p.y - y) < p.ry && inPatch(p, S.x, y));
 export const setJumps = o => Object.assign(JUMPS, o);
 // Forks. clear: 'some' (as through 0.50.0: the straight way, the way to the wide side and the
 // way on from it are kept clear of trees, but not wide side to wide side, nor the middle way of
@@ -220,9 +273,19 @@ export function ridgeAt(r, y) {
 }
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
+// shape 'wedge' (as through 0.56.0): the same height reached further out toward the bank's ends,
+// so its contours bent the wrong way, opening away from the turn. 'turn' (Jack, 2026-12-13: "the
+// band and old ride lines appear to be opposite of what it should be"): contours run round the
+// turn like the lip, furthest out at the apex and coming in toward the ends, where the wall tapers.
 export function bankAt(p, x, y) {
-  const across = clamp(((x - p.x) * p.side + 2) / (p.rx + 2), 0, 1), along = 1 - ((y - p.y) / p.ry) ** 2;
-  return across * Math.max(0, along);
+  const v = (y - p.y) / p.ry, along = 1 - v * v;
+  if (along <= 0) return 0;
+  if (BANKS.shape === 'turn') {
+    // between an inner arc and the lip, both furthest out at the apex
+    const E = p.rx * Math.sqrt(along), z = -2 + BANKS.bend * E;
+    return clamp(((x - p.x) * p.side - z) / (E - z || 1), 0, 1) * Math.min(1, along * 3);
+  }
+  return clamp(((x - p.x) * p.side + 2) / (p.rx + 2), 0, 1) * along;
 }
 // How high the snow is at (x, y) inside a mogul patch: 0 in a trough, 1 on top of a bump.
 export function bumpAt(x, y) {
@@ -254,7 +317,7 @@ export const heightAt = (S, x, y) => bumpAt(x, y) * buildAt(S, x, y);
 export const FEATURES = {
   single: { name: 'single flags', how: 'Pass each one on the side its pennant points to.' },
   deep: { name: 'deep snow', how: 'It slows you down. Go around it when you can.' },
-  ice: { name: 'ice', how: 'It’s fast, but you can hardly turn on it. Line up before you reach it.' },
+  ice: { name: 'ice', how: 'It’s fast, and your skis slide wide after every turn. Start each turn early.' },
   tight: { name: 'tight pairs', how: 'Two narrow gates close together. Set up for both at once.' },
   jump: { name: 'jumps', how: 'Hit the ramp to clear the log. You can’t steer in the air.' },
   moguls: { name: 'moguls', how: 'Bumps lift you, so you can only steer in the dips between them. Turn early.' },
@@ -286,7 +349,7 @@ export const SIGS = {
   narrowing: { name: 'Narrowing', how: 'Each gate is a little narrower than the last.' },
   single: { name: 'Single flags', how: FEATURES.single.how },
   deep: { name: 'Deep snow', how: FEATURES.deep.how },
-  lake: { name: 'Frozen lake', how: 'One long crossing of ice, with gates on it. Line up before you reach it.' },
+  lake: { name: 'Frozen lake', how: 'One long crossing of ice, with gates on it. Your skis slide wide, so turn early.' },
   tight: { name: 'Tight pairs', how: FEATURES.tight.how },
   jump: { name: 'Jumps', how: FEATURES.jump.how },
   dawn: { name: 'At dawn', how: 'Everything from Green and Blue, in the first light.' },
@@ -577,7 +640,7 @@ function addGate(S) {
     if (G.n % 2 === 0) { x = WIDE / 2 + G.side * g.swing * (0.8 + 0.2 * rnd(S)); y = START + (G.n / 2) * span; }
     else { x = WIDE / 2 + G.side * g.swing * (0.6 + 0.4 * rnd(S)); y = G.y + span * (0.4 + 0.2 * rnd(S)); }
   } else {
-    const swing = g.swing * (S.sig === 'lake' && G.n >= 4 && G.n <= 9 ? 0.55 : 1);
+    const swing = g.swing * (S.sig === 'lake' && G.n >= 4 && G.n <= 9 ? ICE.turns : 1);
     const reach = swing + g.width / 2 + 6;
     G.c = clamp(G.c + (rnd(S) - 0.5) * 12, Math.min(reach, WIDE / 2), Math.max(WIDE - reach, WIDE / 2));
     const straight = g.t > 0.3 && rnd(S) < 0.12 && S.sig !== 'lift';
@@ -607,7 +670,14 @@ function addGate(S) {
     x = clamp(G.c + G.side * g.swing * DELAY.across, w / 2 + 6, WIDE - w / 2 - 6);
     y = G.y + (y - G.y) * DELAY.gap;
   } else if (what === 'delay') what = null;
+  if (G.berm && !second && !stacked && !G.alt && (BANKS.gap !== 1 || BANKS.swing !== 1)) {
+    // the gate after a bank: sooner and further back across, a hairpin round the bank
+    x = clamp(G.x + (x - G.x) * BANKS.swing, w / 2 + 6, WIDE - w / 2 - 6);
+    y = G.y + (y - G.y) * BANKS.gap;
+  }
+  G.berm = false;
   if (what === 'wall' && !G.alt) { x = clamp(G.c + G.side * g.swing * WALL.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6); y = G.y + (y - G.y) * WALL.gap; }
+  if (what === 'landing' && LANDED.place === 'below' && !G.alt) x = clamp(G.x + (x - G.x) * 0.4, w / 2 + 6, WIDE - w / 2 - 6);
   if (what === 'slush' && !G.alt) x = clamp(G.c + G.side * g.swing * SLUSH.swing * (0.85 + 0.15 * rnd(S)), w / 2 + 6, WIDE - w / 2 - 6);
   if (what === 'flat' && !G.alt) x = clamp(G.c + G.side * g.swing * FLATS.line, w / 2 + 6, WIDE - w / 2 - 6);
   if (what === 'pond' && G.pond) what = null;       // never two ponds running: room to get your speed back
@@ -680,7 +750,14 @@ function addGate(S) {
     // A long jump: the ramp, a log below it, and a zone where a skier at full speed lands.
     const run = JUMPS.runin, dy = gate.y - G.y, a = at(run / dy), b = at((run + 20) / dy), land = run + g.speed * LONG_AIR * (JUMPS.air === 'speed' ? TAKEOFF ** 2 : 1), c = at(land / dy);
     const k = S.sig === 'kickers' ? (G.kick = (G.kick || 0) + 1) % 3 : 0;      // a kicker line's zones get smaller
-    S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5.5, air: LONG_AIR, zone: { x: r1(c.x), y: r1(c.y), rx: 9 - 1.5 * k, ry: 6 - k } });
+    if (LANDED.place === 'below') {
+      // straight below the ramp, where a straight jump at full speed comes down (a little short
+      // of the zone's far edge, so full speed lands in it and a slower takeoff lands short)
+      const ry = (6 - k) * LANDED.size;
+      c.x = a.x; c.y = a.y + g.speed * LONG_AIR - 0.4 * ry;
+      b.x = a.x;
+    }
+    S.ramps.push({ x: r1(a.x), y: r1(a.y), half: 5.5, air: LONG_AIR, zone: { x: r1(c.x), y: r1(c.y), rx: r1((9 - 1.5 * k) * LANDED.size), ry: r1((6 - k) * LANDED.size) } });
     S.obs.push({ kind: 'log', x: r1(b.x), y: r1(b.y), half: 10, r: 10 });
     keep.push([a.x, a.y, 9], [b.x, b.y, 15], [c.x, c.y, 13]);
   } else if (what === 'moguls') {
@@ -692,6 +769,7 @@ function addGate(S) {
     // banked snow round the outside of the turn this gate is on
     const p = BERM.place === 'line' ? { x: gate.x, y: gate.y + 5 } : { x: gate.x + G.side * (gate.w / 2 - 1), y: gate.y + 3 };
     S.patches.push({ kind: 'berm', x: r1(p.x), y: r1(p.y), rx: 12, ry: 17, side: G.side });
+    G.berm = true;
     keep.push([p.x + G.side * 6, p.y, 15]);
   } else if (what === 'crest') {
     const c = at(CRESTS.place), side = gate.x < c.x ? -1 : 1;
@@ -996,6 +1074,7 @@ export const dip = S => 1 - heightAt(S, S.x, S.y);
 // A fall: the skier goes down, sliding on as far as FALL.slide lets them, away from what they
 // hit, but never as far as the next gate. S.fall keeps how, for the drawing.
 function goDown(S, what, from, rise) {
+  S.slip = 0;
   S.falls++; S.streak = 0; S.flow = 0;
   const v = S.speed;
   let dist = 0, dx = 0;
@@ -1070,7 +1149,12 @@ export function step(S, dt) {
       }
       S.flight = null;
       S.landAt = S.time;
-      ev.push({ land: true, zone: inZone, hard });
+      if (z) {
+        // where and how it came down, for the drawing (LANDED)
+        z.got = inZone;
+        (S.landings || (S.landings = [])).push({ x: r1(S.x), y: r1(S.y), at: S.time, how: landHow(z, S, inZone), z });
+      }
+      ev.push({ land: true, zone: inZone, hard, ...(z ? { how: landHow(z, S, inZone) } : {}) });
     }
   } else {
     // Just up after a fall: for a moment (GRACE), unless the player steers first, keep to the
@@ -1085,9 +1169,28 @@ export function step(S, dt) {
     // over a crest's top the skis go light: little grip, more the faster you go
     const onTop = CRESTS.light && (S.crests || []).find(c => S.y > c.y - 1.5 && S.y < c.y + 4);
     const light = onTop ? 1 - CRESTS.light * Math.min(1, S.speed / g.speed) : 1;
-    const carve = light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
+    const carve = light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve * ICE.grip : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : 1) * dt;
     const vx0 = S.vx;
     S.vx += clamp(want - S.vx, -carve, carve);
+    // on ice the body keeps sliding the old way when the skis turn (ICE.drift)
+    if (on === 'ice' && ICE.drift) S.slip = (S.slip || 0) - (S.vx - vx0) * ICE.drift;
+    // too sharp a turn on ice skids: the skis slide out wide and scrape off speed (ICE.skid)
+    S.need = on === 'ice' ? Math.abs(want - S.vx) : 0;
+    if (on === 'ice' && ICE.skid && S.need > ICE.skid && !(S.skidAt > S.time - 0.45) && Math.abs(S.vx) > 6) {
+      S.skidAt = S.time;
+      S.slip = (S.slip || 0) + Math.sign(S.vx) * ICE.slide;
+      S.speed *= 1 - ICE.loss;
+      S.stumble = { at: S.time, side: Math.sign(S.vx) || 1 };
+      S.flow = 0;
+      ev.push({ skid: true, wobble: true });
+    }
+    if (S.slip) {
+      S.slip *= Math.exp(-dt / (on === 'ice' ? ICE.hold : 0.08));
+      if (on === 'ice' && ICE.scrape) S.speed *= 1 - Math.min(0.5, Math.abs(S.slip) * ICE.scrape * dt);
+      const sc = S.scrapes || (S.scrapes = []), lq = sc[sc.length - 1];
+      if (Math.abs(S.slip) > 1.5 && on === 'ice' && !(lq && Math.hypot(lq.x - S.x, lq.y - S.y) < 0.8)) sc.push({ x: r1(S.x), y: r1(S.y), s: Math.sign(S.slip), k: Math.min(1, Math.abs(S.slip) / 12) });
+      if (Math.abs(S.slip) < 0.05) S.slip = 0;
+    }
     // how hard the skis are edging: how fast the sideways speed changes, smoothed (for ponds)
     S.edgeA = (S.edgeA || 0) + (Math.abs(S.vx - vx0) / dt - (S.edgeA || 0)) * Math.min(1, dt / 0.1);
     // how hard the thumb is yanking: how fast the sideways speed it asks for changes (per tenth
@@ -1135,7 +1238,16 @@ export function step(S, dt) {
     if (on === 'berm' && (BERM.bank || BERM.sling)) {
       // up the wall: it turns you back toward the inside, and keeps (or adds) your speed
       const p = S.patches.find(q => q.kind === 'berm' && inPatch(q, S.x, S.y));
-      if (p) { banked = bankAt(p, S.x, S.y); S.vx -= p.side * BERM.bank * banked * dt; }
+      if (p) banked = bankAt(p, S.x, S.y);
+      // over the lip (BANKS.lip): too high, the skis run off the top of the wall
+      if (p && BANKS.lip && banked >= BANKS.lip && !(S.lipAt > S.time - 0.8) && S.vx * p.side > 0) {
+        S.lipAt = S.time; S.speed *= 0.7; S.sling = 0; S.vx *= 0.3;
+        S.stumble = { at: S.time, side: p.side }; S.flow = 0;
+        ev.push({ lip: true, wobble: true });
+      }
+      // below the band (BANKS.band) the wall does nothing for you
+      if (banked < BANKS.band) banked = 0;
+      if (p) S.vx -= p.side * BERM.bank * banked * dt;
     }
     // the speed a bank's wall gave you carries on out of the turn, fading over about a second
     if (BERM.sling) S.sling = Math.max(banked * BERM.sling, (S.sling || 0) * Math.exp(-dt / BERM_CARRY));
@@ -1153,7 +1265,7 @@ export function step(S, dt) {
     const flow = on === 'moguls' && MOGULS.flow ? 1 + MOGULS.flow * Math.min(1, (S.flow || 0) / 5) : 1;
     // on a wall: faster, and a sideways skid sheds more speed
     const steep = onWall(S) ? WALL.steep : 1, scrub = steep > 1 ? WALL.scrub : TUNE.scrub;
-    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1) * (1 + (S.sling || 0));
+    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' && !(BANKS.band && !banked) ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : 1) * (1 + (S.sling || 0));
     if (onFlat(S) && FLATS.skate) {
       // skating: a quick flick of the thumb, the other way from the last one, pushes you on
       const K = S.sk || (S.sk = { x: S.tx, t: S.time, px: S.tx, dir: 0, last: -9 });
@@ -1201,8 +1313,8 @@ export function step(S, dt) {
     const p = S.patches.find(q => q.kind === 'camber' && inPatch(q, S.x, S.y));
     if (p) S.x += p.side * CAMBER.slip * Math.min(1.2, S.speed / g.speed) * dt;
   }
-  S.x += S.vx * dt;
-  if (S.x < EDGE || S.x > WIDE - EDGE) { S.x = clamp(S.x, EDGE, WIDE - EDGE); S.vx = 0; }
+  S.x += (S.vx + (S.slip || 0)) * dt;
+  if (S.x < EDGE || S.x > WIDE - EDGE) { S.x = clamp(S.x, EDGE, WIDE - EDGE); S.vx = 0; S.slip = 0; }
   S.y += S.speed * dt;
 
   while (S.next < S.gates.length && S.gates[S.next].y <= S.y) {
@@ -1457,9 +1569,14 @@ export function follow(S) {
   const to = { x: g.x + clamp((prev.x + after.x) / 2 - g.x, -room, room) * 0.6, y: g.y };
   // in slush, look further ahead and lean less: smooth, round turns
   const sl = !!(S.slush && S.slush.length) && onSlush(S, S.y + S.speed * 0.6);
-  const ahead = S.y + S.speed * (sl ? SLUSH_AIM.look : 0.16);
+  // on slippery ice, start each turn early (ICE_AIM.look)
+  const icy = (ICE.drift > 0 || ICE.skid > 0) && under(S) === 'ice';
+  const ahead = S.y + S.speed * (sl ? SLUSH_AIM.look : icy ? ICE_AIM.look : 0.16);
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
   let on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
+  // a zone straight below its ramp: run straight at the ramp, and straight off it
+  const rp = LANDED.place === 'below' && (S.ramps || []).find(r => r.zone && !r.used && r.y > S.y - 1 && r.y - S.y < JUMPS.runin + 8);
+  if (rp) on = rp.x;
   // along a bending ridge, its middle
   const rr = (S.ridges || []).find(r => r.bow && ahead >= r.y0 && ahead <= r.y1);
   if (rr) on = ridgeAt(rr, ahead).x;
@@ -1497,6 +1614,8 @@ export function follow(S) {
   if (S.slush && S.slush.length) { S.fa = aim; S.faT = S.time; }
   // on a pond, hold the thumb still from the moment you reach the water (Jack, 2026-12-13: an
   // angled line needs the thumb to slide at just the right speed, and any hitch is a turn)
+  // on ice, steer against the slide (ICE.drift): where the slide will carry you, aim the other way
+  if (S.slip && ICE.drift) aim = clamp(aim - S.slip * ICE.hold * ICE_AIM.counter, EDGE, WIDE - EDGE);
   const pw = POND_AIM.on && S.down === 0 ? pondAt(S) : null;
   if (pw) {
     if (S.pondAimFor !== pw.y0) { S.pondAimFor = pw.y0; S.pondAim = aim; }
@@ -1678,7 +1797,10 @@ export function topItems(S, s = {}, missAt = null, best = 0) {
 // state, and where the pace ghost is (a distance down the hill), or null.
 export function stripOf(S, paceY = null) {
   if (!TOPBAR.strip || !timed(S) || !(S.finish > 0)) return null;
-  return { at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: TOPBAR.pace && paceY != null ? clamp(paceY / S.finish, 0, 1) : null };
+  return {
+    at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: TOPBAR.pace && paceY != null ? clamp(paceY / S.finish, 0, 1) : null,
+    zones: LANDED.strip ? (S.ramps || []).filter(r => r.zone).map(r => [r.zone.y / S.finish, r.zone.got === true ? 1 : r.zone.got === false ? 2 : 0]) : null,
+  };
 }
 
 // ---------- start and finish cards (element 22; defaults as today until Jack picks) ----------
@@ -2353,14 +2475,14 @@ export default class Slalom {
     else if ((S.ridges || []).some(r => r.y1 > S.y && r.y0 < g.y)) say = 'A ridge: keep to the middle of the raised lane, and steer gently. Off the edge is a fall.';
     else if (g.alt2) say = 'A three-way fork. The narrow middle way is quickest; the wider ones are safer.';
     else if (S.obs.some(o => o.kind === 'tower' && between(o))) say = 'Swing wide round the lift tower, then cut back for the gate.';
-    else if (patch && patch.kind === 'ice') say = 'Get on your line before the ice. You can hardly turn on it, but it’s fast.';
+    else if (patch && patch.kind === 'ice') say = 'On the ice your skis slide wide after each turn. Start each turn early and steer back against the slide.';
     else if (patch && patch.kind === 'deep') say = 'The straight way clips deep snow. Going around it is longer but quicker.';
     else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.';
     else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`;
     else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
     else if (patch && patch.kind === 'moguls') say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.';
     else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
-    else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
+    else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = BANKS.band ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Too low does nothing, and over the top slows you.' : 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
     else if (after && after.y - g.y < 22) say = 'Gates stacked straight down. Keep your turns small and quick, close to the middle.';
     else if (g.kind === 'single') say = `Pass the next flag on its ${g.pass < 0 ? 'left' : 'right'}, the side its pennant points to. Stay close to it.`;
     else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';

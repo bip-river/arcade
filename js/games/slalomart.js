@@ -12,7 +12,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, MOGULS, BERM, bankAt, FORKS, CHUTE, JUMPS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -658,7 +658,8 @@ function bermWall(g, u, p) {
   const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
   const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
   let c = walls.get(p);
-  if (!c || c.W !== W || c.H !== H || c.marks !== BERM.marks) {
+  const look = (BANKS.look === 'band' ? `band${BANKS.band},${BANKS.lip}` : 'today') + BANKS.shape + BANKS.bend;
+  if (!c || c.W !== W || c.H !== H || c.marks !== BERM.marks || c.look !== look) {
     const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
     const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
     const Lx = -0.55, Ly = -0.83;                        // the light, from the upper left
@@ -666,8 +667,8 @@ function bermWall(g, u, p) {
       const x = i * s - p.rx - pad, y = j * s - p.ry - pad, e = (x / p.rx) ** 2 + (y / p.ry) ** 2, out = x * side;
       let r = 0, gg = 0, b = 0, a = 0;
       if (e <= 1 && out >= -2) {
-        const h = bankAt({ x: 0, y: 0, rx: p.rx, ry: p.ry, side }, x, y);
-        const dx = side / (p.rx + 2) * (1 - (y / p.ry) ** 2), dy = Math.max(0, Math.min(1, (out + 2) / (p.rx + 2))) * (-2 * y / p.ry ** 2);
+        const q0 = { x: 0, y: 0, rx: p.rx, ry: p.ry, side }, h = bankAt(q0, x, y);
+        const dx = (bankAt(q0, x + 0.05, y) - bankAt(q0, x - 0.05, y)) / 0.1, dy = (bankAt(q0, x, y + 0.05) - bankAt(q0, x, y - 0.05)) / 0.1;
         const lit = Math.max(-1, Math.min(1, (dx * Lx + dy * Ly) * -16));   // + facing the light
         const sh = lit < 0 ? -lit : 0, br = lit > 0 ? lit : 0;
         r = 240 - 110 * sh + 15 * br; gg = 244 - 84 * sh + 11 * br; b = 249 - 52 * sh + 6 * br;
@@ -675,7 +676,13 @@ function bermWall(g, u, p) {
         r -= 34 * crease; gg -= 24 * crease; b -= 12 * crease;
         a = Math.min(1, h * 9) * (0.55 + 0.45 * Math.min(1, h * 2.2));
         if (BERM.marks && h > 0.12 && (h * 6) % 1 < 0.07) { r -= 14; gg -= 10; b -= 6; }              // grooming round the curve
-        if (BERM.marks && (Math.abs(h - 0.5) < 0.012 || Math.abs(h - 0.58) < 0.012)) { r -= 40; gg -= 30; b -= 18; a = Math.max(a, 0.8); }   // old ride lines
+        if (BANKS.look === 'band') {
+          // the band to ride: packed smooth and grey-blue between two old ride lines; above it a soft overhang
+          const lo = BANKS.band, hi = BANKS.lip || 1;
+          if (h >= lo && h < hi) { r -= 22; gg -= 12; b -= 2; a = Math.max(a, 0.85); }
+          if (BERM.marks && (Math.abs(h - lo) < 0.014 || Math.abs(h - hi) < 0.014)) { r -= 46; gg -= 34; b -= 18; a = Math.max(a, 0.9); }
+          if (h >= hi && out > 0) { r += (255 - r) * 0.6; gg += (255 - gg) * 0.6; b += (255 - b) * 0.6; }
+        } else if (BERM.marks && (Math.abs(h - 0.5) < 0.012 || Math.abs(h - 0.58) < 0.012)) { r -= 40; gg -= 30; b -= 18; a = Math.max(a, 0.8); }   // old ride lines
         if (e > 0.86 && out > p.rx * 0.45) { const q = (e - 0.86) / 0.14; r = r + (255 - r) * q; gg = gg + (255 - gg) * q; b = b + (255 - b) * q; a = Math.max(a, 0.95); }   // the lip
       } else if (out > 0 && e > 1 && e < 1.3) {
         // the back of the lip falls away: shade fading out
@@ -684,7 +691,7 @@ function bermWall(g, u, p) {
       const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(a * 255);
     }
     cg.putImageData(img, 0, 0);
-    walls.set(p, c = { W, H, cv, marks: BERM.marks });
+    walls.set(p, c = { W, H, cv, marks: BERM.marks, look });
   }
   g.drawImage(c.cv, -(p.rx + pad) * u, -(p.ry + pad) * u, (p.rx + pad) * 2 * u, (p.ry + pad) * 2 * u);
 }
@@ -755,11 +762,18 @@ function zone(g, u, z) {
 
 // A landing zone as a real one is marked: blue dye lines across the landing slope where it
 // starts and ends, the sweet spot between in red, small pennants at the ends of the red line.
-function zoneLines(g, u, z) {
+function zoneLines(g, u, z, flash = 0) {
   const w = z.rx * 1.15 * u;
-  g.fillStyle = 'rgba(70,110,170,.07)'; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u);
+  // LANDED.flash: gold once landed in (bright for a moment), faded once missed
+  const got = LANDED.flash ? z.got : undefined;
+  g.save();
+  if (got === false) g.globalAlpha *= 0.35;
+  if (got === true) {
+    g.fillStyle = `rgba(222,178,72,${0.22 + 0.4 * flash})`; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u);
+  } else { g.fillStyle = 'rgba(70,110,170,.07)'; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u); }
   g.lineCap = 'round';
-  for (const [y, c, lw] of [[-z.ry, 'rgba(40,90,170,.55)', 0.45], [z.ry, 'rgba(40,90,170,.55)', 0.45], [0, 'rgba(165,42,33,.6)', 0.55]]) {
+  const blue = got === true ? 'rgba(176,128,30,.85)' : 'rgba(40,90,170,.55)', mid = got === true ? 'rgba(176,128,30,.95)' : 'rgba(165,42,33,.6)';
+  for (const [y, c, lw] of [[-z.ry, blue, 0.45], [z.ry, blue, 0.45], [0, mid, 0.55]]) {
     g.strokeStyle = c; g.lineWidth = lw * u; g.setLineDash([2.2 * u, 0.9 * u]);
     g.beginPath(); g.moveTo(-w, y * u); g.quadraticCurveTo(0, (y + 0.6) * u, w, y * u); g.stroke();
   }
@@ -767,8 +781,54 @@ function zoneLines(g, u, z) {
   for (const side of [-1, 1]) {
     const x = side * (w + 0.8 * u);
     g.strokeStyle = '#675d4f'; g.lineWidth = 0.22 * u; g.beginPath(); g.moveTo(x, 0.3 * u); g.lineTo(x, -3 * u); g.stroke();
-    P.layer(g, u, () => { g.moveTo(x, -3 * u); g.lineTo(x - side * 2 * u, -2.4 * u); g.lineTo(x, -1.8 * u); g.closePath(); }, 'accent', RED, 0.2);
+    P.layer(g, u, () => { g.moveTo(x, -3 * u); g.lineTo(x - side * 2 * u, -2.4 * u); g.lineTo(x, -1.8 * u); g.closePath(); }, 'accent', got === true ? '#d9a63a' : RED, 0.2);
   }
+  g.restore();
+}
+// A landing that missed its zone (LANDED.marks): the skis slapping down hard, two short gouges
+// and a scuff of thrown snow, short of the zone or past it.
+function landGouge(g, u, l) {
+  g.save();
+  g.strokeStyle = 'rgba(96,112,130,.55)'; g.lineCap = 'round'; g.lineWidth = 0.55 * u;
+  for (const x of [-0.9, 0.9]) { g.beginPath(); g.moveTo(x * u, -1.6 * u); g.lineTo(x * u, 1.4 * u); g.stroke(); }
+  g.fillStyle = 'rgba(120,138,156,.28)';
+  g.beginPath(); g.ellipse(0, 1.8 * u, 3.2 * u, 1.3 * u, 0, 0, 7); g.fill();
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4; g.beginPath(); g.arc(Math.cos(a) * 3.4 * u, 1.8 * u + Math.sin(a) * 1.6 * u, 0.32 * u, 0, 7); g.fill(); }
+  g.restore();
+}
+
+// Skid marks on ice: each slide leaves a pale smear the width of the skis, broader the harder it
+// slid, with the scratches of the two edges down it.
+function iceSmears(g, u, list, sx, sy, top, bottom) {
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  // a broad band through each run of scrapes, then the scratch lines of the two edges in it
+  for (const pass of [0, 1]) {
+    let prev = null;
+    for (const q of list) {
+      const near = prev && Math.hypot(q.x - prev.x, q.y - prev.y) < 2.2;
+      if (q.y < top - 4 || q.y > bottom + 4) { prev = null; continue; }
+      if (near) {
+        const k = (q.k + prev.k) / 2;
+        if (pass === 0) { g.strokeStyle = `rgba(255,255,255,${0.22 + 0.3 * k})`; g.lineWidth = (1 + 1.6 * k) * u; g.beginPath(); g.moveTo(sx(prev.x), sy(prev.y)); g.lineTo(sx(q.x), sy(q.y)); g.stroke(); }
+        else { g.strokeStyle = 'rgba(120,150,180,.35)'; g.lineWidth = 0.14 * u; for (const o of [-0.7, 0.7]) { g.beginPath(); g.moveTo(sx(prev.x + o), sy(prev.y)); g.lineTo(sx(q.x + o), sy(q.y)); g.stroke(); } }
+      }
+      prev = q;
+    }
+  }
+  g.restore();
+}
+
+// Ice chips flung off the edges while the skis slide: white flecks thrown out the way of the
+// slide, more and further the harder it slides.
+function iceSpray(g, u, S) {
+  const s = Math.sign(S.slip), k = Math.min(1, Math.abs(S.slip) / 10), t = S.time || 0;
+  g.save(); g.fillStyle = 'rgba(255,255,255,.9)'; g.strokeStyle = 'rgba(120,150,180,.45)'; g.lineWidth = 0.12 * u;
+  for (let i = 0; i < 4 + 6 * k; i++) {
+    const a = (t * 7 + i * 0.37) % 1, h = hash(i * 3.1 + Math.floor(t * 7 + i * 0.37));
+    const x = s * (1.4 + a * (1.5 + 2.5 * k) * (0.6 + h)) * u, y = (1.4 + a * 2 * h) * u, r = (0.35 - 0.2 * a) * u;
+    g.globalAlpha = 1 - a; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+  }
+  g.restore();
 }
 
 // A ramp as a built kicker: a packed face rising to a curved lip marked in blue dye, packed
@@ -947,9 +1007,22 @@ export function drawScene(g, view, S, o) {
     E.creek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0);
   }
   for (const r of S.ramps || []) {
-    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) { g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); (JUMPS.zone === 'lines' ? zoneLines : zone)(g, u, r.zone); g.restore(); }
+    if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) {
+      const l = LANDED.flash && (S.landings || []).find(q => q.z === r.zone && q.how === 'in'), fl = l ? Math.max(0, 1 - (S.time - l.at) / 0.7) : 0;
+      g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); (JUMPS.zone === 'lines' ? zoneLines : zone)(g, u, r.zone, fl); g.restore();
+    }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
     g.save(); g.translate(sx(r.x), sy(r.y)); if (JUMPS.ramp === 'kicker') kicker(g, u, r); else P.ramp(g, u, r.half, r.used); g.restore();
+  }
+
+  if (LANDED.marks) for (const l of S.landings || []) if (l.how !== 'in' && l.y > top - 4 && l.y < bottom + 4) { g.save(); g.translate(sx(l.x), sy(l.y)); landGouge(g, u, l); g.restore(); }
+  if (LANDED.spot && S.air > 0 && S.flight && S.flight.zone && S.down === 0) {
+    // where you'll come down: the skier carries straight on through the air
+    const z = S.flight.zone, lx = o.x + S.vx * S.air, ly = o.y + S.speed * S.air, inz = ((lx - z.x) / z.rx) ** 2 + ((ly - z.y) / z.ry) ** 2 <= 1;
+    g.save(); g.translate(sx(lx), sy(ly));
+    g.strokeStyle = inz ? 'rgba(206,150,40,.95)' : 'rgba(60,76,96,.6)'; g.lineWidth = 0.45 * u; g.setLineDash([1.2 * u, 0.7 * u]);
+    g.beginPath(); g.ellipse(0, 0, 2.6 * u, 1.6 * u, 0, 0, 7); g.stroke(); g.setLineDash([]);
+    g.restore();
   }
 
   // the shadows of trees and rocks, and the hollow round each one's foot
@@ -964,6 +1037,9 @@ export function drawScene(g, view, S, o) {
   // the tracks of the skis
   const surfAt = !SURF.marks ? null : (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return onSlush(S, y) ? 'deep' : null; };
   N.tracks(g, u, o.trail, o, S.down, sx, sy, surfAt);
+  // where the skis slid sideways on ice (ICE.look 'glare'): a broad scraped smear, white on the
+  // grey-blue, across the way the skier was going
+  if (ICE.look === 'glare' && S.scrapes) iceSmears(g, u, S.scrapes, sx, sy, top, bottom);
   // ponds over the tracks (the skis leave none on water), with the wake of a skier skimming
   for (const w of S.ponds || []) {
     if (w.y1 + 4 < top || w.y0 - 4 > bottom) continue;
@@ -1118,6 +1194,7 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(o.x), sy(o.y));
       if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
       if (S.grabAt != null) slushSplat(g, u, S);
+      if (ICE.look === 'glare' && S.down === 0 && Math.abs(S.slip || 0) > 1.5 && under(S) === 'ice') iceSpray(g, u, S);
       if (FLATS.cue && FLATS.skate && S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       const motion = skierStep(S, motionOf(S));
@@ -1192,6 +1269,12 @@ export function drawScene(g, view, S, o) {
       g.fillStyle = k === 1 ? '#6b4e1c' : k === 2 ? RED : 'rgba(255,255,255,.9)';
       g.fillRect(Math.round(w * f) - (k === 2 ? 1.5 : 1), 0, k === 2 ? 3 : 2, sh);
     }
+    for (const [f, k] of st.zones || []) {
+      // each landing zone: a diamond under the strip, gold landed in, red missed
+      const zx = w * f, d = Math.max(3.5, sh * 0.55);
+      g.fillStyle = k === 1 ? '#d9a63a' : k === 2 ? RED : 'rgba(255,255,255,.85)'; g.strokeStyle = INK; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(zx, sh + 1); g.lineTo(zx + d, sh + 1 + d); g.lineTo(zx, sh + 1 + 2 * d); g.lineTo(zx - d, sh + 1 + d); g.closePath(); g.fill(); g.stroke();
+    }
     if (st.pace != null) {
       // the pace you're racing: a white notch below the strip, pointing up at it
       const px = w * st.pace;
@@ -1201,6 +1284,29 @@ export function drawScene(g, view, S, o) {
     // you: a dark bead on the strip
     g.fillStyle = INK; g.beginPath(); g.arc(w * st.at, sh / 2, sh * 0.75, 0, 7); g.fill();
     g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
+    g.restore();
+  }
+  // a landing's chip (LANDED.chip): "−0.3 s" in gold where you touched down in the zone, "Short"
+  // "Long" or "Wide" where you missed it, rising a little and fading; and a gold ring bursting out
+  for (const l of LANDED.chip || LANDED.flash ? S.landings || [] : []) {
+    const a = S.time - l.at;
+    if (a < 0 || a > 1.5) continue;
+    const x = sx(l.x), y = sy(l.y);
+    if (LANDED.flash && l.how === 'in' && a < 0.5) {
+      g.save(); g.globalAlpha = 1 - a / 0.5; g.strokeStyle = '#d9a63a'; g.lineWidth = Math.max(2, 0.7 * u);
+      g.beginPath(); g.ellipse(x, y, (3 + a * 22) * u, (2 + a * 13) * u, 0, 0, 7); g.stroke(); g.restore();
+    }
+    if (!LANDED.chip) continue;
+    const text = l.how === 'in' ? `−${BONUS} s` : l.how === 'short' ? 'Short' : l.how === 'wide' ? 'Wide' : 'Long';
+    g.save();
+    g.globalAlpha = Math.min(1, (1.5 - a) / 0.3);
+    g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(text).width, ph = Math.max(22, 6 * u), cy = y - (7 + a * 4) * u;
+    g.fillStyle = l.how === 'in' ? '#d9a63a' : 'rgba(255,255,255,.92)';
+    g.beginPath(); g.roundRect(x - tw / 2 - ph / 2, cy - ph / 2, tw + ph, ph, ph / 2); g.fill();
+    g.fillStyle = l.how === 'in' ? '#ffffff' : RED;
+    g.fillText(text, x, cy + 0.5);
     g.restore();
   }
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was

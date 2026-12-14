@@ -64,7 +64,7 @@ export const guide = {
     { name: 'Advanced', tips: [
     { head: 'Take the miss, skip the tree.', text: 'A missed gate adds three seconds. A fall costs about as much and leaves you starting from a stop.' },
     { head: 'Go around deep snow, unless the way around is long.', text: 'It takes nearly half your speed while you’re in it. A small swerve early is cheaper than plowing through the middle.' },
-    { head: 'Be on your line before the ice.', text: 'Ice is the fastest snow there is, and you can hardly turn on it. Point the skier where you want to come out, then cross.' },
+    { head: 'Turn early on ice.', text: 'Ice is the fastest snow there is, and your skis slide on wide after every turn. Start each turn early and steer back against the slide.' },
     { head: 'Line up with the ramp early.', text: 'It lifts you over the log, and in the air you keep going the way you were heading. Miss the ramp and the log is right there.' },
     { head: 'Turn in the dips.', text: 'On moguls you can steer only between the bumps. Start each turn a bump early.' },
     { head: 'Ride the bank high.', text: 'Banked snow round a turn keeps all your speed. Cut inside it and you lose speed like any turn.' },

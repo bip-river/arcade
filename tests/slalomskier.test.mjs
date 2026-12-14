@@ -213,7 +213,9 @@ test('banked turns: Jack\'s picks; placed on the line they are ridden, faster, a
   const off = run(17);
   BERM.hint = 'bank';
   const ride = run(17);
-  assert.ok(ride.on > 3 && ride.t < off.t - 0.2, 'riding the banks is the fast way');
+  // (with the band to ride, 2026-12-13, the low part of the wall gives nothing, so the hint
+  // line's gain is smaller; a late thumb that skips the banks misses the hairpins after them)
+  assert.ok(ride.on > 3 && ride.t < off.t - 0.1, 'riding the banks is the fast way');
   for (let c = 1; c <= COURSES; c++) assert.equal(run(c).bad, 0, 'course ' + c + ' clean');
   Object.assign(BERM, mine);
 });
@@ -243,14 +245,16 @@ test('forks and chutes: Jack\'s picks; with every way clear and the wide way out
 });
 
 test('jumps: Jack\'s picks; with flights by speed and a longer run-in every course stays clean and the hint line lands in every zone', async () => {
-  const { JUMPS, JUMPS_V1, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
-  const mine = { ...JUMPS };
+  const { JUMPS, JUMPS_V1, LANDED, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
+  const mine = { ...JUMPS }, place = LANDED.place;
   assert.deepEqual(mine, { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift' });
   const ski = c => { const S = newCourse(c); let zin = 0, hard = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); for (const e of step(S, 1 / 60)) { if (e.land && e.zone) zin++; if (e.land && e.hard) hard++; } } return { S, zin, hard, zall: newCourse(c).ramps.filter(r => r.zone).length }; };
   try {
     for (let c = 1; c <= COURSES; c++) { const { S } = ski(c); assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
     const r = ski(20); assert.ok(r.zall >= 10); assert.equal(r.zin, r.zall, 'course 20 lands in every zone'); assert.equal(r.hard, 0);
     // a thumb held still through a jump: on landing the skier is never pulled back across
+    // (zones on the line toward the next gate, so the jumps go sideways)
+    LANDED.place = 'line';
     for (const aim of ['thumb', 'drift']) {
       JUMPS.aim = aim; let back = 0;
       const S = newCourse(20); let take = null, landT = null, landX = 0;
@@ -261,7 +265,7 @@ test('jumps: Jack\'s picks; with flights by speed and a longer run-in every cour
       }
       if (aim === 'thumb') assert.ok(back > 8, 'held at the old spot, it pulls back (' + back + ')'); else assert.equal(back, 0, 'drifting with you, it never pulls back');
     }
-  } finally { Object.assign(JUMPS, mine); }
+  } finally { Object.assign(JUMPS, mine); LANDED.place = place; }
 });
 
 test('cornices: Jack\'s picks; with flights by speed, a bigger drop, powder under the lip and roll-ins, every course stays clean and every roll-in can be taken', async () => {
