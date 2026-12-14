@@ -253,8 +253,15 @@ export const SOUNDS = {
     if (m || o.best) {
       [2, 4, 5].forEach((i, k) => out.push([k * A.medal / 3, i, 0.26, 1.2, -0.2 + 0.2 * k]));
       [5, 7, 9].slice(0, 1 + Math.min(2, m)).concat(m >= 3 ? [12] : []).forEach(i => out.push([A.medal, i, 0.36, 4.5, 0]));
-      if (m >= 2) [9, 10, 12].forEach((i, k) => out.push([A.medal + 0.7 + k * 0.17, i, 0.38, 3, -0.2 + 0.2 * k]));
+      if (m >= 2) [9, 10, 12].forEach((i, k) => out.push([A.medal + 0.7 + k * 0.17, i, (o.graded ? 0.3 + 0.03 * m : 0.38), 3, -0.2 + 0.2 * k]));
       if (m >= 4) [14, 12, 10, 9, 12].forEach((i, k) => out.push([A.medal + 1.3 + k * 0.1, i, 0.22, 2.5, 0.3 - 0.15 * k]));
+      // the graded ladder (round 2): gold answers itself an octave up; Diamond adds a slow climb
+      // through two octaves, a held top and glints over it
+      if (o.graded && m >= 3) [12, 14, 16].forEach((i, k) => out.push([A.medal + 1.4 + k * 0.17, i, 0.3, 3, 0.2 * k - 0.2]));
+      if (o.graded && m >= 4) {
+        [0, 2, 4, 7, 9, 11, 14].forEach((i, k) => out.push([A.medal + 2.3 + k * 0.09, i, 0.16 + 0.015 * k, 3.5, -0.4 + 0.13 * k]));
+        [[3.2, 16], [3.7, 18], [4.3, 16], [5.0, 14]].forEach(([d, i]) => out.push([A.medal + d, i, 0.2, 3, 0.3]));
+      }
     }
     for (let i = 0; i < (o.goals || 0); i++) out.push([A.chips + A.gap * i, 7 + i, 0.34, 2.2, -0.3 + 0.2 * i]);
     return out;
