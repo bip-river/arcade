@@ -246,10 +246,29 @@ export const SOUNDS = {
   single: () => [[0, 7, 0.42, 2.4, 0]],
   // A run of plays without turning the stock: each one a step higher.
   chain: o => [[0, step((o.n || 1) + 1), 0.42, 2.4, 0]],
-  win: () => [
+  // Slalom's medal moment (o.ceremony): a climb as the medal falls, the chord as it lands, more
+  // notes for a better medal, then a rising note for each goal won, in time with the card.
+  win: o => (o && o.ceremony ? (() => {
+    const A = o.at || { medal: 0.36, chips: 1.5, gap: 0.3 }, m = o.medal || 0, out = [];
+    if (m || o.best) {
+      [2, 4, 5].forEach((i, k) => out.push([k * A.medal / 3, i, 0.26, 1.2, -0.2 + 0.2 * k]));
+      [5, 7, 9].slice(0, 1 + Math.min(2, m)).concat(m >= 3 ? [12] : []).forEach(i => out.push([A.medal, i, 0.36, 4.5, 0]));
+      if (m >= 2) [9, 10, 12].forEach((i, k) => out.push([A.medal + 0.7 + k * 0.17, i, (o.graded ? 0.3 + 0.03 * m : 0.38), 3, -0.2 + 0.2 * k]));
+      if (m >= 4) [14, 12, 10, 9, 12].forEach((i, k) => out.push([A.medal + 1.3 + k * 0.1, i, 0.22, 2.5, 0.3 - 0.15 * k]));
+      // the graded ladder (round 2): gold answers itself an octave up; Diamond adds a slow climb
+      // through two octaves, a held top and glints over it
+      if (o.graded && m >= 3) [12, 14, 16].forEach((i, k) => out.push([A.medal + 1.4 + k * 0.17, i, 0.3, 3, 0.2 * k - 0.2]));
+      if (o.graded && m >= 4) {
+        [0, 2, 4, 7, 9, 11, 14].forEach((i, k) => out.push([A.medal + 2.3 + k * 0.09, i, 0.16 + 0.015 * k, 3.5, -0.4 + 0.13 * k]));
+        [[3.2, 16], [3.7, 18], [4.3, 16], [5.0, 14]].forEach(([d, i]) => out.push([A.medal + d, i, 0.2, 3, 0.3]));
+      }
+    }
+    for (let i = 0; i < (o.goals || 0); i++) out.push([A.chips + A.gap * i, 7 + i, 0.34, 2.2, -0.3 + 0.2 * i]);
+    return out;
+  })() : [
     ...[2, 5, 7, 9, 10, 12].map((i, k) => [k * 0.19, i, 0.42, 4.2, -0.3 + k * 0.12]),
     ...[2, 5, 7, 9].map(i => [1.6, i, 0.3, 6, 0]),
-  ],
+  ]),
   // No moves left: down a fifth, to rest on the home note.
   over: () => [[0, 5, 0.3, 2.6, 0.1], [0.28, 2, 0.3, 3.4, -0.1]],
 

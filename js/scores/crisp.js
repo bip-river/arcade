@@ -91,6 +91,85 @@ const CPIZZ = rec('cellopizz', { release: 0.3, level: 1.1 });
 const AVIOLA = rec('violas', { attack: 1.0, release: 2.0, level: 0.16, soften: 2200 });
 const GLOCK = rec('glock', { release: 1.2, level: 0.5 });
 
+// The graded medal moment (round 2): each medal a step up from the one below, in length, in how
+// many instruments, in how rich the chord.
+//   Bronze: modest. The xylophone climbs, a soft timpani, the plucked strings call G-B-D, a bell.
+//   Silver: brighter. The same over a harp sweeping up the chord, the call answered higher, sleigh
+//     bells, a second bell above the first.
+//   Gold: grand. A timpani roll into the landing, the horns take the call under the plucked
+//     strings, bowed cellos and the whole band hold the chord, a second landing with the timpani,
+//     a rolled run of bells and gold leaf in the glockenspiel coming down.
+//   Diamond: refined. (crown) gold's arrival made broader, horns holding a wide chord; then, or
+//     (crystal) alone, a chime tree as the case opens, the harp sweeping up four octaves of G
+//     Lydian, bowed strings blooming into G major ninth, and wine glasses singing a slow line with
+//     the Lydian C sharp leaning on the D (a stone catching the light), glints of glockenspiel
+//     with the drawn star glints, a last rolled harp chord and the chime tree falling away.
+function ladder(x, m, t, hit, crystal) {
+  const at = (d, ...a) => x.add(a[0], hit + d, ...a.slice(1));
+  if (m === 1) {
+    roll(x, 'run', t, [67, 71, 74], (hit - t - 0.04) / 3, j => 0.05 + 0.01 * j, 0.4);
+    at(0, 'timp', { which: 0 }, 0.12, 2);
+    [43, 50].forEach(n => at(0, 'bed', n, 0.13, 4));
+    at(0, 'bass', 31, 0.17, 2.2);
+    [[0.1, 79], [0.26, 83], [0.42, 86, 1.2]].forEach(([d, n, len]) => at(d, 'lead', n, 0.16, len || 0.45));
+    at(0.42, 'bells', 91, 0.08, 3);
+    return;
+  }
+  if (m === 2) {
+    roll(x, 'run', t, [67, 71, 74, 79], (hit - t - 0.04) / 4, j => 0.06 + 0.012 * j, 0.4);
+    at(0, 'timp', { which: 0 }, 0.16, 2);
+    roll(x, 'harp', hit, [55, 59, 62, 67, 71, 74, 79, 83], 0.05, j => 0.09 + 0.008 * j, 2.4);
+    [43, 50, 55].forEach(n => at(0, 'bed', n, 0.16, 5));
+    at(0, 'bass', 31, 0.2, 2.5);
+    [[0.12, 79], [0.3, 83], [0.48, 86, 1]].forEach(([d, n, len]) => at(d, 'lead', n, 0.18, len || 0.45));
+    at(0.12, 'bells', 91, 0.1, 3);
+    [[1.0, 86], [1.18, 88], [1.36, 91, 1.6]].forEach(([d, n, len]) => at(d, 'lead', n, 0.19, len || 0.45));
+    [1.0, 1.18, 1.36].forEach((d, j) => at(d, 'sleigh', { which: j ? 1 : 0 }, 0.12, 0.8));
+    at(1.36, 'bells', 95, 0.12, 3.2);
+    return;
+  }
+  const gold = (k, loud) => {           // gold's arrival (k: how much wider, for Diamond's crown)
+    [-0.36, -0.27, -0.18, -0.09].forEach((d, j) => at(d, 'timp', { which: 0 }, 0.05 + 0.025 * j, 1));
+    roll(x, 'run', hit - 0.02, [67, 71, 74, 79, 83, 86, 91], 0.04, j => 0.08 + 0.01 * j, 0.6);
+    at(0, 'timp', { which: 0 }, 0.2 * loud, 2.4);
+    at(0, 'bass', 31, 0.22 * loud, 2.6);
+    at(0, 'cellos', 43, 0.2 * loud, 4.5 + k);
+    [43, 50, 55, 59].forEach(n => at(0, 'bed', n, 0.17 * loud, 5 + k));
+    [[0.1, 55], [0.28, 59], [0.46, 62, 1.3 + k]].forEach(([d, n, len]) => at(d, 'horn', n, 0.2 * loud, len || 0.5));
+    [[0.1, 79], [0.28, 83], [0.46, 86, 1.1]].forEach(([d, n, len]) => at(d, 'lead', n, 0.17 * loud, len || 0.45));
+    at(0.1, 'bells', 91, 0.11 * loud, 3);
+  };
+  if (m === 3) {
+    gold(0, 1);
+    [[1.05, 62], [1.23, 64], [1.41, 67, 1.8]].forEach(([d, n, len]) => at(d, 'horn', n, 0.2, len || 0.5));
+    [[1.05, 86], [1.23, 88], [1.41, 91, 1.6]].forEach(([d, n, len]) => at(d, 'lead', n, 0.19, len || 0.45));
+    [1.05, 1.23, 1.41, 1.59, 1.77].forEach((d, j) => at(d, 'sleigh', { which: j % 2 }, 0.13, 0.8));
+    at(1.41, 'timp', { which: 0 }, 0.2, 2.4);
+    at(1.41, 'bass', 43, 0.22, 2.2);
+    [55, 59, 62, 67].forEach(n => at(1.41, 'bed', n, 0.16, 4.5));
+    roll(x, 'bells', hit + 1.6, [91, 95, 98, 103], 0.11, 0.12, 4);
+    [98, 95, 91, 95, 91, 86].forEach((n, j) => at(2.3 + j * 0.16, 'bells', n, 0.07 - 0.006 * j, 2.5));   // gold leaf coming down
+    return;
+  }
+  // Diamond
+  if (!crystal) gold(1.5, 1.05);
+  x.add('shimmer', t + 0.05, { which: 0 }, 0.5, 4);                                  // the case opens
+  const c = crystal ? 0 : 1.15;                                                        // when the crystal starts
+  const lyd = [55, 57, 59, 61, 62, 64, 66];
+  const gl = []; for (let o8 = 0; o8 < 4; o8++) lyd.forEach(n => gl.push(n + 12 * o8)); gl.push(103);
+  roll(x, 'harp', hit + c, gl.filter(n => n <= 91), 0.028, j => 0.07 + 0.002 * j, 2.8);
+  if (crystal) { at(0, 'timp', { which: 0 }, 0.1, 3); at(0, 'bass', 31, 0.14, 3); }
+  at(c, 'cellos', 43, 0.14, 6); at(c + 0.1, 'cellos', 50, 0.1, 6);
+  [55, 59, 62, 66].forEach((n, j) => at(c + 0.15 + 0.08 * j, 'bed', n, 0.15, 6.5));
+  [[81, 0.5], [86, 0.7]].forEach(([n, d]) => at(c + d, 'vlns', n, 0.16, 5.5));
+  // the wine glasses' line: G, B, D, the Lydian C sharp leaning on the D, then D and B under it
+  [[0.9, 79, 1.2], [1.35, 83, 1.2], [1.8, 86, 1.4], [2.45, 85, 0.8], [2.85, 86, 2.4], [3.45, 83, 2.6]].forEach(([d, n, len]) => at(c + d, 'glass', n, 0.13, len));
+  [[1.0, 98], [1.62, 103], [2.2, 95], [2.9, 98], [3.6, 103]].forEach(([d, n]) => at(c + d, 'bells', n, 0.05, 2.5));   // glints
+  roll(x, 'harp', hit + c + 4.1, [43, 50, 55, 59, 62, 66, 69, 74], 0.07, j => 0.08 + 0.004 * j, 4);
+  at(c + 4.1, 'glass', 79, 0.09, 3);
+  x.add('shimmer', hit + c + 4.3, { which: 1 }, 0.4, 4);
+}
+
 export const Crisp = {
   ...common, id: 'crisp', bpm: 138, barsPer: [2, 1, 1],
   name: 'Crisp', players: 'xylophone, plucked strings, sleigh bells', leadName: 'Xylophone', leadIcon: 'marimba', leads: ['kalimba', 'harp'],
@@ -106,6 +185,14 @@ export const Crisp = {
     sleigh: { ...hit('sleigh', { level: 0.45, release: 0.3 }), len: 0.8, pan: 0.25 },
     knock: { ...hit('woodblock', { level: 0.35, release: 0.08 }), len: 0.2 },
     timp: { ...hit('timpani', { level: 0.45, release: 0.6 }), len: 2 },
+    // only for the medal moment's higher rungs (gold, Diamond): a harp, horns, bowed strings,
+    // wine glasses and a chime tree
+    harp: { ...rec('harp', { release: 0.7, level: 0.6 }), len: 3, most: 16, pan: -0.1 },
+    horn: { ...rec('horn', { attack: 0.1, release: 0.9, level: 0.9 }), len: 2, most: 4, pan: -0.05 },
+    vlns: { ...rec('violins', { attack: 0.6, release: 2.2, level: 0.32, soften: 3600 }), len: 5, most: 4, pan: 0.1 },
+    cellos: { ...rec('cellos', { attack: 0.5, release: 2.2, level: 0.4, soften: 2000 }), len: 5, most: 2, pan: -0.1 },
+    glass: { ...rec('wineglass', { attack: 0.05, release: 1.4, level: 0.75, soften: 4600 }), len: 2.5, most: 4, pan: 0.05 },
+    shimmer: { ...hit('marktrees', { level: 0.13, release: 1.4 }), len: 4, most: 2, pan: 0.25 },
   },
   sections: [
     [A(43, [0, 4, 7], [2, 9], [[[0, 79, 2, 0], [2, 81, 1, 2], [3, 83, 1, 1], [4, 86, 3, 0], [7, 83, 1, 2]], [[0, 81, 2, 1], [2, 79, 2, 0], [4, 76, 2, 1], [6, 74, 2, 1]]]),
@@ -167,7 +254,53 @@ export const Crisp = {
     const m = L[Math.floor(L.length / 2)];
     x.add('run', x.t, m, 0.12, 0.5); x.add('run', x.t + 0.16, L[Math.max(0, L.indexOf(m) - 2)], 0.1, 0.8);
   },
+  // The medal moment (Slalom's CEREMONY sound 'tiers', 2026-12-13): timed with the finish card.
+  // The xylophone climbs as the medal falls; as it lands (o.at.medal) a timpani and the chord,
+  // and a fanfare that grows with the medal: bronze a three-note call, silver the call answered
+  // with sleigh bells, gold the whole call over a rolled timpani with bells and the band, Diamond
+  // all that and a glockenspiel shimmering down from the top. Then each goal won this run rings
+  // a bell, each a step higher (o.at.chips, o.at.gap apart), as its chip lights up.
+  // o.graded (round 2, Jack: each medal more pleasing to hear than the one before, Diamond
+  // refined and elite): see `ladder`.
+  ceremony(x) {
+    const o = x.o, t = x.t, A = o.at || { medal: 0.36, chips: 1.5, gap: 0.3 }, m = o.medal || 0, hit = t + A.medal;
+    letGo(this, x);
+    if (m && o.graded) ladder(x, m, t, hit, !!o.crystal);
+    else if (m) {
+      roll(x, 'run', t, [67, 71, 74, 79], (A.medal - 0.04) / 4, j => 0.06 + 0.012 * j, 0.4);
+      x.add('timp', hit, { which: 0 }, 0.14 + 0.03 * m, 2);
+      [43, 50, 55, 59].slice(0, 2 + Math.min(2, m)).forEach(m2 => x.add('bed', hit, m2, 0.14 + 0.02 * m, 5));
+      x.add('bass', hit, 31, 0.18 + 0.03 * m, 2.5);
+      const call = [[0, 79], [0.18, 83], [0.36, 86, 1.4]];
+      call.forEach(([d, n, len]) => x.add('lead', hit + 0.12 + d, n, 0.17 + 0.01 * m, len || 0.5));
+      x.add('bells', hit + 0.12, 91, 0.09 + 0.02 * m, 3);
+      if (m >= 2) {
+        [[0.9, 86], [1.08, 88], [1.26, 91, 1.6]].forEach(([d, n, len]) => x.add('lead', hit + d, n, 0.18, len || 0.5));
+        [0.9, 1.08, 1.26].forEach((d, j) => x.add('sleigh', hit + d, { which: j ? 1 : 0 }, 0.1 + 0.02 * m, 0.8));
+        x.add('bells', hit + 1.26, 95, 0.1 + 0.02 * m, 3);
+      }
+      if (m >= 3) {
+        [-0.24, -0.16, -0.08].forEach((d, j) => x.add('timp', hit + d, { which: 0 }, 0.06 + 0.02 * j, 1));
+        roll(x, 'run', hit + 0.12, [67, 71, 74, 79, 83, 86, 91], 0.045, j => 0.08 + 0.01 * j, 0.6);
+        x.add('timp', hit + 1.26, { which: 0 }, 0.18, 2);
+        [55, 59, 62].forEach(n => x.add('bed', hit + 1.26, n, 0.14, 4));
+        x.add('bass', hit + 1.26, 43, 0.2, 2);
+        roll(x, 'bells', hit + 1.5, [91, 95, 98], 0.12, 0.12, 4);
+      }
+      if (m >= 4) for (let j = 0; j < 9; j++) x.add('bells', hit + 1.9 + j * 0.09, [103, 98, 95, 91, 98, 95, 91, 86, 91][j], 0.07 - 0.004 * j, 2.5);
+    } else if (o.best) {
+      roll(x, 'run', t + A.medal, [67, 71, 74, 79, 83], 0.06, j => 0.08 + 0.01 * j, 0.6);
+      [43, 50, 55].forEach(n => x.add('bed', t + A.medal, n, 0.14, 4));
+    }
+    const lad = [79, 83, 86, 91, 95];
+    for (let i = 0; i < (o.goals || 0); i++) {
+      const when = t + A.chips + A.gap * i, n = lad[Math.min(lad.length - 1, i + (m >= 3 ? 1 : 0))];
+      if (o.graded && m === 4) { x.add('glass', when, n - 12 + (i === 3 ? 0 : 0), 0.1, 2); x.add('bells', when + 0.02, n, 0.08, 3); }
+      else { x.add('bells', when, n, 0.12, 3); x.add('tap', when, n - 12, 0.08, 0.6); }
+    }
+  },
   win(x) {
+    if (x.o && x.o.ceremony) return this.ceremony(x);
     const t = x.t, home = t + 1.0; letGo(this, x);
     roll(x, 'run', t, [67, 71, 74, 79, 83, 86, 91], 0.06, j => 0.09 + 0.01 * j, 0.6);
     [43, 50, 55, 59].forEach(m => x.add('bed', home, m, 0.2, 6));

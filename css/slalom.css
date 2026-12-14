@@ -33,3 +33,106 @@
 .sl-split-h { font-size: 13px; opacity: .75; }
 .sl-splits canvas { border-radius: 6px; max-width: 100%; height: auto; }
 .sl-split-l { margin: 0 !important; font-size: 13.5px !important; text-align: center !important; }
+
+/* The medal moment (CEREMONY): the medal on its ribbon at the top of the finish card, arriving as
+   it was won, with sparkles and soft rays from behind it as it lands (at 0.36 s), and the goals
+   won this run lighting up one by one after it. */
+.sl-hero { display: flex; flex-direction: column; align-items: center; margin: -6px 0 6px; }
+.sl-hstage { position: relative; display: flex; justify-content: center; }
+.sl-hang { position: relative; z-index: 2; transform-origin: 50% 0; filter: drop-shadow(0 6px 8px #0003); }
+.sl-msvg { display: block; }
+.sl-hname { font-size: 22px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-top: -2px; }
+.sl-hnew { font-size: 14px; font-weight: 700; color: #a8781a; margin-top: 1px; }
+.m1 .sl-hname { color: #8a4e24; } .m2 .sl-hname { color: #5c646b; } .m3 .sl-hname { color: #a8781a; } .m4 .sl-hname { color: #2f7f9f; }
+.m4 .sl-hnew { color: #2f7f9f; }
+.sl-hero.held .sl-hname { font-size: 15px; }
+.sl-burst { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -44%); pointer-events: none; z-index: 3; }
+.sl-rays { position: absolute; left: 50%; top: 62%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; z-index: 1; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, #f2c84b55 0deg 7deg, transparent 7deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: sl-rays-in .9s ease-out var(--land, .36s) forwards, sl-spin 24s linear infinite; }
+.m1 .sl-rays { background: repeating-conic-gradient(#e9a46a55 0deg 7deg, transparent 7deg 22deg); }
+.m2 .sl-rays { background: repeating-conic-gradient(#b9c3cc66 0deg 7deg, transparent 7deg 22deg); }
+.m4 .sl-rays { background: repeating-conic-gradient(#7fd3ef66 0deg 7deg, transparent 7deg 22deg); }
+@keyframes sl-rays-in { to { opacity: var(--rays, 1); } }
+@keyframes sl-spin { to { rotate: 360deg; } }
+.enter-drop .sl-hang { animation: sl-drop .62s cubic-bezier(.3,.7,.4,1) both, sl-sway 2.6s ease-in-out .62s; }
+@keyframes sl-drop { 0% { transform: translateY(-150px) rotate(-10deg); opacity: 0; } 55% { opacity: 1; } 58% { transform: translateY(10px) rotate(5deg); } 78% { transform: translateY(-4px) rotate(-2.5deg); } 100% { transform: none; } }
+@keyframes sl-sway { 25% { transform: rotate(1.6deg); } 75% { transform: rotate(-1.2deg); } }
+.enter-flip .sl-hang { animation: sl-flip .62s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes sl-flip { 0% { transform: perspective(400px) rotateY(-540deg) scale(.3); opacity: 0; } 40% { opacity: 1; } 100% { transform: perspective(400px) rotateY(0) scale(1); } }
+.sl-hero.fresh .sl-shine { animation: sl-shine 3.2s ease-in-out .55s infinite; }
+@keyframes sl-shine { 0% { transform: rotate(20deg) translateX(0); } 35%, 100% { transform: rotate(20deg) translateX(150px); } }
+.sl-hero.fresh .sl-hname, .sl-hero.fresh .sl-hnew, .sl-hero.fresh .sl-hrule { animation: sl-rise .5s ease-out calc(var(--land, .36s) + .14s) both; }
+@keyframes sl-rise { from { opacity: 0; transform: translateY(6px); } }
+.sl-chip.ring { animation: sl-ring .55s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes sl-ring { 0% { background: transparent; color: inherit; border-color: currentColor; opacity: .75; transform: scale(1); box-shadow: 0 0 0 0 #f2c84b00; }
+  45% { transform: scale(1.18); box-shadow: 0 0 0 6px #f2c84b88; background: #f2d27a; border-color: #c9a55b; color: #1c1917; opacity: 1; }
+  100% { transform: scale(1); box-shadow: 0 0 0 14px #f2c84b00; } }
+
+/* Round 2, the graded ladder: each medal a step up. Bronze: rays faint, no light sweep. Silver:
+   light sweeps across once, three glints. Gold: a warm glow, a second ring of rays turning the
+   other way, the name in moving gold, gold leaf drifting down. */
+.sl-hero.graded.m1 .sl-shine { animation: none; opacity: 0; }
+.sl-hero.graded.m2 .sl-shine { animation: none; }
+.sl-hero.graded.m2 .shine-once .sl-shine { animation: sl-shine 1.6s ease-in-out calc(var(--land) + .25s) 1 both; }
+.sl-rays2 { width: 300px; height: 300px; margin: -150px 0 0 -150px; animation: sl-rays-in 1.1s ease-out calc(var(--land) + .1s) forwards, sl-spin 40s linear infinite reverse !important;
+  background: repeating-conic-gradient(from 11deg, #fff4c455 0deg 3deg, transparent 3deg 15deg) !important; }
+.sl-halo { position: absolute; left: 50%; top: 62%; width: 200px; height: 200px; margin: -100px 0 0 -100px; border-radius: 50%; z-index: 1; opacity: 0;
+  background: radial-gradient(circle, #ffe9a6cc 0%, #f2c84b55 35%, transparent 70%); animation: sl-halo 2.4s ease-in-out var(--land) infinite; }
+@keyframes sl-halo { 0% { opacity: 0; transform: scale(.6); } 20% { opacity: 1; transform: scale(1.08); } 60% { opacity: .75; transform: scale(1); } 100% { opacity: .85; transform: scale(1.04); } }
+.sl-hero.graded.fresh.m3 .sl-hname { background: linear-gradient(100deg, #8a5f0e 20%, #f6d77a 40%, #fff6cf 50%, #f6d77a 60%, #8a5f0e 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: sl-rise .5s ease-out calc(var(--land) + .14s) both, sl-goldtext 2.8s linear calc(var(--land) + .4s) infinite; }
+@keyframes sl-goldtext { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.sl-glints { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; }
+.sl-glint { position: absolute; opacity: 0; transform: scale(0) rotate(0deg); background: #fff;
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #ffffffaa); animation: sl-glint 3s ease-in-out infinite both; }
+@keyframes sl-glint { 0% { opacity: 0; transform: scale(0) rotate(0deg); } 7% { opacity: 1; transform: scale(1) rotate(45deg); } 16%, 100% { opacity: 0; transform: scale(0) rotate(90deg); } }
+
+/* Diamond, the jewel box (CEREMONY.diamond 'velvet'): a midnight-velvet case opens from its middle
+   with a platinum hairline; the medal descends into it slowly and settles without a bounce; the
+   stone's fire flashes facet by facet; the name in spaced platinum capitals of a book face, a
+   hairline with a small stone under it. 'frost': the same medal in a halo of frost light. */
+.sl-hero.dv-velvet { position: relative; padding: 14px 26px 14px; margin: -4px 0 4px; border-radius: 18px;
+  background: radial-gradient(ellipse 70% 55% at 50% 30%, #2c3a5c 0%, #172036 55%, #0b1020 100%);
+  box-shadow: inset 0 0 0 1px #d8dee566, inset 0 0 0 4px #0b1020, inset 0 0 0 5px #d8dee522, inset 0 10px 30px #00000088, 0 10px 24px #0b102055; overflow: hidden; }
+.sl-hero.dv-velvet::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: .55;
+  background: radial-gradient(ellipse 40% 30% at 50% 22%, #ffffff22, transparent 70%), repeating-radial-gradient(circle at 30% 20%, #ffffff05 0 1px, transparent 1px 3px); }
+.sl-hero.dv-velvet.fresh { animation: sl-case .7s cubic-bezier(.6,0,.2,1) both; }
+@keyframes sl-case { from { clip-path: inset(48% 0 48% 0 round 18px); } to { clip-path: inset(0 0 0 0 round 18px); } }
+.dv-velvet .sl-hang, .dv-frost .sl-hang { filter: drop-shadow(0 8px 10px #00000066); }
+.dv-velvet .sl-hname, .dv-frost .sl-hname { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; font-weight: 500; letter-spacing: .46em; margin: 4px 0 0 .46em; font-size: 22px; }
+.dv-velvet .sl-hname { background: linear-gradient(100deg, #9aa4ae 15%, #ffffff 35%, #dfe5ea 50%, #ffffff 65%, #9aa4ae 85%) 0 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dv-velvet.fresh .sl-hname { animation: sl-rise .6s ease-out calc(var(--land) + .2s) both, sl-goldtext 4.5s linear calc(var(--land) + .8s) infinite; }
+.sl-hrule { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; }
+.sl-hrule::before, .sl-hrule::after { content: ''; width: 52px; height: 1px; background: linear-gradient(90deg, transparent, #cfd6dd); }
+.sl-hrule::after { background: linear-gradient(90deg, #cfd6dd, transparent); }
+.sl-hrule i { width: 6px; height: 6px; transform: rotate(45deg); background: linear-gradient(135deg, #ffffff, #9aa6b1 60%, #eef3f6); box-shadow: 0 0 6px #ffffffaa; }
+.dv-velvet .sl-hnew, .dv-frost .sl-hnew { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; font-style: italic; font-weight: 400; font-size: 14px; letter-spacing: .03em; }
+.dv-velvet .sl-hnew { color: #c9d2da; }
+.dv-velvet .sl-rays { background: repeating-conic-gradient(#ffffff1a 0deg 1.6deg, transparent 1.6deg 15deg) !important; }
+.sl-halo.cool { background: radial-gradient(circle, #e8f4ffaa 0%, #9fc4e844 38%, transparent 70%); }
+.dv-velvet .sl-burst { z-index: 3; }
+.dv-frost .sl-rays { background: repeating-conic-gradient(#bfeaff77 0deg 3deg, transparent 3deg 12deg) !important; }
+.dv-frost .sl-hstage::before { content: ''; position: absolute; left: 50%; top: 60%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle, #ffffff 0%, #e2f6fd 35%, #c4ebfa66 55%, transparent 72%); opacity: 0; animation: sl-rays-in 1s ease-out var(--land) forwards; }
+.dv-frost .sl-hname { color: #3b88a8; }
+.dv-frost .sl-hnew { color: #3b88a8; }
+.enter-still .sl-hang { animation: sl-still var(--land) cubic-bezier(.16,.84,.3,1) both, sl-breathe 5s ease-in-out var(--land) infinite; }
+@keyframes sl-still { 0% { transform: translateY(-120px); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; } }
+@keyframes sl-breathe { 50% { transform: rotate(.6deg); } }
+.sl-fire { opacity: 0; animation: sl-fire 2.6s ease-in-out infinite; }
+@keyframes sl-fire { 0%, 100% { opacity: 0; } 8% { opacity: .62; } 20% { opacity: 0; } }
+.sl-hero.fresh .sl-dshine { animation: sl-shine 4.2s cubic-bezier(.5,0,.5,1) calc(var(--land) + .3s) infinite; }
+.sl-hero.fresh .sl-stone { transform-origin: 50px 50px; animation: sl-stone 6s ease-in-out var(--land) infinite; }
+@keyframes sl-stone { 50% { filter: brightness(1.12) saturate(1.2); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sl-glint, .sl-halo, .sl-hero.dv-velvet, .sl-fire, .sl-stone, .sl-rays2 { animation: none !important; }
+  .sl-glint { opacity: 0; } .sl-fire { opacity: .5; } .sl-halo { opacity: .8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-hang, .sl-rays, .sl-shine, .sl-chip.ring, .sl-hname, .sl-hnew { animation: none !important; }
+  .sl-rays { opacity: .8; }
+}
