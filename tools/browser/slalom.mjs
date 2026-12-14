@@ -53,12 +53,13 @@ await page.waitForTimeout(300);
 ok(await G(() => window.arcade.game.loop.held), 'the menu holds the run');
 await page.screenshot({ path: `${SHOTS}/slalom-menu.png` });
 await page.click('.sheet-item >> text=Courses');
-await page.waitForTimeout(300);
+await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/slalom-courses.png` });
-ok(await G(() => document.querySelectorAll('.sheet-item').length) === 14, 'today’s course, twelve courses and the open hill are offered');
+const nSigns = await G(() => document.querySelectorAll('.sm-sign').length), nCourses = await G(async () => (await import('./js/games/slalom.js')).mapSigns().length);
+ok(nSigns === nCourses, `the trail map shows every course, today’s course and the open hill (${nSigns} of ${nCourses})`);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
-ok(await G(() => !document.querySelector('.scrim')), 'the sheet closed');
+ok(await G(() => !document.querySelector('.sm-map')), 'the map closed');
 ok(await G(() => document.querySelector('.rt-banner').textContent.startsWith('Paused')), 'the held run says Paused');
 
 // a reload brings the run back, held
@@ -91,7 +92,16 @@ await page.screenshot({ path: `${SHOTS}/slalom-end.png` });
 // the open hill
 await page.click('.btn >> text=Close');
 await page.click('.tool >> text=Courses');
-await page.click('.sheet-item >> text=Open hill');
+await page.waitForTimeout(400);
+// the Open hill's sign opens its card; Close leaves the map, and the course is set from the page
+await page.click('.sm-sign >> text=Open hill');
+await page.waitForTimeout(400);
+ok(await G(() => /Open hill/.test(document.querySelector('.dialog h2').textContent)), 'the Open hill sign opens its card');
+await page.click('.btn >> text=Close');
+await page.waitForTimeout(200);
+await page.click('.sm-close');
+await page.waitForTimeout(200);
+await G(() => window.arcade.game.setRun('open'));
 await page.waitForTimeout(400);
 ok(await G(() => window.arcade.game.S.mode === 'open' && window.arcade.game.loop.held), 'the open hill waits for a tap');
 console.log('banner:', await G(() => document.querySelector('.rt-banner').textContent));

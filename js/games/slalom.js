@@ -25,6 +25,7 @@ import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
 import { drawnSize } from './slalompaper.js';
 import * as CARD from './slalomcards.js';
+import { trailMap } from './slalommap.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
 export const WIDE = 100;
@@ -2068,6 +2069,17 @@ export const CEREMONY_V1 = { medal: 'badge', enter: 'none', burst: false, sound:
 export const CEREMONY_READ = { medal: 'hero', enter: 'drop', burst: true, sound: 'tiers', chips: 'ring', held: 'small', ladder: 'graded', diamond: 'velvet', dsound: 'crown', dpace: 'still' };
 // Jack's picks (2026-12-13, round 2 page): all my read, the graded ladder with Diamond in its jewel case
 export const CEREMONY = { ...CEREMONY_READ };
+// The courses menu (element 25; Jack, 2026-12-14, "a for all"): a trail map of the mountain,
+// with the lists still a tap away. on: the map is there at all; first: what Courses opens to
+// the first time (after that it opens to whichever you used last); locked: a run not yet open
+// is roped off and greyed, left off, or under cloud; marks: each sign shows its medal, best time
+// and goals (full), medal and time (medal), or just its name; tap: a sign opens a card with the
+// course's picture, best and goals and Go (card), or starts the course's start card (start);
+// next: the ≡ menu gets "Next course" when there is one; open: where the map opens (the course
+// you're on, the lodge, the summit); text: the signs' name size in px.
+export const MAP_V1 = { on: false, first: 'list', locked: 'rope', marks: 'full', tap: 'card', next: false, open: 'here', text: 13 };
+export const MAP_READ = { on: true, first: 'map', locked: 'rope', marks: 'full', tap: 'card', next: true, open: 'here', text: 13 };
+export const MAP = { ...MAP_READ };   // Jack's picks (page, 2026-12-14): all my read
 export const setCeremony = o => Object.assign(CEREMONY, o);
 // when (seconds after the card opens) the medal lands and the first goal chip rings, and the
 // time between chips: the drawing and the music both keep to these
@@ -2190,6 +2202,34 @@ export function runOpen(r, get = n => stats.get(courseKey(n)), was = n => (cours
   const before = r >= RUNS.length ? 1 : r - 1;          // a side area opens once Blue is finished
   return of(before).every(done) || of(r).some(n => (get(n).played || 0) > 0 || (was(n).played || 0) > 0);
 }
+// The course after n, when there is one and its run is open: the next of the six, or of the
+// side area. The summit (24) is the end of the line.
+export function nextCourse(n) {
+  if (!(n >= 1) || n === 24) return null;
+  const list = coursesOf(runOf(n)), after = n <= 24 ? n + 1 : list[list.indexOf(n) + 1];
+  return after != null && after <= lastCourse() && runOpen(runOf(after)) ? after : null;
+}
+// The trail map's signs: every course on its run, Today's course at the lodge, the Open hill.
+export function mapSigns(here = {}) {
+  const out = [];
+  allRuns().forEach((runName, r) => {
+    const ns = coursesOf(r);
+    if (!ns.length) return;
+    const open = runOpen(r), why = `Finish ${RUNS[r >= RUNS.length ? 1 : r - 1]} to open`;
+    ns.forEach((n, k) => {
+      const s = stats.get(courseKey(n)), met = goalsMet(s);
+      out.push({ id: n, run: r, k, n: ns.length, name: courseName(n), runName: r < RUNS.length ? runName + ' run' : runName, open, why,
+        medal: s.medal || 0, goals: s.won > 0 ? [met.filter(Boolean).length, met.length] : null, best: s.bestTime != null ? fmtRun(s.bestTime) : '',
+        here: here.mode === 'course' && here.course === n });
+    });
+  });
+  const d = dailyStats(), o = stats.get('slalom-open');
+  out.push({ id: 'daily', run: 'daily', name: 'Today’s course', runName: dateOf(dayOf()), open: true, medal: d.medal || 0, goals: null,
+    best: d.bestTime == null ? dateOf(dayOf()) : fmtRun(d.bestTime), here: here.mode === 'daily' });
+  out.push({ id: 'open', run: 'open', name: 'Open hill', runName: 'Never ends', open: true, medal: 0, goals: null,
+    best: o.bestScore == null ? 'Never ends' : `${fmtNum(o.bestScore)} gates`, here: here.mode === 'open' });
+  return out;
+}
 // The run kept to ski beside: { time, x: [...], y: [...] }, one place every GHOST_STEP seconds.
 // Jack found a second skier too distracting (2026-12-11), so the ghost is drawn as a soft
 // light with a short tail, shown only when it is within GHOST_NEAR of the skier, and each
@@ -2283,7 +2323,7 @@ export default class Slalom {
       tick: dt => this.tick(dt),
       draw: alpha => this.draw(alpha),
       onHold: () => this.held(),
-      onGo: () => { this.banner.hide(); this.drag = null; haptics.dragging(VIBE.iphone === 'drag'); },
+      onGo: () => { this.banner.hide(); this.hintState(); this.drag = null; haptics.dragging(VIBE.iphone === 'drag'); },
     });
     this.banner = tapToGo(this.wrap, () => this.go());
 
@@ -2305,7 +2345,7 @@ export default class Slalom {
 
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
-      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the hint line’s own time earns Diamond.\n` +
+      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the fastest line the game can find earns Diamond.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time against the hint line, gate by gate.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
@@ -2344,6 +2384,7 @@ export default class Slalom {
     clearTimeout(this.endTimer);
     this.ro.disconnect();
     window.removeEventListener('keyup', this.keyUp);
+    if (this.mapKey) window.removeEventListener('keydown', this.mapKey);
     this.wrap.remove();
   }
 
@@ -2427,9 +2468,10 @@ export default class Slalom {
 
   showBanner() {
     const S = this.S;
-    if (!S || S.ended || !this.loop.held) { this.banner.hide(); return; }
+    if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.hintState(); return; }
     if (S.started) this.banner.show('Paused', 'The skier is waiting.');
     else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
+    this.hintState();
   }
   // The start card's own pieces (CARDS): the new thing in a moving picture, and the goals.
   introMore() {
@@ -2541,7 +2583,14 @@ export default class Slalom {
     const S = this.S;
     this.shownTenth = Math.round(S.time * 10);
     this.shell.status(this.status());
-    this.shell.tool('hint', { disabled: !!S.ended });
+    this.hintState();
+  }
+
+  // Hint points at the next gates, so it's off whenever a card or the map covers the slope
+  // (Jack, 2026-12-14: it showed over the start card and the map).
+  hintState() {
+    const S = this.S;
+    this.shell.tool('hint', { disabled: !S || !!S.ended || !!this.mapEl || this.banner.shown });
   }
 
   end() {
@@ -2566,8 +2615,7 @@ export default class Slalom {
       if (this.dead || this.S !== S) return;
       if (timed(S)) {
         const clean = !S.missed && !S.falls;
-        const list = S.mode === 'course' ? coursesOf(runOf(S.course)) : [], after = S.course <= 24 ? S.course + 1 : list[list.indexOf(S.course) + 1];
-        const more = S.mode === 'course' && after != null && after <= lastCourse() && (S.course === 24 ? false : runOpen(runOf(after)));
+        const after = S.mode === 'course' ? nextCourse(S.course) : null, more = after != null;
         const have = rec.stats.medal || 0;
         // the cards' own pieces (CARDS): time and medal big, goal chips, splits
         const bits = [];
@@ -2734,6 +2782,8 @@ export default class Slalom {
   showHint(quiet = false) {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
+    // nothing to point at under the map, a card or a menu
+    if (!quiet && (this.mapEl || this.banner.shown || (typeof document !== 'undefined' && document.querySelector('.scrim')))) return;
     this.lineTo = passed(S) + HINT.reach;
     this.hintPath = HINT.path === 'skied' ? skied(S) : null;
     if (quiet) return;                 // the line only (a first run's gentle start)
@@ -2812,7 +2862,66 @@ export default class Slalom {
 
   pickRun() {
     this.loop.hold();
+    if (MAP.on) { this.showMap(); return; }
     this.shell.sheet({ title: 'Courses', items: this.runItems() });
+  }
+
+  // The trail map, or the same signs as a list (whichever was used last): a layer over the
+  // slope, closed by ✕, Escape, or picking a course. Hint has nothing to show under it.
+  showMap() {
+    this.closeMap();
+    const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
+      look: { locked: MAP.locked, marks: MAP.marks, open: MAP.open, text: MAP.text },
+      view: store.get('opt:slalom:courses', MAP.first),
+      runs: allRuns().map((name, r) => (r < RUNS.length ? name + ' run' : name)),
+      onPick: s => this.mapPick(s),
+      onView: v => store.set('opt:slalom:courses', v),
+      onClose: () => this.closeMap(),
+    });
+    // the slope steers from any touch: the map keeps its own
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) map.addEventListener(t, e => e.stopPropagation(), { passive: true });
+    this.mapKey = e => { if (e.key === 'Escape') this.closeMap(); };
+    window.addEventListener('keydown', this.mapKey);
+    this.wrap.append(map);
+    this.mapEl = map;
+    this.banner.hide();
+    this.shell.tool('hint', { disabled: true });
+  }
+
+  closeMap() {
+    if (!this.mapEl) return;
+    this.mapEl.remove();
+    this.mapEl = null;
+    window.removeEventListener('keydown', this.mapKey);
+    if (!this.dead) { this.refresh(); this.showBanner(); }
+  }
+
+  mapPick(s) {
+    const mode = s.run === 'daily' ? 'daily' : s.run === 'open' ? 'open' : 'course', n = mode === 'course' ? s.id : this.course;
+    if (!s.open) { this.shell.toast(`Finish every ${RUNS[s.run >= RUNS.length ? 1 : s.run - 1]} course to open ${s.run < RUNS.length ? 'the ' + RUNS[s.run] + ' run' : allRuns()[s.run]}.`); return; }
+    const go = () => { this.closeMap(); this.setRun(mode, n); };
+    if (MAP.tap !== 'card') { go(); return; }
+    // the course's card: its picture, best and goals, and Go (which skips the start card: you've just seen it)
+    const S = mode === 'course' ? newCourse(n) : mode === 'daily' ? newDaily(dayOf()) : null;
+    const st = mode === 'open' ? stats.get('slalom-open') : statsOf(mode, n);
+    const box = el('div', { class: 'sl-start sl-mapcard' });
+    if (S && CARDS.start === 'picture') {
+      const fresh = structuredClone(S), h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200));
+      box.append(CARD.vignette(() => structuredClone(fresh), { h, sig: mode === 'course' ? sigOf(n) : null, short: (st.won || 0) > 0 }));
+    }
+    if (S && CARDS.chips) box.append(CARD.chips(goalChips(S, st)));
+    const best = mode === 'open' ? (st.bestScore == null ? '' : `${fmtNum(st.bestScore)} gates`) : st.bestTime == null ? '' : fmtRun(st.bestTime) + (st.medal ? ' · ' + MEDALS[st.medal] : '');
+    this.shell.dialog({
+      title: s.name,
+      node: box, nodeFirst: true,
+      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? 'One more course, new every day.' : `It never ends and keeps getting faster. ${CHANCES} chances.`,
+      center: true,
+      rows: [['Best', best || 'Not yet skied']],
+      actions: [
+        { label: 'Close' },
+        { label: 'Go', primary: true, onTap: () => { go(); if (this.S && !this.S.started) this.go(); } },
+      ],
+    });
   }
 
   pickCourse(r) {
@@ -2827,6 +2936,7 @@ export default class Slalom {
     this.loop.hold();
     return [
       { label: 'Courses', hint: nameOf(this.mode, this.course), onTap: () => this.pickRun() },
+      ...(MAP.next && this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
       { label: 'New run', onTap: () => this.askNew() },
       { label: 'Ghost', hint: this.ghostOn ? 'On' : 'Off', onTap: () => { this.ghostOn = !this.ghostOn; store.set('opt:slalom:ghost', this.ghostOn); this.draw(0); } },
       { label: 'Statistics', onTap: () => this.showStats() },
