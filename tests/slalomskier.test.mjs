@@ -680,7 +680,10 @@ test('top bar (element 21): Jack\'s picks (goal, flash, strip with pace, dots); 
 
 test('start and finish cards (element 22): Jack\'s picks; goal chips, where the new thing is, splits', async () => {
   const M = await import('../js/games/slalom.js');
-  const { CARDS, CARDS_V1, goalChips, thingY, splitsOf, newCourse, medalTime, fmtRun } = M;
+  const { CARDS, CARDS_V1, goalChips, thingY, splitsOf, newCourse, medalTime, fmtRun, CEREMONY, CEREMONY_READ, atOf } = M;
+  assert.deepEqual({ ...CEREMONY }, { ...CEREMONY_READ, ladder: 'graded', diamond: 'velvet', dsound: 'crown', dpace: 'still' }, 'the medal moment: Jack\'s picks');
+  const lands = [1, 2, 3, 4].map(m => atOf(m).medal), rings = [1, 2, 3, 4].map(m => atOf(m).chips);
+  for (let m = 1; m < 4; m++) { assert.ok(lands[m] >= lands[m - 1], 'a better medal never lands sooner'); assert.ok(rings[m] > rings[m - 1], 'and holds the stage longer before the goals ring'); }
   assert.deepEqual({ ...CARDS }, { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: false }, 'Jack\'s picks (splits taken off again, his ask)');
   const S = newCourse(13);
   const c = goalChips(S, { allGates: true, medal: 2 });

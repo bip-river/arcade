@@ -1840,7 +1840,8 @@ export const CARDS = { ...CARDS_V1, start: 'picture', chips: true, finish: 'clea
 // dpace: 'still' (Diamond descends slowly and settles with no bounce) or 'drop' (like the rest).
 export const CEREMONY_V1 = { medal: 'badge', enter: 'none', burst: false, sound: 'same', chips: 'still', held: 'badge', ladder: 'flat', diamond: 'plain', dsound: 'crown', dpace: 'drop' };
 export const CEREMONY_READ = { medal: 'hero', enter: 'drop', burst: true, sound: 'tiers', chips: 'ring', held: 'small', ladder: 'graded', diamond: 'velvet', dsound: 'crown', dpace: 'still' };
-export const CEREMONY = { ...CEREMONY_V1 };
+// Jack's picks (2026-12-13, round 2 page): all my read, the graded ladder with Diamond in its jewel case
+export const CEREMONY = { ...CEREMONY_READ };
 export const setCeremony = o => Object.assign(CEREMONY, o);
 // when (seconds after the card opens) the medal lands and the first goal chip rings, and the
 // time between chips: the drawing and the music both keep to these
