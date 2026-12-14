@@ -2345,7 +2345,7 @@ export default class Slalom {
 
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
-      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the hint line’s own time earns Diamond.\n` +
+      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the fastest line the game can find earns Diamond.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time against the hint line, gate by gate.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
@@ -2582,7 +2582,7 @@ export default class Slalom {
     const S = this.S;
     this.shownTenth = Math.round(S.time * 10);
     this.shell.status(this.status());
-    this.shell.tool('hint', { disabled: !!S.ended });
+    this.shell.tool('hint', { disabled: !!S.ended || !!this.mapEl });
   }
 
   end() {
@@ -2774,6 +2774,8 @@ export default class Slalom {
   showHint(quiet = false) {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
+    // nothing to point at under the map, a card or a menu
+    if (!quiet && (this.mapEl || (typeof document !== 'undefined' && document.querySelector('.scrim')))) return;
     this.lineTo = passed(S) + HINT.reach;
     this.hintPath = HINT.path === 'skied' ? skied(S) : null;
     if (quiet) return;                 // the line only (a first run's gentle start)
@@ -2852,18 +2854,20 @@ export default class Slalom {
 
   pickRun() {
     this.loop.hold();
-    if (MAP.on && store.get('opt:slalom:courses', MAP.first) === 'map') { this.showMap(); return; }
-    const map = MAP.on ? [{ label: 'Trail map', hint: 'See every run on the mountain', onTap: () => { store.set('opt:slalom:courses', 'map'); this.showMap(); } }] : [];
-    this.shell.sheet({ title: 'Courses', items: [...map, ...this.runItems()] });
+    if (MAP.on) { this.showMap(); return; }
+    this.shell.sheet({ title: 'Courses', items: this.runItems() });
   }
 
-  // The trail map: a layer over the slope, closed by ✕, Escape, or picking a course.
+  // The trail map, or the same signs as a list (whichever was used last): a layer over the
+  // slope, closed by ✕, Escape, or picking a course. Hint has nothing to show under it.
   showMap() {
     this.closeMap();
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
       look: { locked: MAP.locked, marks: MAP.marks, open: MAP.open, text: MAP.text },
+      view: store.get('opt:slalom:courses', MAP.first),
+      runs: allRuns().map((name, r) => (r < RUNS.length ? name + ' run' : name)),
       onPick: s => this.mapPick(s),
-      onList: () => { store.set('opt:slalom:courses', 'list'); this.closeMap(); this.pickRun(); },
+      onView: v => store.set('opt:slalom:courses', v),
       onClose: () => this.closeMap(),
     });
     // the slope steers from any touch: the map keeps its own
@@ -2873,6 +2877,7 @@ export default class Slalom {
     this.wrap.append(map);
     this.mapEl = map;
     this.banner.hide();
+    this.shell.tool('hint', { disabled: true });
   }
 
   closeMap() {
@@ -2880,7 +2885,7 @@ export default class Slalom {
     this.mapEl.remove();
     this.mapEl = null;
     window.removeEventListener('keydown', this.mapKey);
-    if (!this.dead) this.showBanner();
+    if (!this.dead) { this.refresh(); this.showBanner(); }
   }
 
   mapPick(s) {

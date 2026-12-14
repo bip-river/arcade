@@ -151,7 +151,7 @@
 .sm-seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px #0b1d3333; }
 .sm-close { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 18px; }
 .sm-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.sm-page { position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 400 / 1960; }
+.sm-page { position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 400 / 2600; }
 .sm-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sm-sign { position: absolute; display: flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; transform: translate(-13px, -50%); min-height: 44px; -webkit-tap-highlight-color: transparent; }
 .sm-sign.left { flex-direction: row-reverse; text-align: right; transform: translate(calc(-100% + 13px), -50%); }
@@ -172,3 +172,22 @@
 @keyframes sm-twinkle { 0%, 60%, 100% { opacity: 0; transform: rotate(0) scale(.6); } 75% { opacity: 1; transform: rotate(45deg) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .sm-sign.here .sm-dot::after, .sm-sign.diamond .sm-medal::after { animation: none; } .sm-sign.diamond .sm-medal::after { opacity: .8; } }
 .sl-mapcard { margin-bottom: 4px; }
+/* The list: the same signs on the same paper, run by run. */
+.sm-list { max-width: 520px; margin: 0 auto; padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 12px; background: linear-gradient(180deg, #c3d8e8 0, #e9eff3 220px); min-height: 100%; box-sizing: border-box; }
+.sm-scroll:has(.sm-list) { background: #e9eff3; }
+.sm-sheet { background: #fbfcfd; border-radius: 4px 14px 6px 12px; padding: 8px 10px 10px; box-shadow: 0 3px 5px #0b1d3338; display: flex; flex-direction: column; gap: 2px; }
+.sm-sheeth { margin: 0 0 4px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+.sm-sheeth small { margin-left: auto; font-size: 12.5px; font-weight: 400; opacity: .7; }
+.sm-sheet.locked .sm-sheeth small { color: #a52a21; opacity: 1; }
+.sm-sheeth .sm-dot { width: 22px; height: 22px; }
+.sm-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 4px 4px 6px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
+.sm-row:active { background: #16263a0f; }
+.sm-row .sm-tag { flex: 1; max-width: none; box-shadow: none; background: none; padding: 0; }
+.sm-row + .sm-row { border-top: 1px dashed #16263a1f; }
+.sm-row.locked { filter: grayscale(1); opacity: .6; }
+.sm-row.locked .sm-tag small { opacity: 1; color: #a52a21; }
+.sm-row.here { background: #e6b94a24; box-shadow: inset 0 0 0 2px #e6b94a; border-radius: 8px; }
+.sm-row.here .sm-dot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid #e6b94a; animation: sm-here 1.8s ease-out infinite; }
+.sm-row.diamond .sm-medal { background: radial-gradient(circle at 35% 30%, #fff, #7fcbe3) !important; }
+.sm-row.diamond .sm-medal::after { content: ''; position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px; background: conic-gradient(from 45deg, #fff0 0 20%, #fff 25%, #fff0 30% 45%, #fff 50%, #fff0 55% 70%, #fff 75%, #fff0 80% 95%, #fff 100%); border-radius: 50%; animation: sm-twinkle 2.6s ease-in-out infinite; mix-blend-mode: screen; }
+@media (prefers-reduced-motion: reduce) { .sm-row.here .sm-dot::after, .sm-row.diamond .sm-medal::after { animation: none; } .sm-row.diamond .sm-medal::after { opacity: .8; } }

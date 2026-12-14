@@ -65,3 +65,26 @@ test('map: next course follows the run, stops at the summit, waits for a closed 
   const bc = M.coursesOf(M.RUNS.length);
   assert.equal(M.nextCourse(bc[bc.length - 1]), null);
 });
+
+// Jack (2026-12-14): labels collided. Every label must fit beside its sign without touching
+// another sign or label, on phones from 320 to 520 px wide, finished or not, at the largest
+// name size the page offers. Widths are estimated a little wide (bold 0.62 em a letter).
+test('map: no label touches another sign or label, on any phone width', async () => {
+  const { sides, subOf, VW: W0, VH: H0, spot: at, LODGE: lo, BOWL: bo } = await import('../js/games/slalommap.js');
+  const check = (signs, fs) => {
+    for (const W of [320, 360, 375, 390, 430, 520]) {
+      const H = W * H0 / W0;
+      const items = signs.map(s => {
+        const p = s.run === 'daily' ? lo : s.run === 'open' ? bo : at(s.run, s.k, s.n), sub = subOf(s, 'full');
+        return { x: p.x / W0 * W, y: p.y / H0 * H, tw: Math.max(s.name.length * fs * 0.62, sub.length * (fs - 1.5) * 0.56) + 16, th: sub ? fs * 1.2 + (fs - 1.5) * 1.2 + 7 : fs * 1.2 + 7, name: s.name };
+      });
+      const { overlaps } = sides(items, W);
+      assert.equal(overlaps, 0, `${overlaps} labels collide at ${W} px, names ${fs} px`);
+    }
+  };
+  for (let n = 1; n <= M.lastCourse(); n++) win(n, 1 + n % 4, { bestTime: 94.5 });
+  check(M.mapSigns(), 13);
+  check(M.mapSigns(), 14);
+  check(M.mapSigns(), 16);
+  check(M.mapSigns().map(s => ({ ...s, open: typeof s.run !== 'number' || s.run < 1, why: 'Finish Double black to open' })), 13);
+});
