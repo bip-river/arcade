@@ -65,9 +65,9 @@ ok(items.length === 6 && /^Today/.test(items[0]) && /^Green run/.test(items[1]) 
 await page.click('.sheet-item >> text=Blue run');
 await page.waitForTimeout(300);
 const blue = await G(() => [...document.querySelectorAll('.sheet-item')].map(b => b.textContent));
-ok(blue.length === 6 && /^Course 7/.test(blue[0]) && /Gold/.test(blue[0]) && /3 of 3 goals|2 of 3 goals/.test(blue[0]), 'the Blue run lists courses 7 to 12: ' + blue.join(' / '));
+ok(blue.length === 6 && /^Pennant Run/.test(blue[0]) && /Gold/.test(blue[0]) && /3 of 3 goals|2 of 3 goals/.test(blue[0]), 'the Blue run lists courses 7 to 12: ' + blue.join(' / '));
 await page.screenshot({ path: `${SHOTS}/slalom-blue.png` });
-await page.click('.sheet-item >> text=Course 7');
+await page.click('.sheet-item >> text=Pennant Run');
 await page.waitForTimeout(300);
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(300);

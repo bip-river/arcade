@@ -339,40 +339,42 @@ export const FEATURES = {
   bridge: { name: 'snow bridges', how: 'A creek crosses the hill. Cross it on a snow bridge: the narrow one is on the line, a wider one is off to the side. Miss and you drop into the creek.' },
 };
 // Each course's own idea (Jack said yes to all 24, 2026-12-11): what it is called and the
-// line that says how to ski it. Seven of them (1 to 6 and 9) change a course that was
+// line that says how to ski it. Names are trail names (Jack, 2026-12-14: "1a 2a 3b 4a 5b"):
+// the name always shows in place of a number, a time sits beside it, and the how line shows
+// only on the start card. Seven of them (1 to 6 and 9) change a course that was
 // already there, so their ghosts start over (GHOST_V).
 export const SIGS = {
-  open: { name: 'Wide open', how: 'The widest gates on the hill. Look ahead and enjoy the speed.' },
-  birch: { name: 'Birch glade', how: 'Gates among thin birches. They stand close, but never on the line.' },
-  rhythm: { name: 'Even rhythm', how: 'Every gate the same distance and the same swing. Find a steady left, right.' },
-  lift: { name: 'Lift line', how: 'Chairlift towers stand down the middle. Swing round them.' },
-  giant: { name: 'Giant slalom', how: 'Fewer gates, far apart, and more speed. Make long, round turns.' },
-  narrowing: { name: 'Narrowing', how: 'Each gate is a little narrower than the last.' },
-  single: { name: 'Single flags', how: FEATURES.single.how },
-  deep: { name: 'Deep snow', how: FEATURES.deep.how },
-  lake: { name: 'Frozen lake', how: 'One long crossing of ice, with gates on it. Your skis slide wide, so turn early.' },
-  tight: { name: 'Tight pairs', how: FEATURES.tight.how },
-  jump: { name: 'Jumps', how: FEATURES.jump.how },
-  dawn: { name: 'At dawn', how: 'Everything from Green and Blue, in the first light.' },
-  field: { name: 'Mogul field', how: 'One long field of bumps with gates inside. Turn in the dips.' },
-  alley: { name: 'Hairpin alley', how: 'Four gates stacked straight down, again and again. Small, quick turns.' },
-  fork3: { name: 'Three-way forks', how: 'Narrow, middle or wide. The narrow way is quickest.' },
-  rollers: { name: 'Rollers', how: 'Crest after crest, each hiding the next two gates. Trust the arrows.' },
-  gully: { name: 'The gully', how: 'Banked snow round every turn. Ride it high and keep your speed.' },
-  cornice: { name: 'Cornice', how: 'An edge with no ramp: you fly off it wherever you cross. At dusk.' },
-  narrows: { name: 'The narrows', how: 'Tree chutes that close in as you go.' },
-  kickers: { name: 'Kicker line', how: 'Long jumps one after another, and each landing zone is smaller.' },
-  lamp: { name: 'Lamp only', how: 'Night with no lanterns. Only your lamp lights the gates.' },
-  ridge: { name: 'The ridge', how: 'Raised lanes with drops on both sides. Leave one and you fall.' },
+  open: { name: 'Wide Open', how: 'The widest gates on the hill. Look ahead and enjoy the speed.' },
+  birch: { name: 'Birch Glade', how: 'Gates among thin birches. They stand close, but never on the line.' },
+  rhythm: { name: 'Metronome', how: 'Every gate the same distance and the same swing. Find a steady left, right.' },
+  lift: { name: 'Lift Line', how: 'Chairlift towers stand down the middle. Swing round them.' },
+  giant: { name: 'Giant Slalom', how: 'Fewer gates, far apart, and more speed. Make long, round turns.' },
+  narrowing: { name: 'The Funnel', how: 'Each gate is a little narrower than the last.' },
+  single: { name: 'Pennant Run', how: FEATURES.single.how },
+  deep: { name: 'Powder Bowl', how: FEATURES.deep.how },
+  lake: { name: 'Frozen Lake', how: 'One long crossing of ice, with gates on it. Your skis slide wide, so turn early.' },
+  tight: { name: 'Twin Pines', how: FEATURES.tight.how },
+  jump: { name: 'Log Hop', how: FEATURES.jump.how },
+  dawn: { name: 'First Light', how: 'Everything from Green and Blue, in the first light.' },
+  field: { name: 'Mogul Field', how: 'One long field of bumps with gates inside. Turn in the dips.' },
+  alley: { name: 'Hairpin Alley', how: 'Four gates stacked straight down, again and again. Small, quick turns.' },
+  fork3: { name: 'The Forks', how: 'Narrow, middle or wide. The narrow way is quickest.' },
+  rollers: { name: 'Roller Coaster', how: 'Crest after crest, each hiding the next two gates. Trust the arrows.' },
+  gully: { name: 'The Gully', how: 'Banked snow round every turn. Ride it high and keep your speed.' },
+  cornice: { name: 'The Cornice', how: 'An edge with no ramp: you fly off it wherever you cross. At dusk.' },
+  narrows: { name: 'The Narrows', how: 'Tree chutes that close in as you go.' },
+  kickers: { name: 'Big Air', how: 'Long jumps one after another, and each landing zone is smaller.' },
+  lamp: { name: 'Moonless', how: 'Night with no lanterns. Only your lamp lights the gates.' },
+  ridge: { name: 'The Ridge', how: 'Raised lanes with drops on both sides. Leave one and you fall.' },
   superg: { name: 'Super-G', how: 'Big gates at top speed, with rollers, banks, ice and long jumps between them.' },
-  summit: { name: 'The summit', how: 'Everything, leg by leg, as dusk turns to night.' },
-  delay: { name: 'Delay gates', how: FEATURES.delay.how },
-  bridge: { name: 'Snow bridges', how: FEATURES.bridge.how },
-  camber: { name: 'Off-camber', how: FEATURES.camber.how },
-  wall: { name: 'The wall', how: FEATURES.wall.how },
-  flat: { name: 'Flats', how: FEATURES.flat.how },
-  slush: { name: 'Slush', how: FEATURES.slush.how },
-  pond: { name: 'Pond skim', how: FEATURES.pond.how },
+  summit: { name: 'The Summit', how: 'Everything, leg by leg, as dusk turns to night.' },
+  delay: { name: 'Long Way Round', how: FEATURES.delay.how },
+  bridge: { name: 'Creek Crossing', how: FEATURES.bridge.how },
+  camber: { name: 'Sidehill', how: FEATURES.camber.how },
+  wall: { name: 'The Wall', how: FEATURES.wall.how },
+  flat: { name: 'Skate Meadow', how: FEATURES.flat.how },
+  slush: { name: 'Mashed Potatoes', how: FEATURES.slush.how },
+  pond: { name: 'Pond Skim', how: FEATURES.pond.how },
   gust: { name: 'Squall', how: 'Gusts sweep across an open ridge. Watch the blowing snow, and aim into the wind.' },
 };
 export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 2, 16: 2, 17: 2, 18: 5, 19: 2, 20: 2, 21: 3, 22: 2, 23: 4, 24: 7 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest; 22, 24: ridges narrow
@@ -2117,7 +2119,8 @@ export function fmtRun(t) {
 
 export const courseKey = n => 'slalom-c' + n + layoutTag(n);
 export const keyOf = (mode, course) => (mode === 'course' ? courseKey(course) : mode === 'daily' ? 'slalom-daily' : 'slalom-open');
-const nameOf = (mode, course) => (mode === 'course' ? 'Course ' + course : mode === 'daily' ? 'Today’s course' : 'Open hill');
+export const courseName = course => SIGS[sigOf(course)].name;
+const nameOf = (mode, course) => (mode === 'course' ? courseName(course) : mode === 'daily' ? 'Today’s course' : 'Open hill');
 const cap = t => t[0].toUpperCase() + t.slice(1);
 // "Every gate ✓  No falls ✓  Gold –"
 const goalLine = s => goalsMet(s).map((m, i) => (GOALS[i] || 'Challenge') + (m ? ' ✓' : ' –')).join('  ');
@@ -2262,7 +2265,7 @@ export default class Slalom {
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time against the hint line, gate by gate.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
-      'New things: From course 7 on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
+      'New things: From the Blue run on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
       'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep drop: you speed up fast and its gates sit far across, so start each turn early.' : '') + (GUST.on ? ' Squalls blow across an open ridge: the blowing snow shows each gust, so aim into the wind.' : '') + '\n' +
       (FLATS.on ? 'Spring: Opens when Blue is finished too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' : '') +
@@ -2375,8 +2378,7 @@ export default class Slalom {
     if (S.mode === 'daily') return `${dateOf(S.day)}. ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}`;
     const sig = SIGS[sigOf(S.course)];
     const ch = challengeOf(S), chal = ch && !CARDS.chips ? ` Challenge: ${ch.text.toLowerCase()}${s.challenge ? ' ✓' : ''}.` : '';
-    if (s.bestTime == null) return `New: ${sig.name}. ${sig.how}${chal}`;
-    return `${S.gates.length} gates. ${sig.name}.${best}${chal}`;
+    return `${S.gates.length} gates. ${sig.how}${best}${chal}`;
   }
 
   showBanner() {
@@ -2739,7 +2741,7 @@ export default class Slalom {
       if (!runOpen(r)) return `Finish ${RUNS[r >= RUNS.length ? 1 : r - 1]} to open`;
       const ns = coursesOf(r), all = ns.map(n => stats.get(courseKey(n)));
       const done = all.filter(s => s.won > 0).length, goals = all.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0), of = all.reduce((n, s) => n + goalsMet(s).length, 0);
-      return done ? `${done} of ${ns.length} finished · ${goals} of ${of} goals` : ns.length > 1 ? 'Courses ' + ns[0] + ' to ' + ns[ns.length - 1] : 'Course ' + ns[0];
+      return done ? `${done} of ${ns.length} finished · ${goals} of ${of} goals` : ns.length > 1 ? `${ns.length} courses` : courseName(ns[0]);
     };
     return [
       { label: 'Today’s course', hint: d.bestTime == null ? dateOf(dayOf()) : fmtRun(d.bestTime) + (d.medal ? ' · ' + MEDALS[d.medal] : ''), checked: on('daily'), onTap: () => this.setRun('daily') },
@@ -2753,9 +2755,9 @@ export default class Slalom {
       const s = stats.get(courseKey(n));
       const met = goalsMet(s).filter(Boolean).length;
       if (s.bestTime != null) return fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '') + ` · ${met} of ${goalsMet(s).length} goals`;
-      return SIGS[sigOf(n)].name;
+      return '';
     };
-    return coursesOf(r).map(n => ({ label: 'Course ' + n, hint: hintFor(n), checked: this.mode === 'course' && this.course === n, onTap: () => this.setRun('course', n) }));
+    return coursesOf(r).map(n => ({ label: courseName(n), hint: hintFor(n), checked: this.mode === 'course' && this.course === n, onTap: () => this.setRun('course', n) }));
   }
 
   pickRun() {
@@ -2790,7 +2792,7 @@ export default class Slalom {
     this.shell.dialog({
       title: 'Statistics',
       groups: [
-        { name: 'Best times', rows: courses.map((s, i) => ['Course ' + (i + 1), fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '')]) },
+        { name: 'Best times', rows: courses.map((s, i) => [courseName(i + 1), fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '')]) },
         { name: 'Courses', rows: [
           ['Gold medals', `${count(3)} of ${courses.length}`],
           ['Goals met', `${courses.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0)} of ${courses.reduce((n, s) => n + goalsMet(s).length, 0)}`],
