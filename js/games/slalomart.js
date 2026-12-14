@@ -12,7 +12,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -560,6 +560,27 @@ function windStreaks(g, u, S) {
     g.beginPath(); g.moveTo(x, y); g.lineTo(x - S.vx / 80 * len * 0.4, y - len); g.stroke();
   }
   g.globalAlpha = 1;
+}
+
+// A squall's band of wind: low blowing snow streaming across the hill, thickest where the gust
+// peaks. Grey-blue under each white streak, so it reads on white snow (GUST.look 'drift').
+function gustDrift(g, u, w, S, b, sy) {
+  const y0 = sy(b.y0), y1 = sy(b.y1), n = Math.round(14 + (y1 - y0) / u * 0.9), t = S.time || 0;
+  g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const hy = b.y0 + (b.y1 - b.y0) * hash(i * 5 + b.y0), k = Math.abs(gustAt(S, hy)) / (GUST.push || 1);
+    if (k < 0.08) continue;
+    const sp = 0.35 + 0.35 * hash(i + 11), ph = ((hash(i * 3 + 1) + t * sp) % 1);
+    const x = b.dir > 0 ? -0.1 * w + ph * 1.2 * w : 1.1 * w - ph * 1.2 * w, y = sy(hy);
+    const len = (5 + 11 * k) * u * (0.7 + 0.6 * hash(i + 7)), a = k * Math.sin(Math.PI * ph);
+    const wob = (q) => Math.sin(q * 6 + t * 5 + i) * 0.5 * u;
+    for (const [col, dy, lw] of [['rgba(96,124,152,', 0.45, 0.42], ['rgba(255,255,255,', 0, 0.34]]) {
+      g.strokeStyle = col + (a * (col[5] === '9' ? 0.4 : 0.95)).toFixed(3) + ')'; g.lineWidth = lw * u;
+      g.beginPath();
+      for (let j = 0; j <= 4; j++) { const q = j / 4, px = x - b.dir * len * q; j ? g.lineTo(px, y + dy * u + wob(q)) : g.moveTo(px, y + dy * u + wob(q)); }
+      g.stroke();
+    }
+  }
 }
 
 const WIDE_ = 100;   // the hill's width in hill units (WIDE in the rules)
@@ -1182,7 +1203,8 @@ export function drawScene(g, view, S, o) {
         }
       }
       const lean = i => q.hit && q.hit.i === i ? P.poleTilt(q.hit, S.time) : null;
-      const flap = i => q.flap && q.flap.i === i ? P.flapOf(q.flap, S.time) : 0;
+      const gust = S.gusts && S.gusts.length ? Math.abs(gustAt(S, q.y)) / (GUST.push || 1) : 0;
+      const flap = i => Math.max(q.flap && q.flap.i === i ? P.flapOf(q.flap, S.time) : 0, gust * (0.55 + 0.45 * Math.sin(S.time * 17 + i * 2 + q.n)));
       if (q.kind === 'single') {
         g.save(); g.translate(sx(q.pole), y);
         if (G.marks === 'chevrons') singleMarks(g, pu, color, q.pass, fade);
@@ -1272,6 +1294,7 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 
+  if (GUST.look === 'drift') for (const b of S.gusts || []) if (b.y1 > top - 2 && b.y0 < bottom + 2) gustDrift(g, u, w, S, b, sy);
   P.lifeDraw(g, u, sx, sy, S);
   if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3 * P.LIFT.scale, 50 + 3.6 * 1.3 * P.LIFT.scale]);
   for (const c of S.crests || []) {
