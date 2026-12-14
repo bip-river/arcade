@@ -1,32 +1,209 @@
 // Slalom's start and finish cards, the pieces that go inside them (element 22): the little moving
 // picture of a course's new thing, the row of goal chips, the big time with its medal badge, and
 // the gate-by-gate splits. Each returns a DOM node; the rules decide what goes in them.
-import { follow, steer, step, thingY, MEDALS, WIDE, CEREMONY_AT, atOf } from './slalom.js';
+import { follow, steer, step, thingY, humanRun, MEDALS, WIDE, CEREMONY_AT, atOf } from './slalom.js';
 import { drawScene } from './slalomart.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
-// A moving picture of a course where its new thing first comes: a copy of the course skied on the
-// hint line from a little before it to a little past, over and over. It stops itself once the card
-// it sits in is gone or hidden.
-export function vignette(make, w = 264, h = 124) {
+// A moving picture of a course where its idea first shows (element 22), refined (Jack, 2026-12-14:
+// "too short and too fast ... or even don't show the correct scene. Also, some slo-mo or even
+// step by step could be useful ... movements should appear like a good human player (gold
+// medal)"; his picks 1a-7a): each course has its own shot. It starts at the gate before the
+// moment and ends at the gate after it (4 to 7 s), skied by a good human (humanRun, not the hint
+// line's snapping aim), zoomed in on the moment where that helps. mode: 'real' (real speed),
+// 'slow' (real speed in, slow motion through the moment, real speed out) or 'steps' (stops at
+// each step with a few words). thumb: a faint thumb at the bottom shows what a good thumb does,
+// where steering is the lesson. After a course has been finished once, a short version plays:
+// just the moment, at real speed.
+// at(S): where the moment is (hill units down); default the course's first new thing.
+// slow: [from, to, rate] in hill units round the moment. steps: [[dy, words], ...] (dy may be a
+// function of the course, for where a thing ends).
+// before/after: gates before and after the moment the shot runs from and to.
+const gateAt = (S, i) => (S.gates[Math.min(i, S.gates.length - 1)] || { y: 40 }).y;
+const firstGate = (S, f) => { const i = S.gates.findIndex(f); return i < 0 ? null : S.gates[i].y; };
+const firstOf = (arr, f) => (arr && arr.length ? f(arr[0]) : null);
+const patchOf = (S, kind) => { const p = (S.patches || []).find(q => q.kind === kind); return p ? p.y - p.ry : null; };
+export const SHOT_V1 = { mode: 'old' };          // today's loop (1 to 2 s), for side by side
+export const SHOTS = {
+  open: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, after: 2 },
+  birch: { at: S => gateAt(S, 2), mode: 'real', zoom: 1.5, after: 2 },
+  rhythm: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, after: 3 },
+  lift: { mode: 'real', zoom: 1.5, after: 2 },
+  giant: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, after: 2 },
+  narrowing: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, before: 1, after: 4 },
+  single: { mode: 'steps', zoom: 1.5, steps: [[-24, 'One flag, and its pennant points one way.'], [-6, 'Pass on the side it points to.']] },
+  deep: { at: S => patchOf(S, 'deep'), mode: 'slow', zoom: 1.5, slow: [-4, 16, 0.4] },
+  lake: { at: S => patchOf(S, 'ice'), mode: 'slow', zoom: 1.5, thumb: true, slow: [-8, 28, 0.4], words: 'Turn early. Your skis slide wide on ice.' },
+  tight: { at: S => firstGate(S, (g, i) => S.gates[i + 1] && S.gates[i + 1].y - g.y < 24), mode: 'slow', zoom: 1.5, slow: [-6, 26, 0.45], after: 2 },
+  jump: { at: S => firstOf(S.ramps, r => r.y - 8), mode: 'slow', zoom: 1.5, slow: [0, 34, 0.4] },
+  dawn: { mode: 'real', zoom: 1, after: 2 },
+  field: { at: S => patchOf(S, 'moguls'), mode: 'slow', zoom: 1.5, slow: [-2, 26, 0.45], words: 'Turn in the dips, between the bumps.' },
+  alley: { at: S => firstGate(S, g => g.kind === 'closed'), mode: 'steps', zoom: 1.5, thumb: true, before: 1, after: 1, steps: [[-30, 'Come in above the first flag.'], [-12, 'Cross between the two flags.'], [10, 'Out below, and on to the next.']] },
+  fork3: { at: S => firstGate(S, g => g.alt), mode: 'steps', zoom: 1, steps: [[-34, 'Narrow, middle or wide.'], [-12, 'The narrow way is quickest.']] },
+  rollers: { at: S => firstOf(S.crests, c => c.y), mode: 'slow', zoom: 1.5, slow: [-8, 22, 0.4], words: 'Over the top, trust the arrow.' },
+  gully: { at: S => patchOf(S, 'berm'), mode: 'slow', zoom: 1.5, slow: [-4, 28, 0.45], words: 'Ride the bank, low and round.' },
+  cornice: { at: S => firstOf(S.cornices, c => c.y), mode: 'slow', zoom: 1.5, slow: [-6, 30, 0.4] },
+  narrows: { mode: 'real', zoom: 1.5, after: 2 },
+  kickers: { at: S => firstOf(S.ramps, r => r.y - 8), mode: 'slow', zoom: 1, slow: [8, 70, 0.4], after: 1, words: 'Land in the zone.' },
+  lamp: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, after: 2 },
+  ridge: { at: S => firstOf(S.ridges, r => r.y0), mode: 'slow', zoom: 1.5, slow: [-6, 30, 0.5] },
+  superg: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, after: 2 },
+  summit: { mode: 'real', zoom: 1, after: 2 },
+  delay: { at: S => firstGate(S, g => g.delay), mode: 'steps', zoom: 1, thumb: true, before: 1, steps: [[-44, 'The next gate is far across.'], [-30, 'Start the turn early.']] },
+  bridge: { at: S => firstOf(S.creeks, c => c.y), mode: 'steps', zoom: 1.5, steps: [[-26, 'A creek, with a narrow bridge on the line.'], [-4, 'Cross on the bridge.']] },
+  camber: { at: S => patchOf(S, 'camber'), mode: 'slow', zoom: 1.5, thumb: true, slow: [-4, 26, 0.4], words: 'Aim high. The skis slide out.' },
+  wall: { at: S => firstOf(S.walls, w => w.y0), mode: 'slow', zoom: 1, slow: [-4, 40, 0.5], words: 'Steep and fast: start each turn early.' },
+  flat: { at: S => firstOf(S.flats, w => w.y0), mode: 'steps', zoom: 1.5, thumb: true, steps: [[-2, 'It flattens out and slows you.'], [6, 'Flick your thumb left, right, left, right.']] },
+  slush: { at: S => firstOf(S.slush, w => w.y0), mode: 'slow', zoom: 1.5, thumb: true, slow: [-4, 28, 0.45], words: 'Steer smooth and round. No sudden swings.' },
+  pond: { at: S => firstOf(S.ponds, w => w.y0), mode: 'steps', zoom: 1.5, thumb: true, steps: [[-14, 'Finish your turn before the water.'], [2, 'Hold your thumb still.'], [S => S.ponds[0].y1 + 1 - S.ponds[0].y0, 'Out on the far side.']] },
+  gust: { at: S => firstOf(S.gusts, b => b.y0), mode: 'slow', zoom: 1.5, thumb: true, slow: [-4, 30, 0.45], words: 'Watch the blowing snow. Aim into the wind.' },
+};
+// hold: seconds stopped at each step; end: the pause before it starts again; real: the shortest a
+// real-speed shot runs (s); slowWall/shortWall: how long a slow shot lasts, in full and short;
+// rate: the slowest and the least slow slow motion; around: the least a slow motion spans round
+// its moment (hill units).
+export const stepDy = (q, S) => (typeof q[0] === 'function' ? q[0](S) : q[0]);
+export const SHOT = { hold: 1.6, end: 0.8, stepRate: 0.65, short: [-30, 50], real: 4.2, slowWall: 5.2, shortWall: 2.6, rate: [0.25, 0.6], around: [-12, 36] };
+let shotFor = sig => SHOTS[sig] || { mode: 'real', zoom: 1 };
+export const setShotFor = f => { shotFor = f; };
+
+// The shot's plan for a course: where it starts and ends, the human's thumb, frame by frame.
+export function planShot(S0, sig, short = false) {
+  const sh = shotFor(sig);
+  const at = (sh.at && sh.at(S0)) ?? thingY(S0) ?? gateAt(S0, 1) - 30;
+  const gs = S0.gates;
+  let i = gs.findIndex(g => g.y >= at - 2); if (i < 0) i = gs.length - 1;
+  let y0 = Math.max(0, (gs[i - (sh.before ?? 1)] ? gs[i - (sh.before ?? 1)].y : 0) - 10);
+  let y1 = (gs[i + (sh.after ?? 1)] ? gs[i + (sh.after ?? 1)].y : at + 60) + 12;
+  if (y1 < at + 30) y1 = at + 30;
+  if (short && sh.mode === 'real') { y0 = Math.max(0, (gs[i - 1] ? gs[i - 1].y : 0) - 10); y1 = gs[i].y + 12; }   // one gate's turn
+  else if (short) { y0 = Math.max(0, at + SHOT.short[0]); y1 = Math.min(y1, at + SHOT.short[1]); }
+  const S = S0;
+  for (let k = 0; k < 60 * 90 && !S.ended && S.y < y0; k++) { steer(S, follow(S)); step(S, 1 / 60); }
+  const start = structuredClone(S);
+  let run = humanRun(start, y1);
+  // at real speed, too short to read: run on to one more gate (up to two)
+  for (let more = 1; !short && sh.mode === 'real' && run.n < SHOT.real * 60 && more <= 2; more++) {
+    const gy = gs[i + (sh.after ?? 1) + more];
+    if (!gy) break;
+    y1 = gy.y + 12; run = humanRun(start, y1);
+  }
+  // slow motion: as slow as it takes for the whole shot to last about SHOT.slowWall seconds
+  let slow = sh.slow && [Math.min(sh.slow[0], SHOT.around[0]), Math.max(sh.slow[1], SHOT.around[1]), sh.slow[2]];
+  if (sh.mode === 'slow' && slow) {
+    const X = structuredClone(start);
+    let tin = 0;
+    for (let k = 0; k < run.n && !X.ended; k++) { const d = X.y - at; if (d >= slow[0] && d <= slow[1]) tin += 1 / 60; steer(X, run.thumb[k]); step(X, 1 / 60); }
+    const tout = run.n / 60 - tin, wall = (short ? SHOT.shortWall : SHOT.slowWall);
+    if (tin > 0) slow = [slow[0], slow[1], Math.max(SHOT.rate[0], Math.min(SHOT.rate[1], tin / Math.max(0.5, wall - tout)))];
+  }
+  // the short version keeps its slow motion, and a stepped shot plays through without stopping
+  const quick = short && sh.mode === 'steps' ? { ...sh, mode: 'slow', slow: [-1e3, 1e3, SHOT.stepRate], words: sh.steps.map(q => q[1]).join(' ') } : { ...sh, slow };
+  return { sh: quick, at, y0, y1, start, run };
+}
+
+export function vignette(make, opts = {}) {
+  const { w = 264, h = 200, sig = null, short = false } = opts;
+  const box = el('div', 'sl-vigbox');
   const c = el('canvas', 'sl-vig');
   const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   c.style.width = w + 'px'; c.style.height = h + 'px';
   c.setAttribute('aria-hidden', 'true');
+  const cap = el('p', 'sl-vigcap');
+  box.append(c, cap);
   const g = c.getContext('2d');
-  const S0 = make();
+  const sh0 = shotFor(sig);
+  if (sh0.mode === 'old') return oldLoop(box, c, g, make(), w, h, dpr);
+  const P = planShot(make(), sig, short), sh = P.sh;
+  const zoom = sh.zoom || 1, ow = w * zoom;
+  const off = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  if (off) { off.width = Math.round(ow * dpr); off.height = Math.round(h * dpr); }
+  const og = off && off.getContext('2d');
+  const view = { w: ow, h, dpr, unit: ow / WIDE };
+  const steps = (sh.mode === 'steps' && sh.steps) || [];
+  const words = sh.mode === 'slow' ? sh.words || '' : '';
+  cap.hidden = !steps.length && !words;
+  let S, trail, i, k, held, last = 0, acc = 0, camx = null, thumbs;
+  const reset = () => { S = structuredClone(P.start); trail = []; i = 0; k = 0; held = 0; thumbs = []; cap.textContent = steps.length ? '' : words; cap.classList.remove('on'); };
+  reset();
+  const rateNow = () => {
+    if (sh.mode === 'steps') return SHOT.stepRate;
+    if (sh.mode === 'slow' && sh.slow) { const d = S.y - P.at; return d >= sh.slow[0] && d <= sh.slow[1] ? sh.slow[2] : 1; }
+    return 1;
+  };
+  const frame = ts => {
+    if (!c.isConnected && last) return;
+    requestAnimationFrame(frame);
+    if (c.isConnected && c.offsetParent === null) return;
+    const dt = Math.min(0.1, last ? (ts - last) / 1000 : 0); last = ts;
+    if (held > 0) {
+      held -= dt;
+      if (held <= 0) { if (i >= P.run.n || S.ended) reset(); }
+    } else {
+      acc += dt * rateNow();
+      while (acc >= 1 / 60 && held <= 0) {
+        acc -= 1 / 60;
+        if (i >= P.run.n || S.ended) { held = SHOT.end; break; }
+        steer(S, P.run.thumb[i++]); step(S, 1 / 60);
+        thumbs.push(S.tx); if (thumbs.length > 24) thumbs.shift();
+        const l = trail[trail.length - 1];
+        if (S.down === 0 && !(S.air > 0) && (!l || S.y - l.y > 1.4)) trail.push({ x: S.x, y: S.y });
+        if (k < steps.length && S.y - P.at >= stepDy(steps[k], P.start)) {
+          cap.textContent = (steps.length > 1 ? k + 1 + '  ' : '') + steps[k][1]; cap.classList.add('on');
+          k++; held = SHOT.hold; acc = 0;
+        }
+      }
+    }
+    if (!og) return;
+    drawScene(og, view, S, { x: S.x, y: S.y, trail });
+    // the camera: centred on the skier, easing after them, never past the hill's edges
+    const want = S.x * view.unit - w / 2;
+    camx = camx == null ? want : camx + (want - camx) * Math.min(1, dt * 3);
+    const cx = Math.max(0, Math.min(ow - w, camx));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, c.width, c.height);
+    g.drawImage(off, Math.round(cx * dpr), 0, c.width, c.height, 0, 0, c.width, c.height);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (sh.mode === 'slow' && sh.slow && rateNow() < 1) tag(g, 'Slow motion');
+    if (held > 0 && sh.mode === 'steps' && i < P.run.n) tag(g, '❚❚ ' + k + ' of ' + steps.length);
+    if (sh.thumb) thumbMark(g, w, h, thumbs.map(x => x * view.unit - cx));
+  };
+  requestAnimationFrame(frame);
+  return box;
+}
+// a small label in the picture's top left corner
+function tag(g, text) {
+  g.font = '600 11px system-ui, sans-serif';
+  const tw = g.measureText(text).width;
+  g.fillStyle = 'rgba(20,28,40,.62)'; roundRect(g, 6, 6, tw + 12, 18, 9); g.fill();
+  g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(text, 12, 15);
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// what a good thumb does: a faint pad along the bottom, the thumb on it, and where it has just been
+function thumbMark(g, w, h, xs) {
+  const y = h - 13;
+  g.fillStyle = 'rgba(20,28,40,.18)'; roundRect(g, 8, y - 7, w - 16, 14, 7); g.fill();
+  for (let j = 0; j < xs.length - 1; j++) {
+    const a = (j / xs.length) * 0.35;
+    g.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`; g.beginPath(); g.arc(Math.max(14, Math.min(w - 14, xs[j])), y, 5, 0, 7); g.fill();
+  }
+  const x = Math.max(14, Math.min(w - 14, xs[xs.length - 1] ?? w / 2));
+  g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = 'rgba(20,28,40,.55)'; g.lineWidth = 1.5;
+  g.beginPath(); g.ellipse(x, y, 7, 8.5, 0, 0, 7); g.fill(); g.stroke();
+}
+// today's loop, kept for side by side on the options page (SHOT_V1)
+function oldLoop(box, c, g, S0, w, h, dpr) {
   const at = thingY(S0) ?? (S0.gates[1] ? S0.gates[1].y - 30 : 40);
-  // ski there (quickly, unseen) and keep that moment to start each loop from
   for (let i = 0; i < 60 * 40 && !S0.ended && S0.y < at - 16; i++) { steer(S0, follow(S0)); step(S0, 1 / 60); }
   const start = structuredClone(S0);
   let S = structuredClone(start), trail = [], last = 0, acc = 0, held = 0;
   const view = { w, h, dpr, unit: w / WIDE };
   const frame = ts => {
-    if (!c.isConnected && last) return;               // the card is gone
+    if (!c.isConnected && last) return;
     requestAnimationFrame(frame);
-    if (c.isConnected && c.offsetParent === null) return;   // hidden for now
+    if (c.isConnected && c.offsetParent === null) return;
     const dt = Math.min(0.1, last ? (ts - last) / 1000 : 0); last = ts;
     acc += dt;
     while (acc >= 1 / 60) {
@@ -35,12 +212,12 @@ export function vignette(make, w = 264, h = 124) {
       steer(S, follow(S)); step(S, 1 / 60);
       const l = trail[trail.length - 1];
       if (S.down === 0 && !(S.air > 0) && (!l || S.y - l.y > 1.4)) trail.push({ x: S.x, y: S.y });
-      if (S.y > at + 60 || S.ended || S.time - start.time > 3.2) held = 0.6;   // a pause, then again
+      if (S.y > at + 60 || S.ended || S.time - start.time > 3.2) held = 0.6;
     }
     drawScene(g, view, S, { x: S.x, y: S.y, trail });
   };
   requestAnimationFrame(frame);
-  return c;
+  return box;
 }
 
 // The goals as chips, ticked when done. long: a line under them for the challenge's own words.

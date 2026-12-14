@@ -1676,6 +1676,50 @@ export function skied(S, count = HINT.reach) {
 // from the last gate to the next, which is the way that is always clear and that any
 // ramp sits on. Used to set each course's medal times and by the tests, to show that
 // every course can be run clean; it never steers for a player.
+// A good human skier, for the start card's picture (Jack, 2026-12-14: "the movements read
+// unrealistic and jerky, like a robot; movements should appear like a good human player (gold
+// medal)"). The hint line's own steering snaps its aim to the next gate the instant it passes one,
+// so the skis swing hard, straighten, and swing hard again. A good skier's line is one round
+// S-curve, each turn begun early. So: ski the hint line once to learn its path and the pushes on it
+// (wind, a sliding tilt, ice), smooth that path in time, and steer to ride the smooth path: the
+// thumb leads the skier by just as much as its speed needs, and leans into each push. The widest
+// smoothing that still takes every gate cleanly wins; with none clean, it is the hint line itself.
+// Skating flicks on a flat stay quick, as a real thumb's are. Returns the thumb, frame by frame
+// (1/60 s) from S as it stands, for n frames (until y1); S itself is left as it was.
+export const HUMAN = { sigmas: [0.3, 0.25, 0.2, 0.16, 0.12, 0.08, 0.05, 0.03, 0.02], tail: 1.2, max: 20 };
+export function humanRun(S0, y1) {
+  const DT = 1 / 60, A = structuredClone(S0), xs = [], push = [], flick = [], aims = [];
+  let n = 0;
+  const flickOf = X => (FLATS.skate && onFlat(X) && onFlat(X, X.y + X.speed * 0.16) && X.down === 0 ? (Math.floor(X.time / 0.32) % 2 ? 1 : -1) * (FLATS.flick * 0.55 + 0.2) : 0);
+  for (let i = 0; i < HUMAN.max * 60 && !A.ended; i++) {
+    const w = follow(A), f = flickOf(A), x0 = A.x;
+    steer(A, w); step(A, DT);
+    aims.push(A.tx); xs.push(A.x); push.push((A.x - x0) / DT - A.vx); flick.push(f);
+    if (!n && A.y >= y1) n = i + 1;
+    if (n && i >= n + HUMAN.tail * 60) break;
+  }
+  if (!n) n = xs.length;
+  const smooth = sig => {
+    const r = Math.ceil((sig * 3) / DT), k = [];
+    let sum = 0;
+    for (let j = -r; j <= r; j++) { const v = Math.exp(-0.5 * ((j * DT) / sig) ** 2); k.push(v); sum += v; }
+    return xs.map((_, i) => { let v = 0; for (let j = -r; j <= r; j++) v += xs[clamp(i + j, 0, xs.length - 1)] * k[j + r]; return v / sum; });
+  };
+  const bad = X => [X.missed - S0.missed, X.falls - S0.falls, (X.touched || 0) - (S0.touched || 0)];
+  const ref = (() => { const X = structuredClone(S0); for (let i = 0; i < n && !X.ended; i++) { steer(X, aims[i]); step(X, DT); } return bad(X); })();
+  for (const sig of HUMAN.sigmas) {
+    const xd = smooth(sig), B = structuredClone(S0), thumb = [];
+    for (let i = 0; i < n && !B.ended; i++) {
+      const vd = ((xd[i + 1] ?? xd[i]) - (i ? xd[i - 1] : S0.x)) / (2 * DT);
+      const tx = xd[i] + (vd - push[i]) / TUNE.follow + flick[i];
+      steer(B, tx); thumb.push(B.tx); step(B, DT);
+    }
+    const b = bad(B);
+    if (b[0] <= 0 && b[1] <= 0 && b[2] <= ref[2]) return { thumb, n: thumb.length, sigma: sig };
+  }
+  return { thumb: aims.slice(0, n), n, sigma: 0 };
+}
+
 export function follow(S) {
   const g = S.gates[S.next];
   if (!g) return S.x;
@@ -2392,7 +2436,13 @@ export default class Slalom {
     const S = this.S;
     if (!timed(S) || (CARDS.start !== 'picture' && !CARDS.chips)) return null;
     const box = el('div', { class: 'sl-start' });
-    if (CARDS.start === 'picture') { const fresh = structuredClone(S); box.append(CARD.vignette(() => structuredClone(fresh))); }
+    if (CARDS.start === 'picture') {
+      // the course's own shot; once it has been finished, just its moment (Jack's pick 5a, 2026-12-14)
+      const fresh = structuredClone(S), done = S.mode === 'course' && statsOf(S.mode, S.course).won > 0;
+      // as tall as the phone allows: 200 px, less on a short screen, so the whole card fits
+      const h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200));
+      box.append(CARD.vignette(() => structuredClone(fresh), { h, sig: S.mode === 'course' ? sigOf(S.course) : null, short: done }));
+    }
     if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
     return box;
   }
