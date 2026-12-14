@@ -140,3 +140,35 @@
   .sl-hang, .sl-rays, .sl-shine, .sl-chip.ring, .sl-hname, .sl-hnew { animation: none !important; }
   .sl-rays { opacity: .8; }
 }
+
+/* The trail map (element 25): a tall cut-paper mountain you scroll, with the courses as signs on
+   their trails. It lies over the slope, under the shell's dialogs. */
+.sm-map { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; background: #c3d8e8; color: #16263a; touch-action: pan-y; cursor: auto; }
+.sm-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; background: #fbfaf5; box-shadow: 0 2px 6px #0b1d3326; z-index: 2; }
+.sm-title { margin: 0; flex: 1; font-size: 19px; font-weight: 700; }
+.sm-seg { display: inline-flex; padding: 2px; border-radius: 99px; background: #16263a14; }
+.sm-seg button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 600; }
+.sm-seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px #0b1d3333; }
+.sm-close { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 18px; }
+.sm-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.sm-page { position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 400 / 1960; }
+.sm-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sm-sign { position: absolute; display: flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; transform: translate(-13px, -50%); min-height: 44px; -webkit-tap-highlight-color: transparent; }
+.sm-sign.left { flex-direction: row-reverse; text-align: right; transform: translate(calc(-100% + 13px), -50%); }
+.sm-dot { position: relative; flex: none; width: 26px; height: 26px; filter: drop-shadow(0 1.5px 1.5px #0b1d3355); }
+.sm-dot svg { display: block; }
+.sm-medal { position: absolute; right: -4px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fbfaf5, inset 0 -1.5px 0 #0003; }
+.sm-tag { display: flex; flex-direction: column; padding: 3px 8px 4px; border-radius: 6px; background: #fbfaf5ee; box-shadow: 0 1.5px 3px #0b1d3330; line-height: 1.2; max-width: 150px; }
+.sm-tag b { font-size: var(--sm-fs, 13px); font-weight: 700; white-space: nowrap; }
+.sm-tag small { font-size: calc(var(--sm-fs, 13px) - 1.5px); opacity: .75; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sm-sign:active .sm-tag { background: #fff; transform: translateY(1px); }
+.sm-sign.locked { filter: grayscale(1); opacity: .6; }
+.sm-sign.locked .sm-tag small { opacity: 1; color: #a52a21; }
+.sm-sign.here .sm-tag { box-shadow: 0 0 0 2px #e6b94a, 0 1.5px 3px #0b1d3330; }
+.sm-sign.here .sm-dot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid #e6b94a; animation: sm-here 1.8s ease-out infinite; }
+.sm-sign.diamond .sm-medal { background: radial-gradient(circle at 35% 30%, #fff, #7fcbe3) !important; }
+.sm-sign.diamond .sm-medal::after { content: ''; position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px; background: conic-gradient(from 45deg, #fff0 0 20%, #fff 25%, #fff0 30% 45%, #fff 50%, #fff0 55% 70%, #fff 75%, #fff0 80% 95%, #fff 100%); border-radius: 50%; animation: sm-twinkle 2.6s ease-in-out infinite; mix-blend-mode: screen; }
+@keyframes sm-here { 0% { transform: scale(.85); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes sm-twinkle { 0%, 60%, 100% { opacity: 0; transform: rotate(0) scale(.6); } 75% { opacity: 1; transform: rotate(45deg) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .sm-sign.here .sm-dot::after, .sm-sign.diamond .sm-medal::after { animation: none; } .sm-sign.diamond .sm-medal::after { opacity: .8; } }
+.sl-mapcard { margin-bottom: 4px; }
