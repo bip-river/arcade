@@ -8,8 +8,8 @@ import * as M from '../js/games/slalom.js';
 const withRead = fn => { const was = { ...M.SETTER }; M.setSetter(M.SETTER_READ); try { fn(); } finally { M.setSetter(was); } };
 const ski = (T, aim = M.follow) => { for (let i = 0; i < 60 * 300 && !T.ended; i++) { M.steer(T, aim(T)); M.step(T, 1 / 60); } return T; };
 
-test('setter: today by default', () => {
-  assert.deepEqual(M.SETTER, M.SETTER_V1);
+test('setter: Jack\'s picks are the default (all my read)', () => {
+  assert.deepEqual(M.SETTER, M.SETTER_READ);
 });
 
 test('setter: the hint line runs every course clean', () => withRead(() => {

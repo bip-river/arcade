@@ -544,7 +544,7 @@ export const POND = { ...POND_V1, on: true, line: 0.25 };   // Jack's picks (202
 //     is quicker; gold stays at the hint line's time plus its margin).
 export const SETTER_V1 = { gap: null, closed: false, stack: 14, h: 9, o: 5, look: 0.16, lean: 0.6, pondset: false, pondswing: 1.3, sink: null, diamond: 'line', after: 0, pondgap: 1 };
 export const SETTER_READ = { gap: 1.5, closed: true, stack: 32, h: 18, o: 7, look: 0.16, lean: 0.6, pondset: true, pondswing: 1.2, sink: null, diamond: 'fastest', after: 1.3, pondgap: 0.75 };
-export const SETTER = { ...SETTER_V1 };
+export const SETTER = { ...SETTER_READ };   // Jack's picks, 2026-12-13 (all my read)
 // the words for hairpins follow the gates they describe
 const setterWords = () => {
   FEATURES.flush.how = SETTER.closed ? 'Sideways gates: both flags stand one above the other. Cross between them from one side to the other, weaving down the line.' : 'Two to four gates stacked almost straight down. Make quick, small turns.';

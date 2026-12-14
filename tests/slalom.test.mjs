@@ -15,6 +15,9 @@ Object.assign(SCORE_SET, SCORE_SET_V1);
 // and without the side areas (their test checks Jack's picks)
 const EXTRA_PICKED = { ...EXTRA_SET };
 Object.assign(EXTRA_SET, EXTRA_SET_V1);
+// and with the course setter as before (2026-12-13; tests/slalomsetter.test.mjs checks Jack's picks)
+import { setSetter as setSetterForTests, SETTER_V1 as SETTER_FOR_TESTS } from '../js/games/slalom.js';
+setSetterForTests(SETTER_FOR_TESTS);
 
 const DT = 1 / 60;
 // Skis a run the way the hint line goes. Stops after `limit` seconds.
