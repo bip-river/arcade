@@ -33,3 +33,7 @@ test('squalls: only on their own course, never on the Open hill or Today\'s cour
   for (let d = 1; d <= 30; d++) assert.equal(M.newDaily(d * 13).gusts.length, 0, `day ${d}`);
   assert.ok(!M.openFeatures(1000).includes('gust'));
 }));
+
+test('squalls: Jack\'s picks are the default (all my read)', () => {
+  assert.deepEqual(M.GUST, { ...M.GUST_V1, on: true });
+});

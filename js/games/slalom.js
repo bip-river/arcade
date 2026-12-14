@@ -538,7 +538,7 @@ export const POND = { ...POND_V1, on: true, line: 0.25 };
 // (low blowing snow streams across the band, so you see each gust coming) or 'plain' (only the
 // flags fly). The hint line aims into the wind.
 export const GUST_V1 = { on: false, push: 45, len: 0.6, at: 0.75, dir: 'back', look: 'drift' };
-export const GUST = { ...GUST_V1 };
+export const GUST = { ...GUST_V1, on: true };   // Jack's picks (2026-12-14): all my read (push 45, length .6, peak on the way in, against your crossing, blowing snow)
 export const setGust = o => Object.assign(GUST, o);
 // How hard the wind pushes at y (signed, hill units a second): 0 outside a band.
 export function gustAt(S, y = S.y) {
