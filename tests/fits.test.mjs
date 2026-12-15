@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { FITS, tierOf, hiddenIn } from '../js/scores/fits.js';
 import { SUGGESTED, scoreFor, gameKey } from '../js/scores/suggested.js';
 import { SCORES } from '../js/scores/index.js';
-import { GAMES, ELSEWHERE } from '../js/games/registry.js';
+import { GAMES } from '../js/games/registry.js';
 import { playsIn } from '../js/core/sound.js';
 
 const ids = Array.isArray(GAMES) ? GAMES.map(g => g.id) : Object.keys(GAMES);
@@ -13,8 +13,7 @@ const ids = Array.isArray(GAMES) ? GAMES.map(g => g.id) : Object.keys(GAMES);
 test('every game has lists, and they name real Scores', () => {
   for (const g of Object.keys(SUGGESTED)) {
     assert.ok(FITS[g], g);
-    // a game made in its own app may name its own Score, which lives there
-    for (const id of [...FITS[g].keep, ...FITS[g].hidden]) assert.ok(SCORES[id] || (ELSEWHERE.includes(g) && id === SUGGESTED[g]), `${g}: ${id}`);
+    for (const id of [...FITS[g].keep, ...FITS[g].hidden]) assert.ok(SCORES[id], `${g}: ${id}`);
   }
 });
 

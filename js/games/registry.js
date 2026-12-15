@@ -36,10 +36,6 @@ export const SECTIONS = [
   { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops'] },
 ];
 
-// Games that left for an app of their own and are made there now. The shared services
-// (js/core/feel.js, sound.js, js/scores/suggested.js and fits.js) keep their entries,
-// because those apps copy these files (bip-river/slalom: tools/sync/extract.mjs).
-export const ELSEWHERE = ['slalom'];
 
 // The family a game belongs to.
 export const familyOf = id => SECTIONS.find(s => s.games.includes(id)) || null;
