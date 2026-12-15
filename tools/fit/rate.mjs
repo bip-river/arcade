@@ -104,7 +104,6 @@ export function rate(g, m) {
 // a shortlist by hand, with why. Kept short; each one is a judgment, shown as such.
 export const JUDGMENT = {
   klondike: { drop: [['neon', 'synthesizers sit oddly on an ink-wash pond']], add: [['stillwater', 'handpan and bowls: still water, as on the pond']] },
-  slalom: { drop: [['cafe', 'an accordion café has no snow in it']], add: [['pastorale', 'an open-air flute line for a run down the hill']] },
   powder: { drop: [['cafe', 'an accordion café has no snow in it'], ['mesa', 'desert stone, not snow']], add: [['starfield', 'a calm, floating synth under fast riding (a contrast)']] },
   escape: { drop: [['sunday', 'a lounge, not lantern-lit stone'], ['neon', 'city lights, not lantern-lit stone']], add: [['stillwater', 'sparse and echoing, like a stone room'], ['cathedral', 'stone and echo, and quiet between moves']] },
   liarsdice: { drop: [['invention', 'a study, not a table of bluffers'], ['pastorale', 'a meadow, not a tavern table']], add: [['cafe', 'people around a table, an accordion in the corner'], ['noir', 'a bluff wants a little mystery']] },

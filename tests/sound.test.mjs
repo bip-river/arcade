@@ -162,16 +162,15 @@ import { FELT } from '../js/core/haptics.js';
 import { GAMES } from '../js/games/registry.js';
 
 test('every catalog entry plays its own sound: no two games share a name by accident', () => {
-  // Slalom's jump and Checkers' jump were both "jump" through 0.44.1, and the second won.
-  assert.notDeepEqual(SOUNDS.skijump({}, memory), SOUNDS.jump({}, memory));
-  assert.ok(CATALOG.some(([label, name]) => name === 'skijump' && /Slalom/.test(label)));
-  assert.equal(way('skijump')[0], 'flip');
+  // (Slalom's jump and Checkers' jump were both "jump" through 0.44.1, and the second won.)
+  assert.ok(CATALOG.some(([label, name]) => name === 'jump' && /Checkers/.test(label)));
+  assert.ok(!SOUNDS.skijump, 'Slalom took its sounds with it (bip-river/slalom)');
 });
 
 test('the music keeps playing a minute in thinking games, half a minute in card games, ten seconds in fast ones', () => {
   for (const g of ['chess', 'go', 'checkers', 'backgammon', 'freecell', 'mines', 'mahjong', 'dominoes']) assert.equal(restFor(g), 60, g);   // Mines, Mahjong, Dominoes: Jack, 2026-12-13
   for (const g of ['klondike', 'pyramid']) assert.equal(restFor(g), 30, g);
-  for (const g of ['blocks', 'slalom', 'pinball', 'labyrinth']) assert.equal(restFor(g), 10, g);
+  for (const g of ['blocks', 'pinball', 'labyrinth']) assert.equal(restFor(g), 10, g);
 });
 
 test('one table of feels covers every game, and today\'s ticks come from it unchanged', () => {

@@ -26,7 +26,6 @@ export const GAMES = {
   catmouse:   { name: 'Cat & Mouse', motion: 'discrete', mpm: 70, focus: 2, frantic: 1, fast: 3, arc: 'ladder', session: 4, world: ['ink', 'paper', 'playful', 'film'] },
   slide:      { name: 'Sliding blocks', motion: 'discrete', mpm: 20, focus: 3, frantic: 0, fast: 1, arc: 'ladder', session: 4, world: ['wood', 'toy', 'craft'] },
   bubbles:    { name: 'Bubbles', motion: 'discrete', mpm: 25, focus: 1, frantic: 1, fast: 2, arc: 'endless', session: 6, world: ['glass', 'playful', 'bubbles', 'bright'] },
-  slalom:     { name: 'Slalom', motion: 'flowing', mpm: 50, focus: 1, frantic: 1, fast: 2, arc: 'bursts', session: 3, world: ['snow', 'mountain', 'ink', 'outdoor'] },
   walls:      { name: 'Walls', motion: 'mixed', mpm: 15, focus: 2, frantic: 1, fast: 1, arc: 'ladder', session: 5, world: ['glass', 'stained', 'sacred', 'stone'] },
   powder:     { name: 'Powder', motion: 'flowing', mpm: 40, focus: 1, frantic: 1, fast: 2, arc: 'endless', session: 4, world: ['snow', 'mountain', 'pine', 'outdoor'] },
   marblerun:  { name: 'Marble run', motion: 'flowing', mpm: 90, focus: 2, frantic: 1, fast: 3, arc: 'bursts', session: 4, world: ['wood', 'metal', 'brass', 'toy', 'clock'] },
@@ -69,7 +68,6 @@ export function stretch(game, seconds = 20) {
       case 'catmouse': go(between(0.28, 0.5), 'scurry'); if (r() < 0.25) go(0.3, 'push', { n: 1 + Math.floor(r() * 4) }); if (r() < 0.08) go(0.3, 'pen', { n: 1 }); break;
       case 'slide': go(between(1.8, 4), 'shift', { red: r() < 0.25 }); break;
       case 'bubbles': go(between(1.8, 3), 'shoot'); if (r() < 0.6) go(0.5, 'pop', { n: 3 + Math.floor(r() * 4) }); break;
-      case 'slalom': go(between(0.9, 1.3), 'gate', { streak: i }); break;
       case 'walls': go(between(3, 5), 'lay'); if (r() < 0.5) go(1.2, 'clear', { n: 10 + Math.floor(r() * 20) }); break;
       case 'powder': go(between(1, 1.8), 'carve'); if (r() < 0.25) go(0.4, 'close'); break;
       case 'marblerun': for (let k = 0; k < 6; k++) go(between(0.22, 0.4), 'stud'); if (r() < 0.4) go(0.3, 'bump'); go(0.5, 'ring', { i: 1 + (i % 4) }); break;

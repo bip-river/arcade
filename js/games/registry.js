@@ -31,10 +31,11 @@ export const SECTIONS = [
     games: ['tictactoe', 'checkers', 'reversi', 'dominoes', 'hearts', 'liarsdice', 'backgammon', 'chess', 'go', 'blueribbon'] },
   { id: 'puzzles', name: 'Puzzles', sub: 'Work it out', games: ['mines', '2048', 'sudoku', 'pipes', 'slide', 'catmouse', 'nonogram'] },
   { id: 'motion', name: 'Motion', sub: 'Tilt, steer and aim',
-    games: ['blocks', 'bubbles', 'chimes', 'walls', 'slalom', 'labyrinth', 'marblerun', 'escape', 'powder'] },
+    games: ['blocks', 'bubbles', 'chimes', 'walls', 'labyrinth', 'marblerun', 'escape', 'powder'] },
   { id: 'pinball', name: 'Pinball', sub: 'Flip and light the stars', games: ['pinball'] },
   { id: 'toys', name: 'Music toys', sub: 'Make your own music', games: ['belldrops'] },
 ];
+
 
 // The family a game belongs to.
 export const familyOf = id => SECTIONS.find(s => s.games.includes(id)) || null;
@@ -238,21 +239,6 @@ export const GAMES = [
         .map(([x, y, c]) => `<rect x="${x}" y="${y}" width="11" height="5" rx="1.6" fill="${c}" stroke="none"/>`).join('') +
       `<path d="M30 49 42 33 47 40" stroke="#f0c35a" stroke-opacity=".7" stroke-width="1.4" fill="none"/>` +
       `<circle cx="42" cy="33" r="2.4" fill="#fffbea" stroke="none"/><rect x="20" y="48" width="20" height="3" rx="1.5" fill="#eef0ff" stroke="none"/>`),
-  },
-  {
-    id: 'slalom', name: 'Slalom', blurb: 'Through the gates',
-    load: () => import('./slalom.js'),
-    note: () => {
-      const n = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(c => stats.get('slalom-c' + c).bestTime != null).length;
-      const open = stats.get('slalom-open').bestScore;
-      return n ? `${n} of 12 courses` : open ? `Best ${fmtNum(open)} gates` : null;
-    },
-    emblem: svg(
-      `<path d="M22 4C22 18 44 20 40 32S18 42 24 56" stroke="#a9bccd" stroke-width="3.4"/>` +
-      `<path d="M11 24V11" stroke-width="2"/><path d="M11 11l9 3.200-9 3.600Z" fill="${RED}" stroke="${RED}"/>` +
-      `<path d="M33 24V11" stroke-width="2"/><path d="M33 11l-9 3.200 9 3.600Z" fill="${RED}" stroke="${RED}"/>` +
-      `<path d="M28 50V37" stroke-width="2"/><path d="M28 37l9 3.200-9 3.600Z" fill="#213a5c" stroke="#213a5c"/>` +
-      `<path d="M50 50V37" stroke-width="2"/><path d="M50 37l-9 3.200 9 3.600Z" fill="#213a5c" stroke="#213a5c"/>`),
   },
   {
     id: 'walls', name: 'Walls', blurb: 'Fence the balls in',
